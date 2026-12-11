@@ -1,0 +1,95 @@
+@if (user(); as current) {
+  <div class="flex flex-col items-center gap-3">
+    @if (preview(); as image) {
+      <img
+        [src]="image.url"
+        [alt]="'avatar.preview' | translate"
+        width="96"
+        height="96"
+        class="h-24 w-24 rounded-full object-cover ring-2 ring-indigo-200"
+      />
+    } @else {
+      <app-avatar
+        [userId]="current.id"
+        [name]="current.fullName"
+        [hasAvatar]="current.hasAvatar"
+        [version]="current.avatarVersion"
+        size="lg"
+      />
+    }
+
+    <input
+      #fileInput
+      type="file"
+      class="hidden"
+      accept="image/png,image/jpeg,image/webp"
+      (change)="onFileSelected($event)"
+    />
+
+    <div class="flex flex-wrap justify-center gap-2">
+      @if (preview()) {
+        <button
+          type="button"
+          (click)="save()"
+          [disabled]="busy()"
+          class="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {{ (busy() ? 'profile.avatar.saving' : 'profile.avatar.save') | translate }}
+        </button>
+        <button
+          type="button"
+          (click)="cancel()"
+          [disabled]="busy()"
+          class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {{ 'profile.avatar.cancel' | translate }}
+        </button>
+      } @else {
+        <button
+          type="button"
+          (click)="choose()"
+          [disabled]="busy() || processing()"
+          class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {{ (processing() ? 'profile.avatar.processing' : 'profile.avatar.change') | translate }}
+        </button>
+        @if (current.hasAvatar) {
+          <button
+            type="button"
+            (click)="confirmingRemove.set(true)"
+            [disabled]="busy() || processing()"
+            class="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {{ 'profile.avatar.remove' | translate }}
+          </button>
+        }
+      }
+    </div>
+
+    <p class="max-w-48 text-center text-xs text-slate-500">{{ 'profile.avatar.hint' | translate }}</p>
+
+    @if (errorKey(); as key) {
+      <p class="max-w-48 text-center text-xs text-red-600" role="alert">{{ key | translate }}</p>
+    }
+
+    @if (errorMessage(); as message) {
+      <p class="max-w-48 text-center text-xs text-red-600" role="alert">{{ message }}</p>
+    }
+
+    @if (successKey(); as key) {
+      <p class="max-w-48 text-center text-xs text-emerald-600" role="status">{{ key | translate }}</p>
+    }
+  </div>
+
+  @if (confirmingRemove()) {
+    <app-confirm-dialog
+      [title]="'profile.avatar.confirmTitle' | translate"
+      [message]="'profile.avatar.confirmMessage' | translate"
+      [confirmLabel]="'profile.avatar.remove' | translate"
+      [danger]="true"
+      [busy]="busy()"
+      (confirmed)="remove()"
+      (cancelled)="confirmingRemove.set(false)"
+    />
+  }
+}

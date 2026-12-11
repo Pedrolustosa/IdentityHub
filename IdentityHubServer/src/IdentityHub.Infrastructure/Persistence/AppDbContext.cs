@@ -20,6 +20,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.Entity<ApplicationUser>(entity =>
         {
             entity.Property(user => user.FullName).IsRequired().HasMaxLength(150);
+            entity.Property(user => user.AvatarFileName).HasMaxLength(100);
         });
 
         builder.Entity<ApplicationRole>(entity =>

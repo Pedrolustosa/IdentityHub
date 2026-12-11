@@ -6,4 +6,6 @@ public record UserDto(
     string Email,
     string? PhoneNumber,
     IReadOnlyList<string> Roles,
-    bool TwoFactorEnabled = false);
+    bool TwoFactorEnabled = false,
+    bool HasAvatar = false,
+    long? AvatarVersion = null);

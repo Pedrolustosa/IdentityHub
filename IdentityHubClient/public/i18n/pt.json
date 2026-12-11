@@ -250,6 +250,22 @@
       "messages": {
         "disabled": "A verificação em duas etapas foi desativada."
       }
+    },
+    "avatar": {
+      "change": "Alterar foto",
+      "remove": "Remover foto",
+      "save": "Salvar foto",
+      "saving": "Salvando...",
+      "cancel": "Cancelar",
+      "processing": "Processando...",
+      "hint": "PNG, JPEG ou WebP de até 10 MB. A foto é recortada em formato quadrado.",
+      "confirmTitle": "Remover foto de perfil?",
+      "confirmMessage": "Suas iniciais serão exibidas no lugar da foto.",
+      "saved": "Foto de perfil atualizada.",
+      "removed": "Foto de perfil removida.",
+      "invalidType": "Escolha uma imagem PNG, JPEG ou WebP.",
+      "tooLarge": "A imagem deve ter no máximo 10 MB.",
+      "unreadable": "Não foi possível ler a imagem. Tente outro arquivo."
     }
   },
   "validation": {
@@ -491,7 +507,10 @@
       "admin_role_locked": "A role Admin sempre tem todas as permissões e não pode ser alterada.",
       "would_lock_out": "Esta alteração removeria sua própria permissão de gerenciar roles.",
       "role_in_use": "Esta role está atribuída a usuários. Remova-a deles antes de excluir.",
-      "admin_role_restricted": "Somente administradores podem atribuir ou remover a role Admin."
+      "admin_role_restricted": "Somente administradores podem atribuir ou remover a role Admin.",
+      "avatar_too_large": "A imagem excede o limite de 2 MB.",
+      "avatar_invalid_type": "Formato de imagem não suportado. Use PNG, JPEG ou WebP.",
+      "avatar_empty": "Nenhuma imagem foi enviada."
     }
   },
   "apiKeys": {
@@ -613,5 +632,8 @@
       "empty": "Nenhum evento no período.",
       "retry": "Tentar novamente"
     }
+  },
+  "avatar": {
+    "preview": "Pré-visualização da nova foto de perfil"
   }
 }

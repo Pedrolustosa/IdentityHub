@@ -6,4 +6,6 @@ public record UserListItemDto(
     string Email,
     string? PhoneNumber,
     IReadOnlyList<string> Roles,
-    bool IsActive);
+    bool IsActive,
+    bool HasAvatar = false,
+    long? AvatarVersion = null);

@@ -24,4 +24,7 @@ public static class ErrorCodes
     public const string WouldLockOut = "would_lock_out";
     public const string RoleInUse = "role_in_use";
     public const string AdminRoleRestricted = "admin_role_restricted";
+    public const string AvatarTooLarge = "avatar_too_large";
+    public const string AvatarInvalidType = "avatar_invalid_type";
+    public const string AvatarEmpty = "avatar_empty";
 }

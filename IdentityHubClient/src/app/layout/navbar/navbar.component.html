@@ -14,13 +14,22 @@
     <app-language-switcher />
 
     @if (user(); as current) {
-      <div class="hidden text-right sm:block">
-        <p class="text-sm font-medium text-slate-900">{{ current.fullName }}</p>
-        <p class="text-xs text-slate-500">
-          @for (role of current.roles; track role) {
-            {{ 'roles.' + role | translate }}{{ $last ? '' : ', ' }}
-          }
-        </p>
+      <div class="flex items-center gap-3">
+        <div class="hidden text-right sm:block">
+          <p class="text-sm font-medium text-slate-900">{{ current.fullName }}</p>
+          <p class="text-xs text-slate-500">
+            @for (role of current.roles; track role) {
+              {{ 'roles.' + role | translate }}{{ $last ? '' : ', ' }}
+            }
+          </p>
+        </div>
+        <app-avatar
+          [userId]="current.id"
+          [name]="current.fullName"
+          [hasAvatar]="current.hasAvatar"
+          [version]="current.avatarVersion"
+          size="sm"
+        />
       </div>
     }
 

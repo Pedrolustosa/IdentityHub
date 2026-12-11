@@ -250,6 +250,22 @@
       "messages": {
         "disabled": "Two-step verification has been disabled."
       }
+    },
+    "avatar": {
+      "change": "Change photo",
+      "remove": "Remove photo",
+      "save": "Save photo",
+      "saving": "Saving...",
+      "cancel": "Cancel",
+      "processing": "Processing...",
+      "hint": "PNG, JPEG or WebP up to 10 MB. The photo is cropped to a square.",
+      "confirmTitle": "Remove profile picture?",
+      "confirmMessage": "Your initials will be shown instead of the photo.",
+      "saved": "Profile picture updated.",
+      "removed": "Profile picture removed.",
+      "invalidType": "Choose a PNG, JPEG or WebP image.",
+      "tooLarge": "The image must be 10 MB or smaller.",
+      "unreadable": "The image could not be read. Try another file."
     }
   },
   "validation": {
@@ -491,7 +507,10 @@
       "admin_role_locked": "The Admin role always has every permission and cannot be changed.",
       "would_lock_out": "This change would remove your own permission to manage roles.",
       "role_in_use": "This role is assigned to users. Remove it from them before deleting.",
-      "admin_role_restricted": "Only admins can assign or remove the Admin role."
+      "admin_role_restricted": "Only admins can assign or remove the Admin role.",
+      "avatar_too_large": "The image exceeds the 2 MB limit.",
+      "avatar_invalid_type": "Unsupported image format. Use PNG, JPEG or WebP.",
+      "avatar_empty": "No image was sent."
     }
   },
   "apiKeys": {
@@ -613,5 +632,8 @@
       "empty": "No events in this period.",
       "retry": "Try again"
     }
+  },
+  "avatar": {
+    "preview": "Preview of the new profile picture"
   }
 }

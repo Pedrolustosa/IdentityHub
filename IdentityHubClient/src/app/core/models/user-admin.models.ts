@@ -7,6 +7,8 @@ export interface UserListItem {
   phoneNumber: string | null;
   roles: string[];
   isActive: boolean;
+  hasAvatar: boolean;
+  avatarVersion: number | null;
 }
 
 export interface PagedResponse<T> {

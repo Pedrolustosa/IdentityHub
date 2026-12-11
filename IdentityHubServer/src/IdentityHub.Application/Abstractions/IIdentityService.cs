@@ -11,6 +11,8 @@ public interface IIdentityService
     Task<UserDto?> FindByIdAsync(string userId);
     Task<bool> CheckPasswordAsync(string userId, string password);
     Task<bool> IsActiveAsync(string userId);
+    Task<(string FileName, DateTime UpdatedAt)?> GetAvatarAsync(string userId);
+    Task<Result<UserDto>> SetAvatarAsync(string userId, string? fileName, DateTime? updatedAt);
     Task<Result<UserDto>> UpdateProfileAsync(string userId, string fullName, string? phoneNumber);
     Task<Result> ChangePasswordAsync(string userId, string currentPassword, string newPassword);
     Task<string?> GeneratePasswordResetTokenAsync(string userId);

@@ -25,5 +25,7 @@ public enum AuditAction
     RoleCreated,
     RoleUpdated,
     RoleDeleted,
-    RolePermissionsChanged
+    RolePermissionsChanged,
+    AvatarUpdated,
+    AvatarRemoved
 }
