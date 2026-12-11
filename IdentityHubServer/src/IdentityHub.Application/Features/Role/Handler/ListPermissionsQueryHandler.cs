@@ -12,7 +12,8 @@ public class ListPermissionsQueryHandler : IQueryHandler<ListPermissionsQuery, I
         ListPermissionsQuery query, CancellationToken cancellationToken)
     {
         IReadOnlyList<PermissionGroupDto> groups = Permissions.Groups
-            .Select(group => new PermissionGroupDto(group.Key, group.Value))
+            .Select(group => new PermissionGroupDto(
+                group.Key, group.Value, group.Value.Where(Permissions.IsSensitive).ToList()))
             .ToList();
 
         return Task.FromResult(Result<IReadOnlyList<PermissionGroupDto>>.Success(groups));

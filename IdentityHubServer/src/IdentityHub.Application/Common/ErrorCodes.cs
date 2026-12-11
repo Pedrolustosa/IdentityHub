@@ -32,4 +32,7 @@ public static class ErrorCodes
     public const string InvalidRedirectUri = "invalid_redirect_uri";
     public const string InvalidScope = "invalid_scope";
     public const string OidcClientNotFound = "oidc_client_not_found";
+    public const string RoleNotFound = "role_not_found";
+    public const string UserNotFound = "user_not_found";
+    public const string SimulationTooBroad = "simulation_too_broad";
 }

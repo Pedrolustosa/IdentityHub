@@ -281,3 +281,26 @@ The `Oidc` section of `appsettings.json`:
 - Outside the `Development` environment, the provider requires HTTPS.
 - Signing out of IdentityHub also ends the provider session. `/connect/logout` returns to the client's registered `post_logout_redirect_uri`, or to a "signed out" page.
 - Audit events: `OidcClientCreated`, `OidcClientUpdated`, `OidcClientDeleted`, `OidcClientSecretRotated`, `OidcConsentGranted` and `OidcConsentRevoked`. Tokens, codes, secrets and keys are never logged.
+
+## Access simulator
+
+The **Access simulator** page (permission `access.simulate`; Admins have it implicitly) answers access questions **without changing anything**. Every route under `/api/access` is read-only and JWT-only (API keys are rejected): nothing is saved, no token is issued and no role or permission changes. To make a change for real, use the **Users** and **Roles** pages.
+
+- **User access**: pick a user to see their roles and effective permissions, grouped by resource, with the roles each one comes from (`Implicit` for Admin). "Why this permission?" shows the decision step by step for each role and, when denied, the roles that would grant it. Deactivated users have no effective access.
+- **Who has this permission**: pick a permission to list, page by page, the users that hold it and through which roles, including deactivated users (marked as such).
+- **Simulate changes**: build a scenario of up to 20 changes (assign or remove a role, grant or revoke a permission on a role, delete a role, deactivate a user) and see who gains or loses access, before and after. Changes are applied in order and validated with the same rules and error codes as the real operations; a rejected change is left out and the others continue. Scenarios affecting more than 500 users are refused (`simulation_too_broad`).
+
+Detected risks:
+
+| Code | Severity | When |
+|---|---|---|
+| `last_admin_removed` | critical | No active Admin user would be left |
+| `author_would_lose_roles_manage` | critical | You would lose `roles.manage` yourself |
+| `user_left_without_roles` | warning | A user would be left without any role |
+| `sensitive_permission_gained` | warning | A user would gain `users.manage`, `roles.manage` or `oidc.clients.manage` |
+| `bulk_access_loss` | warning | More than 10 users would lose a permission |
+| `change_rejected` | info | Some changes were rejected (the codes are listed) |
+
+When the AI assistant is configured (`Ai:Provider` other than `Disabled`), an **Explain with AI** button summarizes a check or a simulation in plain text. The server recomputes the result itself and sends the model only roles, permissions, decisions, risks and anonymous labels (`user_1`, `user_2`, …), never names, emails, ids or credentials; the labels are mapped back to names locally. It is limited to 10 requests per minute per user.
+
+Endpoints: `GET /api/access/users/{userId}/effective`, `POST /api/access/check`, `GET /api/access/permissions/{permission}/holders?page=1&pageSize=20`, `POST /api/access/simulate` and `POST /api/access/explain`.

@@ -63,6 +63,7 @@ public static class DependencyInjection
         services.AddScoped<IAuditLogRepository, AuditLogRepository>();
         services.AddScoped<IApiKeyRepository, ApiKeyRepository>();
         services.AddScoped<IDashboardReader, DashboardReader>();
+        services.AddScoped<IAccessSnapshotReader, AccessSnapshotReader>();
         services.AddMemoryCache();
         services.AddScoped<IPermissionService, PermissionService>();
         services.AddSingleton<IApiKeyGenerator, ApiKeyGenerator>();

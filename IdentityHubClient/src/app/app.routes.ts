@@ -82,6 +82,14 @@ export const routes: Routes = [
           import('./features/oidc/clients/clients.component').then((m) => m.OidcClientsComponent),
       },
       {
+        path: 'access-simulator',
+        canActivate: [authGuard, permissionGuard(PermissionNames.AccessSimulate)],
+        loadComponent: () =>
+          import('./features/access-simulator/access-simulator/access-simulator.component').then(
+            (m) => m.AccessSimulatorComponent,
+          ),
+      },
+      {
         path: 'audit',
         canActivate: [authGuard, permissionGuard(PermissionNames.AuditRead)],
         loadComponent: () => import('./features/audit/audit/audit.component').then((m) => m.AuditComponent),

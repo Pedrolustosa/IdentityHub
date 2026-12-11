@@ -1,0 +1,62 @@
+<div class="mx-auto max-w-7xl space-y-6">
+  <header>
+    <h1 class="text-2xl font-semibold text-slate-900">{{ 'access.page.title' | translate }}</h1>
+    <p class="mt-1 text-sm text-slate-500">{{ 'access.page.subtitle' | translate }}</p>
+  </header>
+
+  @if (!canReadRoles() || !canSearchUsers()) {
+    <div class="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800" role="note">
+      {{ 'access.page.missingPermissions' | translate }}
+    </div>
+  }
+
+  @if (error(); as message) {
+    <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+      <span>{{ message }}</span>
+      <button type="button" (click)="load()" class="font-medium underline">{{ 'access.states.retry' | translate }}</button>
+    </div>
+  }
+
+  <div
+    role="tablist"
+    [attr.aria-label]="'access.page.title' | translate"
+    (keydown)="onKeydown($event)"
+    class="flex gap-1 overflow-x-auto border-b border-slate-200"
+  >
+    @for (tab of tabs; track tab) {
+      <button
+        type="button"
+        role="tab"
+        [id]="'access-tab-' + tab"
+        [attr.aria-selected]="active() === tab"
+        [attr.aria-controls]="'access-panel-' + tab"
+        [attr.tabindex]="active() === tab ? 0 : -1"
+        (click)="select(tab)"
+        class="-mb-px whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium transition"
+        [class]="
+          active() === tab
+            ? 'border-indigo-600 text-indigo-700'
+            : 'border-transparent text-slate-500 hover:text-slate-700'
+        "
+      >
+        {{ 'access.tabs.' + tab | translate }}
+      </button>
+    }
+  </div>
+
+  @if (loading()) {
+    <p class="text-sm text-slate-500" role="status">{{ 'access.states.loading' | translate }}</p>
+  }
+
+  <div id="access-panel-user" role="tabpanel" aria-labelledby="access-tab-user" [hidden]="active() !== 'user'">
+    <app-user-access-tab [groups]="groups()" [canSearchUsers]="canSearchUsers()" />
+  </div>
+
+  <div id="access-panel-holders" role="tabpanel" aria-labelledby="access-tab-holders" [hidden]="active() !== 'holders'">
+    <app-holders-tab [groups]="groups()" />
+  </div>
+
+  <div id="access-panel-whatIf" role="tabpanel" aria-labelledby="access-tab-whatIf" [hidden]="active() !== 'whatIf'">
+    <app-what-if-tab [roles]="roles()" [groups]="groups()" [canSearchUsers]="canSearchUsers()" />
+  </div>
+</div>

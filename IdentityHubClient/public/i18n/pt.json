@@ -10,7 +10,8 @@
     "logout": "Sair",
     "toggleSidebar": "Alternar menu lateral",
     "apiKeys": "Chaves de API",
-    "oidcClients": "Aplicativos OIDC"
+    "oidcClients": "Aplicativos OIDC",
+    "accessSimulator": "Simulador de acesso"
   },
   "language": {
     "label": "Idioma"
@@ -80,7 +81,8 @@
       "audit": "Auditoria",
       "dashboard": "Painel",
       "assistant": "Assistente",
-      "oidc": "Aplicativos OIDC"
+      "oidc": "Aplicativos OIDC",
+      "access": "Acesso"
     },
     "items": {
       "users": {
@@ -105,6 +107,9 @@
           "read": "Ver aplicativos OIDC",
           "manage": "Gerenciar aplicativos OIDC"
         }
+      },
+      "access": {
+        "simulate": "Usar o simulador de acesso"
       }
     },
     "descriptions": {
@@ -130,6 +135,9 @@
           "read": "Ver os aplicativos cadastrados no provedor OpenID Connect.",
           "manage": "Criar, editar e excluir aplicativos OIDC e gerar novos segredos."
         }
+      },
+      "access": {
+        "simulate": "Explicar e simular o acesso de qualquer usuário. Somente leitura."
       }
     }
   },
@@ -547,7 +555,10 @@
       "client_id_in_use": "Este client ID já está em uso.",
       "invalid_redirect_uri": "Uma ou mais URIs são inválidas.",
       "invalid_scope": "Um ou mais escopos não são permitidos.",
-      "oidc_client_not_found": "Aplicativo não encontrado."
+      "oidc_client_not_found": "Aplicativo não encontrado.",
+      "role_not_found": "Role não encontrada.",
+      "user_not_found": "Usuário não encontrado.",
+      "simulation_too_broad": "A simulação afeta mais de 500 usuários. Reduza o cenário."
     }
   },
   "apiKeys": {
@@ -815,6 +826,159 @@
         "name": "Acesso offline",
         "description": "Manter o acesso enquanto você não estiver usando o aplicativo."
       }
+    }
+  },
+  "access": {
+    "page": {
+      "title": "Simulador de acesso",
+      "subtitle": "Entenda por que alguém tem acesso, quem tem uma permissão e o que uma mudança faria, sem alterar nada.",
+      "missingPermissions": "Algumas partes precisam das permissões users.read e roles.read: sem elas, a busca de usuários e as listas de roles e permissões ficam indisponíveis."
+    },
+    "tabs": {
+      "user": "Acesso de um usuário",
+      "holders": "Quem tem esta permissão",
+      "whatIf": "Simular mudanças"
+    },
+    "states": {
+      "loading": "Carregando…",
+      "retry": "Tentar novamente"
+    },
+    "status": {
+      "active": "Ativo",
+      "inactive": "Desativado",
+      "Applied": "Aplicada",
+      "Rejected": "Rejeitada"
+    },
+    "picker": {
+      "label": "Usuário",
+      "placeholder": "Busque por nome ou e-mail (2+ caracteres)",
+      "searching": "Buscando…",
+      "noResults": "Nenhum usuário encontrado.",
+      "results": "Usuários encontrados",
+      "change": "Trocar"
+    },
+    "user": {
+      "title": "Acesso de um usuário",
+      "subtitle": "Escolha um usuário para ver as permissões efetivas e de onde cada uma vem.",
+      "empty": "Escolha um usuário para começar.",
+      "roles": "Roles",
+      "noRoles": "Nenhuma role.",
+      "effective": "Permissões efetivas",
+      "noPermissions": "Este usuário não tem permissões.",
+      "deactivated": "A conta está desativada, então não tem acesso efetivo mesmo com roles.",
+      "implicit": "Implícito"
+    },
+    "check": {
+      "title": "Por que esta permissão?",
+      "subtitle": "Escolha uma permissão para ver a decisão passo a passo.",
+      "permission": "Permissão",
+      "choose": "Escolha uma permissão",
+      "run": "Verificar",
+      "checking": "Verificando…",
+      "trace": "Roles avaliadas",
+      "grants": "concede",
+      "doesNotGrant": "não concede",
+      "grantableBy": "Roles que concederiam"
+    },
+    "decisions": {
+      "granted": "Permitido: pelo menos uma role concede esta permissão.",
+      "denied_no_role": "Negado: nenhuma role do usuário concede esta permissão.",
+      "denied_account_deactivated": "Negado: a conta está desativada."
+    },
+    "holders": {
+      "title": "Quem tem esta permissão",
+      "subtitle": "Usuários que têm uma permissão e as roles que a concedem.",
+      "permission": "Permissão",
+      "choose": "Escolha uma permissão para listar quem a tem.",
+      "empty": "Ninguém tem esta permissão.",
+      "columns": {
+        "user": "Usuário",
+        "email": "E-mail",
+        "via": "Pelas roles",
+        "status": "Status"
+      },
+      "pagination": "Paginação",
+      "pageInfo": "Página {{page}} de {{pages}} · {{total}} usuários",
+      "previous": "Anterior",
+      "next": "Próxima"
+    },
+    "changes": {
+      "AssignRole": "Atribuir role",
+      "RemoveRole": "Remover role",
+      "GrantPermission": "Conceder permissão à role",
+      "RevokePermission": "Revogar permissão da role",
+      "DeleteRole": "Excluir role",
+      "DeactivateUser": "Desativar usuário"
+    },
+    "whatIf": {
+      "banner": "Simulação: nada foi alterado",
+      "title": "Cenário",
+      "subtitle": "Adicione até {{max}} mudanças. Elas são avaliadas na ordem.",
+      "type": "Tipo de mudança",
+      "role": "Role",
+      "chooseRole": "Escolha uma role",
+      "add": "Adicionar mudança",
+      "remove": "Remover",
+      "noChanges": "Nenhuma mudança ainda.",
+      "simulate": "Simular",
+      "simulating": "Simulando…",
+      "clear": "Limpar cenário",
+      "applyHint": "Para fazer a mudança de verdade, use",
+      "result": "Resultado da simulação",
+      "changesTitle": "Mudanças",
+      "affectedTitle": "Usuários afetados",
+      "noneAffected": "O acesso efetivo de nenhum usuário mudaria.",
+      "rolesBefore": "Roles antes",
+      "rolesAfter": "Roles depois",
+      "permissionChanges": "Permissões",
+      "gains": "ganha",
+      "loses": "perde",
+      "andMore": "e mais {{count}} usuários"
+    },
+    "summary": {
+      "affected": "Usuários afetados",
+      "gaining": "Ganham acesso",
+      "losing": "Perdem acesso",
+      "rejected": "Mudanças rejeitadas"
+    },
+    "severity": {
+      "critical": "Crítico",
+      "warning": "Aviso",
+      "info": "Informação"
+    },
+    "risks": {
+      "title": "Riscos",
+      "none": "Nenhum risco detectado.",
+      "last_admin_removed": {
+        "title": "Nenhum Admin ativo restante",
+        "description": "O sistema ficaria sem nenhum usuário ativo com a role Admin."
+      },
+      "author_would_lose_roles_manage": {
+        "title": "Você perderia roles.manage",
+        "description": "Você não conseguiria mais gerenciar roles depois desta mudança."
+      },
+      "user_left_without_roles": {
+        "title": "Usuários sem nenhuma role",
+        "description": "Alguns usuários ficariam sem nenhuma role."
+      },
+      "sensitive_permission_gained": {
+        "title": "Permissão sensível concedida",
+        "description": "Alguns usuários ganhariam uma permissão de gestão."
+      },
+      "bulk_access_loss": {
+        "title": "Muitos usuários perdem acesso",
+        "description": "Mais de 10 usuários perderiam pelo menos uma permissão."
+      },
+      "change_rejected": {
+        "title": "Mudanças rejeitadas",
+        "description": "Algumas mudanças violam as regras do sistema e ficaram fora da simulação."
+      }
+    },
+    "ai": {
+      "explain": "Explicar com IA",
+      "explaining": "Explicando…",
+      "badge": "Gerado por IA",
+      "disclaimer": "Gerado por IA a partir de dados anonimizados. Pode conter imprecisões."
     }
   }
 }
