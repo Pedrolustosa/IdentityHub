@@ -10,9 +10,10 @@ namespace IdentityHub.Tests;
 public class SetUserStatusCommandHandlerTests
 {
     private readonly Mock<IIdentityService> identity = new();
+    private readonly Mock<IAuditService> audit = new();
     private readonly Mock<IRefreshTokenRepository> refreshTokens = new();
 
-    private SetUserStatusCommandHandler CreateHandler() => new(identity.Object, refreshTokens.Object);
+    private SetUserStatusCommandHandler CreateHandler() => new(identity.Object, refreshTokens.Object, audit.Object);
 
     private static UserListItemDto Item(bool isActive) =>
         new("user-1", "Test User", "test@identityhub.dev", null, ["User"], isActive);
@@ -21,7 +22,7 @@ public class SetUserStatusCommandHandlerTests
     public async Task Deactivate_Self_ReturnsSelfDeactivation()
     {
         var result = await CreateHandler().HandleAsync(
-            new SetUserStatusCommand("admin-1", false, "admin-1"), CancellationToken.None);
+            new SetUserStatusCommand("admin-1", false, "admin-1", null, null), CancellationToken.None);
 
         Assert.Equal(ErrorKind.Conflict, result.Kind);
         Assert.Equal(ErrorCodes.SelfDeactivation, result.Code);
@@ -36,7 +37,7 @@ public class SetUserStatusCommandHandlerTests
         identity.Setup(service => service.CountActiveAdminsAsync("admin-2")).ReturnsAsync(0);
 
         var result = await CreateHandler().HandleAsync(
-            new SetUserStatusCommand("admin-2", false, "admin-1"), CancellationToken.None);
+            new SetUserStatusCommand("admin-2", false, "admin-1", null, null), CancellationToken.None);
 
         Assert.Equal(ErrorKind.Conflict, result.Kind);
         Assert.Equal(ErrorCodes.LastAdmin, result.Code);
@@ -51,7 +52,7 @@ public class SetUserStatusCommandHandlerTests
             .ReturnsAsync(Result<UserListItemDto>.Success(Item(false)));
 
         var result = await CreateHandler().HandleAsync(
-            new SetUserStatusCommand("user-1", false, "admin-1"), CancellationToken.None);
+            new SetUserStatusCommand("user-1", false, "admin-1", null, null), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         Assert.False(result.Value!.IsActive);
@@ -67,7 +68,7 @@ public class SetUserStatusCommandHandlerTests
             .ReturnsAsync(Result<UserListItemDto>.Success(Item(true)));
 
         var result = await CreateHandler().HandleAsync(
-            new SetUserStatusCommand("user-1", true, "admin-1"), CancellationToken.None);
+            new SetUserStatusCommand("user-1", true, "admin-1", null, null), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         Assert.True(result.Value!.IsActive);

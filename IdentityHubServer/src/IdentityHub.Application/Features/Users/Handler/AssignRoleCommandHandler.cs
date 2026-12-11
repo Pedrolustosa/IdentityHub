@@ -1,13 +1,35 @@
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Common;
+using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Features.Users.Commands;
 using IdentityHub.Domain.Constants;
+using IdentityHub.Domain.Enums;
 
 namespace IdentityHub.Application.Features.Users.Handler;
 
-public class AssignRoleCommandHandler(IIdentityService identity) : ICommandHandler<AssignRoleCommand, Unit>
+public class AssignRoleCommandHandler(IIdentityService identity, IAuditService audit) : ICommandHandler<AssignRoleCommand, Unit>
 {
     public async Task<Result<Unit>> HandleAsync(AssignRoleCommand command, CancellationToken cancellationToken)
+    {
+        var result = await ExecuteAsync(command);
+
+        await audit.TryRecordAsync(
+            new AuditEntry(
+                AuditAction.RoleAssigned,
+                command.CurrentUserId,
+                null,
+                command.UserId,
+                null,
+                command.IpAddress,
+                command.UserAgent,
+                result.IsSuccess ? command.Role : result.FailureDetails(command.Role),
+                result.IsSuccess),
+            cancellationToken);
+
+        return result;
+    }
+
+    private async Task<Result<Unit>> ExecuteAsync(AssignRoleCommand command)
     {
         if (!Roles.All.Contains(command.Role))
         {

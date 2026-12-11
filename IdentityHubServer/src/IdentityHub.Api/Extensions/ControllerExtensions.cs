@@ -16,6 +16,16 @@ public static class ControllerExtensions
         return Guid.TryParse(user.FindFirst("sid")?.Value, out var sessionId) ? sessionId : null;
     }
 
+    public static string GetUserAgent(this ControllerBase controller)
+    {
+        return controller.Request.Headers.UserAgent.ToString();
+    }
+
+    public static string? GetIpAddress(this ControllerBase controller)
+    {
+        return controller.HttpContext.Connection.RemoteIpAddress?.ToString();
+    }
+
     public static IActionResult ToProblem(this ControllerBase controller, Result result)
     {
         var (status, title) = result.Kind switch

@@ -9,9 +9,10 @@ namespace IdentityHub.Tests;
 public class ResetPasswordCommandHandlerTests
 {
     private readonly Mock<IIdentityService> identity = new();
+    private readonly Mock<IAuditService> audit = new();
     private readonly Mock<IRefreshTokenRepository> refreshTokens = new();
 
-    private ResetPasswordCommandHandler CreateHandler() => new(identity.Object, refreshTokens.Object);
+    private ResetPasswordCommandHandler CreateHandler() => new(identity.Object, refreshTokens.Object, audit.Object);
 
     [Fact]
     public async Task ResetPassword_WithValidToken_ChangesPasswordAndRevokesRefreshTokens()
@@ -22,7 +23,7 @@ public class ResetPasswordCommandHandlerTests
             .ReturnsAsync(Result.Success());
 
         var result = await CreateHandler().HandleAsync(
-            new ResetPasswordCommand(user.Email, "valid-token", "NewPassword1"), CancellationToken.None);
+            new ResetPasswordCommand(user.Email, "valid-token", "NewPassword1", null, null), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         identity.Verify(service => service.ResetPasswordAsync(user.Id, "valid-token", "NewPassword1"), Times.Once);
@@ -40,7 +41,7 @@ public class ResetPasswordCommandHandlerTests
             .ReturnsAsync(Result.Failure(ErrorKind.Validation, "Invalid or expired token.", ErrorCodes.InvalidResetToken));
 
         var result = await CreateHandler().HandleAsync(
-            new ResetPasswordCommand(user.Email, "bad-token", "NewPassword1"), CancellationToken.None);
+            new ResetPasswordCommand(user.Email, "bad-token", "NewPassword1", null, null), CancellationToken.None);
 
         Assert.Equal(ErrorKind.Validation, result.Kind);
         Assert.Equal(ErrorCodes.InvalidResetToken, result.Code);
@@ -59,7 +60,7 @@ public class ResetPasswordCommandHandlerTests
             .ReturnsAsync(Result.Failure(ErrorKind.Validation, "Passwords must have at least one uppercase ('A'-'Z')."));
 
         var result = await CreateHandler().HandleAsync(
-            new ResetPasswordCommand(user.Email, "valid-token", "weakpassword"), CancellationToken.None);
+            new ResetPasswordCommand(user.Email, "valid-token", "weakpassword", null, null), CancellationToken.None);
 
         Assert.Equal(ErrorKind.Validation, result.Kind);
         Assert.Null(result.Code);

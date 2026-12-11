@@ -30,7 +30,7 @@ public class SessionsController(
     public async Task<IActionResult> RevokeOthers(CancellationToken cancellationToken)
     {
         var result = await revokeOtherSessions.HandleAsync(
-            new RevokeOtherSessionsCommand(User.GetUserId(), User.GetSessionId()), cancellationToken);
+            new RevokeOtherSessionsCommand(User.GetUserId(), User.GetSessionId(), this.GetUserAgent(), this.GetIpAddress()), cancellationToken);
 
         return result.IsSuccess ? NoContent() : this.ToProblem(result);
     }
@@ -39,7 +39,7 @@ public class SessionsController(
     public async Task<IActionResult> Revoke(Guid sessionId, CancellationToken cancellationToken)
     {
         var result = await revokeSession.HandleAsync(
-            new RevokeSessionCommand(User.GetUserId(), sessionId), cancellationToken);
+            new RevokeSessionCommand(User.GetUserId(), sessionId, this.GetUserAgent(), this.GetIpAddress()), cancellationToken);
 
         return result.IsSuccess ? NoContent() : this.ToProblem(result);
     }

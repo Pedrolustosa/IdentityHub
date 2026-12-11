@@ -10,14 +10,15 @@ namespace IdentityHub.Tests;
 public class RemoveRoleCommandHandlerTests
 {
     private readonly Mock<IIdentityService> identity = new();
+    private readonly Mock<IAuditService> audit = new();
 
-    private RemoveRoleCommandHandler CreateHandler() => new(identity.Object);
+    private RemoveRoleCommandHandler CreateHandler() => new(identity.Object, audit.Object);
 
     [Fact]
     public async Task RemoveOwnAdminRole_ReturnsSelfRoleRemoval()
     {
         var result = await CreateHandler().HandleAsync(
-            new RemoveRoleCommand("admin-1", "Admin", "admin-1"), CancellationToken.None);
+            new RemoveRoleCommand("admin-1", "Admin", "admin-1", null, null), CancellationToken.None);
 
         Assert.Equal(ErrorKind.Conflict, result.Kind);
         Assert.Equal(ErrorCodes.SelfRoleRemoval, result.Code);
@@ -32,7 +33,7 @@ public class RemoveRoleCommandHandlerTests
         identity.Setup(service => service.CountActiveAdminsAsync("admin-2")).ReturnsAsync(0);
 
         var result = await CreateHandler().HandleAsync(
-            new RemoveRoleCommand("admin-2", "Admin", "admin-1"), CancellationToken.None);
+            new RemoveRoleCommand("admin-2", "Admin", "admin-1", null, null), CancellationToken.None);
 
         Assert.Equal(ErrorKind.Conflict, result.Kind);
         Assert.Equal(ErrorCodes.LastAdmin, result.Code);
@@ -48,7 +49,7 @@ public class RemoveRoleCommandHandlerTests
         identity.Setup(service => service.RemoveFromRoleAsync("admin-2", "Admin")).ReturnsAsync(Result.Success());
 
         var result = await CreateHandler().HandleAsync(
-            new RemoveRoleCommand("admin-2", "Admin", "admin-1"), CancellationToken.None);
+            new RemoveRoleCommand("admin-2", "Admin", "admin-1", null, null), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         identity.Verify(service => service.RemoveFromRoleAsync("admin-2", "Admin"), Times.Once);

@@ -3,13 +3,37 @@ using IdentityHub.Application.Common;
 using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Features.Users.Commands;
 using IdentityHub.Domain.Constants;
+using IdentityHub.Domain.Enums;
 
 namespace IdentityHub.Application.Features.Users.Handler;
 
-public class SetUserStatusCommandHandler(IIdentityService identity, IRefreshTokenRepository refreshTokens)
+public class SetUserStatusCommandHandler(
+    IIdentityService identity,
+    IRefreshTokenRepository refreshTokens,
+    IAuditService audit)
     : ICommandHandler<SetUserStatusCommand, UserListItemDto>
 {
     public async Task<Result<UserListItemDto>> HandleAsync(SetUserStatusCommand command, CancellationToken cancellationToken)
+    {
+        var result = await ExecuteAsync(command, cancellationToken);
+
+        await audit.TryRecordAsync(
+            new AuditEntry(
+                command.IsActive ? AuditAction.UserActivated : AuditAction.UserDeactivated,
+                command.CurrentUserId,
+                null,
+                command.UserId,
+                result.Value?.Email,
+                command.IpAddress,
+                command.UserAgent,
+                result.IsSuccess ? null : result.FailureDetails(),
+                result.IsSuccess),
+            cancellationToken);
+
+        return result;
+    }
+
+    private async Task<Result<UserListItemDto>> ExecuteAsync(SetUserStatusCommand command, CancellationToken cancellationToken)
     {
         if (!command.IsActive)
         {

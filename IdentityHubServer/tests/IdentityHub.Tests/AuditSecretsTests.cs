@@ -1,0 +1,95 @@
+using IdentityHub.Application.Abstractions;
+using IdentityHub.Application.Common;
+using IdentityHub.Application.Dtos;
+using IdentityHub.Application.Features.Auth.Commands;
+using IdentityHub.Application.Features.Auth.Handler;
+using IdentityHub.Application.Features.Users.Commands;
+using IdentityHub.Application.Features.Users.Handler;
+using IdentityHub.Domain.Enums;
+using Moq;
+
+namespace IdentityHub.Tests;
+
+public class AuditSecretsTests
+{
+    private const string CurrentPassword = "Current-Secret-1";
+    private const string NewPassword = "Brand-New-Secret-2";
+    private const string ResetToken = "CfDJ8-reset-token-value";
+
+    private readonly Mock<IIdentityService> identity = new();
+    private readonly Mock<IRefreshTokenRepository> refreshTokens = new();
+    private readonly Mock<IAuditService> audit = new();
+    private readonly List<AuditEntry> recorded = [];
+
+    public AuditSecretsTests()
+    {
+        audit.Setup(service => service.RecordAsync(It.IsAny<AuditEntry>(), It.IsAny<CancellationToken>()))
+            .Callback((AuditEntry entry, CancellationToken _) => recorded.Add(entry));
+    }
+
+    private void AssertNoSecrets()
+    {
+        Assert.NotEmpty(recorded);
+
+        foreach (var entry in recorded)
+        {
+            var text = entry.ToString();
+            Assert.DoesNotContain(CurrentPassword, text);
+            Assert.DoesNotContain(NewPassword, text);
+            Assert.DoesNotContain(ResetToken, text);
+        }
+    }
+
+    [Fact]
+    public async Task ProfileUpdate_WithPasswordChange_RecordsFieldNamesOnly()
+    {
+        var user = TestData.User();
+        identity.Setup(service => service.ChangePasswordAsync(user.Id, CurrentPassword, NewPassword))
+            .ReturnsAsync(Result.Success());
+        identity.Setup(service => service.FindByIdAsync(user.Id)).ReturnsAsync(user);
+        identity.Setup(service => service.UpdateProfileAsync(user.Id, "New Name", user.PhoneNumber))
+            .ReturnsAsync(Result<UserDto>.Success(user with { FullName = "New Name" }));
+
+        await new UpdateProfileCommandHandler(identity.Object, audit.Object).HandleAsync(
+            new UpdateProfileCommand(user.Id, "New Name", user.PhoneNumber, CurrentPassword, NewPassword, null, null),
+            CancellationToken.None);
+
+        AssertNoSecrets();
+        var entry = Assert.Single(recorded);
+        Assert.Equal(AuditAction.ProfileUpdated, entry.Action);
+        Assert.Equal("fullName, password", entry.Details);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ResetPassword_NeverRecordsTokenOrPassword(bool succeeds)
+    {
+        var user = TestData.User();
+        identity.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
+        identity.Setup(service => service.ResetPasswordAsync(user.Id, ResetToken, NewPassword))
+            .ReturnsAsync(succeeds
+                ? Result.Success()
+                : Result.Failure(ErrorKind.Validation, "Invalid or expired token.", ErrorCodes.InvalidResetToken));
+
+        await new ResetPasswordCommandHandler(identity.Object, refreshTokens.Object, audit.Object).HandleAsync(
+            new ResetPasswordCommand(user.Email, ResetToken, NewPassword, null, null), CancellationToken.None);
+
+        AssertNoSecrets();
+        Assert.Equal(succeeds, Assert.Single(recorded).Succeeded);
+    }
+
+    [Fact]
+    public async Task LoginFailure_NeverRecordsThePassword()
+    {
+        var user = TestData.User();
+        identity.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
+        identity.Setup(service => service.CheckPasswordAsync(user.Id, NewPassword)).ReturnsAsync(false);
+        var issuer = new Application.Features.Auth.AuthTokenIssuer(TestData.TokenService().Object, refreshTokens.Object);
+
+        await new LoginCommandHandler(identity.Object, issuer, refreshTokens.Object, audit.Object).HandleAsync(
+            new LoginCommand(user.Email, NewPassword, null, null), CancellationToken.None);
+
+        AssertNoSecrets();
+    }
+}

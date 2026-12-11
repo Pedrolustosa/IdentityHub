@@ -43,6 +43,8 @@ public static class DependencyInjection
         services.AddScoped<ITokenService, TokenService>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddSingleton<IUserAgentParser, UserAgentParser>();
+        services.AddScoped<IAuditService, AuditService>();
+        services.AddScoped<IAuditLogRepository, AuditLogRepository>();
 
         if (string.Equals(configuration["Email:Provider"], "Smtp", StringComparison.OrdinalIgnoreCase))
         {

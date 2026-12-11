@@ -3,6 +3,7 @@
     "profile": "Profile",
     "users": "Users",
     "sessions": "Sessions",
+    "audit": "Audit",
     "logout": "Logout",
     "toggleSidebar": "Toggle sidebar"
   },
@@ -181,6 +182,65 @@
     "messages": {
       "revoked": "Session ended successfully.",
       "othersRevoked": "All other sessions were ended."
+    }
+  },
+  "audit": {
+    "title": "Audit log",
+    "subtitle": "History of sensitive identity and access actions.",
+    "filters": {
+      "search": "Search",
+      "searchPlaceholder": "Actor or target email",
+      "action": "Action",
+      "allActions": "All actions",
+      "result": "Result",
+      "allResults": "All",
+      "from": "From",
+      "to": "To",
+      "clear": "Clear filters"
+    },
+    "results": {
+      "success": "Success",
+      "failure": "Failure"
+    },
+    "columns": {
+      "date": "Date/time",
+      "action": "Action",
+      "actor": "Actor",
+      "target": "Target",
+      "ip": "IP",
+      "details": "Details"
+    },
+    "actions": {
+      "Register": "Registration",
+      "LoginSuccess": "Login",
+      "LoginFailed": "Failed login",
+      "Logout": "Logout",
+      "ProfileUpdated": "Profile updated",
+      "RoleAssigned": "Role assigned",
+      "RoleRemoved": "Role removed",
+      "UserActivated": "User activated",
+      "UserDeactivated": "User deactivated",
+      "PasswordResetRequested": "Password reset requested",
+      "PasswordReset": "Password reset",
+      "SessionRevoked": "Session revoked",
+      "OtherSessionsRevoked": "Other sessions revoked"
+    },
+    "reasons": {
+      "invalid_credentials": "Invalid credentials",
+      "account_deactivated": "Account deactivated"
+    },
+    "states": {
+      "loading": "Loading entries...",
+      "empty": "No entries found.",
+      "retry": "Try again"
+    },
+    "pagination": {
+      "total": "{{count}} entry(ies)",
+      "pageSize": "Items per page",
+      "perPage": "{{size}} per page",
+      "previous": "Previous",
+      "next": "Next",
+      "page": "Page {{page}} of {{total}}"
     }
   },
   "errors": {
