@@ -1,33 +1,111 @@
 # IdentityHub
 
-User management platform with authentication, profiles and role-based access (Admin and User), available in Portuguese and English.
+Identity and access management platform: authentication with 2FA, granular permissions, sessions, API keys, audit log, an OpenID Connect provider and an AI assistant for administrators. Available in Portuguese and English.
 
-![C#](https://img.shields.io/badge/C%23-239120?style=for-the-badge&logo=c-sharp&logoColor=white) ![.NET](https://img.shields.io/badge/.NET_10-512BD4?style=for-the-badge&logo=dotnet&logoColor=white) ![ASP.NET Core](https://img.shields.io/badge/ASP.NET_Core-512BD4?style=for-the-badge&logo=dotnet&logoColor=white) ![EF Core](https://img.shields.io/badge/EF_Core-512BD4?style=for-the-badge&logo=dotnet&logoColor=white) ![SQLite](https://img.shields.io/badge/SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white) ![JWT](https://img.shields.io/badge/JWT-000000?style=for-the-badge&logo=jsonwebtokens&logoColor=white) ![Swagger](https://img.shields.io/badge/Swagger-85EA2D?style=for-the-badge&logo=swagger&logoColor=black) ![xUnit](https://img.shields.io/badge/xUnit-5E1F87?style=for-the-badge&logo=dotnet&logoColor=white)
+![C#](https://img.shields.io/badge/C%23-239120?style=for-the-badge&logo=c-sharp&logoColor=white) ![.NET](https://img.shields.io/badge/.NET_10-512BD4?style=for-the-badge&logo=dotnet&logoColor=white) ![ASP.NET Core](https://img.shields.io/badge/ASP.NET_Core-512BD4?style=for-the-badge&logo=dotnet&logoColor=white) ![EF Core](https://img.shields.io/badge/EF_Core-512BD4?style=for-the-badge&logo=dotnet&logoColor=white) ![SQLite](https://img.shields.io/badge/SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white) ![JWT](https://img.shields.io/badge/JWT-000000?style=for-the-badge&logo=jsonwebtokens&logoColor=white) ![OpenIddict](https://img.shields.io/badge/OpenIddict-F7931E?style=for-the-badge&logo=openid&logoColor=white) ![Swagger](https://img.shields.io/badge/Swagger-85EA2D?style=for-the-badge&logo=swagger&logoColor=black) ![xUnit](https://img.shields.io/badge/xUnit-5E1F87?style=for-the-badge&logo=dotnet&logoColor=white)
 
 ![Angular](https://img.shields.io/badge/Angular_22-DD0031?style=for-the-badge&logo=angular&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-007ACC?style=for-the-badge&logo=typescript&logoColor=white) ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white) ![Sass](https://img.shields.io/badge/Sass-CC6699?style=for-the-badge&logo=sass&logoColor=white)
 
-## Default admin
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/pedrolustosadev/) [![Buy Me a Coffee](https://img.shields.io/badge/Buy_Me_a_Coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/pedrolustosa) [![License: MIT](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
 
-Created automatically on the first run (section `SeedAdmin` in `IdentityHubServer/src/IdentityHub.Api/appsettings.json`):
+## Contents
 
-- Email: `admin@identityhub.dev`
-- Password: `Admin@123`
+- [Features](#features)
+- [Architecture](#architecture)
+- [Getting started](#getting-started)
+- [Configuration](#configuration)
+- [Testing](#testing)
+- Features in depth
+  - [Authentication and password reset](#authentication-and-password-reset)
+  - [Two-factor authentication](#two-factor-authentication)
+  - [Sessions](#sessions)
+  - [Roles and permissions](#roles-and-permissions)
+  - [API keys](#api-keys)
+  - [Audit log](#audit-log)
+  - [Admin dashboard](#admin-dashboard)
+  - [AI assistant](#ai-assistant)
+  - [Access simulator](#access-simulator)
+  - [OpenID Connect provider](#openid-connect-provider)
+  - [Profile picture](#profile-picture)
+- [Security notes](#security-notes)
+- [Author and support](#author-and-support)
+- [License](#license)
 
-Change these values before using outside development.
+## Features
 
-## Server (`IdentityHubServer`)
+| Area | What it does |
+|---|---|
+| **Authentication** | Register, login with JWT access tokens and rotating refresh tokens, password reset by email |
+| **Two-factor authentication** | TOTP with any authenticator app, QR code setup, single-use recovery codes, lockout after failed codes |
+| **Sessions** | List active sessions per device and IP, end one session or all the others |
+| **Roles and permissions** | System and custom roles built from granular `resource.action` permissions |
+| **API keys** | Personal keys for scripts, read-only or full access, hashed at rest, rate limited |
+| **Audit log** | Records every sensitive identity and access action, with filters and paging |
+| **Admin dashboard** | User, login, 2FA, session and API key metrics with charts |
+| **AI assistant** | Answers admin questions in natural language using read-only tools over real data |
+| **Access simulator** | Explains effective permissions and simulates role changes before applying them |
+| **OpenID Connect provider** | "Sign in with IdentityHub" for other apps (Authorization Code + PKCE) |
+| **Profile** | Edit profile, upload a profile picture, manage connected apps |
+| **Internationalization** | Full UI in Portuguese and English |
+
+<!--
+## Screenshots
+
+Save the images in docs/images/ and remove this comment to show the section.
+
+| Dashboard | Access simulator |
+|---|---|
+| ![Dashboard](docs/images/dashboard.png) | ![Access simulator](docs/images/access-simulator.png) |
+
+| Login with 2FA | AI assistant |
+|---|---|
+| ![Login with 2FA](docs/images/two-factor-login.png) | ![AI assistant](docs/images/assistant.png) |
+-->
+
+## Architecture
+
+The repository holds two applications:
+
+```
+IdentityHub/
+├── IdentityHubServer/                 ASP.NET Core API (.NET 10)
+│   ├── src/
+│   │   ├── IdentityHub.Api/           Controllers, authentication, authorization, middleware
+│   │   ├── IdentityHub.Application/   Use cases (command and query handlers), DTOs, abstractions
+│   │   ├── IdentityHub.Domain/        Entities, enums, constants (roles, permissions)
+│   │   └── IdentityHub.Infrastructure/ EF Core, ASP.NET Identity, OpenIddict, email, storage, AI client
+│   └── tests/
+│       └── IdentityHub.Tests/         xUnit tests
+└── IdentityHubClient/                 Angular 22 SPA
+    └── src/app/
+        ├── core/                      Services, guards, interceptors, models, validators
+        ├── features/                  One folder per feature (auth, users, roles, audit, oidc...)
+        ├── layout/                    Main layout, navbar, sidebar
+        └── shared/                    Reusable components (charts, dialogs, avatar...)
+```
+
+The server follows **Clean Architecture**: dependencies point inward, from `Api` to `Application` to `Domain`, and `Infrastructure` implements the interfaces declared in `Application`. Each use case is a command or query with its own handler (`ICommandHandler` / `IQueryHandler`), grouped by feature.
+
+Main libraries: ASP.NET Core Identity, EF Core with SQLite, OpenIddict, MailKit and Swashbuckle on the server; ngx-translate and Tailwind CSS on the client.
+
+## Getting started
+
+### Prerequisites
+
+- [.NET 10 SDK](https://dotnet.microsoft.com/download)
+- [Node.js](https://nodejs.org/) 22.22+ or 24.15+ (required by Angular 22), with npm
+
+### Run the server
 
 ```
 cd IdentityHubServer
 dotnet restore
-dotnet build
-dotnet test
 dotnet run --project src/IdentityHub.Api
 ```
 
-API at `http://localhost:5000` (Swagger at `/swagger`). The SQLite database (`app.db`), the `Admin` and `User` roles and the admin user are created on startup.
+The API runs at `http://localhost:5000`, with Swagger at `http://localhost:5000/swagger`. On startup it creates the SQLite database (`app.db`), the `Admin` and `User` roles and the default admin user.
 
-## Client (`IdentityHubClient`)
+### Run the client
 
 ```
 cd IdentityHubClient
@@ -35,13 +113,52 @@ npm install
 npm start
 ```
 
-App at `http://localhost:4200`.
+The app runs at `http://localhost:4200`.
 
-## Password reset
+### Default admin
+
+Created on the first run from the `SeedAdmin` section of `IdentityHubServer/src/IdentityHub.Api/appsettings.json`:
+
+- Email: `admin@identityhub.dev`
+- Password: `Admin@123`
+
+> [!WARNING]
+> Change these values before using IdentityHub outside development.
+
+## Configuration
+
+Settings live in `IdentityHubServer/src/IdentityHub.Api/appsettings.json`. Secrets (SMTP credentials, AI API key) must never go in that file: use [user-secrets](https://learn.microsoft.com/aspnet/core/security/app-secrets) in development or environment variables elsewhere (`Section__Key`, for example `Email__Password`).
+
+| Section | Purpose | Details |
+|---|---|---|
+| `SeedAdmin` | Default admin account | [Default admin](#default-admin) |
+| `Email` | Password reset delivery (`Log` or `Smtp`) | [Password reset](#password-reset) |
+| `TwoFactor` | Issuer name shown in authenticator apps | [Two-factor authentication](#two-factor-authentication) |
+| `Ai` | AI assistant provider, model and limits | [AI assistant](#ai-assistant) |
+| `Oidc` | OpenID Connect issuer, keys and token lifetimes | [OIDC configuration](#configuration-1) |
+| `Storage` | Folder for profile pictures | [Profile picture](#profile-picture) |
+| `Cors` | Origins allowed to call the API | |
+
+## Testing
+
+```
+cd IdentityHubServer
+dotnet test
+```
+
+The server has about 270 xUnit tests covering handlers, authentication, authorization, the audit log, API keys, 2FA, the OIDC provider, the access simulator and the AI assistant tools. They use Moq and `Microsoft.AspNetCore.Mvc.Testing`.
+
+---
+
+## Authentication and password reset
+
+Users register with email and password and sign in to receive a short-lived JWT access token (15 minutes by default) and a refresh token. Refresh tokens rotate on every use.
+
+### Password reset
 
 By default (`Email:Provider = Log`) the reset link is not emailed: it is written to the API console log.
 
-To send real emails, set `Email:Provider` to `Smtp` and fill in `Host`, `Port`, `UseSsl`, `FromAddress` and `FromName` in the `Email` section. Never put the SMTP username and password in `appsettings.json`; provide them with user-secrets:
+To send real emails, set `Email:Provider` to `Smtp` and fill in `Host`, `Port`, `UseSsl`, `FromAddress` and `FromName` in the `Email` section. Provide the SMTP username and password with user-secrets:
 
 ```
 cd IdentityHubServer
@@ -50,51 +167,6 @@ dotnet user-secrets set "Email:Password" "<password>" --project src/IdentityHub.
 ```
 
 or with the environment variables `Email__Username` and `Email__Password`.
-
-## Sessions
-
-Each login starts a session. The refresh tokens issued for it share one session id, which stays the same across token rotation, and the access token carries it in the `sid` claim. Logging out ends the whole session.
-
-- `GET /api/sessions`: active sessions of the signed-in user (device, IP, login time, last use), current one first.
-- `DELETE /api/sessions/{sessionId}`: ends one of your sessions (404 if it is not yours or does not exist).
-- `DELETE /api/sessions/others`: ends every session except the current one.
-
-Ending a session revokes its refresh tokens, but its current access token stays valid until it expires (15 minutes by default), because the API does not check the database on every request.
-
-## Audit log
-
-Sensitive identity and access actions are written to the `AuditLogs` table: who did it (actor), who it was done to (target), when, from which IP and user agent, whether it succeeded, and a short detail.
-
-Recorded events: `Register`, `LoginSuccess`, `LoginFailed`, `Logout`, `ProfileUpdated`, `RoleAssigned`, `RoleRemoved`, `UserActivated`, `UserDeactivated`, `PasswordResetRequested`, `PasswordReset`, `SessionRevoked`, `OtherSessionsRevoked`. Failed attempts are recorded too (for example a blocked removal of the last admin).
-
-- Passwords, access/refresh/reset tokens, hashes and request bodies are never stored. Details hold only short text such as a role name, the names of the changed profile fields or an error code.
-- Recording is best effort: if writing the audit entry fails, the error is logged and the original operation still completes.
-
-Endpoints (Admin only):
-
-- `GET /api/audit-logs`: paged list, newest first. Query parameters: `search` (actor or target email), `action`, `succeeded`, `from`, `to`, `page`, `pageSize` (1–100).
-- `GET /api/audit-logs/actions`: the available action names.
-
-In the client, admins see it on the **Audit** page.
-
-## Admin assistant
-
-Admins can ask questions in natural language on the **Assistant** page (for example "who had a failed login in the last 24 hours?" or "how many active admins are there?"). The answers come from the system's real data.
-
-- The model never touches the database. It can only call read-only tools defined by the API: `count_users`, `search_users`, `get_user`, `list_audit_events` and `count_audit_events`. The API validates every parameter before running a tool.
-- Tool results never include passwords, hashes, tokens, security stamps or raw user agents. Each question is recorded in the audit log as `AssistantQuery` with only the names of the tools used.
-- No conversation is stored on the server. The history lives only in the browser tab and is lost on "New conversation" or reload.
-- `POST /api/assistant/chat` is Admin only and limited to 10 requests per minute per user.
-
-The assistant is disabled by default (`Ai:Provider = Disabled`), and the endpoint answers `503` with the code `ai_disabled`. To enable it, set `Ai:Provider` to `Anthropic` and provide the API key. Never put the key in `appsettings.json`; use user-secrets:
-
-```
-cd IdentityHubServer
-dotnet user-secrets set "Ai:Provider" "Anthropic" --project src/IdentityHub.Api
-dotnet user-secrets set "Ai:ApiKey" "<api-key>" --project src/IdentityHub.Api
-```
-
-or the environment variables `Ai__Provider` and `Ai__ApiKey`. Without a key the assistant stays disabled. `Ai:Model`, `Ai:MaxTokens`, `Ai:TimeoutSeconds` and `Ai:MaxToolRounds` can be changed in the `Ai` section.
 
 ## Two-factor authentication
 
@@ -113,53 +185,29 @@ Wrong codes count as failed attempts. After 5 in a row the account is temporaril
 
 Endpoints for the signed-in user (`/api/two-factor`):
 
-- `GET status`: whether 2FA is on and how many recovery codes are left.
-- `POST setup`: creates a new key and returns it with the `otpauth://` URI (409 `two_factor_already_enabled` if it is already on).
-- `POST enable`: confirms a code and returns the recovery codes.
-- `POST disable`: requires the current password and an app or recovery code.
-- `POST recovery-codes`: requires an app code and returns 8 new codes; the old ones stop working.
+| Endpoint | Purpose |
+|---|---|
+| `GET status` | Whether 2FA is on and how many recovery codes are left |
+| `POST setup` | Creates a new key and returns it with the `otpauth://` URI (409 `two_factor_already_enabled` if it is already on) |
+| `POST enable` | Confirms a code and returns the recovery codes |
+| `POST disable` | Requires the current password and an app or recovery code |
+| `POST recovery-codes` | Requires an app code and returns 8 new codes; the old ones stop working |
 
-Enabling, disabling or regenerating codes ends your other sessions. Keys, URIs and recovery codes are never written to the logs or the audit log. The audit log records `TwoFactorEnabled`, `TwoFactorDisabled`, `TwoFactorRecoveryCodesRegenerated` and `TwoFactorLoginFailed`.
+Enabling, disabling or regenerating codes ends your other sessions. Keys, URIs and recovery codes are never written to the logs or the audit log.
 
 The name shown in the authenticator app comes from `TwoFactor:Issuer` (default `IdentityHub`).
 
-## API keys
+## Sessions
 
-Personal API keys let scripts and integrations call the API without your email and password. A key acts on behalf of its owner, with the owner's current roles.
+Each login starts a session, so users can see where they are signed in and sign out remotely. The refresh tokens issued for a session share one session id, which stays the same across token rotation, and the access token carries it in the `sid` claim. Logging out ends the whole session.
 
-Create one on the **API keys** page: choose a name, a scope and an expiration (30, 90 or 365 days, or none). The full key (`ihk_...`) is shown **only once**, right after it is created. Copy it then; the server stores only its SHA-256 hash and cannot show it again.
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/sessions` | Active sessions of the signed-in user (device, IP, login time, last use), current one first |
+| `DELETE /api/sessions/{sessionId}` | Ends one of your sessions (404 if it is not yours or does not exist) |
+| `DELETE /api/sessions/others` | Ends every session except the current one |
 
-Send the key in the `X-Api-Key` header:
-
-```
-curl -H "X-Api-Key: ihk_xxxxxxxx" http://localhost:5000/api/users/me
-```
-
-- **Read-only** keys accept only `GET`, `HEAD` and `OPTIONS`. Any other method returns `403` with the code `api_key_read_only`.
-- **Full access** keys can also make changes, within the owner's roles.
-- Each user can have up to **10 active keys** (`409 api_key_limit_reached`). Names must be unique among active keys (`409 api_key_name_in_use`).
-- Each key is limited to **60 requests per minute** (`429`).
-- A revoked or expired key, or one whose owner is deactivated, gets `401` with a generic message.
-
-Endpoints (signed-in user):
-
-- `GET /api/api-keys`: your keys, newest first, with status `Active`, `Expired` or `Revoked`.
-- `POST /api/api-keys`: creates a key and returns it once.
-- `DELETE /api/api-keys/{id}`: revokes a key (calling it again has no effect).
-
-Managing API keys, two-factor authentication, changing your password (`PUT /api/users/me`) and administering users and roles require signing in with a JWT. API keys are rejected on those routes. In Swagger, use **Authorize** with either the bearer token or the `X-Api-Key` value.
-
-## Admin dashboard
-
-Admins land on the **Dashboard** page after signing in. It shows the health of the system in one place:
-
-- Summary cards: total, active and inactive users, new users in the period (from `Register` audit events), percentage of users with 2FA, active sessions and active API keys.
-- Logins per day (successful and failed, UTC days, including days with no events) and users by role (`Admin` and `User`).
-- The 5 accounts with the most failed logins in the period, with masked emails (`ma***@domain.com`), and the 10 most recent audit events.
-
-Each block is built from an existing module (user management, audit log, 2FA, sessions, API keys). If a module is missing, its block is left out of the response and of the page, with no placeholder values.
-
-Endpoint (Admin only): `GET /api/admin/dashboard?days=7`. `days` accepts `7`, `30` or `90` (default `7`); any other value returns `400`. Responses are cached in memory for 60 seconds per period.
+Ending a session revokes its refresh tokens, but its current access token stays valid until it expires (15 minutes by default), because the API does not check the database on every request.
 
 ## Roles and permissions
 
@@ -181,19 +229,126 @@ Permission catalog:
 | `audit.read` | View the audit log |
 | `dashboard.read` | View the admin dashboard |
 | `assistant.use` | Use the AI assistant |
+| `oidc.clients.read` | View the registered OpenID Connect client apps |
+| `oidc.clients.manage` | Register, edit and delete OpenID Connect client apps and rotate their secrets |
+| `access.simulate` | Use the access simulator |
 
 The catalog lives in code; the database only stores which permissions each custom role has. Permissions are not stored in the JWT: the server checks them on every request, from the roles in the token, with a 5-minute cache that is invalidated immediately when a role's permissions change or a role is renamed or deleted.
 
 Endpoints (JWT only): `GET /api/permissions`, `GET/POST /api/roles`, `PUT /api/roles/{id}`, `PUT /api/roles/{id}/permissions` and `DELETE /api/roles/{id}`. `GET /api/users/me/permissions` returns the signed-in user's effective permissions.
 
-## Profile picture
+## API keys
 
-Users can add, change or remove their own photo on the **Profile** page. The photo appears in the top bar, on the profile page and in the users table; without one, the user's initials are shown.
+Personal API keys let scripts and integrations call the API without your email and password. A key acts on behalf of its owner, with the owner's current roles.
 
-- Accepted formats: PNG, JPEG and WebP. The server checks the real type from the file's bytes, ignores the name and `Content-Type` sent by the client, and rejects anything else (including SVG and GIF).
-- The browser crops the image to a centered square and resizes it to 256×256 before uploading, which also removes EXIF metadata. The server accepts at most 2 MB per photo.
-- Files are saved on disk with a name generated by the server, in the folder set by `Storage:AvatarsPath` (default `uploads/avatars`, relative to the API project). That folder is ignored by Git.
-- Photos are served only to signed-in users, via `GET /api/users/{id}/avatar`. Only the owner can change their photo: `PUT /api/users/me/avatar` (multipart field `file`) and `DELETE /api/users/me/avatar`, limited to 10 requests per minute.
+Create one on the **API keys** page: choose a name, a scope and an expiration (30, 90 or 365 days, or none). The full key (`ihk_...`) is shown **only once**, right after it is created. Copy it then; the server stores only its SHA-256 hash and cannot show it again.
+
+Send the key in the `X-Api-Key` header:
+
+```
+curl -H "X-Api-Key: ihk_xxxxxxxx" http://localhost:5000/api/users/me
+```
+
+- **Read-only** keys accept only `GET`, `HEAD` and `OPTIONS`. Any other method returns `403` with the code `api_key_read_only`.
+- **Full access** keys can also make changes, within the owner's permissions.
+- Each user can have up to **10 active keys** (`409 api_key_limit_reached`). Names must be unique among active keys (`409 api_key_name_in_use`).
+- Each key is limited to **60 requests per minute** (`429`).
+- A revoked or expired key, or one whose owner is deactivated, gets `401` with a generic message.
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/api-keys` | Your keys, newest first, with status `Active`, `Expired` or `Revoked` |
+| `POST /api/api-keys` | Creates a key and returns it once |
+| `DELETE /api/api-keys/{id}` | Revokes a key (calling it again has no effect) |
+
+Some routes require signing in with a JWT and reject API keys: managing API keys, two-factor authentication, changing your password (`PUT /api/users/me`), administering users and roles, and the access simulator. In Swagger, use **Authorize** with either the bearer token or the `X-Api-Key` value.
+
+## Audit log
+
+Sensitive identity and access actions are written to the `AuditLogs` table: who did it (actor), who it was done to (target), when, from which IP and user agent, whether it succeeded, and a short detail. Failed attempts are recorded too (for example a blocked removal of the last admin).
+
+Recorded events:
+
+| Area | Events |
+|---|---|
+| Account | `Register`, `LoginSuccess`, `LoginFailed`, `Logout`, `ProfileUpdated`, `PasswordResetRequested`, `PasswordReset`, `AvatarUpdated`, `AvatarRemoved` |
+| User administration | `RoleAssigned`, `RoleRemoved`, `UserActivated`, `UserDeactivated` |
+| Roles | `RoleCreated`, `RoleUpdated`, `RoleDeleted`, `RolePermissionsChanged` |
+| Sessions | `SessionRevoked`, `OtherSessionsRevoked` |
+| Two-factor | `TwoFactorEnabled`, `TwoFactorDisabled`, `TwoFactorRecoveryCodesRegenerated`, `TwoFactorLoginFailed` |
+| API keys | `ApiKeyCreated`, `ApiKeyRevoked` |
+| AI assistant | `AssistantQuery` |
+| OpenID Connect | `OidcClientCreated`, `OidcClientUpdated`, `OidcClientDeleted`, `OidcClientSecretRotated`, `OidcConsentGranted`, `OidcConsentRevoked` |
+
+- Passwords, access/refresh/reset tokens, hashes and request bodies are never stored. Details hold only short text such as a role name, the names of the changed profile fields or an error code.
+- Recording is best effort: if writing the audit entry fails, the error is logged and the original operation still completes.
+
+Endpoints (permission `audit.read`):
+
+- `GET /api/audit-logs`: paged list, newest first. Query parameters: `search` (actor or target email), `action`, `succeeded`, `from`, `to`, `page`, `pageSize` (1–100).
+- `GET /api/audit-logs/actions`: the available action names.
+
+In the client, the log is on the **Audit** page.
+
+## Admin dashboard
+
+The **Dashboard** page shows the health of the system in one place:
+
+- Summary cards: total, active and inactive users, new users in the period (from `Register` audit events), percentage of users with 2FA, active sessions and active API keys.
+- Logins per day (successful and failed, UTC days, including days with no events) and users by role (`Admin` and `User`).
+- The 5 accounts with the most failed logins in the period, with masked emails (`ma***@domain.com`), and the 10 most recent audit events.
+
+Each block is built from an existing module (user management, audit log, 2FA, sessions, API keys). If a module is missing, its block is left out of the response and of the page, with no placeholder values.
+
+Endpoint (permission `dashboard.read`): `GET /api/admin/dashboard?days=7`. `days` accepts `7`, `30` or `90` (default `7`); any other value returns `400`. Responses are cached in memory for 60 seconds per period.
+
+## AI assistant
+
+Admins can ask questions in natural language on the **Assistant** page (for example "who had a failed login in the last 24 hours?" or "how many active admins are there?"). The answers come from the system's real data.
+
+- The model never touches the database. It can only call read-only tools defined by the API: `count_users`, `search_users`, `get_user`, `list_audit_events` and `count_audit_events`. The API validates every parameter before running a tool.
+- Tool results never include passwords, hashes, tokens, security stamps or raw user agents. Each question is recorded in the audit log as `AssistantQuery` with only the names of the tools used.
+- No conversation is stored on the server. The history lives only in the browser tab and is lost on "New conversation" or reload.
+- `POST /api/assistant/chat` requires the `assistant.use` permission and is limited to 10 requests per minute per user.
+
+The assistant is disabled by default (`Ai:Provider = Disabled`), and the endpoint answers `503` with the code `ai_disabled`. To enable it, set `Ai:Provider` to `Anthropic` and provide the API key with user-secrets:
+
+```
+cd IdentityHubServer
+dotnet user-secrets set "Ai:Provider" "Anthropic" --project src/IdentityHub.Api
+dotnet user-secrets set "Ai:ApiKey" "<api-key>" --project src/IdentityHub.Api
+```
+
+or the environment variables `Ai__Provider` and `Ai__ApiKey`. Without a key the assistant stays disabled. `Ai:Model`, `Ai:MaxTokens`, `Ai:TimeoutSeconds` and `Ai:MaxToolRounds` can be changed in the `Ai` section.
+
+## Access simulator
+
+The **Access simulator** page (permission `access.simulate`; Admins have it implicitly) answers access questions **without changing anything**. Every route under `/api/access` is read-only and JWT-only (API keys are rejected): nothing is saved, no token is issued and no role or permission changes. To make a change for real, use the **Users** and **Roles** pages.
+
+- **User access**: pick a user to see their roles and effective permissions, grouped by resource, with the roles each one comes from (`Implicit` for Admin). "Why this permission?" shows the decision step by step for each role and, when denied, the roles that would grant it. Deactivated users have no effective access.
+- **Who has this permission**: pick a permission to list, page by page, the users that hold it and through which roles, including deactivated users (marked as such).
+- **Simulate changes**: build a scenario of up to 20 changes (assign or remove a role, grant or revoke a permission on a role, delete a role, deactivate a user) and see who gains or loses access, before and after. Changes are applied in order and validated with the same rules and error codes as the real operations; a rejected change is left out and the others continue. Scenarios affecting more than 500 users are refused (`simulation_too_broad`).
+
+Detected risks:
+
+| Code | Severity | When |
+|---|---|---|
+| `last_admin_removed` | critical | No active Admin user would be left |
+| `author_would_lose_roles_manage` | critical | You would lose `roles.manage` yourself |
+| `user_left_without_roles` | warning | A user would be left without any role |
+| `sensitive_permission_gained` | warning | A user would gain `users.manage`, `roles.manage` or `oidc.clients.manage` |
+| `bulk_access_loss` | warning | More than 10 users would lose a permission |
+| `change_rejected` | info | Some changes were rejected (the codes are listed) |
+
+When the AI assistant is configured (`Ai:Provider` other than `Disabled`), an **Explain with AI** button summarizes a check or a simulation in plain text. The server recomputes the result itself and sends the model only roles, permissions, decisions, risks and anonymous labels (`user_1`, `user_2`, …), never names, emails, ids or credentials; the labels are mapped back to names locally. It is limited to 10 requests per minute per user.
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/access/users/{userId}/effective` | Effective access of a user |
+| `POST /api/access/check` | Explains why a user has or lacks a permission |
+| `GET /api/access/permissions/{permission}/holders?page=1&pageSize=20` | Users that hold a permission |
+| `POST /api/access/simulate` | Simulates a scenario of changes |
+| `POST /api/access/explain` | Plain-text explanation with AI |
 
 ## OpenID Connect provider
 
@@ -280,27 +435,36 @@ The `Oidc` section of `appsettings.json`:
 - After signing in, the client app opens a provider session in the `IdentityHub.Idp` cookie (HttpOnly; only the user id and sign-in time). Neither API keys nor the 2FA challenge token can open it. The cookie needs the API and the client app on the same site with `SameSite=Lax`; on different sites, use `SameSite=None`, which requires HTTPS.
 - Outside the `Development` environment, the provider requires HTTPS.
 - Signing out of IdentityHub also ends the provider session. `/connect/logout` returns to the client's registered `post_logout_redirect_uri`, or to a "signed out" page.
-- Audit events: `OidcClientCreated`, `OidcClientUpdated`, `OidcClientDeleted`, `OidcClientSecretRotated`, `OidcConsentGranted` and `OidcConsentRevoked`. Tokens, codes, secrets and keys are never logged.
+- Tokens, codes, secrets and keys are never logged.
 
-## Access simulator
+## Profile picture
 
-The **Access simulator** page (permission `access.simulate`; Admins have it implicitly) answers access questions **without changing anything**. Every route under `/api/access` is read-only and JWT-only (API keys are rejected): nothing is saved, no token is issued and no role or permission changes. To make a change for real, use the **Users** and **Roles** pages.
+Users can add, change or remove their own photo on the **Profile** page. The photo appears in the top bar, on the profile page and in the users table; without one, the user's initials are shown.
 
-- **User access**: pick a user to see their roles and effective permissions, grouped by resource, with the roles each one comes from (`Implicit` for Admin). "Why this permission?" shows the decision step by step for each role and, when denied, the roles that would grant it. Deactivated users have no effective access.
-- **Who has this permission**: pick a permission to list, page by page, the users that hold it and through which roles, including deactivated users (marked as such).
-- **Simulate changes**: build a scenario of up to 20 changes (assign or remove a role, grant or revoke a permission on a role, delete a role, deactivate a user) and see who gains or loses access, before and after. Changes are applied in order and validated with the same rules and error codes as the real operations; a rejected change is left out and the others continue. Scenarios affecting more than 500 users are refused (`simulation_too_broad`).
+- Accepted formats: PNG, JPEG and WebP. The server checks the real type from the file's bytes, ignores the name and `Content-Type` sent by the client, and rejects anything else (including SVG and GIF).
+- The browser crops the image to a centered square and resizes it to 256×256 before uploading, which also removes EXIF metadata. The server accepts at most 2 MB per photo.
+- Files are saved on disk with a name generated by the server, in the folder set by `Storage:AvatarsPath` (default `uploads/avatars`, relative to the API project). That folder is ignored by Git.
+- Photos are served only to signed-in users, via `GET /api/users/{id}/avatar`. Only the owner can change their photo: `PUT /api/users/me/avatar` (multipart field `file`) and `DELETE /api/users/me/avatar`, limited to 10 requests per minute.
 
-Detected risks:
+---
 
-| Code | Severity | When |
-|---|---|---|
-| `last_admin_removed` | critical | No active Admin user would be left |
-| `author_would_lose_roles_manage` | critical | You would lose `roles.manage` yourself |
-| `user_left_without_roles` | warning | A user would be left without any role |
-| `sensitive_permission_gained` | warning | A user would gain `users.manage`, `roles.manage` or `oidc.clients.manage` |
-| `bulk_access_loss` | warning | More than 10 users would lose a permission |
-| `change_rejected` | info | Some changes were rejected (the codes are listed) |
+## Security notes
 
-When the AI assistant is configured (`Ai:Provider` other than `Disabled`), an **Explain with AI** button summarizes a check or a simulation in plain text. The server recomputes the result itself and sends the model only roles, permissions, decisions, risks and anonymous labels (`user_1`, `user_2`, …), never names, emails, ids or credentials; the labels are mapped back to names locally. It is limited to 10 requests per minute per user.
+- Secrets (SMTP credentials, AI API key, OIDC keys) are kept out of source control: use user-secrets, environment variables or a secret vault.
+- Passwords are hashed by ASP.NET Core Identity. API keys and OIDC client secrets are stored only as hashes and shown once.
+- Tokens, codes, secrets, keys and request bodies are never written to logs or to the audit log.
+- Sensitive endpoints are rate limited (2FA, API keys, OIDC token endpoint, AI assistant, avatar upload).
+- Change the default admin credentials and serve the API over HTTPS before any non-development use.
 
-Endpoints: `GET /api/access/users/{userId}/effective`, `POST /api/access/check`, `GET /api/access/permissions/{permission}/holders?page=1&pageSize=20`, `POST /api/access/simulate` and `POST /api/access/explain`.
+## Author and support
+
+Built by **Pedro Lustosa**.
+
+- Follow me on [LinkedIn](https://www.linkedin.com/in/pedrolustosadev/) for updates on this and other projects.
+- If IdentityHub is useful to you, you can support its development on [Buy Me a Coffee](https://buymeacoffee.com/pedrolustosa).
+
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/pedrolustosadev/) [![Buy Me a Coffee](https://img.shields.io/badge/Buy_Me_a_Coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/pedrolustosa)
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
