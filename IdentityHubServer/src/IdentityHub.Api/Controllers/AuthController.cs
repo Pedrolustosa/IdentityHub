@@ -26,7 +26,9 @@ public class AuthController(
     public async Task<IActionResult> Register(RegisterRequest request, CancellationToken cancellationToken)
     {
         var result = await register.HandleAsync(
-            new RegisterCommand(request.FullName, request.Email, request.PhoneNumber, request.Password, request.Role),
+            new RegisterCommand(
+                request.FullName, request.Email, request.PhoneNumber, request.Password, request.Role,
+                this.GetUserAgent(), this.GetIpAddress()),
             cancellationToken);
 
         return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : this.ToProblem(result);
@@ -37,7 +39,7 @@ public class AuthController(
     public async Task<IActionResult> Login(LoginRequest request, CancellationToken cancellationToken)
     {
         var result = await login.HandleAsync(
-            new LoginCommand(request.Email, request.Password, GetUserAgent(), GetIpAddress()), cancellationToken);
+            new LoginCommand(request.Email, request.Password, this.GetUserAgent(), this.GetIpAddress()), cancellationToken);
 
         return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
     }
@@ -47,7 +49,7 @@ public class AuthController(
     public async Task<IActionResult> RefreshToken(RefreshTokenRequest request, CancellationToken cancellationToken)
     {
         var result = await refreshToken.HandleAsync(
-            new RefreshTokenCommand(request.RefreshToken, GetUserAgent(), GetIpAddress()), cancellationToken);
+            new RefreshTokenCommand(request.RefreshToken, this.GetUserAgent(), this.GetIpAddress()), cancellationToken);
 
         return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
     }
@@ -56,7 +58,7 @@ public class AuthController(
     [Authorize]
     public async Task<IActionResult> Logout(LogoutRequest request, CancellationToken cancellationToken)
     {
-        var result = await logout.HandleAsync(new LogoutCommand(User.GetUserId(), request.RefreshToken), cancellationToken);
+        var result = await logout.HandleAsync(new LogoutCommand(User.GetUserId(), request.RefreshToken, this.GetUserAgent(), this.GetIpAddress()), cancellationToken);
 
         return result.IsSuccess ? NoContent() : this.ToProblem(result);
     }
@@ -67,7 +69,7 @@ public class AuthController(
     public async Task<IActionResult> ForgotPassword(ForgotPasswordRequest request, CancellationToken cancellationToken)
     {
         var result = await forgotPassword.HandleAsync(
-            new ForgotPasswordCommand(request.Email, request.Language), cancellationToken);
+            new ForgotPasswordCommand(request.Email, request.Language, this.GetUserAgent(), this.GetIpAddress()), cancellationToken);
 
         return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
     }
@@ -78,12 +80,8 @@ public class AuthController(
     public async Task<IActionResult> ResetPassword(ResetPasswordRequest request, CancellationToken cancellationToken)
     {
         var result = await resetPassword.HandleAsync(
-            new ResetPasswordCommand(request.Email, request.Token, request.NewPassword), cancellationToken);
+            new ResetPasswordCommand(
+                request.Email, request.Token, request.NewPassword, this.GetUserAgent(), this.GetIpAddress()), cancellationToken);
 
         return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
-    }
-
-    private string GetUserAgent() => Request.Headers.UserAgent.ToString();
-
-    private string? GetIpAddress() => HttpContext.Connection.RemoteIpAddress?.ToString();
-}
+    }}

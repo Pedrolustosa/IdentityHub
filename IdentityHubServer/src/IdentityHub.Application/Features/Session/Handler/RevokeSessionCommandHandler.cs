@@ -1,10 +1,12 @@
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Common;
+using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Features.Session.Commands;
+using IdentityHub.Domain.Enums;
 
 namespace IdentityHub.Application.Features.Session.Handler;
 
-public class RevokeSessionCommandHandler(IRefreshTokenRepository refreshTokens)
+public class RevokeSessionCommandHandler(IRefreshTokenRepository refreshTokens, IAuditService audit)
     : ICommandHandler<RevokeSessionCommand, Unit>
 {
     public async Task<Result<Unit>> HandleAsync(RevokeSessionCommand command, CancellationToken cancellationToken)
@@ -17,6 +19,12 @@ public class RevokeSessionCommandHandler(IRefreshTokenRepository refreshTokens)
         }
 
         await refreshTokens.SaveChangesAsync(cancellationToken);
+
+        await audit.TryRecordAsync(
+            new AuditEntry(
+                AuditAction.SessionRevoked, command.UserId, null, null, null,
+                command.IpAddress, command.UserAgent, $"session {command.SessionId}", true),
+            cancellationToken);
 
         return Result<Unit>.Success(Unit.Value);
     }

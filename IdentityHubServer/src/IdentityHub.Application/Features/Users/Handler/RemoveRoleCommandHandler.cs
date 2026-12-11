@@ -1,13 +1,35 @@
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Common;
+using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Features.Users.Commands;
 using IdentityHub.Domain.Constants;
+using IdentityHub.Domain.Enums;
 
 namespace IdentityHub.Application.Features.Users.Handler;
 
-public class RemoveRoleCommandHandler(IIdentityService identity) : ICommandHandler<RemoveRoleCommand, Unit>
+public class RemoveRoleCommandHandler(IIdentityService identity, IAuditService audit) : ICommandHandler<RemoveRoleCommand, Unit>
 {
     public async Task<Result<Unit>> HandleAsync(RemoveRoleCommand command, CancellationToken cancellationToken)
+    {
+        var result = await ExecuteAsync(command);
+
+        await audit.TryRecordAsync(
+            new AuditEntry(
+                AuditAction.RoleRemoved,
+                command.CurrentUserId,
+                null,
+                command.UserId,
+                null,
+                command.IpAddress,
+                command.UserAgent,
+                result.IsSuccess ? command.Role : result.FailureDetails(command.Role),
+                result.IsSuccess),
+            cancellationToken);
+
+        return result;
+    }
+
+    private async Task<Result<Unit>> ExecuteAsync(RemoveRoleCommand command)
     {
         if (!Roles.All.Contains(command.Role))
         {

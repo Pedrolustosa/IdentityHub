@@ -2,14 +2,21 @@ using IdentityHub.Domain.Enums;
 
 namespace IdentityHub.Application.Features.Auth.Commands;
 
-public record RegisterCommand(string FullName, string Email, string? PhoneNumber, string Password, UserRole Role);
+public record RegisterCommand(
+    string FullName,
+    string Email,
+    string? PhoneNumber,
+    string Password,
+    UserRole Role,
+    string? UserAgent,
+    string? IpAddress);
 
 public record LoginCommand(string Email, string Password, string? UserAgent, string? IpAddress);
 
 public record RefreshTokenCommand(string RefreshToken, string? UserAgent, string? IpAddress);
 
-public record LogoutCommand(string UserId, string RefreshToken);
+public record LogoutCommand(string UserId, string RefreshToken, string? UserAgent, string? IpAddress);
 
-public record ForgotPasswordCommand(string Email, string Language);
+public record ForgotPasswordCommand(string Email, string Language, string? UserAgent, string? IpAddress);
 
-public record ResetPasswordCommand(string Email, string Token, string NewPassword);
+public record ResetPasswordCommand(string Email, string Token, string NewPassword, string? UserAgent, string? IpAddress);

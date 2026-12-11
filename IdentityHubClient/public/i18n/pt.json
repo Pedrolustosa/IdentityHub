@@ -3,6 +3,7 @@
     "profile": "Perfil",
     "users": "Usuários",
     "sessions": "Sessões",
+    "audit": "Auditoria",
     "logout": "Sair",
     "toggleSidebar": "Alternar menu lateral"
   },
@@ -181,6 +182,65 @@
     "messages": {
       "revoked": "Sessão encerrada com sucesso.",
       "othersRevoked": "Todas as outras sessões foram encerradas."
+    }
+  },
+  "audit": {
+    "title": "Auditoria",
+    "subtitle": "Histórico de ações sensíveis de identidade e acesso.",
+    "filters": {
+      "search": "Buscar",
+      "searchPlaceholder": "E-mail do autor ou do alvo",
+      "action": "Ação",
+      "allActions": "Todas as ações",
+      "result": "Resultado",
+      "allResults": "Todos",
+      "from": "De",
+      "to": "Até",
+      "clear": "Limpar filtros"
+    },
+    "results": {
+      "success": "Sucesso",
+      "failure": "Falha"
+    },
+    "columns": {
+      "date": "Data/hora",
+      "action": "Ação",
+      "actor": "Autor",
+      "target": "Alvo",
+      "ip": "IP",
+      "details": "Detalhes"
+    },
+    "actions": {
+      "Register": "Cadastro",
+      "LoginSuccess": "Login",
+      "LoginFailed": "Falha de login",
+      "Logout": "Logout",
+      "ProfileUpdated": "Perfil atualizado",
+      "RoleAssigned": "Papel atribuído",
+      "RoleRemoved": "Papel removido",
+      "UserActivated": "Usuário ativado",
+      "UserDeactivated": "Usuário desativado",
+      "PasswordResetRequested": "Recuperação de senha solicitada",
+      "PasswordReset": "Senha redefinida",
+      "SessionRevoked": "Sessão encerrada",
+      "OtherSessionsRevoked": "Outras sessões encerradas"
+    },
+    "reasons": {
+      "invalid_credentials": "Credenciais inválidas",
+      "account_deactivated": "Conta desativada"
+    },
+    "states": {
+      "loading": "Carregando registros...",
+      "empty": "Nenhum registro encontrado.",
+      "retry": "Tentar novamente"
+    },
+    "pagination": {
+      "total": "{{count}} registro(s)",
+      "pageSize": "Itens por página",
+      "perPage": "{{size}} por página",
+      "previous": "Anterior",
+      "next": "Próxima",
+      "page": "Página {{page}} de {{total}}"
     }
   },
   "errors": {

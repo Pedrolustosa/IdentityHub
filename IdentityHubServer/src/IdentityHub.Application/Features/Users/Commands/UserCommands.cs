@@ -5,10 +5,12 @@ public record UpdateProfileCommand(
     string FullName,
     string? PhoneNumber,
     string? CurrentPassword,
-    string? NewPassword);
+    string? NewPassword,
+    string? UserAgent,
+    string? IpAddress);
 
-public record AssignRoleCommand(string UserId, string Role);
+public record AssignRoleCommand(string UserId, string Role, string CurrentUserId, string? UserAgent, string? IpAddress);
 
-public record RemoveRoleCommand(string UserId, string Role, string CurrentUserId);
+public record RemoveRoleCommand(string UserId, string Role, string CurrentUserId, string? UserAgent, string? IpAddress);
 
-public record SetUserStatusCommand(string UserId, bool IsActive, string CurrentUserId);
+public record SetUserStatusCommand(string UserId, bool IsActive, string CurrentUserId, string? UserAgent, string? IpAddress);

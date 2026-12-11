@@ -10,6 +10,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     : IdentityDbContext<ApplicationUser, IdentityRole, string>(options)
 {
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -29,6 +30,22 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.Property(token => token.IpAddress).HasMaxLength(64);
             entity.HasIndex(token => token.Token).IsUnique();
             entity.HasIndex(token => new { token.UserId, token.SessionId });
+        });
+
+        builder.Entity<AuditLog>(entity =>
+        {
+            entity.HasKey(log => log.Id);
+            entity.Property(log => log.Action).HasConversion<string>().HasMaxLength(50);
+            entity.Property(log => log.ActorUserId).HasMaxLength(450);
+            entity.Property(log => log.ActorEmail).HasMaxLength(256);
+            entity.Property(log => log.TargetUserId).HasMaxLength(450);
+            entity.Property(log => log.TargetEmail).HasMaxLength(256);
+            entity.Property(log => log.IpAddress).HasMaxLength(64);
+            entity.Property(log => log.UserAgent).HasMaxLength(512);
+            entity.Property(log => log.Details).HasMaxLength(1000);
+            entity.HasIndex(log => log.OccurredAt);
+            entity.HasIndex(log => log.Action);
+            entity.HasIndex(log => log.ActorEmail);
         });
     }
 }

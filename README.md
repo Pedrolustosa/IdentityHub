@@ -60,3 +60,19 @@ Each login starts a session. The refresh tokens issued for it share one session 
 - `DELETE /api/sessions/others`: ends every session except the current one.
 
 Ending a session revokes its refresh tokens, but its current access token stays valid until it expires (15 minutes by default), because the API does not check the database on every request.
+
+## Audit log
+
+Sensitive identity and access actions are written to the `AuditLogs` table: who did it (actor), who it was done to (target), when, from which IP and user agent, whether it succeeded, and a short detail.
+
+Recorded events: `Register`, `LoginSuccess`, `LoginFailed`, `Logout`, `ProfileUpdated`, `RoleAssigned`, `RoleRemoved`, `UserActivated`, `UserDeactivated`, `PasswordResetRequested`, `PasswordReset`, `SessionRevoked`, `OtherSessionsRevoked`. Failed attempts are recorded too (for example a blocked removal of the last admin).
+
+- Passwords, access/refresh/reset tokens, hashes and request bodies are never stored. Details hold only short text such as a role name, the names of the changed profile fields or an error code.
+- Recording is best effort: if writing the audit entry fails, the error is logged and the original operation still completes.
+
+Endpoints (Admin only):
+
+- `GET /api/audit-logs`: paged list, newest first. Query parameters: `search` (actor or target email), `action`, `succeeded`, `from`, `to`, `page`, `pageSize` (1–100).
+- `GET /api/audit-logs/actions`: the available action names.
+
+In the client, admins see it on the **Audit** page.
