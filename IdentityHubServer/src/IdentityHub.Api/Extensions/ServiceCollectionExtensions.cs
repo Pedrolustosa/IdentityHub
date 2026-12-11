@@ -1,8 +1,7 @@
-using System.Text;
 using System.Threading.RateLimiting;
+using IdentityHub.Infrastructure.Services;
 using IdentityHub.Infrastructure.Settings;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 
 namespace IdentityHub.Api.Extensions;
@@ -11,6 +10,7 @@ public static class ServiceCollectionExtensions
 {
     public const string PasswordResetPolicy = "password-reset";
     public const string AssistantPolicy = "assistant";
+    public const string TwoFactorPolicy = "two-factor";
 
     public static IServiceCollection AddJwtAuthentication(this IServiceCollection services, IConfiguration configuration)
     {
@@ -21,18 +21,18 @@ public static class ServiceCollectionExtensions
             .AddJwtBearer(options =>
             {
                 options.MapInboundClaims = false;
-                options.TokenValidationParameters = new TokenValidationParameters
+                options.TokenValidationParameters = JwtTokenRules.CreateValidationParameters(jwt);
+                options.Events = new JwtBearerEvents
                 {
-                    ValidateIssuer = true,
-                    ValidateAudience = true,
-                    ValidateLifetime = true,
-                    ValidateIssuerSigningKey = true,
-                    ValidIssuer = jwt.Issuer,
-                    ValidAudience = jwt.Audience,
-                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Key)),
-                    NameClaimType = "name",
-                    RoleClaimType = "role",
-                    ClockSkew = TimeSpan.Zero
+                    OnTokenValidated = context =>
+                    {
+                        if (context.Principal is null || !JwtTokenRules.IsAccessToken(context.Principal))
+                        {
+                            context.Fail("This token cannot be used to access the API.");
+                        }
+
+                        return Task.CompletedTask;
+                    }
                 };
             });
 
@@ -96,6 +96,16 @@ public static class ServiceCollectionExtensions
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
             options.AddPolicy(PasswordResetPolicy, context =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 5,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueLimit = 0
+                    }));
+
+            options.AddPolicy(TwoFactorPolicy, context =>
                 RateLimitPartition.GetFixedWindowLimiter(
                     context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                     _ => new FixedWindowRateLimiterOptions

@@ -11,6 +11,12 @@ export const routes: Routes = [
       import('./features/auth/login/login.component').then((m) => m.LoginComponent),
   },
   {
+    path: 'login/two-factor',
+    canActivate: [guestGuard],
+    loadComponent: () =>
+      import('./features/auth/two-factor-login/two-factor-login.component').then((m) => m.TwoFactorLoginComponent),
+  },
+  {
     path: 'register',
     canActivate: [guestGuard],
     loadComponent: () =>

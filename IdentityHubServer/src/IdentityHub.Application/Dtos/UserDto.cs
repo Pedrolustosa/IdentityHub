@@ -5,4 +5,5 @@ public record UserDto(
     string FullName,
     string Email,
     string? PhoneNumber,
-    IReadOnlyList<string> Roles);
+    IReadOnlyList<string> Roles,
+    bool TwoFactorEnabled = false);

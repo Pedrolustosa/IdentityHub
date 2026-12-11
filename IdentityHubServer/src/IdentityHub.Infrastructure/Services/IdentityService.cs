@@ -5,16 +5,23 @@ using IdentityHub.Application.Responses;
 using IdentityHub.Domain.Constants;
 using IdentityHub.Infrastructure.Identity;
 using IdentityHub.Infrastructure.Persistence;
+using IdentityHub.Infrastructure.Settings;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace IdentityHub.Infrastructure.Services;
 
 public class IdentityService(
     UserManager<ApplicationUser> userManager,
     RoleManager<IdentityRole> roleManager,
-    AppDbContext context) : IIdentityService
+    AppDbContext context,
+    IOptions<TwoFactorSettings> twoFactorOptions) : IIdentityService
 {
+    private const int RecoveryCodeCount = 8;
+
+    private static readonly DateTimeOffset DeactivatedUntil = DateTimeOffset.MaxValue;
+
     public async Task<bool> IsActiveAsync(string userId)
     {
         var user = await userManager.FindByIdAsync(userId);
@@ -43,8 +50,8 @@ public class IdentityService(
         if (isActive is not null)
         {
             query = isActive.Value
-                ? query.Where(user => user.LockoutEnd == null)
-                : query.Where(user => user.LockoutEnd != null);
+                ? query.Where(user => user.LockoutEnd == null || user.LockoutEnd != DeactivatedUntil)
+                : query.Where(user => user.LockoutEnd == DeactivatedUntil);
         }
 
         var totalCount = await query.CountAsync(cancellationToken);
@@ -93,7 +100,7 @@ public class IdentityService(
             }
         }
 
-        var updated = await userManager.SetLockoutEndDateAsync(user, isActive ? null : DateTimeOffset.MaxValue);
+        var updated = await userManager.SetLockoutEndDateAsync(user, isActive ? null : DeactivatedUntil);
 
         if (!updated.Succeeded)
         {
@@ -108,7 +115,8 @@ public class IdentityService(
     public Task<int> CountActiveAdminsAsync(string? exceptUserId = null)
     {
         return userManager.Users
-            .Where(user => user.LockoutEnd == null && (exceptUserId == null || user.Id != exceptUserId))
+            .Where(user => (user.LockoutEnd == null || user.LockoutEnd != DeactivatedUntil)
+                && (exceptUserId == null || user.Id != exceptUserId))
             .Where(user => context.UserRoles.Any(userRole =>
                 userRole.UserId == user.Id
                 && context.Roles.Any(item => item.Id == userRole.RoleId && item.Name == Roles.Admin)))
@@ -117,7 +125,7 @@ public class IdentityService(
 
     private static bool IsActive(ApplicationUser user)
     {
-        return user.LockoutEnd is null || user.LockoutEnd <= DateTimeOffset.UtcNow;
+        return user.LockoutEnd != DeactivatedUntil;
     }
 
     private static UserListItemDto ToListItem(ApplicationUser user, IReadOnlyList<string> roles)
@@ -304,7 +312,151 @@ public class IdentityService(
             user.FullName,
             user.Email ?? string.Empty,
             user.PhoneNumber,
-            roles.ToList());
+            roles.ToList(),
+            user.TwoFactorEnabled);
+    }
+
+    public async Task<TwoFactorStatusDto> GetTwoFactorStatusAsync(string userId)
+    {
+        var user = await userManager.FindByIdAsync(userId);
+
+        if (user is null || !user.TwoFactorEnabled)
+        {
+            return new TwoFactorStatusDto(false, 0);
+        }
+
+        return new TwoFactorStatusDto(true, await userManager.CountRecoveryCodesAsync(user));
+    }
+
+    public async Task<AuthenticatorSetupDto?> ResetAuthenticatorAsync(string userId)
+    {
+        var user = await userManager.FindByIdAsync(userId);
+
+        if (user is null)
+        {
+            return null;
+        }
+
+        await userManager.ResetAuthenticatorKeyAsync(user);
+        var key = await userManager.GetAuthenticatorKeyAsync(user);
+
+        if (string.IsNullOrEmpty(key))
+        {
+            return null;
+        }
+
+        var issuer = Uri.EscapeDataString(twoFactorOptions.Value.Issuer);
+        var email = Uri.EscapeDataString(user.Email ?? string.Empty);
+        var uri = $"otpauth://totp/{issuer}:{email}?secret={key}&issuer={issuer}&digits=6";
+
+        return new AuthenticatorSetupDto(FormatKey(key), uri);
+    }
+
+    public async Task<bool> VerifyAuthenticatorCodeAsync(string userId, string code)
+    {
+        var user = await userManager.FindByIdAsync(userId);
+
+        return user is not null
+            && await userManager.VerifyTwoFactorTokenAsync(
+                user, userManager.Options.Tokens.AuthenticatorTokenProvider, code.Trim());
+    }
+
+    public async Task<IReadOnlyList<string>?> EnableTwoFactorAsync(string userId)
+    {
+        var user = await userManager.FindByIdAsync(userId);
+
+        if (user is null)
+        {
+            return null;
+        }
+
+        var enabled = await userManager.SetTwoFactorEnabledAsync(user, true);
+
+        return enabled.Succeeded ? await GenerateCodesAsync(user) : null;
+    }
+
+    public async Task<bool> DisableTwoFactorAsync(string userId)
+    {
+        var user = await userManager.FindByIdAsync(userId);
+
+        if (user is null)
+        {
+            return false;
+        }
+
+        var disabled = await userManager.SetTwoFactorEnabledAsync(user, false);
+
+        if (!disabled.Succeeded)
+        {
+            return false;
+        }
+
+        await userManager.ResetAuthenticatorKeyAsync(user);
+        return true;
+    }
+
+    public async Task<IReadOnlyList<string>?> GenerateRecoveryCodesAsync(string userId)
+    {
+        var user = await userManager.FindByIdAsync(userId);
+        return user is null ? null : await GenerateCodesAsync(user);
+    }
+
+    public async Task<bool> RedeemRecoveryCodeAsync(string userId, string code)
+    {
+        var user = await userManager.FindByIdAsync(userId);
+
+        if (user is null || string.IsNullOrWhiteSpace(code))
+        {
+            return false;
+        }
+
+        var redeemed = await userManager.RedeemTwoFactorRecoveryCodeAsync(user, code.Trim());
+        return redeemed.Succeeded;
+    }
+
+    public async Task<bool> IsLockedOutAsync(string userId)
+    {
+        var user = await userManager.FindByIdAsync(userId);
+        return user is not null && user.LockoutEnd != DeactivatedUntil && await userManager.IsLockedOutAsync(user);
+    }
+
+    public async Task RecordAccessFailedAsync(string userId)
+    {
+        var user = await userManager.FindByIdAsync(userId);
+
+        if (user is not null)
+        {
+            await userManager.AccessFailedAsync(user);
+        }
+    }
+
+    public async Task ResetAccessFailedCountAsync(string userId)
+    {
+        var user = await userManager.FindByIdAsync(userId);
+
+        if (user is null)
+        {
+            return;
+        }
+
+        await userManager.ResetAccessFailedCountAsync(user);
+
+        if (user.LockoutEnd is not null && user.LockoutEnd != DeactivatedUntil)
+        {
+            await userManager.SetLockoutEndDateAsync(user, null);
+        }
+    }
+
+    private async Task<IReadOnlyList<string>?> GenerateCodesAsync(ApplicationUser user)
+    {
+        var codes = await userManager.GenerateNewTwoFactorRecoveryCodesAsync(user, RecoveryCodeCount);
+        return codes?.ToList();
+    }
+
+    private static string FormatKey(string key)
+    {
+        var normalized = key.ToUpperInvariant();
+        return string.Join(" ", normalized.Chunk(4).Select(chunk => new string(chunk)));
     }
 
     private static string JoinErrors(IdentityResult result)

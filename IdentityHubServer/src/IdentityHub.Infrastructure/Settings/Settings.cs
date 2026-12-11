@@ -44,3 +44,8 @@ public class AiSettings
     public int MaxToolRounds { get; set; } = 5;
     public string ApiKey { get; set; } = string.Empty;
 }
+
+public class TwoFactorSettings
+{
+    public string Issuer { get; set; } = "IdentityHub";
+}

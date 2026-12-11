@@ -13,6 +13,7 @@ export interface User {
   email: string;
   phoneNumber: string | null;
   roles: string[];
+  twoFactorEnabled: boolean;
 }
 
 export interface AuthResponse {
@@ -21,6 +22,16 @@ export interface AuthResponse {
   expiresAt: string;
   user: User;
 }
+
+export interface LoginResponse {
+  requiresTwoFactor: boolean;
+  challengeToken: string | null;
+  auth: AuthResponse | null;
+}
+
+export type TwoFactorLoginCode = { code: string } | { recoveryCode: string };
+
+export type TwoFactorLoginRequest = TwoFactorLoginCode & { challengeToken: string };
 
 export interface LoginRequest {
   email: string;

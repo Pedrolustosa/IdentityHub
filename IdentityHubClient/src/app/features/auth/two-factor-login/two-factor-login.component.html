@@ -1,0 +1,78 @@
+<div class="relative flex min-h-screen items-center justify-center bg-slate-100 px-4 py-12">
+  <div class="absolute right-4 top-4">
+    <app-language-switcher />
+  </div>
+
+  <div class="w-full max-w-md rounded-2xl bg-white p-8 shadow-sm ring-1 ring-slate-200">
+    <div class="mb-8 text-center">
+      <span class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-600 text-white">
+        <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z" />
+        </svg>
+      </span>
+      <h1 class="text-2xl font-semibold text-slate-900">{{ 'auth.twoFactor.title' | translate }}</h1>
+      <p class="mt-1 text-sm text-slate-500">
+        {{ (useRecoveryCode() ? 'auth.twoFactor.recoverySubtitle' : 'auth.twoFactor.subtitle') | translate }}
+      </p>
+    </div>
+
+    @if (error(); as message) {
+      <div class="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{{ message }}</div>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="submit()" class="space-y-5" novalidate>
+      @if (useRecoveryCode()) {
+        <div>
+          <label for="recoveryCode" class="mb-1 block text-sm font-medium text-slate-700">{{ 'auth.twoFactor.recoveryCode' | translate }}</label>
+          <input
+            id="recoveryCode"
+            type="text"
+            formControlName="recoveryCode"
+            autocomplete="off"
+            autocapitalize="characters"
+            spellcheck="false"
+            maxlength="32"
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm tracking-wider outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
+          />
+          @if (form.controls.recoveryCode.touched && form.controls.recoveryCode.invalid) {
+            <p class="mt-1 text-xs text-red-600">{{ 'auth.twoFactor.recoveryCodeInvalid' | translate }}</p>
+          }
+        </div>
+      } @else {
+        <div>
+          <label for="code" class="mb-1 block text-sm font-medium text-slate-700">{{ 'auth.twoFactor.code' | translate }}</label>
+          <input
+            id="code"
+            #codeInput
+            type="text"
+            inputmode="numeric"
+            pattern="[0-9]*"
+            autocomplete="one-time-code"
+            maxlength="6"
+            formControlName="code"
+            (input)="onCodeInput(codeInput.value)"
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-center font-mono text-lg tracking-[0.5em] outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
+          />
+          @if (form.controls.code.touched && form.controls.code.invalid) {
+            <p class="mt-1 text-xs text-red-600">{{ 'auth.twoFactor.codeInvalid' | translate }}</p>
+          }
+        </div>
+      }
+
+      <button
+        type="submit"
+        [disabled]="loading()"
+        class="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {{ (loading() ? 'auth.twoFactor.submitting' : 'auth.twoFactor.submit') | translate }}
+      </button>
+    </form>
+
+    <div class="mt-6 flex flex-col items-center gap-3 text-sm">
+      <button type="button" (click)="toggleMode()" class="font-medium text-indigo-600 hover:text-indigo-700">
+        {{ (useRecoveryCode() ? 'auth.twoFactor.useAuthenticator' : 'auth.twoFactor.useRecoveryCode') | translate }}
+      </button>
+      <a routerLink="/login" (click)="backToLogin()" class="text-slate-500 hover:text-slate-700">{{ 'auth.twoFactor.backToLogin' | translate }}</a>
+    </div>
+  </div>
+</div>

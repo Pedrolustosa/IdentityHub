@@ -15,5 +15,9 @@ public enum AuditAction
     PasswordReset,
     SessionRevoked,
     OtherSessionsRevoked,
-    AssistantQuery
+    AssistantQuery,
+    TwoFactorEnabled,
+    TwoFactorDisabled,
+    TwoFactorRecoveryCodesRegenerated,
+    TwoFactorLoginFailed
 }

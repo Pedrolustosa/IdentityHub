@@ -21,6 +21,7 @@
     "@ngx-translate/http-loader": "^18.1.0",
     "@tailwindcss/postcss": "^4.3.5",
     "postcss": "^8.5.34",
+    "qrcode": "^1.5.4",
     "rxjs": "~7.8.0",
     "tailwindcss": "^4.3.5",
     "tslib": "^2.3.0"
@@ -29,6 +30,7 @@
     "@angular/build": "^22.3.1",
     "@angular/cli": "^22.3.1",
     "@angular/compiler-cli": "^22.3.0",
+    "@types/qrcode": "^1.5.6",
     "prettier": "^3.8.1",
     "typescript": "~6.0.2"
   }

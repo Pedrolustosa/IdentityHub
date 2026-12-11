@@ -9,28 +9,34 @@ namespace IdentityHub.Application.Features.Auth.Handler;
 
 public class LoginCommandHandler(
     IIdentityService identity,
+    ITokenService tokens,
     AuthTokenIssuer tokenIssuer,
     IRefreshTokenRepository refreshTokens,
     IAuditService audit)
-    : ICommandHandler<LoginCommand, AuthResponse>
+    : ICommandHandler<LoginCommand, LoginResponse>
 {
     private const string InvalidCredentials = "invalid_credentials";
 
-    public async Task<Result<AuthResponse>> HandleAsync(LoginCommand command, CancellationToken cancellationToken)
+    public async Task<Result<LoginResponse>> HandleAsync(LoginCommand command, CancellationToken cancellationToken)
     {
         var user = await identity.FindByEmailAsync(command.Email);
 
         if (user is null || !await identity.CheckPasswordAsync(user.Id, command.Password))
         {
             await RecordAsync(command, user?.Id, user?.Email ?? command.Email, InvalidCredentials, false, cancellationToken);
-            return Result<AuthResponse>.Failure(ErrorKind.Unauthorized, "Invalid email or password.");
+            return Result<LoginResponse>.Failure(ErrorKind.Unauthorized, "Invalid email or password.");
         }
 
         if (!await identity.IsActiveAsync(user.Id))
         {
             await RecordAsync(command, user.Id, user.Email, ErrorCodes.AccountDeactivated, false, cancellationToken);
-            return Result<AuthResponse>.Failure(
+            return Result<LoginResponse>.Failure(
                 ErrorKind.Forbidden, "Account is deactivated.", ErrorCodes.AccountDeactivated);
+        }
+
+        if (user.TwoFactorEnabled)
+        {
+            return Result<LoginResponse>.Success(LoginResponse.TwoFactorRequired(tokens.CreateChallengeToken(user.Id)));
         }
 
         var response = await tokenIssuer.IssueAsync(
@@ -39,7 +45,7 @@ public class LoginCommandHandler(
 
         await RecordAsync(command, user.Id, user.Email, null, true, cancellationToken);
 
-        return Result<AuthResponse>.Success(response);
+        return Result<LoginResponse>.Success(LoginResponse.Authenticated(response));
     }
 
     private Task RecordAsync(

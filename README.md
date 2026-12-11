@@ -95,3 +95,30 @@ dotnet user-secrets set "Ai:ApiKey" "<api-key>" --project src/IdentityHub.Api
 ```
 
 or the environment variables `Ai__Provider` and `Ai__ApiKey`. Without a key the assistant stays disabled. `Ai:Model`, `Ai:MaxTokens`, `Ai:TimeoutSeconds` and `Ai:MaxToolRounds` can be changed in the `Ai` section.
+
+## Two-factor authentication
+
+Users can protect their account with a time-based code (TOTP) from an authenticator app such as Google Authenticator, Microsoft Authenticator or Authy.
+
+To enable it, open **Profile → Security**, click "Enable 2FA", scan the QR code (or type the key manually) and confirm with a 6-digit code. Eight recovery codes are then shown **only once**. Copy or download them before closing. Each recovery code works a single time.
+
+Login with 2FA has two steps:
+
+1. `POST /api/auth/login` with email and password. If 2FA is on, the response is `{ "requiresTwoFactor": true, "challengeToken": "..." }` and no session is created. The challenge is valid for 5 minutes and cannot be used to call any other endpoint.
+2. `POST /api/auth/login/two-factor` with the `challengeToken` and either `code` (6 digits) or `recoveryCode`. On success it returns the usual tokens.
+
+Without 2FA, `login` returns `{ "requiresTwoFactor": false, "auth": { ... } }`.
+
+Wrong codes count as failed attempts. After 5 in a row the account is temporarily locked (5 minutes, code `two_factor_locked_out`). A deactivated account stays blocked even with a valid code. `login/two-factor` and `two-factor/enable` share a limit of 5 requests per minute per IP.
+
+Endpoints for the signed-in user (`/api/two-factor`):
+
+- `GET status`: whether 2FA is on and how many recovery codes are left.
+- `POST setup`: creates a new key and returns it with the `otpauth://` URI (409 `two_factor_already_enabled` if it is already on).
+- `POST enable`: confirms a code and returns the recovery codes.
+- `POST disable`: requires the current password and an app or recovery code.
+- `POST recovery-codes`: requires an app code and returns 8 new codes; the old ones stop working.
+
+Enabling, disabling or regenerating codes ends your other sessions. Keys, URIs and recovery codes are never written to the logs or the audit log. The audit log records `TwoFactorEnabled`, `TwoFactorDisabled`, `TwoFactorRecoveryCodesRegenerated` and `TwoFactorLoginFailed`.
+
+The name shown in the authenticator app comes from `TwoFactor:Issuer` (default `IdentityHub`).

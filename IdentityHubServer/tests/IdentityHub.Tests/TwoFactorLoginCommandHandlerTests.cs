@@ -1,0 +1,134 @@
+using IdentityHub.Application.Abstractions;
+using IdentityHub.Application.Common;
+using IdentityHub.Application.Dtos;
+using IdentityHub.Application.Features.Auth;
+using IdentityHub.Application.Features.Auth.Commands;
+using IdentityHub.Application.Features.Auth.Handler;
+using IdentityHub.Domain.Entities;
+using IdentityHub.Domain.Enums;
+using Moq;
+
+namespace IdentityHub.Tests;
+
+public class TwoFactorLoginCommandHandlerTests
+{
+    private const string ValidCode = "123456";
+    private const string RecoveryCode = "ABCDE-12345";
+
+    private readonly Mock<IIdentityService> identity = new();
+    private readonly Mock<IRefreshTokenRepository> refreshTokens = new();
+    private readonly Mock<IAuditService> audit = new();
+    private readonly Mock<ITokenService> tokens = TestData.TokenService();
+    private readonly List<AuditEntry> recorded = [];
+    private readonly UserDto user = TestData.User() with { TwoFactorEnabled = true };
+
+    public TwoFactorLoginCommandHandlerTests()
+    {
+        identity.Setup(service => service.FindByIdAsync(user.Id)).ReturnsAsync(user);
+        identity.Setup(service => service.IsActiveAsync(user.Id)).ReturnsAsync(true);
+        identity.Setup(service => service.VerifyAuthenticatorCodeAsync(user.Id, ValidCode)).ReturnsAsync(true);
+        audit.Setup(service => service.RecordAsync(It.IsAny<AuditEntry>(), It.IsAny<CancellationToken>()))
+            .Callback<AuditEntry, CancellationToken>((entry, _) => recorded.Add(entry))
+            .Returns(Task.CompletedTask);
+    }
+
+    private TwoFactorLoginCommandHandler CreateHandler()
+    {
+        var issuer = new AuthTokenIssuer(tokens.Object, refreshTokens.Object);
+        return new TwoFactorLoginCommandHandler(identity.Object, tokens.Object, issuer, refreshTokens.Object, audit.Object);
+    }
+
+    private static TwoFactorLoginCommand Command(string? code = ValidCode, string? recoveryCode = null, string challenge = TestData.ChallengeToken)
+    {
+        return new TwoFactorLoginCommand(challenge, code, recoveryCode, "agent", "127.0.0.1");
+    }
+
+    [Fact]
+    public async Task ValidCode_IssuesTokensAndResetsFailures()
+    {
+        var result = await CreateHandler().HandleAsync(Command(), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("access-token", result.Value!.AccessToken);
+        Assert.Equal("new-refresh-token", result.Value.RefreshToken);
+        identity.Verify(service => service.ResetAccessFailedCountAsync(user.Id), Times.Once);
+        refreshTokens.Verify(repository => repository.AddAsync(It.IsAny<RefreshToken>(), It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Equal(AuditAction.LoginSuccess, Assert.Single(recorded).Action);
+    }
+
+    [Fact]
+    public async Task InvalidCode_ReturnsErrorAndCountsFailure()
+    {
+        var result = await CreateHandler().HandleAsync(Command("654321"), CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(ErrorKind.Unauthorized, result.Kind);
+        Assert.Equal(ErrorCodes.InvalidTwoFactorCode, result.Code);
+        identity.Verify(service => service.RecordAccessFailedAsync(user.Id), Times.Once);
+        refreshTokens.Verify(repository => repository.AddAsync(It.IsAny<RefreshToken>(), It.IsAny<CancellationToken>()), Times.Never);
+
+        var entry = Assert.Single(recorded);
+        Assert.Equal(AuditAction.TwoFactorLoginFailed, entry.Action);
+        Assert.DoesNotContain("654321", entry.ToString());
+    }
+
+    [Theory]
+    [InlineData("tampered-token")]
+    [InlineData("")]
+    public async Task InvalidChallenge_ReturnsInvalidChallenge(string challenge)
+    {
+        var result = await CreateHandler().HandleAsync(Command(challenge: challenge), CancellationToken.None);
+
+        Assert.Equal(ErrorKind.Unauthorized, result.Kind);
+        Assert.Equal(ErrorCodes.InvalidChallenge, result.Code);
+        identity.Verify(service => service.RecordAccessFailedAsync(It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ChallengeForUserWithoutTwoFactor_ReturnsInvalidChallenge()
+    {
+        identity.Setup(service => service.FindByIdAsync(user.Id)).ReturnsAsync(user with { TwoFactorEnabled = false });
+
+        var result = await CreateHandler().HandleAsync(Command(), CancellationToken.None);
+
+        Assert.Equal(ErrorCodes.InvalidChallenge, result.Code);
+    }
+
+    [Fact]
+    public async Task RecoveryCode_WorksOnlyOnce()
+    {
+        identity.SetupSequence(service => service.RedeemRecoveryCodeAsync(user.Id, RecoveryCode))
+            .ReturnsAsync(true)
+            .ReturnsAsync(false);
+
+        var first = await CreateHandler().HandleAsync(Command(null, RecoveryCode), CancellationToken.None);
+        var second = await CreateHandler().HandleAsync(Command(null, RecoveryCode), CancellationToken.None);
+
+        Assert.True(first.IsSuccess);
+        Assert.False(second.IsSuccess);
+        Assert.Equal(ErrorCodes.InvalidTwoFactorCode, second.Code);
+        Assert.DoesNotContain(recorded, entry => entry.ToString().Contains(RecoveryCode));
+    }
+
+    [Fact]
+    public async Task LockedOutUser_IsRejectedWithoutCheckingCode()
+    {
+        identity.Setup(service => service.IsLockedOutAsync(user.Id)).ReturnsAsync(true);
+
+        var result = await CreateHandler().HandleAsync(Command(), CancellationToken.None);
+
+        Assert.Equal(ErrorCodes.TwoFactorLockedOut, result.Code);
+        identity.Verify(service => service.VerifyAuthenticatorCodeAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task DeactivatedUser_IsRejected()
+    {
+        identity.Setup(service => service.IsActiveAsync(user.Id)).ReturnsAsync(false);
+
+        var result = await CreateHandler().HandleAsync(Command(), CancellationToken.None);
+
+        Assert.Equal(ErrorCodes.AccountDeactivated, result.Code);
+        identity.Verify(service => service.VerifyAuthenticatorCodeAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+    }
+}

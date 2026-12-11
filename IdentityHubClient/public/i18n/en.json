@@ -62,6 +62,20 @@
       "invalidLink": "This reset link is invalid or incomplete.",
       "requestNewLink": "Request a new link",
       "backToLogin": "Back to sign in"
+    },
+    "twoFactor": {
+      "title": "Two-step verification",
+      "subtitle": "Enter the 6-digit code from your authenticator app.",
+      "recoverySubtitle": "Enter one of your recovery codes. Each code can be used only once.",
+      "code": "Verification code",
+      "codeInvalid": "Enter the 6-digit code.",
+      "recoveryCode": "Recovery code",
+      "recoveryCodeInvalid": "Enter a valid recovery code.",
+      "submit": "Confirm",
+      "submitting": "Verifying...",
+      "useRecoveryCode": "Use a recovery code",
+      "useAuthenticator": "Use the authenticator app",
+      "backToLogin": "Back to login"
     }
   },
   "profile": {
@@ -77,7 +91,62 @@
     "save": "Save changes",
     "saving": "Saving...",
     "loading": "Loading profile...",
-    "updated": "Profile updated successfully."
+    "updated": "Profile updated successfully.",
+    "twoFactor": {
+      "title": "Security",
+      "description": "Protect your account with two-step verification using an authenticator app.",
+      "status": {
+        "enabled": "2FA on",
+        "disabled": "2FA off"
+      },
+      "loading": "Loading...",
+      "disabledHint": "With 2FA, signing in requires your password and a code from your authenticator app.",
+      "enable": "Enable 2FA",
+      "disable": "Disable 2FA",
+      "cancel": "Cancel",
+      "copy": "Copy",
+      "copied": "Copied!",
+      "processing": "Processing...",
+      "codeInvalid": "Enter the 6-digit code.",
+      "codeRequired": "Enter an app code or a recovery code.",
+      "codesLeft": "Recovery codes left: {{count}}",
+      "setup": {
+        "step1": "Install an authenticator app (Google Authenticator, Microsoft Authenticator, Authy, etc.).",
+        "step2": "Scan the QR code or type the key manually in the app.",
+        "step3": "Enter the 6-digit code it generates to confirm.",
+        "qrAlt": "QR code to set up the authenticator app",
+        "qrUnavailable": "The QR code could not be generated. Use the manual key.",
+        "manualKey": "Key for manual entry",
+        "code": "App code",
+        "confirm": "Confirm and enable"
+      },
+      "codes": {
+        "title": "Your recovery codes",
+        "warning": "Store these codes somewhere safe. They are shown only this once, and each one lets you sign in once if you lose your phone.",
+        "download": "Download .txt",
+        "acknowledge": "I've saved the codes",
+        "fileHeader": "IdentityHub - recovery codes (each code can be used only once)"
+      },
+      "regenerate": {
+        "open": "Generate new codes",
+        "hint": "Your current codes will stop working. Confirm with a code from your authenticator app.",
+        "submit": "Generate new codes"
+      },
+      "disableForm": {
+        "hint": "To disable it, confirm your current password and an app or recovery code.",
+        "password": "Current password",
+        "code": "App or recovery code"
+      },
+      "confirm": {
+        "regenerateTitle": "Generate new recovery codes?",
+        "regenerateMessage": "Your previous codes will be invalidated and your other sessions will be signed out.",
+        "disableTitle": "Disable two-step verification?",
+        "disableMessage": "Your account will be protected only by your password and your other sessions will be signed out."
+      },
+      "messages": {
+        "disabled": "Two-step verification has been disabled."
+      }
+    }
   },
   "validation": {
     "emailInvalid": "Enter a valid email address.",
@@ -225,7 +294,11 @@
       "PasswordReset": "Password reset",
       "SessionRevoked": "Session revoked",
       "OtherSessionsRevoked": "Other sessions revoked",
-      "AssistantQuery": "Assistant query"
+      "AssistantQuery": "Assistant query",
+      "TwoFactorEnabled": "2FA enabled",
+      "TwoFactorDisabled": "2FA disabled",
+      "TwoFactorRecoveryCodesRegenerated": "Recovery codes regenerated",
+      "TwoFactorLoginFailed": "2FA code failed"
     },
     "reasons": {
       "invalid_credentials": "Invalid credentials",
@@ -292,7 +365,12 @@
       "account_deactivated": "Your account is deactivated. Contact an administrator.",
       "invalid_reset_token": "This reset link is invalid or has expired.",
       "ai_disabled": "The AI assistant is not configured.",
-      "ai_unavailable": "The assistant is unavailable right now. Please try again shortly."
+      "ai_unavailable": "The assistant is unavailable right now. Please try again shortly.",
+      "invalid_two_factor_code": "Invalid verification code.",
+      "invalid_challenge": "Your verification expired. Please sign in again.",
+      "two_factor_already_enabled": "Two-step verification is already enabled.",
+      "invalid_password": "Incorrect password.",
+      "two_factor_locked_out": "Too many invalid attempts. Wait a few minutes and try again."
     }
   }
 }
