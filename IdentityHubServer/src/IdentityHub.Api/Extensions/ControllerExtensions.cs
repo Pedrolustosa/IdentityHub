@@ -11,6 +11,11 @@ public static class ControllerExtensions
         return user.FindFirst("sub")?.Value ?? string.Empty;
     }
 
+    public static Guid? GetSessionId(this ClaimsPrincipal user)
+    {
+        return Guid.TryParse(user.FindFirst("sid")?.Value, out var sessionId) ? sessionId : null;
+    }
+
     public static IActionResult ToProblem(this ControllerBase controller, Result result)
     {
         var (status, title) = result.Kind switch
