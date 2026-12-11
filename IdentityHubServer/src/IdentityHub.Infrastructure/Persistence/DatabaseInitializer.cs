@@ -1,3 +1,4 @@
+using IdentityHub.Application.Abstractions;
 using IdentityHub.Domain.Constants;
 using IdentityHub.Infrastructure.Identity;
 using IdentityHub.Infrastructure.Settings;
@@ -15,6 +16,7 @@ public static class DatabaseInitializer
         using var scope = services.CreateScope();
         var provider = scope.ServiceProvider;
         var context = provider.GetRequiredService<AppDbContext>();
+        provider.GetRequiredService<IFileStorage>();
 
         if (context.Database.GetMigrations().Any())
         {

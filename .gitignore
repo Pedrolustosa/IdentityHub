@@ -29,6 +29,9 @@ coverage/
 *.sqlite
 *.sqlite3
 
+# Uploaded files
+IdentityHubServer/src/IdentityHub.Api/uploads/
+
 # Node and Angular
 node_modules/
 dist/

@@ -49,3 +49,9 @@ public class TwoFactorSettings
 {
     public string Issuer { get; set; } = "IdentityHub";
 }
+
+public class StorageSettings
+{
+    public string AvatarsPath { get; set; } = "uploads/avatars";
+    public long MaxAvatarBytes { get; set; } = 2097152;
+}

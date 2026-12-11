@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import {
   AbstractControl,
   NonNullableFormBuilder,
@@ -12,6 +12,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { UserService } from '../../../core/services/user.service';
 import { getErrorMessage } from '../../../core/utils/api-error';
 import { strongPassword } from '../../../core/validators/form.validators';
+import { AvatarEditorComponent } from '../avatar-editor/avatar-editor.component';
 import { TwoFactorSettingsComponent } from '../two-factor-settings/two-factor-settings.component';
 
 function passwordChange(group: AbstractControl): ValidationErrors | null {
@@ -38,7 +39,7 @@ function passwordChange(group: AbstractControl): ValidationErrors | null {
 
 @Component({
   selector: 'app-profile',
-  imports: [ReactiveFormsModule, TranslatePipe, TwoFactorSettingsComponent],
+  imports: [ReactiveFormsModule, TranslatePipe, TwoFactorSettingsComponent, AvatarEditorComponent],
   templateUrl: './profile.component.html',
   styleUrl: './profile.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -50,14 +51,6 @@ export class ProfileComponent implements OnInit {
   private readonly translate = inject(TranslateService);
 
   protected readonly user = this.auth.currentUser;
-  protected readonly initials = computed(() =>
-    (this.user()?.fullName ?? '')
-      .split(' ')
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0].toUpperCase())
-      .join(''),
-  );
 
   protected readonly form = this.fb.group(
     {

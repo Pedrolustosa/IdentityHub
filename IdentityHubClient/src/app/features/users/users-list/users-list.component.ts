@@ -8,6 +8,7 @@ import { PagedResponse, UserListFilter, UserListItem } from '../../../core/model
 import { AuthService } from '../../../core/services/auth.service';
 import { PermissionService } from '../../../core/services/permission.service';
 import { getErrorMessage } from '../../../core/utils/api-error';
+import { AvatarComponent } from '../../../shared/avatar/avatar.component';
 import { ConfirmDialogComponent } from '../../../shared/confirm-dialog/confirm-dialog.component';
 import { UserRolesDialogComponent } from '../user-roles-dialog/user-roles-dialog.component';
 import { UsersAdminService } from '../users-admin.service';
@@ -16,7 +17,7 @@ type StatusFilter = 'all' | 'active' | 'inactive';
 
 @Component({
   selector: 'app-users-list',
-  imports: [TranslatePipe, ConfirmDialogComponent, UserRolesDialogComponent],
+  imports: [TranslatePipe, ConfirmDialogComponent, UserRolesDialogComponent, AvatarComponent],
   templateUrl: './users-list.component.html',
   styleUrl: './users-list.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -14,6 +14,7 @@ public static class ServiceCollectionExtensions
 {
     public const string PasswordResetPolicy = "password-reset";
     public const string AssistantPolicy = "assistant";
+    public const string AvatarPolicy = "avatar";
     public const string TwoFactorPolicy = "two-factor";
     public const int ApiKeyRequestsPerMinute = 60;
 
@@ -166,6 +167,16 @@ public static class ServiceCollectionExtensions
                     }));
 
             options.AddPolicy(AssistantPolicy, context =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    context.User.FindFirst("sub")?.Value ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 10,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueLimit = 0
+                    }));
+
+            options.AddPolicy(AvatarPolicy, context =>
                 RateLimitPartition.GetFixedWindowLimiter(
                     context.User.FindFirst("sub")?.Value ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                     _ => new FixedWindowRateLimiterOptions

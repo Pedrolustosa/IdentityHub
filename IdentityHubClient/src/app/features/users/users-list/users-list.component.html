@@ -1,4 +1,4 @@
-<div class="mx-auto max-w-6xl space-y-6">
+<div class="mx-auto max-w-7xl space-y-6">
   <header>
     <h1 class="text-2xl font-semibold text-slate-900">{{ 'users.title' | translate }}</h1>
     <p class="mt-1 text-sm text-slate-500">{{ 'users.subtitle' | translate }}</p>
@@ -89,10 +89,21 @@
             @for (user of users(); track user.id) {
               <tr class="hover:bg-slate-50">
                 <td class="whitespace-nowrap px-4 py-3 font-medium text-slate-900">
-                  {{ user.fullName }}
-                  @if (isSelf(user)) {
-                    <span class="ml-1 text-xs font-normal text-slate-400">({{ 'users.you' | translate }})</span>
-                  }
+                  <div class="flex items-center gap-3">
+                    <app-avatar
+                      [userId]="user.id"
+                      [name]="user.fullName"
+                      [hasAvatar]="user.hasAvatar"
+                      [version]="user.avatarVersion"
+                      size="sm"
+                    />
+                    <span>
+                      {{ user.fullName }}
+                      @if (isSelf(user)) {
+                        <span class="ml-1 text-xs font-normal text-slate-400">({{ 'users.you' | translate }})</span>
+                      }
+                    </span>
+                  </div>
                 </td>
                 <td class="whitespace-nowrap px-4 py-3 text-slate-600">{{ user.email }}</td>
                 <td class="whitespace-nowrap px-4 py-3 text-slate-600">{{ user.phoneNumber || ('users.noPhone' | translate) }}</td>

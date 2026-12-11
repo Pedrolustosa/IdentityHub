@@ -4,10 +4,13 @@ using IdentityHub.Infrastructure.Identity;
 using IdentityHub.Infrastructure.Persistence;
 using IdentityHub.Infrastructure.Services;
 using IdentityHub.Infrastructure.Settings;
+using IdentityHub.Infrastructure.Storage;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 
 namespace IdentityHub.Infrastructure;
 
@@ -40,6 +43,7 @@ public static class DependencyInjection
         services.Configure<EmailSettings>(configuration.GetSection("Email"));
         services.Configure<AiSettings>(configuration.GetSection("Ai"));
         services.Configure<TwoFactorSettings>(configuration.GetSection("TwoFactor"));
+        services.Configure<StorageSettings>(configuration.GetSection("Storage"));
 
         services.AddScoped<IIdentityService, IdentityService>();
         services.AddScoped<ITokenService, TokenService>();
@@ -52,6 +56,12 @@ public static class DependencyInjection
         services.AddMemoryCache();
         services.AddScoped<IPermissionService, PermissionService>();
         services.AddSingleton<IApiKeyGenerator, ApiKeyGenerator>();
+        services.AddSingleton<IFileStorage>(provider =>
+        {
+            var settings = provider.GetRequiredService<IOptions<StorageSettings>>().Value;
+            var environment = provider.GetRequiredService<IHostEnvironment>();
+            return new LocalFileStorage(Path.Combine(environment.ContentRootPath, settings.AvatarsPath));
+        });
 
         services.AddHttpClient<IAiClient, AnthropicAiClient>(client =>
         {

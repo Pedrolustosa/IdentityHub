@@ -20,6 +20,8 @@ export interface User {
   phoneNumber: string | null;
   roles: string[];
   twoFactorEnabled: boolean;
+  hasAvatar: boolean;
+  avatarVersion: number | null;
 }
 
 export interface AuthResponse {
