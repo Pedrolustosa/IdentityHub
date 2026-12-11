@@ -1,5 +1,6 @@
 {
   "nav": {
+    "dashboard": "Dashboard",
     "profile": "Profile",
     "users": "Users",
     "sessions": "Sessions",
@@ -448,6 +449,55 @@
       "readOnly": "Read-only keys accept only GET, HEAD and OPTIONS.",
       "jwtOnly": "Managing keys, 2FA, your password and users requires signing in; API keys can't access those routes.",
       "limits": "Up to 10 active keys per user and 60 requests per minute per key."
+    }
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "subtitle": "Overview of users and access to the system.",
+    "period": {
+      "label": "Period",
+      "days": "{{count}} days"
+    },
+    "refresh": "Refresh",
+    "updatedAt": "Updated at {{time}}",
+    "summary": {
+      "title": "Summary",
+      "totalUsers": "Total users",
+      "activeUsers": "Active users",
+      "inactiveUsers": "Inactive users",
+      "newUsersInPeriod": "New users ({{count}} days)",
+      "twoFactorEnabledPercent": "Users with 2FA",
+      "activeSessions": "Active sessions",
+      "activeApiKeys": "Active API keys"
+    },
+    "charts": {
+      "accessTitle": "Logins per day",
+      "accessSubtitle": "Successful and failed logins in the last {{count}} days (UTC).",
+      "loginSuccess": "Successful logins",
+      "loginFailed": "Failed logins",
+      "accessAria": "Bar chart of logins per day in the last {{count}} days: {{success}} successful and {{failed}} failed.",
+      "rolesTitle": "Users by role",
+      "rolesCenter": "users",
+      "rolesAria": "Donut chart of users by role: {{summary}}."
+    },
+    "failedLogins": {
+      "title": "Most failed logins",
+      "subtitle": "Top accounts by failed login attempts in the last {{count}} days.",
+      "attempts": "{{count}} failure(s)",
+      "unknown": "Unknown account",
+      "empty": "No failed logins in this period."
+    },
+    "recentActivity": {
+      "title": "Recent activity",
+      "success": "Success",
+      "failure": "Failure",
+      "noActor": "No author",
+      "empty": "No recent activity."
+    },
+    "states": {
+      "loading": "Loading dashboard...",
+      "empty": "No events in this period.",
+      "retry": "Try again"
     }
   }
 }

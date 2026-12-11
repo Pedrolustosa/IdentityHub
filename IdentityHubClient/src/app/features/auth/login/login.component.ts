@@ -3,6 +3,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { finalize } from 'rxjs';
+import { Roles } from '../../../core/models/auth.models';
 import { AuthService } from '../../../core/services/auth.service';
 import { getErrorMessage } from '../../../core/utils/api-error';
 import { LanguageSwitcherComponent } from '../../../shared/language-switcher/language-switcher.component';
@@ -70,7 +71,9 @@ export class LoginComponent {
             return;
           }
 
-          void this.router.navigateByUrl(returnUrl?.startsWith('/') ? returnUrl : '/profile');
+          void this.router.navigateByUrl(
+            returnUrl?.startsWith('/') ? returnUrl : this.auth.hasRole(Roles.Admin) ? '/dashboard' : '/profile',
+          );
         },
         error: (error) => this.error.set(getErrorMessage(error, this.translate)),
       });

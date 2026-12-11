@@ -1,0 +1,90 @@
+<div class="space-y-3">
+  <div class="relative">
+    <svg
+      [attr.viewBox]="'0 0 ' + width + ' ' + height"
+      class="block h-auto w-full"
+      role="img"
+      [attr.aria-label]="ariaLabel()"
+    >
+      <defs>
+        <pattern [attr.id]="patternId" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect width="6" height="6" fill="currentColor" />
+          <line x1="0" y1="0" x2="0" y2="6" stroke="white" stroke-width="2" stroke-opacity="0.45" />
+        </pattern>
+      </defs>
+
+      @for (tick of yTicks(); track tick.y) {
+        <line [attr.x1]="padding.left" [attr.x2]="width - padding.right" [attr.y1]="tick.y" [attr.y2]="tick.y" class="stroke-slate-200" stroke-width="1" />
+        <text [attr.x]="padding.left - 6" [attr.y]="tick.y" text-anchor="end" dominant-baseline="middle" class="fill-slate-500 text-[11px]">
+          {{ tick.label }}
+        </text>
+      }
+
+      @for (group of shapes(); track group.index) {
+        <g>
+          @if (active() === group.index) {
+            <rect [attr.x]="group.x" [attr.y]="padding.top" [attr.width]="group.width" [attr.height]="plotBottom - padding.top" class="fill-slate-100" />
+          }
+          @for (bar of group.bars; track $index) {
+            <rect
+              [attr.x]="bar.x"
+              [attr.y]="bar.y"
+              [attr.width]="bar.width"
+              [attr.height]="bar.height"
+              [attr.fill]="bar.striped ? 'url(#' + patternId + ')' : bar.color"
+              [style.color]="bar.color"
+              rx="1.5"
+            />
+          }
+          @if (group.label) {
+            <text [attr.x]="group.center" [attr.y]="height - 8" text-anchor="middle" class="fill-slate-500 text-[11px]">{{ group.label }}</text>
+          }
+          <rect
+            [attr.x]="group.x"
+            [attr.y]="padding.top"
+            [attr.width]="group.width"
+            [attr.height]="plotBottom - padding.top"
+            fill="transparent"
+            tabindex="0"
+            class="cursor-pointer outline-none focus-visible:stroke-indigo-500"
+            stroke-width="2"
+            (mouseenter)="show(group.index)"
+            (mouseleave)="hide(group.index)"
+            (focus)="show(group.index)"
+            (blur)="hide(group.index)"
+          />
+        </g>
+      }
+
+      <line [attr.x1]="padding.left" [attr.x2]="width - padding.right" [attr.y1]="plotBottom" [attr.y2]="plotBottom" class="stroke-slate-300" stroke-width="1" />
+    </svg>
+
+    @if (tooltip(); as tip) {
+      <div
+        class="pointer-events-none absolute top-0 z-10 min-w-32 -translate-x-1/2 rounded-lg bg-slate-900 px-3 py-2 text-xs text-white shadow-lg"
+        [style.left.%]="tip.left < 15 ? 15 : tip.left > 85 ? 85 : tip.left"
+        role="status"
+      >
+        <p class="mb-1 font-semibold">{{ tip.title }}</p>
+        @for (row of tip.rows; track row.label) {
+          <p class="flex items-center justify-between gap-3">
+            <span class="flex items-center gap-1.5">
+              <span class="swatch" [class.swatch--striped]="row.striped" [style.background-color]="row.color"></span>
+              {{ row.label }}
+            </span>
+            <span class="font-semibold tabular-nums">{{ row.value }}</span>
+          </p>
+        }
+      </div>
+    }
+  </div>
+
+  <ul class="flex flex-wrap items-center gap-4 text-xs text-slate-600">
+    @for (item of series(); track item.label) {
+      <li class="flex items-center gap-1.5">
+        <span class="swatch" [class.swatch--striped]="item.striped" [style.background-color]="item.color"></span>
+        {{ item.label }}
+      </li>
+    }
+  </ul>
+</div>

@@ -1,5 +1,6 @@
 {
   "nav": {
+    "dashboard": "Painel",
     "profile": "Perfil",
     "users": "Usuários",
     "sessions": "Sessões",
@@ -448,6 +449,55 @@
       "readOnly": "Chaves somente leitura aceitam apenas GET, HEAD e OPTIONS.",
       "jwtOnly": "Gerenciar chaves, 2FA, senha e usuários exige login no sistema; a chave não tem acesso a essas rotas.",
       "limits": "Até 10 chaves ativas por usuário e 60 requisições por minuto por chave."
+    }
+  },
+  "dashboard": {
+    "title": "Painel",
+    "subtitle": "Visão geral dos usuários e dos acessos ao sistema.",
+    "period": {
+      "label": "Período",
+      "days": "{{count}} dias"
+    },
+    "refresh": "Atualizar",
+    "updatedAt": "Atualizado às {{time}}",
+    "summary": {
+      "title": "Resumo",
+      "totalUsers": "Usuários totais",
+      "activeUsers": "Usuários ativos",
+      "inactiveUsers": "Usuários inativos",
+      "newUsersInPeriod": "Novos usuários ({{count}} dias)",
+      "twoFactorEnabledPercent": "Usuários com 2FA",
+      "activeSessions": "Sessões ativas",
+      "activeApiKeys": "Chaves de API ativas"
+    },
+    "charts": {
+      "accessTitle": "Acessos por dia",
+      "accessSubtitle": "Logins com sucesso e com falha nos últimos {{count}} dias (UTC).",
+      "loginSuccess": "Logins com sucesso",
+      "loginFailed": "Logins com falha",
+      "accessAria": "Gráfico de barras de acessos por dia nos últimos {{count}} dias: {{success}} com sucesso e {{failed}} com falha.",
+      "rolesTitle": "Usuários por perfil",
+      "rolesCenter": "usuários",
+      "rolesAria": "Gráfico de rosca de usuários por perfil: {{summary}}."
+    },
+    "failedLogins": {
+      "title": "Mais falhas de login",
+      "subtitle": "Contas com mais tentativas de login com falha nos últimos {{count}} dias.",
+      "attempts": "{{count}} falha(s)",
+      "unknown": "Conta desconhecida",
+      "empty": "Nenhuma falha de login no período."
+    },
+    "recentActivity": {
+      "title": "Atividade recente",
+      "success": "Sucesso",
+      "failure": "Falha",
+      "noActor": "Sem autor",
+      "empty": "Nenhuma atividade recente."
+    },
+    "states": {
+      "loading": "Carregando painel...",
+      "empty": "Nenhum evento no período.",
+      "retry": "Tentar novamente"
     }
   }
 }

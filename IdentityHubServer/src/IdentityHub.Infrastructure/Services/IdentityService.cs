@@ -20,7 +20,7 @@ public class IdentityService(
 {
     private const int RecoveryCodeCount = 8;
 
-    private static readonly DateTimeOffset DeactivatedUntil = DateTimeOffset.MaxValue;
+    internal static readonly DateTimeOffset DeactivatedUntil = DateTimeOffset.MaxValue;
 
     public async Task<bool> IsActiveAsync(string userId)
     {

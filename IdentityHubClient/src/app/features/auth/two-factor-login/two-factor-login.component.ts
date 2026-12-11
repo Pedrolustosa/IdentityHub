@@ -4,6 +4,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { finalize } from 'rxjs';
+import { Roles } from '../../../core/models/auth.models';
 import { AuthService } from '../../../core/services/auth.service';
 import { getErrorMessage } from '../../../core/utils/api-error';
 import { LanguageSwitcherComponent } from '../../../shared/language-switcher/language-switcher.component';
@@ -76,7 +77,9 @@ export class TwoFactorLoginComponent implements OnInit {
       .subscribe({
         next: () => {
           const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
-          void this.router.navigateByUrl(returnUrl?.startsWith('/') ? returnUrl : '/profile');
+          void this.router.navigateByUrl(
+            returnUrl?.startsWith('/') ? returnUrl : this.auth.hasRole(Roles.Admin) ? '/dashboard' : '/profile',
+          );
         },
         error: (error: unknown) => {
           if (error instanceof HttpErrorResponse && error.error?.code === 'invalid_challenge') {
