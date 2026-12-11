@@ -28,6 +28,8 @@ export function getErrorMessage(error: unknown, translate: TranslateService): st
       return translate.instant('errors.notFound');
     case 409:
       return translate.instant('errors.conflict');
+    case 429:
+      return translate.instant('errors.tooManyRequests');
     case 400:
       return getValidationDetail(error) ?? translate.instant('errors.validation');
     default:

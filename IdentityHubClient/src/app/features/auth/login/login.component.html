@@ -28,7 +28,10 @@
       </div>
 
       <div>
-        <label for="password" class="mb-1 block text-sm font-medium text-slate-700">{{ 'auth.login.password' | translate }}</label>
+        <div class="mb-1 flex items-center justify-between">
+          <label for="password" class="block text-sm font-medium text-slate-700">{{ 'auth.login.password' | translate }}</label>
+          <a routerLink="/forgot-password" class="text-xs font-medium text-indigo-600 hover:text-indigo-700">{{ 'auth.login.forgotPassword' | translate }}</a>
+        </div>
         <input id="password" type="password" formControlName="password" autocomplete="current-password" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200" />
         @if (form.controls.password.touched && form.controls.password.invalid) {
           <p class="mt-1 text-xs text-red-600">{{ 'validation.passwordRequired' | translate }}</p>

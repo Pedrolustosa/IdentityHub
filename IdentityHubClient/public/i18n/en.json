@@ -22,7 +22,9 @@
       "submitting": "Signing in...",
       "noAccount": "Don't have an account?",
       "createAccount": "Create one",
-      "registered": "Account created successfully. Sign in to continue."
+      "registered": "Account created successfully. Sign in to continue.",
+      "forgotPassword": "Forgot password?",
+      "passwordReset": "Password reset successfully. Sign in with your new password."
     },
     "register": {
       "title": "Create your account",
@@ -37,6 +39,26 @@
       "submitting": "Creating account...",
       "hasAccount": "Already have an account?",
       "signIn": "Sign in"
+    },
+    "forgot": {
+      "title": "Forgot your password?",
+      "subtitle": "Enter your email and we'll send you a reset link.",
+      "email": "Email",
+      "submit": "Send reset link",
+      "submitting": "Sending...",
+      "sent": "If the email is registered, we will send a password reset link. Check your inbox.",
+      "backToLogin": "Back to sign in"
+    },
+    "reset": {
+      "title": "Reset your password",
+      "subtitle": "Choose a new password for your account.",
+      "newPassword": "New password",
+      "confirmPassword": "Confirm new password",
+      "submit": "Reset password",
+      "submitting": "Resetting...",
+      "invalidLink": "This reset link is invalid or incomplete.",
+      "requestNewLink": "Request a new link",
+      "backToLogin": "Back to sign in"
     }
   },
   "profile": {
@@ -140,11 +162,13 @@
     "notFound": "Resource not found.",
     "conflict": "This email is already registered.",
     "validation": "Invalid data. Please check the fields.",
+    "tooManyRequests": "Too many attempts. Please wait a minute and try again.",
     "codes": {
       "self_deactivation": "You cannot deactivate your own account.",
       "self_role_removal": "You cannot remove your own Admin role.",
       "last_admin": "This action is not allowed: the system must keep at least one active administrator.",
-      "account_deactivated": "Your account is deactivated. Contact an administrator."
+      "account_deactivated": "Your account is deactivated. Contact an administrator.",
+      "invalid_reset_token": "This reset link is invalid or has expired."
     }
   }
 }

@@ -1,3 +1,5 @@
+import type { AppLanguage } from '../services/language.service';
+
 export const Roles = {
   Admin: 'Admin',
   User: 'User',
@@ -38,4 +40,19 @@ export interface UpdateProfileRequest {
   phoneNumber: string | null;
   currentPassword: string | null;
   newPassword: string | null;
+}
+
+export interface ForgotPasswordRequest {
+  email: string;
+  language: AppLanguage;
+}
+
+export interface ResetPasswordRequest {
+  email: string;
+  token: string;
+  newPassword: string;
+}
+
+export interface MessageResponse {
+  message: string;
 }

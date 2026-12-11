@@ -13,6 +13,8 @@ public interface IIdentityService
     Task<bool> IsActiveAsync(string userId);
     Task<Result<UserDto>> UpdateProfileAsync(string userId, string fullName, string? phoneNumber);
     Task<Result> ChangePasswordAsync(string userId, string currentPassword, string newPassword);
+    Task<string?> GeneratePasswordResetTokenAsync(string userId);
+    Task<Result> ResetPasswordAsync(string userId, string token, string newPassword);
     Task<IReadOnlyList<string>> GetRolesAsync();
     Task<Result> AddToRoleAsync(string userId, string role);
     Task<Result> RemoveFromRoleAsync(string userId, string role);

@@ -3,7 +3,16 @@ import { Injectable, computed, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, finalize, shareReplay, tap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { AuthResponse, LoginRequest, RegisterRequest, User } from '../models/auth.models';
+import {
+  AuthResponse,
+  ForgotPasswordRequest,
+  LoginRequest,
+  MessageResponse,
+  RegisterRequest,
+  ResetPasswordRequest,
+  User,
+} from '../models/auth.models';
+import { AppLanguage } from './language.service';
 import { TokenStorageService } from './token-storage.service';
 
 @Injectable({ providedIn: 'root' })
@@ -25,6 +34,16 @@ export class AuthService {
 
   register(request: RegisterRequest): Observable<User> {
     return this.http.post<User>(`${this.baseUrl}/register`, request);
+  }
+
+  forgotPassword(email: string, language: AppLanguage): Observable<MessageResponse> {
+    const request: ForgotPasswordRequest = { email, language };
+    return this.http.post<MessageResponse>(`${this.baseUrl}/forgot-password`, request);
+  }
+
+  resetPassword(email: string, token: string, newPassword: string): Observable<MessageResponse> {
+    const request: ResetPasswordRequest = { email, token, newPassword };
+    return this.http.post<MessageResponse>(`${this.baseUrl}/reset-password`, request);
   }
 
   refreshToken(): Observable<AuthResponse> {

@@ -7,6 +7,7 @@ using IdentityHub.Application.Responses;
 using IdentityHub.Application.Features.Auth.Commands;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace IdentityHub.Api.Controllers;
 
@@ -16,7 +17,9 @@ public class AuthController(
     ICommandHandler<RegisterCommand, UserDto> register,
     ICommandHandler<LoginCommand, AuthResponse> login,
     ICommandHandler<RefreshTokenCommand, AuthResponse> refreshToken,
-    ICommandHandler<LogoutCommand, Unit> logout) : ControllerBase
+    ICommandHandler<LogoutCommand, Unit> logout,
+    ICommandHandler<ForgotPasswordCommand, MessageResponse> forgotPassword,
+    ICommandHandler<ResetPasswordCommand, MessageResponse> resetPassword) : ControllerBase
 {
     [HttpPost("register")]
     [AllowAnonymous]
@@ -54,5 +57,27 @@ public class AuthController(
         var result = await logout.HandleAsync(new LogoutCommand(User.GetUserId(), request.RefreshToken), cancellationToken);
 
         return result.IsSuccess ? NoContent() : this.ToProblem(result);
+    }
+
+    [HttpPost("forgot-password")]
+    [AllowAnonymous]
+    [EnableRateLimiting(ServiceCollectionExtensions.PasswordResetPolicy)]
+    public async Task<IActionResult> ForgotPassword(ForgotPasswordRequest request, CancellationToken cancellationToken)
+    {
+        var result = await forgotPassword.HandleAsync(
+            new ForgotPasswordCommand(request.Email, request.Language), cancellationToken);
+
+        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+    }
+
+    [HttpPost("reset-password")]
+    [AllowAnonymous]
+    [EnableRateLimiting(ServiceCollectionExtensions.PasswordResetPolicy)]
+    public async Task<IActionResult> ResetPassword(ResetPasswordRequest request, CancellationToken cancellationToken)
+    {
+        var result = await resetPassword.HandleAsync(
+            new ResetPasswordCommand(request.Email, request.Token, request.NewPassword), cancellationToken);
+
+        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
     }
 }
