@@ -94,7 +94,7 @@ export class TwoFactorLoginComponent implements OnInit {
   }
 
   private redirectAfterLogin(returnUrl: string | null): void {
-    if (returnUrl?.startsWith('/')) {
+    if (returnUrl?.startsWith('/') && !returnUrl.startsWith('//')) {
       void this.router.navigateByUrl(returnUrl);
       return;
     }

@@ -68,7 +68,7 @@ export class LoginComponent {
 
           if (response.requiresTwoFactor) {
             void this.router.navigate(['/login/two-factor'], {
-              queryParams: returnUrl?.startsWith('/') ? { returnUrl } : {},
+              queryParams: returnUrl?.startsWith('/') && !returnUrl.startsWith('//') ? { returnUrl } : {},
             });
             return;
           }
@@ -80,7 +80,7 @@ export class LoginComponent {
   }
 
   private redirectAfterLogin(returnUrl: string | null): void {
-    if (returnUrl?.startsWith('/')) {
+    if (returnUrl?.startsWith('/') && !returnUrl.startsWith('//')) {
       void this.router.navigateByUrl(returnUrl);
       return;
     }

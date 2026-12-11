@@ -27,5 +27,11 @@ public enum AuditAction
     RoleDeleted,
     RolePermissionsChanged,
     AvatarUpdated,
-    AvatarRemoved
+    AvatarRemoved,
+    OidcClientCreated,
+    OidcClientUpdated,
+    OidcClientDeleted,
+    OidcClientSecretRotated,
+    OidcConsentGranted,
+    OidcConsentRevoked
 }

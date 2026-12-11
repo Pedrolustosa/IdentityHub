@@ -55,3 +55,17 @@ public class StorageSettings
     public string AvatarsPath { get; set; } = "uploads/avatars";
     public long MaxAvatarBytes { get; set; } = 2097152;
 }
+
+public class OidcSettings
+{
+    public string Issuer { get; set; } = "http://localhost:5000";
+    public string LoginUiUrl { get; set; } = "http://localhost:4200";
+    public string SigningKeyPath { get; set; } = "keys/oidc-signing.pem";
+    public string EncryptionKeyPath { get; set; } = "keys/oidc-encryption.pem";
+    public int AuthorizationCodeLifetimeMinutes { get; set; } = 5;
+    public int AccessTokenLifetimeMinutes { get; set; } = 15;
+    public int IdTokenLifetimeMinutes { get; set; } = 15;
+    public int RefreshTokenLifetimeDays { get; set; } = 14;
+    public string IdpCookieSameSite { get; set; } = "Lax";
+    public int IdpSessionHours { get; set; } = 8;
+}

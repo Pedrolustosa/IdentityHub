@@ -1,0 +1,52 @@
+<section aria-labelledby="consent-title">
+  <h1 id="consent-title" class="text-center text-xl font-semibold text-slate-900">
+    {{ 'oidc.consent.title' | translate: { app: info().clientName } }}
+  </h1>
+  <p class="mt-1 text-center text-sm text-slate-500">{{ 'oidc.consent.subtitle' | translate }}</p>
+
+  <div class="mt-6 flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-slate-200">
+    <div class="min-w-0">
+      <p class="truncate text-sm font-medium text-slate-900">{{ userName() }}</p>
+      <p class="truncate text-xs text-slate-500">{{ userEmail() }}</p>
+    </div>
+    <button
+      type="button"
+      (click)="notMe.emit()"
+      [disabled]="busy()"
+      class="shrink-0 text-xs font-medium text-indigo-600 hover:text-indigo-700 disabled:opacity-60"
+    >
+      {{ 'oidc.consent.notMe' | translate }}
+    </button>
+  </div>
+
+  <h2 class="mt-6 text-sm font-medium text-slate-700">{{ 'oidc.consent.requested' | translate }}</h2>
+  <ul class="mt-2 space-y-2">
+    @for (scope of info().scopes; track scope.name) {
+      <li class="rounded-lg px-3 py-2 ring-1 ring-slate-200">
+        <p class="text-sm font-medium text-slate-900">{{ 'oidc.scopes.' + scope.name + '.name' | translate }}</p>
+        <p class="text-xs text-slate-500">{{ 'oidc.scopes.' + scope.name + '.description' | translate }}</p>
+      </li>
+    }
+  </ul>
+
+  <p class="mt-4 text-xs text-slate-500">{{ 'oidc.consent.revokeHint' | translate }}</p>
+
+  <div class="mt-6 flex gap-3">
+    <button
+      type="button"
+      (click)="denied.emit()"
+      [disabled]="busy()"
+      class="flex-1 rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+    >
+      {{ 'oidc.consent.deny' | translate }}
+    </button>
+    <button
+      type="button"
+      (click)="allowed.emit()"
+      [disabled]="busy()"
+      class="flex-1 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+    >
+      {{ 'oidc.consent.allow' | translate }}
+    </button>
+  </div>
+</section>

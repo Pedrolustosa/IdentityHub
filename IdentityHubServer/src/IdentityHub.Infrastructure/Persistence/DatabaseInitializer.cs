@@ -1,4 +1,5 @@
 using IdentityHub.Application.Abstractions;
+using IdentityHub.Application.Common;
 using IdentityHub.Domain.Constants;
 using IdentityHub.Infrastructure.Identity;
 using IdentityHub.Infrastructure.Settings;
@@ -6,6 +7,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using OpenIddict.Abstractions;
 
 namespace IdentityHub.Infrastructure.Persistence;
 
@@ -25,6 +27,21 @@ public static class DatabaseInitializer
         else
         {
             await context.Database.EnsureCreatedAsync();
+        }
+
+        var scopeManager = provider.GetRequiredService<IOpenIddictScopeManager>();
+
+        foreach (var oidcScope in OidcScopeCatalog.All)
+        {
+            if (await scopeManager.FindByNameAsync(oidcScope.Name) is null)
+            {
+                await scopeManager.CreateAsync(new OpenIddictScopeDescriptor
+                {
+                    Name = oidcScope.Name,
+                    DisplayName = oidcScope.DisplayName,
+                    Description = oidcScope.Description
+                });
+            }
         }
 
         var roleManager = provider.GetRequiredService<RoleManager<ApplicationRole>>();
