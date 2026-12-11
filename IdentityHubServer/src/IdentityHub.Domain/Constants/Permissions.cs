@@ -11,6 +11,7 @@ public static class Permissions
     public const string AssistantUse = "assistant.use";
     public const string OidcClientsRead = "oidc.clients.read";
     public const string OidcClientsManage = "oidc.clients.manage";
+    public const string AccessSimulate = "access.simulate";
 
     public static readonly IReadOnlyList<string> All =
     [
@@ -22,6 +23,14 @@ public static class Permissions
         DashboardRead,
         AssistantUse,
         OidcClientsRead,
+        OidcClientsManage,
+        AccessSimulate
+    ];
+
+    public static readonly IReadOnlyList<string> Sensitive =
+    [
+        UsersManage,
+        RolesManage,
         OidcClientsManage
     ];
 
@@ -31,6 +40,8 @@ public static class Permissions
         .ToList();
 
     public static bool IsKnown(string? permission) => permission is not null && All.Contains(permission);
+
+    public static bool IsSensitive(string permission) => Sensitive.Contains(permission);
 
     public static string GetResource(string permission)
     {

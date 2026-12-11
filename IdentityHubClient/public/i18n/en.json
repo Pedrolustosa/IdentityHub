@@ -10,7 +10,8 @@
     "logout": "Logout",
     "toggleSidebar": "Toggle sidebar",
     "apiKeys": "API keys",
-    "oidcClients": "OIDC apps"
+    "oidcClients": "OIDC apps",
+    "accessSimulator": "Access simulator"
   },
   "language": {
     "label": "Language"
@@ -80,7 +81,8 @@
       "audit": "Audit",
       "dashboard": "Dashboard",
       "assistant": "Assistant",
-      "oidc": "OIDC apps"
+      "oidc": "OIDC apps",
+      "access": "Access"
     },
     "items": {
       "users": {
@@ -105,6 +107,9 @@
           "read": "View OIDC apps",
           "manage": "Manage OIDC apps"
         }
+      },
+      "access": {
+        "simulate": "Use the access simulator"
       }
     },
     "descriptions": {
@@ -130,6 +135,9 @@
           "read": "View the apps registered with the OpenID Connect provider.",
           "manage": "Create, edit and delete OIDC apps and rotate their secrets."
         }
+      },
+      "access": {
+        "simulate": "Explain and simulate the access of any user. Read-only."
       }
     }
   },
@@ -547,7 +555,10 @@
       "client_id_in_use": "This client ID is already in use.",
       "invalid_redirect_uri": "One or more URIs are invalid.",
       "invalid_scope": "One or more scopes are not allowed.",
-      "oidc_client_not_found": "App not found."
+      "oidc_client_not_found": "App not found.",
+      "role_not_found": "Role not found.",
+      "user_not_found": "User not found.",
+      "simulation_too_broad": "The simulation affects more than 500 users. Narrow it down."
     }
   },
   "apiKeys": {
@@ -815,6 +826,159 @@
         "name": "Offline access",
         "description": "Keep access while you are not using the app."
       }
+    }
+  },
+  "access": {
+    "page": {
+      "title": "Access simulator",
+      "subtitle": "Understand why someone has access, who holds a permission and what a change would do, without changing anything.",
+      "missingPermissions": "Some parts need the users.read and roles.read permissions: user search and the role and permission lists are unavailable without them."
+    },
+    "tabs": {
+      "user": "User access",
+      "holders": "Who has this permission",
+      "whatIf": "Simulate changes"
+    },
+    "states": {
+      "loading": "Loading…",
+      "retry": "Try again"
+    },
+    "status": {
+      "active": "Active",
+      "inactive": "Deactivated",
+      "Applied": "Applied",
+      "Rejected": "Rejected"
+    },
+    "picker": {
+      "label": "User",
+      "placeholder": "Search by name or email (2+ characters)",
+      "searching": "Searching…",
+      "noResults": "No users found.",
+      "results": "Matching users",
+      "change": "Change"
+    },
+    "user": {
+      "title": "User access",
+      "subtitle": "Choose a user to see their effective permissions and where each one comes from.",
+      "empty": "Choose a user to start.",
+      "roles": "Roles",
+      "noRoles": "No roles.",
+      "effective": "Effective permissions",
+      "noPermissions": "This user has no permissions.",
+      "deactivated": "The account is deactivated, so it has no effective access even with roles.",
+      "implicit": "Implicit"
+    },
+    "check": {
+      "title": "Why this permission?",
+      "subtitle": "Choose a permission to see the decision step by step.",
+      "permission": "Permission",
+      "choose": "Choose a permission",
+      "run": "Check",
+      "checking": "Checking…",
+      "trace": "Roles evaluated",
+      "grants": "grants",
+      "doesNotGrant": "does not grant",
+      "grantableBy": "Roles that would grant it"
+    },
+    "decisions": {
+      "granted": "Allowed: at least one role grants this permission.",
+      "denied_no_role": "Denied: none of the user’s roles grants this permission.",
+      "denied_account_deactivated": "Denied: the account is deactivated."
+    },
+    "holders": {
+      "title": "Who has this permission",
+      "subtitle": "Users who hold a permission and the roles that grant it.",
+      "permission": "Permission",
+      "choose": "Choose a permission to list its holders.",
+      "empty": "Nobody holds this permission.",
+      "columns": {
+        "user": "User",
+        "email": "Email",
+        "via": "Through roles",
+        "status": "Status"
+      },
+      "pagination": "Pagination",
+      "pageInfo": "Page {{page}} of {{pages}} · {{total}} users",
+      "previous": "Previous",
+      "next": "Next"
+    },
+    "changes": {
+      "AssignRole": "Assign role",
+      "RemoveRole": "Remove role",
+      "GrantPermission": "Grant permission to role",
+      "RevokePermission": "Revoke permission from role",
+      "DeleteRole": "Delete role",
+      "DeactivateUser": "Deactivate user"
+    },
+    "whatIf": {
+      "banner": "Simulation: nothing was changed",
+      "title": "Scenario",
+      "subtitle": "Add up to {{max}} changes. They are evaluated in order.",
+      "type": "Change type",
+      "role": "Role",
+      "chooseRole": "Choose a role",
+      "add": "Add change",
+      "remove": "Remove",
+      "noChanges": "No changes yet.",
+      "simulate": "Simulate",
+      "simulating": "Simulating…",
+      "clear": "Clear scenario",
+      "applyHint": "To make a change for real, use",
+      "result": "Simulation result",
+      "changesTitle": "Changes",
+      "affectedTitle": "Affected users",
+      "noneAffected": "No user’s effective access would change.",
+      "rolesBefore": "Roles before",
+      "rolesAfter": "Roles after",
+      "permissionChanges": "Permissions",
+      "gains": "gains",
+      "loses": "loses",
+      "andMore": "and {{count}} more users"
+    },
+    "summary": {
+      "affected": "Affected users",
+      "gaining": "Gain access",
+      "losing": "Lose access",
+      "rejected": "Rejected changes"
+    },
+    "severity": {
+      "critical": "Critical",
+      "warning": "Warning",
+      "info": "Info"
+    },
+    "risks": {
+      "title": "Risks",
+      "none": "No risks detected.",
+      "last_admin_removed": {
+        "title": "No active admin left",
+        "description": "The system would have no active user with the Admin role."
+      },
+      "author_would_lose_roles_manage": {
+        "title": "You would lose roles.manage",
+        "description": "You would no longer be able to manage roles after this change."
+      },
+      "user_left_without_roles": {
+        "title": "Users left without roles",
+        "description": "Some users would have no role at all."
+      },
+      "sensitive_permission_gained": {
+        "title": "Sensitive permission gained",
+        "description": "Some users would gain a management permission."
+      },
+      "bulk_access_loss": {
+        "title": "Many users lose access",
+        "description": "More than 10 users would lose at least one permission."
+      },
+      "change_rejected": {
+        "title": "Changes rejected",
+        "description": "Some changes break the system rules and were left out of the simulation."
+      }
+    },
+    "ai": {
+      "explain": "Explain with AI",
+      "explaining": "Explaining…",
+      "badge": "AI-generated",
+      "disclaimer": "Generated by AI from anonymized data. It may contain inaccuracies."
     }
   }
 }

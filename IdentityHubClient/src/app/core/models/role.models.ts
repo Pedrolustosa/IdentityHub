@@ -8,6 +8,7 @@ export const PermissionNames = {
   AssistantUse: 'assistant.use',
   OidcClientsRead: 'oidc.clients.read',
   OidcClientsManage: 'oidc.clients.manage',
+  AccessSimulate: 'access.simulate',
 } as const;
 
 export type Permission = string;

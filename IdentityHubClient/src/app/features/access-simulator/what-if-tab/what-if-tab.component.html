@@ -1,0 +1,298 @@
+<div class="space-y-6">
+  <div class="sticky top-0 z-10 flex items-center gap-2 rounded-lg bg-amber-50 px-4 py-2 text-sm font-medium text-amber-900 ring-1 ring-amber-200" role="note">
+    <span aria-hidden="true">ⓘ</span>
+    {{ 'access.whatIf.banner' | translate }}
+  </div>
+
+  <section class="space-y-4 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+    <header class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h2 class="text-base font-semibold text-slate-900">{{ 'access.whatIf.title' | translate }}</h2>
+        <p class="mt-1 text-sm text-slate-500">{{ 'access.whatIf.subtitle' | translate: { max: maxChanges } }}</p>
+      </div>
+      <span class="text-xs text-slate-500">{{ rows().length }}/{{ maxChanges }}</span>
+    </header>
+
+    <ol class="space-y-3">
+      @for (row of rows(); track row.id; let index = $index) {
+        <li class="grid gap-3 rounded-lg bg-slate-50 p-3 ring-1 ring-slate-200 lg:grid-cols-[2rem_12rem_1fr_auto] lg:items-start">
+          <span class="pt-2 text-xs font-semibold text-slate-500">{{ index + 1 }}.</span>
+
+          <select
+            [value]="row.type"
+            (change)="setType(row.id, $event)"
+            [attr.aria-label]="'access.whatIf.type' | translate"
+            class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
+          >
+            @for (type of types; track type) {
+              <option [value]="type">{{ 'access.changes.' + type | translate }}</option>
+            }
+          </select>
+
+          <div class="grid gap-2 sm:grid-cols-2">
+            @if (needsUser(row.type)) {
+              <app-access-user-picker
+                [selected]="row.user"
+                [enabled]="canSearchUsers()"
+                (picked)="setUser(row.id, $event)"
+              />
+            }
+
+            @if (needsRole(row.type)) {
+              <select
+                [value]="row.roleName"
+                (change)="setRole(row.id, $event)"
+                [attr.aria-label]="'access.whatIf.role' | translate"
+                class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
+              >
+                <option value="">{{ 'access.whatIf.chooseRole' | translate }}</option>
+                @for (role of roles(); track role.id) {
+                  <option [value]="role.name">{{ role.name }}</option>
+                }
+              </select>
+            }
+
+            @if (needsPermission(row.type)) {
+              <select
+                [value]="row.permission"
+                (change)="setPermission(row.id, $event)"
+                [attr.aria-label]="'access.check.permission' | translate"
+                class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
+              >
+                <option value="">{{ 'access.check.choose' | translate }}</option>
+                @for (group of groups(); track group.resource) {
+                  <optgroup [label]="'permissions.groups.' + group.resource | translate">
+                    @for (item of group.permissions; track item) {
+                      <option [value]="item">{{ 'permissions.items.' + item | translate }} ({{ item }})</option>
+                    }
+                  </optgroup>
+                }
+              </select>
+            }
+          </div>
+
+          <button
+            type="button"
+            (click)="removeRow(row.id)"
+            class="justify-self-start rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100"
+          >
+            {{ 'access.whatIf.remove' | translate }}
+          </button>
+        </li>
+      } @empty {
+        <li class="text-sm text-slate-500">{{ 'access.whatIf.noChanges' | translate }}</li>
+      }
+    </ol>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        (click)="addRow()"
+        [disabled]="rows().length >= maxChanges"
+        class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        {{ 'access.whatIf.add' | translate }}
+      </button>
+      <button
+        type="button"
+        (click)="simulate()"
+        [disabled]="!canSimulate()"
+        class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {{ (loading() ? 'access.whatIf.simulating' : 'access.whatIf.simulate') | translate }}
+      </button>
+      <button
+        type="button"
+        (click)="clear()"
+        class="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100"
+      >
+        {{ 'access.whatIf.clear' | translate }}
+      </button>
+    </div>
+
+    <p class="text-xs text-slate-500">
+      {{ 'access.whatIf.applyHint' | translate }}
+      <a routerLink="/users" class="font-medium text-indigo-600 hover:underline">{{ 'nav.users' | translate }}</a>
+      ·
+      <a routerLink="/roles" class="font-medium text-indigo-600 hover:underline">{{ 'nav.roles' | translate }}</a>
+    </p>
+  </section>
+
+  @if (error(); as message) {
+    <div class="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{{ message }}</div>
+  }
+
+  @if (result(); as current) {
+    <section class="space-y-6" [attr.aria-label]="'access.whatIf.result' | translate">
+      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
+          <p class="text-xs font-medium uppercase tracking-wide text-slate-500">{{ 'access.summary.affected' | translate }}</p>
+          <p class="mt-1 text-2xl font-semibold text-slate-900">{{ current.summary.affectedUsers }}</p>
+        </div>
+        <div class="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
+          <p class="text-xs font-medium uppercase tracking-wide text-slate-500">{{ 'access.summary.gaining' | translate }}</p>
+          <p class="mt-1 text-2xl font-semibold text-emerald-700">+{{ current.summary.usersGainingAccess }}</p>
+        </div>
+        <div class="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
+          <p class="text-xs font-medium uppercase tracking-wide text-slate-500">{{ 'access.summary.losing' | translate }}</p>
+          <p class="mt-1 text-2xl font-semibold text-red-700">−{{ current.summary.usersLosingAccess }}</p>
+        </div>
+        <div class="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
+          <p class="text-xs font-medium uppercase tracking-wide text-slate-500">{{ 'access.summary.rejected' | translate }}</p>
+          <p class="mt-1 text-2xl font-semibold text-slate-900">{{ current.summary.rejectedChanges }}</p>
+        </div>
+      </div>
+
+      <div class="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+        <h3 class="text-base font-semibold text-slate-900">{{ 'access.risks.title' | translate }}</h3>
+        <ul class="mt-3 space-y-2">
+          @for (risk of risks(); track risk.code) {
+            <li
+              class="rounded-lg px-4 py-3 ring-1"
+              [class]="
+                risk.severity === 'critical'
+                  ? 'bg-red-50 ring-2 ring-red-300 text-red-900'
+                  : risk.severity === 'warning'
+                    ? 'bg-amber-50 ring-amber-200 text-amber-900'
+                    : 'bg-sky-50 ring-sky-200 text-sky-900'
+              "
+            >
+              <p class="flex flex-wrap items-center gap-2 text-sm font-semibold">
+                <span aria-hidden="true">{{ risk.severity === 'critical' ? '⛔' : risk.severity === 'warning' ? '⚠' : 'ⓘ' }}</span>
+                <span class="rounded-full bg-white/70 px-2 py-0.5 text-xs uppercase tracking-wide">
+                  {{ 'access.severity.' + risk.severity | translate }}
+                </span>
+                {{ 'access.risks.' + risk.code + '.title' | translate }}
+              </p>
+              <p class="mt-1 text-sm">{{ 'access.risks.' + risk.code + '.description' | translate }}</p>
+              @if (risk.subjects.length > 0) {
+                <ul class="mt-2 flex flex-wrap gap-1">
+                  @for (subject of risk.subjects; track $index) {
+                    <li class="rounded bg-white/70 px-1.5 py-0.5 text-xs">
+                      {{ risk.code === 'change_rejected' ? ('errors.codes.' + subject | translate) : subject }}
+                    </li>
+                  }
+                </ul>
+              }
+            </li>
+          } @empty {
+            <li class="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+              <span aria-hidden="true">✓</span> {{ 'access.risks.none' | translate }}
+            </li>
+          }
+        </ul>
+      </div>
+
+      <div class="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+        <h3 class="text-base font-semibold text-slate-900">{{ 'access.whatIf.changesTitle' | translate }}</h3>
+        <ol class="mt-3 space-y-2">
+          @for (change of current.changes; track $index; let index = $index) {
+            <li class="flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm">
+              <span class="text-xs font-semibold text-slate-500">{{ index + 1 }}.</span>
+              <span class="font-medium text-slate-800">{{ 'access.changes.' + change.type | translate }}</span>
+              @if (change.userId) {
+                <span class="text-slate-600">{{ userName(change.userId) }}</span>
+              }
+              @if (change.roleName) {
+                <span class="rounded-full bg-indigo-50 px-2 py-0.5 text-xs text-indigo-700">{{ change.roleName }}</span>
+              }
+              @if (change.permission) {
+                <span class="font-mono text-xs text-slate-600">{{ change.permission }}</span>
+              }
+              <span
+                class="ml-auto rounded-full px-2 py-0.5 text-xs font-medium"
+                [class]="change.status === 'Applied' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'"
+              >
+                <span aria-hidden="true">{{ change.status === 'Applied' ? '✓' : '✕' }}</span>
+                {{ 'access.status.' + change.status | translate }}
+              </span>
+              @if (change.code) {
+                <span class="w-full text-xs text-red-700">{{ 'errors.codes.' + change.code | translate }}</span>
+              }
+            </li>
+          }
+        </ol>
+      </div>
+
+      <div class="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+        <h3 class="text-base font-semibold text-slate-900">{{ 'access.whatIf.affectedTitle' | translate }}</h3>
+
+        @if (current.affectedUsers.length === 0) {
+          <p class="mt-3 text-sm text-slate-500">{{ 'access.whatIf.noneAffected' | translate }}</p>
+        } @else {
+          <div class="mt-3 overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-200 text-sm">
+              <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <tr>
+                  <th scope="col" class="px-4 py-3">{{ 'access.holders.columns.user' | translate }}</th>
+                  <th scope="col" class="px-4 py-3">{{ 'access.whatIf.rolesBefore' | translate }}</th>
+                  <th scope="col" class="px-4 py-3">{{ 'access.whatIf.rolesAfter' | translate }}</th>
+                  <th scope="col" class="px-4 py-3">{{ 'access.whatIf.permissionChanges' | translate }}</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                @for (user of current.affectedUsers; track user.userId) {
+                  <tr class="align-top">
+                    <td class="px-4 py-3">
+                      <p class="font-medium text-slate-900">{{ user.fullName }}</p>
+                      <p class="text-xs text-slate-500">{{ user.email }}</p>
+                    </td>
+                    <td class="px-4 py-3 text-slate-600">{{ user.rolesBefore.join(', ') || '—' }}</td>
+                    <td class="px-4 py-3 text-slate-600">{{ user.rolesAfter.join(', ') || '—' }}</td>
+                    <td class="px-4 py-3">
+                      <ul class="space-y-1">
+                        @for (permission of user.gained; track permission) {
+                          <li class="text-emerald-700">
+                            <span aria-hidden="true">+</span>
+                            <span class="sr-only">{{ 'access.whatIf.gains' | translate }}</span>
+                            {{ 'permissions.items.' + permission | translate }}
+                            <span class="font-mono text-xs">({{ permission }})</span>
+                          </li>
+                        }
+                        @for (permission of user.lost; track permission) {
+                          <li class="text-red-700">
+                            <span aria-hidden="true">−</span>
+                            <span class="sr-only">{{ 'access.whatIf.loses' | translate }}</span>
+                            {{ 'permissions.items.' + permission | translate }}
+                            <span class="font-mono text-xs">({{ permission }})</span>
+                          </li>
+                        }
+                      </ul>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          @if (current.truncatedCount > 0) {
+            <p class="mt-3 text-sm text-slate-500">{{ 'access.whatIf.andMore' | translate: { count: current.truncatedCount } }}</p>
+          }
+        }
+      </div>
+
+      @if (aiAvailable()) {
+        <button
+          type="button"
+          (click)="explain()"
+          [disabled]="explaining()"
+          class="rounded-lg border border-violet-200 px-3 py-1.5 text-sm font-medium text-violet-700 transition hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {{ (explaining() ? 'access.ai.explaining' : 'access.ai.explain') | translate }}
+        </button>
+      }
+
+      @if (explainError(); as message) {
+        <div class="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{{ message }}</div>
+      }
+
+      @if (explanation(); as text) {
+        <div class="rounded-lg bg-violet-50 px-4 py-3 ring-1 ring-violet-100">
+          <span class="rounded-full bg-white px-2 py-0.5 text-xs font-medium text-violet-700">{{ 'access.ai.badge' | translate }}</span>
+          <p class="mt-2 whitespace-pre-line text-sm text-slate-800">{{ text }}</p>
+          <p class="mt-2 text-xs text-slate-500">{{ 'access.ai.disclaimer' | translate }}</p>
+        </div>
+      }
+    </section>
+  }
+</div>

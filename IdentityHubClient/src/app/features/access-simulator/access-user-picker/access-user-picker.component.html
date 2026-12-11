@@ -1,0 +1,63 @@
+@if (selected(); as user) {
+  <div class="flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-2 ring-1 ring-slate-200">
+    <div class="min-w-0">
+      <p class="truncate text-sm font-medium text-slate-900">{{ user.fullName }}</p>
+      <p class="truncate text-xs text-slate-500">{{ user.email }}</p>
+    </div>
+    <button
+      type="button"
+      (click)="clear()"
+      class="shrink-0 rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:bg-white"
+    >
+      {{ 'access.picker.change' | translate }}
+    </button>
+  </div>
+} @else {
+  <div class="relative">
+    <input
+      type="search"
+      [value]="term()"
+      (input)="onInput($event)"
+      [disabled]="!enabled()"
+      [attr.aria-label]="label() | translate"
+      [placeholder]="'access.picker.placeholder' | translate"
+      autocomplete="off"
+      class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 disabled:cursor-not-allowed disabled:bg-slate-100"
+    />
+
+    @if (loading()) {
+      <p class="mt-1 text-xs text-slate-500" role="status">{{ 'access.picker.searching' | translate }}</p>
+    } @else if (error(); as message) {
+      <p class="mt-1 text-xs text-red-600" role="alert">{{ message }}</p>
+    } @else if (term().trim().length >= 2 && results().length === 0) {
+      <p class="mt-1 text-xs text-slate-500">{{ 'access.picker.noResults' | translate }}</p>
+    }
+
+    @if (results().length > 0) {
+      <ul
+        class="absolute z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-lg bg-white py-1 shadow-lg ring-1 ring-slate-200"
+        [attr.aria-label]="'access.picker.results' | translate"
+      >
+        @for (user of results(); track user.id) {
+          <li>
+            <button
+              type="button"
+              (click)="choose(user)"
+              class="flex w-full items-center justify-between gap-3 px-3 py-2 text-left hover:bg-slate-50 focus:bg-slate-50 focus:outline-none"
+            >
+              <span class="min-w-0">
+                <span class="block truncate text-sm text-slate-900">{{ user.fullName }}</span>
+                <span class="block truncate text-xs text-slate-500">{{ user.email }}</span>
+              </span>
+              @if (!user.isActive) {
+                <span class="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
+                  {{ 'access.status.inactive' | translate }}
+                </span>
+              }
+            </button>
+          </li>
+        }
+      </ul>
+    }
+  </div>
+}
