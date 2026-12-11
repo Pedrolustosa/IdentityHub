@@ -122,3 +122,29 @@ Endpoints for the signed-in user (`/api/two-factor`):
 Enabling, disabling or regenerating codes ends your other sessions. Keys, URIs and recovery codes are never written to the logs or the audit log. The audit log records `TwoFactorEnabled`, `TwoFactorDisabled`, `TwoFactorRecoveryCodesRegenerated` and `TwoFactorLoginFailed`.
 
 The name shown in the authenticator app comes from `TwoFactor:Issuer` (default `IdentityHub`).
+
+## API keys
+
+Personal API keys let scripts and integrations call the API without your email and password. A key acts on behalf of its owner, with the owner's current roles.
+
+Create one on the **API keys** page: choose a name, a scope and an expiration (30, 90 or 365 days, or none). The full key (`ihk_...`) is shown **only once**, right after it is created. Copy it then; the server stores only its SHA-256 hash and cannot show it again.
+
+Send the key in the `X-Api-Key` header:
+
+```
+curl -H "X-Api-Key: ihk_xxxxxxxx" http://localhost:5000/api/users/me
+```
+
+- **Read-only** keys accept only `GET`, `HEAD` and `OPTIONS`. Any other method returns `403` with the code `api_key_read_only`.
+- **Full access** keys can also make changes, within the owner's roles.
+- Each user can have up to **10 active keys** (`409 api_key_limit_reached`). Names must be unique among active keys (`409 api_key_name_in_use`).
+- Each key is limited to **60 requests per minute** (`429`).
+- A revoked or expired key, or one whose owner is deactivated, gets `401` with a generic message.
+
+Endpoints (signed-in user):
+
+- `GET /api/api-keys`: your keys, newest first, with status `Active`, `Expired` or `Revoked`.
+- `POST /api/api-keys`: creates a key and returns it once.
+- `DELETE /api/api-keys/{id}`: revokes a key (calling it again has no effect).
+
+Managing API keys, two-factor authentication, changing your password (`PUT /api/users/me`) and administering users and roles require signing in with a JWT. API keys are rejected on those routes. In Swagger, use **Authorize** with either the bearer token or the `X-Api-Key` value.

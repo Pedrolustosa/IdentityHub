@@ -20,6 +20,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\IdentityHub.Api\IdentityHub.Api.csproj" />
     <ProjectReference Include="..\..\src\IdentityHub.Application\IdentityHub.Application.csproj" />
     <ProjectReference Include="..\..\src\IdentityHub.Infrastructure\IdentityHub.Infrastructure.csproj" />
   </ItemGroup>

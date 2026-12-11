@@ -59,6 +59,12 @@ export const routes: Routes = [
           import('./features/sessions/sessions/sessions.component').then((m) => m.SessionsComponent),
       },
       {
+        path: 'api-keys',
+        canActivate: [authGuard],
+        loadComponent: () =>
+          import('./features/api-keys/api-keys/api-keys.component').then((m) => m.ApiKeysComponent),
+      },
+      {
         path: 'audit',
         canActivate: [authGuard, roleGuard],
         data: { roles: ['Admin'] },

@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using IdentityHub.Api.Authentication;
 using IdentityHub.Api.Extensions;
 using IdentityHub.Application;
 using IdentityHub.Infrastructure;
@@ -36,6 +37,7 @@ if (app.Environment.IsDevelopment())
 app.UseCors();
 app.UseAuthentication();
 app.UseRateLimiter();
+app.UseMiddleware<ApiKeyReadOnlyMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
 

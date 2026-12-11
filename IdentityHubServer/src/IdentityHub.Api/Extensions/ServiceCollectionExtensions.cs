@@ -1,5 +1,7 @@
 using System.Threading.RateLimiting;
+using IdentityHub.Api.Authentication;
 using IdentityHub.Infrastructure.Services;
+using Microsoft.AspNetCore.Authentication;
 using IdentityHub.Infrastructure.Settings;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.OpenApi.Models;
@@ -11,13 +13,22 @@ public static class ServiceCollectionExtensions
     public const string PasswordResetPolicy = "password-reset";
     public const string AssistantPolicy = "assistant";
     public const string TwoFactorPolicy = "two-factor";
+    public const int ApiKeyRequestsPerMinute = 60;
 
     public static IServiceCollection AddJwtAuthentication(this IServiceCollection services, IConfiguration configuration)
     {
         var jwt = configuration.GetSection("Jwt").Get<JwtSettings>()!;
 
         services
-            .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+            .AddAuthentication(ApiKeyAuthenticationDefaults.JwtOrApiKeyScheme)
+            .AddPolicyScheme(ApiKeyAuthenticationDefaults.JwtOrApiKeyScheme, ApiKeyAuthenticationDefaults.JwtOrApiKeyScheme, options =>
+            {
+                options.ForwardDefaultSelector = context =>
+                    context.Request.Headers.ContainsKey(ApiKeyAuthenticationDefaults.HeaderName)
+                        ? ApiKeyAuthenticationDefaults.Scheme
+                        : JwtBearerDefaults.AuthenticationScheme;
+            })
+            .AddScheme<AuthenticationSchemeOptions, ApiKeyAuthenticationHandler>(ApiKeyAuthenticationDefaults.Scheme, null)
             .AddJwtBearer(options =>
             {
                 options.MapInboundClaims = false;
@@ -63,12 +74,31 @@ public static class ServiceCollectionExtensions
                 Description = "Paste the access token."
             });
 
+            options.AddSecurityDefinition(ApiKeyAuthenticationDefaults.Scheme, new OpenApiSecurityScheme
+            {
+                Name = ApiKeyAuthenticationDefaults.HeaderName,
+                Type = SecuritySchemeType.ApiKey,
+                In = ParameterLocation.Header,
+                Description = "Paste a personal API key (ihk_...)."
+            });
+
             options.AddSecurityRequirement(new OpenApiSecurityRequirement
             {
                 {
                     new OpenApiSecurityScheme
                     {
                         Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Bearer" }
+                    },
+                    Array.Empty<string>()
+                }
+            });
+
+            options.AddSecurityRequirement(new OpenApiSecurityRequirement
+            {
+                {
+                    new OpenApiSecurityScheme
+                    {
+                        Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = ApiKeyAuthenticationDefaults.Scheme }
                     },
                     Array.Empty<string>()
                 }
@@ -94,6 +124,22 @@ public static class ServiceCollectionExtensions
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+            options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+            {
+                var apiKeyId = context.User.FindFirst(ApiKeyAuthenticationDefaults.ApiKeyIdClaim)?.Value;
+
+                return apiKeyId is null
+                    ? RateLimitPartition.GetNoLimiter(string.Empty)
+                    : RateLimitPartition.GetFixedWindowLimiter(
+                        apiKeyId,
+                        _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = ApiKeyRequestsPerMinute,
+                            Window = TimeSpan.FromMinutes(1),
+                            QueueLimit = 0
+                        });
+            });
 
             options.AddPolicy(PasswordResetPolicy, context =>
                 RateLimitPartition.GetFixedWindowLimiter(

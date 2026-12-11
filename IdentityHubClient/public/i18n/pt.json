@@ -6,7 +6,8 @@
     "audit": "Auditoria",
     "assistant": "Assistente",
     "logout": "Sair",
-    "toggleSidebar": "Alternar menu lateral"
+    "toggleSidebar": "Alternar menu lateral",
+    "apiKeys": "Chaves de API"
   },
   "language": {
     "label": "Idioma"
@@ -298,7 +299,9 @@
       "TwoFactorEnabled": "2FA ativado",
       "TwoFactorDisabled": "2FA desativado",
       "TwoFactorRecoveryCodesRegenerated": "Códigos de recuperação gerados",
-      "TwoFactorLoginFailed": "Falha no código 2FA"
+      "TwoFactorLoginFailed": "Falha no código 2FA",
+      "ApiKeyCreated": "Chave de API criada",
+      "ApiKeyRevoked": "Chave de API revogada"
     },
     "reasons": {
       "invalid_credentials": "Credenciais inválidas",
@@ -370,7 +373,81 @@
       "invalid_challenge": "Sua verificação expirou. Faça login novamente.",
       "two_factor_already_enabled": "A verificação em duas etapas já está ativada.",
       "invalid_password": "Senha incorreta.",
-      "two_factor_locked_out": "Muitas tentativas inválidas. Aguarde alguns minutos e tente novamente."
+      "two_factor_locked_out": "Muitas tentativas inválidas. Aguarde alguns minutos e tente novamente.",
+      "api_key_limit_reached": "Você atingiu o limite de 10 chaves de API ativas.",
+      "api_key_name_in_use": "Já existe uma chave ativa com esse nome.",
+      "api_key_read_only": "Esta chave de API é somente leitura."
+    }
+  },
+  "apiKeys": {
+    "title": "Chaves de API",
+    "subtitle": "Crie chaves para acessar a API do IdentityHub por scripts e integrações, sem usar login e senha.",
+    "new": "Nova chave",
+    "revoke": "Revogar",
+    "scope": {
+      "ReadOnly": "Somente leitura",
+      "FullAccess": "Acesso total"
+    },
+    "status": {
+      "Active": "Ativa",
+      "Expired": "Expirada",
+      "Revoked": "Revogada"
+    },
+    "fields": {
+      "createdAt": "Criada em",
+      "expiresAt": "Expira em",
+      "lastUsedAt": "Último uso",
+      "lastUsedIp": "IP do último uso",
+      "never": "Nunca expira",
+      "neverUsed": "Nunca usada"
+    },
+    "states": {
+      "loading": "Carregando chaves...",
+      "empty": "Você ainda não tem chaves de API.",
+      "retry": "Tentar novamente"
+    },
+    "form": {
+      "title": "Nova chave de API",
+      "subtitle": "A chave age em seu nome, com as suas permissões.",
+      "name": "Nome",
+      "namePlaceholder": "Ex.: Script de relatórios",
+      "scope": "Escopo",
+      "scopeHint": {
+        "ReadOnly": "Permite apenas consultas (GET).",
+        "FullAccess": "Permite consultas e alterações."
+      },
+      "expiration": "Validade",
+      "days": "{{count}} dias",
+      "noExpiration": "Sem expiração",
+      "cancel": "Cancelar",
+      "create": "Criar chave",
+      "creating": "Criando...",
+      "errors": {
+        "nameRequired": "Informe um nome para a chave.",
+        "nameLength": "O nome deve ter entre 3 e 80 caracteres."
+      }
+    },
+    "reveal": {
+      "title": "Sua nova chave de API",
+      "warning": "Copie e guarde esta chave agora. Por segurança, ela não poderá ser vista de novo.",
+      "copy": "Copiar",
+      "copied": "Copiada!",
+      "acknowledge": "Já copiei a chave"
+    },
+    "confirm": {
+      "revokeTitle": "Revogar chave de API?",
+      "revokeMessage": "A chave \"{{name}}\" deixará de funcionar imediatamente. Essa ação não pode ser desfeita."
+    },
+    "messages": {
+      "created": "Chave de API criada.",
+      "revoked": "Chave de API revogada."
+    },
+    "usage": {
+      "title": "Como usar",
+      "description": "Envie a chave no cabeçalho X-Api-Key de cada requisição:",
+      "readOnly": "Chaves somente leitura aceitam apenas GET, HEAD e OPTIONS.",
+      "jwtOnly": "Gerenciar chaves, 2FA, senha e usuários exige login no sistema; a chave não tem acesso a essas rotas.",
+      "limits": "Até 10 chaves ativas por usuário e 60 requisições por minuto por chave."
     }
   }
 }
