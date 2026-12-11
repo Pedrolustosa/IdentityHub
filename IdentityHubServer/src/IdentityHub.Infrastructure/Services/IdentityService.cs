@@ -218,6 +218,35 @@ public class IdentityService(
             : Result.Failure(ErrorKind.Validation, JoinErrors(changed));
     }
 
+    public async Task<string?> GeneratePasswordResetTokenAsync(string userId)
+    {
+        var user = await userManager.FindByIdAsync(userId);
+        return user is null ? null : await userManager.GeneratePasswordResetTokenAsync(user);
+    }
+
+    public async Task<Result> ResetPasswordAsync(string userId, string token, string newPassword)
+    {
+        var user = await userManager.FindByIdAsync(userId);
+
+        if (user is null)
+        {
+            return Result.Failure(ErrorKind.Validation, "Invalid or expired token.", ErrorCodes.InvalidResetToken);
+        }
+
+        var reset = await userManager.ResetPasswordAsync(user, token, newPassword);
+
+        if (reset.Succeeded)
+        {
+            return Result.Success();
+        }
+
+        var invalidToken = userManager.ErrorDescriber.InvalidToken().Code;
+
+        return reset.Errors.Any(error => error.Code == invalidToken)
+            ? Result.Failure(ErrorKind.Validation, "Invalid or expired token.", ErrorCodes.InvalidResetToken)
+            : Result.Failure(ErrorKind.Validation, JoinErrors(reset));
+    }
+
     public async Task<IReadOnlyList<string>> GetRolesAsync()
     {
         return await roleManager.Roles.Select(role => role.Name!).OrderBy(name => name).ToListAsync();

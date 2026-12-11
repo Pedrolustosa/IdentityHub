@@ -28,9 +28,17 @@ export class LoginComponent {
 
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
-  protected readonly info = signal<string | null>(
-    this.route.snapshot.queryParamMap.has('registered') ? 'auth.login.registered' : null,
-  );
+  protected readonly info = signal<string | null>(this.initialInfo());
+
+  private initialInfo(): string | null {
+    const query = this.route.snapshot.queryParamMap;
+
+    if (query.has('passwordReset')) {
+      return 'auth.login.passwordReset';
+    }
+
+    return query.has('registered') ? 'auth.login.registered' : null;
+  }
 
   protected submit(): void {
     if (this.form.invalid) {

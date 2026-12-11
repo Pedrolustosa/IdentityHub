@@ -1,4 +1,5 @@
 using IdentityHub.Application.Abstractions;
+using IdentityHub.Infrastructure.Email;
 using IdentityHub.Infrastructure.Identity;
 using IdentityHub.Infrastructure.Persistence;
 using IdentityHub.Infrastructure.Services;
@@ -28,14 +29,28 @@ public static class DependencyInjection
                 options.Password.RequireNonAlphanumeric = false;
             })
             .AddRoles<IdentityRole>()
-            .AddEntityFrameworkStores<AppDbContext>();
+            .AddEntityFrameworkStores<AppDbContext>()
+            .AddDefaultTokenProviders();
+
+        services.Configure<DataProtectionTokenProviderOptions>(options => options.TokenLifespan = TimeSpan.FromHours(1));
 
         services.Configure<JwtSettings>(configuration.GetSection("Jwt"));
         services.Configure<SeedAdminSettings>(configuration.GetSection("SeedAdmin"));
+        services.Configure<AppSettings>(configuration.GetSection("App"));
+        services.Configure<EmailSettings>(configuration.GetSection("Email"));
 
         services.AddScoped<IIdentityService, IdentityService>();
         services.AddScoped<ITokenService, TokenService>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+
+        if (string.Equals(configuration["Email:Provider"], "Smtp", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddScoped<IEmailService, SmtpEmailService>();
+        }
+        else
+        {
+            services.AddScoped<IEmailService, LogEmailService>();
+        }
 
         return services;
     }

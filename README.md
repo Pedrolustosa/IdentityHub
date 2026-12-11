@@ -36,3 +36,17 @@ npm start
 ```
 
 App at `http://localhost:4200`.
+
+## Password reset
+
+By default (`Email:Provider = Log`) the reset link is not emailed: it is written to the API console log.
+
+To send real emails, set `Email:Provider` to `Smtp` and fill in `Host`, `Port`, `UseSsl`, `FromAddress` and `FromName` in the `Email` section. Never put the SMTP username and password in `appsettings.json`; provide them with user-secrets:
+
+```
+cd IdentityHubServer
+dotnet user-secrets set "Email:Username" "<username>" --project src/IdentityHub.Api
+dotnet user-secrets set "Email:Password" "<password>" --project src/IdentityHub.Api
+```
+
+or with the environment variables `Email__Username` and `Email__Password`.

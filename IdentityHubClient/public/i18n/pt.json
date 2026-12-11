@@ -22,7 +22,9 @@
       "submitting": "Entrando...",
       "noAccount": "Não tem uma conta?",
       "createAccount": "Criar conta",
-      "registered": "Conta criada com sucesso. Entre para continuar."
+      "registered": "Conta criada com sucesso. Entre para continuar.",
+      "forgotPassword": "Esqueci minha senha",
+      "passwordReset": "Senha redefinida com sucesso. Entre com a sua nova senha."
     },
     "register": {
       "title": "Crie sua conta",
@@ -37,6 +39,26 @@
       "submitting": "Criando conta...",
       "hasAccount": "Já tem uma conta?",
       "signIn": "Entrar"
+    },
+    "forgot": {
+      "title": "Esqueceu a senha?",
+      "subtitle": "Informe o seu e-mail e enviaremos um link de redefinição.",
+      "email": "E-mail",
+      "submit": "Enviar link",
+      "submitting": "Enviando...",
+      "sent": "Se o e-mail estiver cadastrado, enviaremos um link de redefinição. Verifique a sua caixa de entrada.",
+      "backToLogin": "Voltar para o login"
+    },
+    "reset": {
+      "title": "Redefinir senha",
+      "subtitle": "Escolha uma nova senha para a sua conta.",
+      "newPassword": "Nova senha",
+      "confirmPassword": "Confirmar nova senha",
+      "submit": "Redefinir senha",
+      "submitting": "Redefinindo...",
+      "invalidLink": "Este link de redefinição é inválido ou está incompleto.",
+      "requestNewLink": "Solicitar um novo link",
+      "backToLogin": "Voltar para o login"
     }
   },
   "profile": {
@@ -140,11 +162,13 @@
     "notFound": "Recurso não encontrado.",
     "conflict": "Este e-mail já está cadastrado.",
     "validation": "Dados inválidos. Verifique os campos.",
+    "tooManyRequests": "Muitas tentativas. Aguarde um minuto e tente novamente.",
     "codes": {
       "self_deactivation": "Você não pode desativar a sua própria conta.",
       "self_role_removal": "Você não pode remover o seu próprio perfil de Administrador.",
       "last_admin": "Ação não permitida: o sistema precisa manter ao menos um administrador ativo.",
-      "account_deactivated": "Sua conta está desativada. Entre em contato com um administrador."
+      "account_deactivated": "Sua conta está desativada. Entre em contato com um administrador.",
+      "invalid_reset_token": "Este link de redefinição é inválido ou expirou."
     }
   }
 }

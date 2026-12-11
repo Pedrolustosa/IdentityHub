@@ -9,3 +9,7 @@ public record LoginCommand(string Email, string Password);
 public record RefreshTokenCommand(string RefreshToken);
 
 public record LogoutCommand(string UserId, string RefreshToken);
+
+public record ForgotPasswordCommand(string Email, string Language);
+
+public record ResetPasswordCommand(string Email, string Token, string NewPassword);

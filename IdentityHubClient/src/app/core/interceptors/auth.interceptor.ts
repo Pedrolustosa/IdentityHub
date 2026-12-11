@@ -5,7 +5,7 @@ import { environment } from '../../../environments/environment';
 import { AuthService } from '../services/auth.service';
 import { TokenStorageService } from '../services/token-storage.service';
 
-const PUBLIC_ENDPOINTS = /\/api\/auth\/(login|register|refresh-token)/;
+const PUBLIC_ENDPOINTS = /\/api\/auth\/(login|register|refresh-token|forgot-password|reset-password)/;
 
 function withToken(request: HttpRequest<unknown>, token: string): HttpRequest<unknown> {
   return request.clone({ setHeaders: { Authorization: `Bearer ${token}` } });
