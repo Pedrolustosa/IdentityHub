@@ -9,6 +9,8 @@ public static class Permissions
     public const string AuditRead = "audit.read";
     public const string DashboardRead = "dashboard.read";
     public const string AssistantUse = "assistant.use";
+    public const string OidcClientsRead = "oidc.clients.read";
+    public const string OidcClientsManage = "oidc.clients.manage";
 
     public static readonly IReadOnlyList<string> All =
     [
@@ -18,7 +20,9 @@ public static class Permissions
         RolesManage,
         AuditRead,
         DashboardRead,
-        AssistantUse
+        AssistantUse,
+        OidcClientsRead,
+        OidcClientsManage
     ];
 
     public static readonly IReadOnlyList<KeyValuePair<string, IReadOnlyList<string>>> Groups = All

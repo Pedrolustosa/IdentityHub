@@ -6,6 +6,8 @@ export const PermissionNames = {
   AuditRead: 'audit.read',
   DashboardRead: 'dashboard.read',
   AssistantUse: 'assistant.use',
+  OidcClientsRead: 'oidc.clients.read',
+  OidcClientsManage: 'oidc.clients.manage',
 } as const;
 
 export type Permission = string;

@@ -76,6 +76,12 @@ export const routes: Routes = [
           import('./features/api-keys/api-keys/api-keys.component').then((m) => m.ApiKeysComponent),
       },
       {
+        path: 'oidc/clients',
+        canActivate: [authGuard, permissionGuard(PermissionNames.OidcClientsRead)],
+        loadComponent: () =>
+          import('./features/oidc/clients/clients.component').then((m) => m.OidcClientsComponent),
+      },
+      {
         path: 'audit',
         canActivate: [authGuard, permissionGuard(PermissionNames.AuditRead)],
         loadComponent: () => import('./features/audit/audit/audit.component').then((m) => m.AuditComponent),
@@ -88,6 +94,16 @@ export const routes: Routes = [
       },
       { path: '', pathMatch: 'full', redirectTo: 'profile' },
     ],
+  },
+  {
+    path: 'oidc/authorize',
+    loadComponent: () =>
+      import('./features/oidc/authorize/authorize.component').then((m) => m.OidcAuthorizeComponent),
+  },
+  {
+    path: 'oidc/signed-out',
+    loadComponent: () =>
+      import('./features/oidc/signed-out/signed-out.component').then((m) => m.OidcSignedOutComponent),
   },
   { path: '**', redirectTo: 'login' },
 ];

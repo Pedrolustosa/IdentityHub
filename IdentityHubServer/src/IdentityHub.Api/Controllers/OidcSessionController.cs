@@ -1,0 +1,60 @@
+using System.Security.Claims;
+using IdentityHub.Api.Authentication;
+using IdentityHub.Api.Extensions;
+using IdentityHub.Application.Abstractions;
+using IdentityHub.Application.Common;
+using IdentityHub.Infrastructure.Settings;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
+
+namespace IdentityHub.Api.Controllers;
+
+[ApiController]
+[Authorize(AuthenticationSchemes = ApiKeyAuthenticationDefaults.JwtOnly)]
+[Route("api/oidc/session")]
+public class OidcSessionController(
+    IIdentityService identity,
+    IOptions<OidcSettings> settings,
+    TimeProvider timeProvider) : ControllerBase
+{
+    [HttpPost]
+    public async Task<IActionResult> Create()
+    {
+        var userId = User.GetUserId();
+
+        if (!await identity.IsActiveAsync(userId) || await identity.IsLockedOutAsync(userId))
+        {
+            return this.ToProblem(Result.Failure(ErrorKind.Forbidden, "This account cannot start a session."));
+        }
+
+        var now = timeProvider.GetUtcNow();
+        var principal = new ClaimsPrincipal(new ClaimsIdentity(
+            [
+                new Claim(OidcSessionDefaults.SubjectClaim, userId),
+                new Claim(OidcSessionDefaults.AuthTimeClaim, now.ToUnixTimeSeconds().ToString())
+            ],
+            OidcSessionDefaults.Scheme,
+            OidcSessionDefaults.SubjectClaim,
+            null));
+
+        await HttpContext.SignInAsync(OidcSessionDefaults.Scheme, principal, new AuthenticationProperties
+        {
+            IsPersistent = true,
+            AllowRefresh = false,
+            IssuedUtc = now,
+            ExpiresUtc = now.AddHours(settings.Value.IdpSessionHours)
+        });
+
+        return NoContent();
+    }
+
+    [HttpDelete]
+    public async Task<IActionResult> Delete()
+    {
+        await HttpContext.SignOutAsync(OidcSessionDefaults.Scheme);
+
+        return NoContent();
+    }
+}

@@ -9,7 +9,8 @@
     "assistant": "Assistant",
     "logout": "Logout",
     "toggleSidebar": "Toggle sidebar",
-    "apiKeys": "API keys"
+    "apiKeys": "API keys",
+    "oidcClients": "OIDC apps"
   },
   "language": {
     "label": "Language"
@@ -78,7 +79,8 @@
       "roles": "Roles",
       "audit": "Audit",
       "dashboard": "Dashboard",
-      "assistant": "Assistant"
+      "assistant": "Assistant",
+      "oidc": "OIDC apps"
     },
     "items": {
       "users": {
@@ -97,6 +99,12 @@
       },
       "assistant": {
         "use": "Use the assistant"
+      },
+      "oidc": {
+        "clients": {
+          "read": "View OIDC apps",
+          "manage": "Manage OIDC apps"
+        }
       }
     },
     "descriptions": {
@@ -116,6 +124,12 @@
       },
       "assistant": {
         "use": "Ask the AI assistant about users and audit events."
+      },
+      "oidc": {
+        "clients": {
+          "read": "View the apps registered with the OpenID Connect provider.",
+          "manage": "Create, edit and delete OIDC apps and rotate their secrets."
+        }
       }
     }
   },
@@ -266,6 +280,18 @@
       "invalidType": "Choose a PNG, JPEG or WebP image.",
       "tooLarge": "The image must be 10 MB or smaller.",
       "unreadable": "The image could not be read. Try another file."
+    },
+    "connectedApps": {
+      "title": "Connected apps",
+      "description": "Apps you allowed to sign in with your IdentityHub account.",
+      "loading": "Loading connected apps…",
+      "empty": "You have not connected any apps.",
+      "retry": "Try again",
+      "since": "Connected on {{date}}",
+      "revoke": "Revoke access",
+      "revoked": "Access revoked.",
+      "confirmTitle": "Revoke access?",
+      "confirmMessage": "{{app}} will lose access to your account and will need your permission again."
     }
   },
   "validation": {
@@ -425,7 +451,13 @@
       "RoleCreated": "Role created",
       "RoleUpdated": "Role updated",
       "RoleDeleted": "Role deleted",
-      "RolePermissionsChanged": "Role permissions changed"
+      "RolePermissionsChanged": "Role permissions changed",
+      "OidcClientCreated": "OIDC app created",
+      "OidcClientUpdated": "OIDC app updated",
+      "OidcClientDeleted": "OIDC app deleted",
+      "OidcClientSecretRotated": "OIDC app secret rotated",
+      "OidcConsentGranted": "OIDC consent granted",
+      "OidcConsentRevoked": "OIDC consent revoked"
     },
     "reasons": {
       "invalid_credentials": "Invalid credentials",
@@ -510,7 +542,12 @@
       "admin_role_restricted": "Only admins can assign or remove the Admin role.",
       "avatar_too_large": "The image exceeds the 2 MB limit.",
       "avatar_invalid_type": "Unsupported image format. Use PNG, JPEG or WebP.",
-      "avatar_empty": "No image was sent."
+      "avatar_empty": "No image was sent.",
+      "oidc_invalid_request": "This sign-in request is invalid.",
+      "client_id_in_use": "This client ID is already in use.",
+      "invalid_redirect_uri": "One or more URIs are invalid.",
+      "invalid_scope": "One or more scopes are not allowed.",
+      "oidc_client_not_found": "App not found."
     }
   },
   "apiKeys": {
@@ -635,5 +672,149 @@
   },
   "avatar": {
     "preview": "Preview of the new profile picture"
+  },
+  "oidc": {
+    "authorize": {
+      "loading": "Checking the sign-in request…",
+      "redirecting": "Signing in to {{app}}…",
+      "errorTitle": "Invalid sign-in request",
+      "backHome": "Back to IdentityHub"
+    },
+    "consent": {
+      "title": "{{app}} wants to access your account",
+      "subtitle": "Signed in as",
+      "notMe": "Not you?",
+      "requested": "This app will be able to:",
+      "revokeHint": "You can revoke this access at any time in your profile, under Connected apps.",
+      "allow": "Allow",
+      "deny": "Deny"
+    },
+    "signedOut": {
+      "title": "You have signed out",
+      "message": "Your IdentityHub session was closed. You can close this window.",
+      "signIn": "Sign in again"
+    },
+    "types": {
+      "Public": "Public",
+      "Confidential": "Confidential"
+    },
+    "consentTypes": {
+      "Explicit": "Explicit",
+      "Implicit": "Implicit"
+    },
+    "form": {
+      "createTitle": "New OIDC app",
+      "editTitle": "Edit OIDC app",
+      "subtitle": "Apps that can use “Sign in with IdentityHub”.",
+      "name": "Display name",
+      "clientId": "Client ID",
+      "clientIdHint": "Lowercase letters, numbers, hyphens and underscores (3–64).",
+      "locked": "Cannot be changed after creation.",
+      "type": "Client type",
+      "typeHints": {
+        "Public": "SPA or mobile app. No secret; PKCE protects the flow.",
+        "Confidential": "Server-side app that can keep a secret."
+      },
+      "uris": {
+        "redirect": "Redirect URIs",
+        "postLogout": "Post-logout redirect URIs",
+        "add": "Add URI",
+        "remove": "Remove",
+        "hint": "Exact match only. HTTPS required, except http://localhost and http://127.0.0.1. No wildcards or fragments."
+      },
+      "scopes": "Allowed scopes",
+      "consent": "Consent",
+      "consentHints": {
+        "Explicit": "Users are asked to approve the requested data.",
+        "Implicit": "Users are not asked. Use only for first-party apps."
+      },
+      "implicitWarning": "Implicit consent skips the consent screen. Use it only for apps your organization controls.",
+      "implicitConfirmTitle": "Skip the consent screen?",
+      "implicitConfirmMessage": "Users will not be asked before this app receives their data. Use it only for trusted first-party apps.",
+      "implicitConfirm": "Use implicit consent",
+      "cancel": "Cancel",
+      "save": "Save",
+      "saving": "Saving…",
+      "errors": {
+        "nameLength": "Use between 3 and 80 characters.",
+        "clientId": "Use 3–64 lowercase letters, numbers, hyphens or underscores.",
+        "redirectUris": "Add 1 to 10 unique, valid redirect URIs.",
+        "postLogoutUris": "Use up to 10 unique, valid URIs."
+      }
+    },
+    "secret": {
+      "title": "Client secret",
+      "subtitle": "Secret for {{clientId}}",
+      "warning": "Copy it now. It will not be shown again; if lost, rotate the secret.",
+      "copy": "Copy",
+      "copied": "Copied",
+      "done": "I have copied the secret"
+    },
+    "setup": {
+      "title": "Data to configure the app",
+      "subtitle": "Use these values in the client app’s OpenID Connect settings.",
+      "issuer": "Issuer",
+      "discovery": "Discovery URL",
+      "clientId": "Client ID",
+      "copy": "Copy",
+      "copied": "Copied",
+      "none": "None"
+    },
+    "clients": {
+      "title": "OIDC apps",
+      "subtitle": "Applications that use IdentityHub as their OpenID Connect provider.",
+      "new": "New app",
+      "edit": "Edit",
+      "rotate": "Rotate secret",
+      "delete": "Delete",
+      "retry": "Try again",
+      "loading": "Loading apps…",
+      "empty": "No apps registered yet.",
+      "columns": {
+        "name": "Name",
+        "clientId": "Client ID",
+        "type": "Type",
+        "consent": "Consent",
+        "uris": "Redirect URIs",
+        "scopes": "Scopes",
+        "actions": "Actions"
+      },
+      "confirmRotate": {
+        "title": "Rotate the secret?",
+        "message": "The current secret of {{name}} stops working immediately. The app must be updated with the new secret."
+      },
+      "confirmDelete": {
+        "title": "Delete this app?",
+        "message": "{{name}} will be removed and all of its user authorizations and issued tokens will be revoked. This cannot be undone."
+      },
+      "messages": {
+        "created": "App created.",
+        "updated": "App updated.",
+        "rotated": "Secret rotated.",
+        "deleted": "App deleted."
+      }
+    },
+    "scopes": {
+      "openid": {
+        "name": "Your identity",
+        "description": "Confirm who you are with your IdentityHub account."
+      },
+      "profile": {
+        "name": "Profile",
+        "description": "Your name."
+      },
+      "email": {
+        "name": "Email address",
+        "description": "Your email address."
+      },
+      "roles": {
+        "name": "Roles",
+        "description": "The roles assigned to you in IdentityHub."
+      },
+      "offline_access": {
+        "name": "Offline access",
+        "description": "Keep access while you are not using the app."
+      }
+    }
   }
 }

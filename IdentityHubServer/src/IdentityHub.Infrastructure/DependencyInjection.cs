@@ -1,6 +1,7 @@
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Infrastructure.Email;
 using IdentityHub.Infrastructure.Identity;
+using IdentityHub.Infrastructure.Oidc;
 using IdentityHub.Infrastructure.Persistence;
 using IdentityHub.Infrastructure.Services;
 using IdentityHub.Infrastructure.Settings;
@@ -11,6 +12,11 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
+using OpenIddict.Server;
+using OpenIddict.Server.AspNetCore;
+using IdentityHub.Domain.Constants;
+using static OpenIddict.Abstractions.OpenIddictConstants;
 
 namespace IdentityHub.Infrastructure;
 
@@ -19,7 +25,10 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddDbContext<AppDbContext>(options =>
-            options.UseSqlite(configuration.GetConnectionString("Default")));
+        {
+            options.UseSqlite(configuration.GetConnectionString("Default"));
+            options.UseOpenIddict();
+        });
 
         services
             .AddIdentityCore<ApplicationUser>(options =>
@@ -44,6 +53,7 @@ public static class DependencyInjection
         services.Configure<AiSettings>(configuration.GetSection("Ai"));
         services.Configure<TwoFactorSettings>(configuration.GetSection("TwoFactor"));
         services.Configure<StorageSettings>(configuration.GetSection("Storage"));
+        services.Configure<OidcSettings>(configuration.GetSection("Oidc"));
 
         services.AddScoped<IIdentityService, IdentityService>();
         services.AddScoped<ITokenService, TokenService>();
@@ -63,6 +73,8 @@ public static class DependencyInjection
             return new LocalFileStorage(Path.Combine(environment.ContentRootPath, settings.AvatarsPath));
         });
 
+        services.AddOidcProvider(configuration);
+
         services.AddHttpClient<IAiClient, AnthropicAiClient>(client =>
         {
             client.BaseAddress = new Uri("https://api.anthropic.com/");
@@ -79,5 +91,74 @@ public static class DependencyInjection
         }
 
         return services;
+    }
+
+    private static void AddOidcProvider(this IServiceCollection services, IConfiguration configuration)
+    {
+        var oidc = configuration.GetSection("Oidc").Get<OidcSettings>() ?? new OidcSettings();
+
+        services.AddScoped<IOidcClientService, OidcClientService>();
+        services.AddScoped<IOidcConsentService, OidcConsentService>();
+        services.AddScoped<OidcPrincipalFactory>();
+
+        services.AddOpenIddict()
+            .AddCore(options => options.UseEntityFrameworkCore().UseDbContext<AppDbContext>())
+            .AddServer(options =>
+            {
+                options.SetIssuer(new Uri(oidc.Issuer));
+                options
+                    .SetAuthorizationEndpointUris("connect/authorize")
+                    .SetTokenEndpointUris("connect/token")
+                    .SetUserInfoEndpointUris("connect/userinfo")
+                    .SetEndSessionEndpointUris("connect/logout")
+                    .SetIntrospectionEndpointUris("connect/introspect")
+                    .SetRevocationEndpointUris("connect/revoke");
+
+                options.AllowAuthorizationCodeFlow().AllowRefreshTokenFlow();
+                options.RequireProofKeyForCodeExchange();
+                options.RegisterScopes([.. OidcScopes.All]);
+
+                options.SetAuthorizationCodeLifetime(TimeSpan.FromMinutes(oidc.AuthorizationCodeLifetimeMinutes));
+                options.SetAccessTokenLifetime(TimeSpan.FromMinutes(oidc.AccessTokenLifetimeMinutes));
+                options.SetIdentityTokenLifetime(TimeSpan.FromMinutes(oidc.IdTokenLifetimeMinutes));
+                options.SetRefreshTokenLifetime(TimeSpan.FromDays(oidc.RefreshTokenLifetimeDays));
+                options.DisableAccessTokenEncryption();
+
+                options.Configure(server =>
+                {
+                    server.CodeChallengeMethods.Clear();
+                    server.CodeChallengeMethods.Add(CodeChallengeMethods.Sha256);
+                });
+
+                options.UseAspNetCore()
+                    .EnableAuthorizationEndpointPassthrough()
+                    .EnableTokenEndpointPassthrough()
+                    .EnableUserInfoEndpointPassthrough()
+                    .EnableEndSessionEndpointPassthrough();
+            })
+            .AddValidation(options =>
+            {
+                options.UseLocalServer();
+                options.UseAspNetCore();
+                options.EnableAuthorizationEntryValidation();
+                options.EnableTokenEntryValidation();
+            });
+
+        services.AddOptions<OpenIddictServerOptions>()
+            .Configure<IHostEnvironment, IOptions<OidcSettings>>((options, environment, settings) =>
+            {
+                var signingKey = OidcKeyLoader.LoadOrCreate(
+                    Path.Combine(environment.ContentRootPath, settings.Value.SigningKeyPath));
+                var encryptionKey = OidcKeyLoader.LoadOrCreate(
+                    Path.Combine(environment.ContentRootPath, settings.Value.EncryptionKeyPath));
+
+                options.SigningCredentials.Add(new SigningCredentials(signingKey, SecurityAlgorithms.RsaSha256));
+                options.EncryptionCredentials.Add(new EncryptingCredentials(
+                    encryptionKey, SecurityAlgorithms.RsaOAEP, SecurityAlgorithms.Aes256CbcHmacSha512));
+            });
+
+        services.AddOptions<OpenIddictServerAspNetCoreOptions>()
+            .Configure<IHostEnvironment>((options, environment) =>
+                options.DisableTransportSecurityRequirement = environment.IsDevelopment());
     }
 }

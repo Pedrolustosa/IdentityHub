@@ -9,7 +9,8 @@
     "assistant": "Assistente",
     "logout": "Sair",
     "toggleSidebar": "Alternar menu lateral",
-    "apiKeys": "Chaves de API"
+    "apiKeys": "Chaves de API",
+    "oidcClients": "Aplicativos OIDC"
   },
   "language": {
     "label": "Idioma"
@@ -78,7 +79,8 @@
       "roles": "Roles",
       "audit": "Auditoria",
       "dashboard": "Painel",
-      "assistant": "Assistente"
+      "assistant": "Assistente",
+      "oidc": "Aplicativos OIDC"
     },
     "items": {
       "users": {
@@ -97,6 +99,12 @@
       },
       "assistant": {
         "use": "Usar o assistente"
+      },
+      "oidc": {
+        "clients": {
+          "read": "Ver aplicativos OIDC",
+          "manage": "Gerenciar aplicativos OIDC"
+        }
       }
     },
     "descriptions": {
@@ -116,6 +124,12 @@
       },
       "assistant": {
         "use": "Perguntar ao assistente de IA sobre usuários e eventos de auditoria."
+      },
+      "oidc": {
+        "clients": {
+          "read": "Ver os aplicativos cadastrados no provedor OpenID Connect.",
+          "manage": "Criar, editar e excluir aplicativos OIDC e gerar novos segredos."
+        }
       }
     }
   },
@@ -266,6 +280,18 @@
       "invalidType": "Escolha uma imagem PNG, JPEG ou WebP.",
       "tooLarge": "A imagem deve ter no máximo 10 MB.",
       "unreadable": "Não foi possível ler a imagem. Tente outro arquivo."
+    },
+    "connectedApps": {
+      "title": "Aplicativos conectados",
+      "description": "Aplicativos que você autorizou a entrar com sua conta do IdentityHub.",
+      "loading": "Carregando aplicativos conectados…",
+      "empty": "Você não conectou nenhum aplicativo.",
+      "retry": "Tentar novamente",
+      "since": "Conectado em {{date}}",
+      "revoke": "Revogar acesso",
+      "revoked": "Acesso revogado.",
+      "confirmTitle": "Revogar acesso?",
+      "confirmMessage": "{{app}} perderá o acesso à sua conta e precisará da sua permissão novamente."
     }
   },
   "validation": {
@@ -425,7 +451,13 @@
       "RoleCreated": "Role criada",
       "RoleUpdated": "Role atualizada",
       "RoleDeleted": "Role excluída",
-      "RolePermissionsChanged": "Permissões da role alteradas"
+      "RolePermissionsChanged": "Permissões da role alteradas",
+      "OidcClientCreated": "Aplicativo OIDC criado",
+      "OidcClientUpdated": "Aplicativo OIDC atualizado",
+      "OidcClientDeleted": "Aplicativo OIDC excluído",
+      "OidcClientSecretRotated": "Segredo de aplicativo OIDC renovado",
+      "OidcConsentGranted": "Consentimento OIDC concedido",
+      "OidcConsentRevoked": "Consentimento OIDC revogado"
     },
     "reasons": {
       "invalid_credentials": "Credenciais inválidas",
@@ -510,7 +542,12 @@
       "admin_role_restricted": "Somente administradores podem atribuir ou remover a role Admin.",
       "avatar_too_large": "A imagem excede o limite de 2 MB.",
       "avatar_invalid_type": "Formato de imagem não suportado. Use PNG, JPEG ou WebP.",
-      "avatar_empty": "Nenhuma imagem foi enviada."
+      "avatar_empty": "Nenhuma imagem foi enviada.",
+      "oidc_invalid_request": "Este pedido de login é inválido.",
+      "client_id_in_use": "Este client ID já está em uso.",
+      "invalid_redirect_uri": "Uma ou mais URIs são inválidas.",
+      "invalid_scope": "Um ou mais escopos não são permitidos.",
+      "oidc_client_not_found": "Aplicativo não encontrado."
     }
   },
   "apiKeys": {
@@ -635,5 +672,149 @@
   },
   "avatar": {
     "preview": "Pré-visualização da nova foto de perfil"
+  },
+  "oidc": {
+    "authorize": {
+      "loading": "Verificando o pedido de login…",
+      "redirecting": "Entrando em {{app}}…",
+      "errorTitle": "Pedido de login inválido",
+      "backHome": "Voltar ao IdentityHub"
+    },
+    "consent": {
+      "title": "{{app}} quer acessar sua conta",
+      "subtitle": "Conectado como",
+      "notMe": "Não é você?",
+      "requested": "Este aplicativo poderá:",
+      "revokeHint": "Você pode revogar este acesso a qualquer momento no seu perfil, em Aplicativos conectados.",
+      "allow": "Permitir",
+      "deny": "Negar"
+    },
+    "signedOut": {
+      "title": "Você saiu",
+      "message": "Sua sessão do IdentityHub foi encerrada. Você pode fechar esta janela.",
+      "signIn": "Entrar novamente"
+    },
+    "types": {
+      "Public": "Público",
+      "Confidential": "Confidencial"
+    },
+    "consentTypes": {
+      "Explicit": "Explícito",
+      "Implicit": "Implícito"
+    },
+    "form": {
+      "createTitle": "Novo aplicativo OIDC",
+      "editTitle": "Editar aplicativo OIDC",
+      "subtitle": "Aplicativos que podem usar “Entrar com IdentityHub”.",
+      "name": "Nome de exibição",
+      "clientId": "Client ID",
+      "clientIdHint": "Letras minúsculas, números, hífens e sublinhados (3–64).",
+      "locked": "Não pode ser alterado após a criação.",
+      "type": "Tipo de cliente",
+      "typeHints": {
+        "Public": "SPA ou app móvel. Sem segredo; o PKCE protege o fluxo.",
+        "Confidential": "App no servidor capaz de guardar um segredo."
+      },
+      "uris": {
+        "redirect": "URIs de redirecionamento",
+        "postLogout": "URIs de redirecionamento após logout",
+        "add": "Adicionar URI",
+        "remove": "Remover",
+        "hint": "Somente correspondência exata. HTTPS obrigatório, exceto http://localhost e http://127.0.0.1. Sem curingas nem fragmentos."
+      },
+      "scopes": "Escopos permitidos",
+      "consent": "Consentimento",
+      "consentHints": {
+        "Explicit": "O usuário aprova os dados solicitados.",
+        "Implicit": "O usuário não é consultado. Use apenas para apps próprios."
+      },
+      "implicitWarning": "O consentimento implícito pula a tela de consentimento. Use apenas para apps controlados pela sua organização.",
+      "implicitConfirmTitle": "Pular a tela de consentimento?",
+      "implicitConfirmMessage": "Os usuários não serão consultados antes de este app receber seus dados. Use apenas para apps próprios e confiáveis.",
+      "implicitConfirm": "Usar consentimento implícito",
+      "cancel": "Cancelar",
+      "save": "Salvar",
+      "saving": "Salvando…",
+      "errors": {
+        "nameLength": "Use entre 3 e 80 caracteres.",
+        "clientId": "Use de 3 a 64 letras minúsculas, números, hífens ou sublinhados.",
+        "redirectUris": "Informe de 1 a 10 URIs de redirecionamento válidas e sem repetição.",
+        "postLogoutUris": "Informe até 10 URIs válidas e sem repetição."
+      }
+    },
+    "secret": {
+      "title": "Segredo do cliente",
+      "subtitle": "Segredo de {{clientId}}",
+      "warning": "Copie agora. Ele não será exibido novamente; se perder, gere um novo segredo.",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "done": "Já copiei o segredo"
+    },
+    "setup": {
+      "title": "Dados para configurar o app",
+      "subtitle": "Use estes valores nas configurações OpenID Connect do app cliente.",
+      "issuer": "Issuer",
+      "discovery": "URL de discovery",
+      "clientId": "Client ID",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "none": "Nenhuma"
+    },
+    "clients": {
+      "title": "Aplicativos OIDC",
+      "subtitle": "Aplicativos que usam o IdentityHub como provedor OpenID Connect.",
+      "new": "Novo aplicativo",
+      "edit": "Editar",
+      "rotate": "Gerar novo segredo",
+      "delete": "Excluir",
+      "retry": "Tentar novamente",
+      "loading": "Carregando aplicativos…",
+      "empty": "Nenhum aplicativo cadastrado.",
+      "columns": {
+        "name": "Nome",
+        "clientId": "Client ID",
+        "type": "Tipo",
+        "consent": "Consentimento",
+        "uris": "URIs de redirecionamento",
+        "scopes": "Escopos",
+        "actions": "Ações"
+      },
+      "confirmRotate": {
+        "title": "Gerar novo segredo?",
+        "message": "O segredo atual de {{name}} deixa de funcionar imediatamente. O app precisará ser atualizado com o novo segredo."
+      },
+      "confirmDelete": {
+        "title": "Excluir este aplicativo?",
+        "message": "{{name}} será removido e todas as autorizações de usuários e tokens emitidos serão revogados. Esta ação não pode ser desfeita."
+      },
+      "messages": {
+        "created": "Aplicativo criado.",
+        "updated": "Aplicativo atualizado.",
+        "rotated": "Novo segredo gerado.",
+        "deleted": "Aplicativo excluído."
+      }
+    },
+    "scopes": {
+      "openid": {
+        "name": "Sua identidade",
+        "description": "Confirmar quem você é com sua conta do IdentityHub."
+      },
+      "profile": {
+        "name": "Perfil",
+        "description": "Seu nome."
+      },
+      "email": {
+        "name": "Endereço de e-mail",
+        "description": "Seu endereço de e-mail."
+      },
+      "roles": {
+        "name": "Papéis",
+        "description": "Os papéis atribuídos a você no IdentityHub."
+      },
+      "offline_access": {
+        "name": "Acesso offline",
+        "description": "Manter o acesso enquanto você não estiver usando o aplicativo."
+      }
+    }
   }
 }

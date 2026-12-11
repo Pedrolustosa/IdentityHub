@@ -32,6 +32,9 @@ coverage/
 # Uploaded files
 IdentityHubServer/src/IdentityHub.Api/uploads/
 
+# OIDC signing and encryption keys
+IdentityHubServer/src/IdentityHub.Api/keys/
+
 # Node and Angular
 node_modules/
 dist/

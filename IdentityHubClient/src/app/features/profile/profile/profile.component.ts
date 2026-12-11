@@ -13,6 +13,7 @@ import { UserService } from '../../../core/services/user.service';
 import { getErrorMessage } from '../../../core/utils/api-error';
 import { strongPassword } from '../../../core/validators/form.validators';
 import { AvatarEditorComponent } from '../avatar-editor/avatar-editor.component';
+import { ConnectedAppsComponent } from '../connected-apps/connected-apps.component';
 import { TwoFactorSettingsComponent } from '../two-factor-settings/two-factor-settings.component';
 
 function passwordChange(group: AbstractControl): ValidationErrors | null {
@@ -39,7 +40,7 @@ function passwordChange(group: AbstractControl): ValidationErrors | null {
 
 @Component({
   selector: 'app-profile',
-  imports: [ReactiveFormsModule, TranslatePipe, TwoFactorSettingsComponent, AvatarEditorComponent],
+  imports: [ReactiveFormsModule, TranslatePipe, TwoFactorSettingsComponent, AvatarEditorComponent, ConnectedAppsComponent],
   templateUrl: './profile.component.html',
   styleUrl: './profile.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -1,0 +1,47 @@
+<div class="relative flex min-h-screen items-center justify-center bg-slate-100 px-4 py-12">
+  <div class="absolute right-4 top-4">
+    <app-language-switcher />
+  </div>
+
+  <div class="w-full max-w-md rounded-2xl bg-white p-8 shadow-sm ring-1 ring-slate-200">
+    <div class="mb-6 text-center">
+      <img src="android-chrome-192x192.png" alt="IdentityHub" class="mx-auto mb-4 h-12 w-12" width="48" height="48" />
+    </div>
+
+    @switch (state()) {
+      @case ('loading') {
+        <p class="text-center text-sm text-slate-500" role="status">{{ 'oidc.authorize.loading' | translate }}</p>
+      }
+      @case ('redirecting') {
+        <p class="text-center text-sm text-slate-500" role="status">
+          {{ 'oidc.authorize.redirecting' | translate: { app: info()?.clientName ?? '' } }}
+        </p>
+      }
+      @case ('consent') {
+        @if (info(); as current) {
+          <app-consent-card
+            [info]="current"
+            [userName]="user()?.fullName ?? ''"
+            [userEmail]="user()?.email ?? ''"
+            [busy]="busy()"
+            (allowed)="allow()"
+            (denied)="deny()"
+            (notMe)="notMe()"
+          />
+        }
+      }
+      @case ('error') {
+        <div class="text-center" role="alert">
+          <h1 class="text-lg font-semibold text-slate-900">{{ 'oidc.authorize.errorTitle' | translate }}</h1>
+          <p class="mt-2 text-sm text-slate-600">{{ error() }}</p>
+          <a
+            routerLink="/profile"
+            class="mt-6 inline-block rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+          >
+            {{ 'oidc.authorize.backHome' | translate }}
+          </a>
+        </div>
+      }
+    }
+  </div>
+</div>

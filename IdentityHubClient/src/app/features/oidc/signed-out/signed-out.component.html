@@ -1,0 +1,17 @@
+<div class="relative flex min-h-screen items-center justify-center bg-slate-100 px-4 py-12">
+  <div class="absolute right-4 top-4">
+    <app-language-switcher />
+  </div>
+
+  <div class="w-full max-w-md rounded-2xl bg-white p-8 text-center shadow-sm ring-1 ring-slate-200">
+    <img src="android-chrome-192x192.png" alt="IdentityHub" class="mx-auto mb-4 h-12 w-12" width="48" height="48" />
+    <h1 class="text-xl font-semibold text-slate-900">{{ 'oidc.signedOut.title' | translate }}</h1>
+    <p class="mt-2 text-sm text-slate-500">{{ 'oidc.signedOut.message' | translate }}</p>
+    <a
+      routerLink="/login"
+      class="mt-6 inline-block rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700"
+    >
+      {{ 'oidc.signedOut.signIn' | translate }}
+    </a>
+  </div>
+</div>

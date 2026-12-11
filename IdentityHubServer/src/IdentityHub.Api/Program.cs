@@ -35,6 +35,9 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseCors();
+app.UseWhen(
+    context => context.Request.Path.StartsWithSegments("/connect/token"),
+    branch => branch.UseRateLimiter(ServiceCollectionExtensions.CreateTokenEndpointRateLimiterOptions()));
 app.UseAuthentication();
 app.UseRateLimiter();
 app.UseMiddleware<ApiKeyReadOnlyMiddleware>();
@@ -42,3 +45,5 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+
+public partial class Program;

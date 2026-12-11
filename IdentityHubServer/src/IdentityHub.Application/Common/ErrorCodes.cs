@@ -27,4 +27,9 @@ public static class ErrorCodes
     public const string AvatarTooLarge = "avatar_too_large";
     public const string AvatarInvalidType = "avatar_invalid_type";
     public const string AvatarEmpty = "avatar_empty";
+    public const string OidcInvalidRequest = "oidc_invalid_request";
+    public const string ClientIdInUse = "client_id_in_use";
+    public const string InvalidRedirectUri = "invalid_redirect_uri";
+    public const string InvalidScope = "invalid_scope";
+    public const string OidcClientNotFound = "oidc_client_not_found";
 }

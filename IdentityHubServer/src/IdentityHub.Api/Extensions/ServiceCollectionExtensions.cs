@@ -4,7 +4,10 @@ using IdentityHub.Api.Authorization;
 using IdentityHub.Infrastructure.Services;
 using Microsoft.AspNetCore.Authentication;
 using IdentityHub.Infrastructure.Settings;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.OpenApi.Models;
 
@@ -17,6 +20,7 @@ public static class ServiceCollectionExtensions
     public const string AvatarPolicy = "avatar";
     public const string TwoFactorPolicy = "two-factor";
     public const int ApiKeyRequestsPerMinute = 60;
+    public const int TokenRequestsPerMinute = 30;
 
     public static IServiceCollection AddJwtAuthentication(this IServiceCollection services, IConfiguration configuration)
     {
@@ -47,6 +51,33 @@ public static class ServiceCollectionExtensions
 
                         return Task.CompletedTask;
                     }
+                };
+            })
+            .AddCookie(OidcSessionDefaults.Scheme);
+
+        services.AddOptions<CookieAuthenticationOptions>(OidcSessionDefaults.Scheme)
+            .Configure<IHostEnvironment, IOptions<OidcSettings>>((options, environment, settings) =>
+            {
+                options.Cookie.Name = OidcSessionDefaults.Scheme;
+                options.Cookie.HttpOnly = true;
+                options.Cookie.Path = "/";
+                options.Cookie.SameSite = Enum.TryParse<SameSiteMode>(settings.Value.IdpCookieSameSite, true, out var sameSite)
+                    ? sameSite
+                    : SameSiteMode.Lax;
+                options.Cookie.SecurePolicy = environment.IsDevelopment()
+                    ? CookieSecurePolicy.SameAsRequest
+                    : CookieSecurePolicy.Always;
+                options.ExpireTimeSpan = TimeSpan.FromHours(settings.Value.IdpSessionHours);
+                options.SlidingExpiration = false;
+                options.Events.OnRedirectToLogin = context =>
+                {
+                    context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                    return Task.CompletedTask;
+                };
+                options.Events.OnRedirectToAccessDenied = context =>
+                {
+                    context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    return Task.CompletedTask;
                 };
             });
 
@@ -119,7 +150,7 @@ public static class ServiceCollectionExtensions
 
         services.AddCors(options =>
             options.AddDefaultPolicy(policy =>
-                policy.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod()));
+                policy.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
 
         return services;
     }
@@ -186,25 +217,45 @@ public static class ServiceCollectionExtensions
                         QueueLimit = 0
                     }));
 
-            options.OnRejected = async (context, cancellationToken) =>
-            {
-                context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
-
-                var problemDetails = context.HttpContext.RequestServices.GetRequiredService<IProblemDetailsService>();
-
-                await problemDetails.WriteAsync(new ProblemDetailsContext
-                {
-                    HttpContext = context.HttpContext,
-                    ProblemDetails =
-                    {
-                        Status = StatusCodes.Status429TooManyRequests,
-                        Title = "Too many requests",
-                        Detail = "Too many requests. Please try again later."
-                    }
-                });
-            };
+            options.OnRejected = WriteRejectionAsync;
         });
 
         return services;
+    }
+
+    public static RateLimiterOptions CreateTokenEndpointRateLimiterOptions()
+    {
+        return new RateLimiterOptions
+        {
+            RejectionStatusCode = StatusCodes.Status429TooManyRequests,
+            GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = TokenRequestsPerMinute,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueLimit = 0
+                    })),
+            OnRejected = WriteRejectionAsync
+        };
+    }
+
+    private static async ValueTask WriteRejectionAsync(OnRejectedContext context, CancellationToken cancellationToken)
+    {
+        context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+
+        var problemDetails = context.HttpContext.RequestServices.GetRequiredService<IProblemDetailsService>();
+
+        await problemDetails.WriteAsync(new ProblemDetailsContext
+        {
+            HttpContext = context.HttpContext,
+            ProblemDetails =
+            {
+                Status = StatusCodes.Status429TooManyRequests,
+                Title = "Too many requests",
+                Detail = "Too many requests. Please try again later."
+            }
+        });
     }
 }

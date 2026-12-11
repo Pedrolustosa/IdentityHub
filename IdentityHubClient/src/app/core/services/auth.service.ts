@@ -16,6 +16,7 @@ import {
   User,
 } from '../models/auth.models';
 import { AppLanguage } from './language.service';
+import { OidcAuthorizeService } from './oidc-authorize.service';
 import { TokenStorageService } from './token-storage.service';
 
 @Injectable({ providedIn: 'root' })
@@ -23,6 +24,7 @@ export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
   private readonly storage = inject(TokenStorageService);
+  private readonly oidc = inject(OidcAuthorizeService);
   private readonly baseUrl = `${environment.apiUrl}/api/auth`;
   private refreshInFlight$: Observable<AuthResponse> | null = null;
   private readonly challengeToken = signal<string | null>(null);
@@ -107,22 +109,26 @@ export class AuthService {
     return !!user && roles.some((role) => user.roles.includes(role));
   }
 
-  logout(): void {
+  logout(returnUrl?: string): void {
     const refreshToken = this.storage.getRefreshToken();
 
+    if (this.storage.getAccessToken()) {
+      this.oidc.deleteSession().subscribe({ error: () => undefined });
+    }
+
     if (!refreshToken) {
-      this.clearSession();
+      this.clearSession(returnUrl);
       return;
     }
 
     this.http
       .post<void>(`${this.baseUrl}/logout`, { refreshToken })
-      .pipe(finalize(() => this.clearSession()))
+      .pipe(finalize(() => this.clearSession(returnUrl)))
       .subscribe({ error: () => undefined });
   }
 
-  clearSession(): void {
+  clearSession(returnUrl?: string): void {
     this.storage.clear();
-    void this.router.navigate(['/login']);
+    void this.router.navigate(['/login'], returnUrl ? { queryParams: { returnUrl } } : {});
   }
 }
