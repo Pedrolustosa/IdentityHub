@@ -21,6 +21,12 @@ public class LoginCommandHandler(
             return Result<AuthResponse>.Failure(ErrorKind.Unauthorized, "Invalid email or password.");
         }
 
+        if (!await identity.IsActiveAsync(user.Id))
+        {
+            return Result<AuthResponse>.Failure(
+                ErrorKind.Forbidden, "Account is deactivated.", ErrorCodes.AccountDeactivated);
+        }
+
         var response = await tokenIssuer.IssueAsync(user, cancellationToken);
         await refreshTokens.SaveChangesAsync(cancellationToken);
 

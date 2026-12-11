@@ -3,6 +3,7 @@ using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Common;
 using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Requests;
+using IdentityHub.Application.Responses;
 using IdentityHub.Application.Features.Users.Commands;
 using IdentityHub.Application.Features.Users.Query;
 using IdentityHub.Domain.Constants;
@@ -16,10 +17,23 @@ namespace IdentityHub.Api.Controllers;
 [Route("api/users")]
 public class UsersController(
     IQueryHandler<GetCurrentUserQuery, UserDto> getCurrentUser,
+    IQueryHandler<ListUsersQuery, PagedResponse<UserListItemDto>> listUsers,
     ICommandHandler<UpdateProfileCommand, UserDto> updateProfile,
+    ICommandHandler<SetUserStatusCommand, UserListItemDto> setUserStatus,
     ICommandHandler<AssignRoleCommand, Unit> assignRole,
     ICommandHandler<RemoveRoleCommand, Unit> removeRole) : ControllerBase
 {
+    [HttpGet]
+    [Authorize(Roles = Roles.Admin)]
+    public async Task<IActionResult> List([FromQuery] ListUsersRequest request, CancellationToken cancellationToken)
+    {
+        var query = new ListUsersQuery(request.Search, request.Role, request.IsActive, request.Page, request.PageSize);
+
+        var result = await listUsers.HandleAsync(query, cancellationToken);
+
+        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+    }
+
     [HttpGet("me")]
     public async Task<IActionResult> GetMe(CancellationToken cancellationToken)
     {
@@ -39,6 +53,17 @@ public class UsersController(
         return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
     }
 
+    [HttpPatch("{id}/status")]
+    [Authorize(Roles = Roles.Admin)]
+    public async Task<IActionResult> UpdateStatus(
+        string id, UpdateUserStatusRequest request, CancellationToken cancellationToken)
+    {
+        var result = await setUserStatus.HandleAsync(
+            new SetUserStatusCommand(id, request.IsActive, User.GetUserId()), cancellationToken);
+
+        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+    }
+
     [HttpPost("{id}/roles")]
     [Authorize(Roles = Roles.Admin)]
     public async Task<IActionResult> AssignRole(string id, AssignRoleRequest request, CancellationToken cancellationToken)
@@ -52,7 +77,8 @@ public class UsersController(
     [Authorize(Roles = Roles.Admin)]
     public async Task<IActionResult> RemoveRole(string id, string role, CancellationToken cancellationToken)
     {
-        var result = await removeRole.HandleAsync(new RemoveRoleCommand(id, role), cancellationToken);
+        var result = await removeRole.HandleAsync(
+            new RemoveRoleCommand(id, role, User.GetUserId()), cancellationToken);
 
         return result.IsSuccess ? NoContent() : this.ToProblem(result);
     }

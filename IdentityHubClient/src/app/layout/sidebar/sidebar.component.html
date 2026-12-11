@@ -12,7 +12,7 @@
   </div>
 
   <nav class="flex-1 space-y-1 p-4">
-    @for (item of items; track item.route) {
+    @for (item of items(); track item.route) {
       <a
         [routerLink]="item.route"
         routerLinkActive="bg-indigo-50 text-indigo-700"

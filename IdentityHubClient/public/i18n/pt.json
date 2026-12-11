@@ -1,6 +1,7 @@
 {
   "nav": {
     "profile": "Perfil",
+    "users": "Usuários",
     "logout": "Sair",
     "toggleSidebar": "Alternar menu lateral"
   },
@@ -61,6 +62,76 @@
     "passwordMismatch": "As senhas não coincidem.",
     "currentPasswordRequired": "Informe a senha atual para definir uma nova."
   },
+  "users": {
+    "title": "Usuários",
+    "subtitle": "Gerencie contas, status e perfis de acesso.",
+    "you": "você",
+    "noPhone": "—",
+    "filters": {
+      "search": "Buscar",
+      "searchPlaceholder": "Buscar por nome ou e-mail",
+      "role": "Perfil",
+      "allRoles": "Todos",
+      "status": "Status",
+      "allStatuses": "Todos",
+      "active": "Ativos",
+      "inactive": "Inativos"
+    },
+    "columns": {
+      "name": "Nome",
+      "email": "E-mail",
+      "phone": "Telefone",
+      "roles": "Perfis",
+      "status": "Status",
+      "actions": "Ações"
+    },
+    "status": {
+      "active": "Ativo",
+      "inactive": "Inativo"
+    },
+    "actions": {
+      "activate": "Ativar",
+      "deactivate": "Desativar",
+      "manageRoles": "Gerenciar perfis",
+      "selfDisabled": "Você não pode alterar a sua própria conta aqui."
+    },
+    "pagination": {
+      "previous": "Anterior",
+      "next": "Próxima",
+      "page": "Página {{page}} de {{total}}",
+      "total": "{{count}} registros",
+      "pageSize": "Tamanho da página",
+      "perPage": "{{size}} por página"
+    },
+    "states": {
+      "loading": "Carregando usuários...",
+      "empty": "Nenhum usuário encontrado.",
+      "retry": "Tentar novamente"
+    },
+    "confirm": {
+      "activateTitle": "Ativar conta",
+      "activateMessage": "Ativar a conta de {{name}}? O usuário poderá entrar novamente.",
+      "deactivateTitle": "Desativar conta",
+      "deactivateMessage": "Desativar a conta de {{name}}? O usuário será desconectado e não poderá entrar."
+    },
+    "messages": {
+      "activated": "Conta ativada com sucesso.",
+      "deactivated": "Conta desativada com sucesso.",
+      "rolesUpdated": "Perfis atualizados com sucesso."
+    },
+    "rolesDialog": {
+      "title": "Gerenciar perfis",
+      "subtitle": "Selecione os perfis de {{name}}.",
+      "loading": "Carregando perfis...",
+      "save": "Salvar",
+      "saving": "Salvando..."
+    }
+  },
+  "confirmDialog": {
+    "confirm": "Confirmar",
+    "cancel": "Cancelar",
+    "processing": "Processando..."
+  },
   "errors": {
     "generic": "Algo deu errado. Tente novamente.",
     "network": "Não foi possível conectar ao servidor.",
@@ -68,6 +139,12 @@
     "forbidden": "Você não tem permissão para esta ação.",
     "notFound": "Recurso não encontrado.",
     "conflict": "Este e-mail já está cadastrado.",
-    "validation": "Dados inválidos. Verifique os campos."
+    "validation": "Dados inválidos. Verifique os campos.",
+    "codes": {
+      "self_deactivation": "Você não pode desativar a sua própria conta.",
+      "self_role_removal": "Você não pode remover o seu próprio perfil de Administrador.",
+      "last_admin": "Ação não permitida: o sistema precisa manter ao menos um administrador ativo.",
+      "account_deactivated": "Sua conta está desativada. Entre em contato com um administrador."
+    }
   }
 }

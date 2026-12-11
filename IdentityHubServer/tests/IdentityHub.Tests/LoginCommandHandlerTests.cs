@@ -50,6 +50,7 @@ public class LoginCommandHandlerTests
         var user = TestData.User();
         identity.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
         identity.Setup(service => service.CheckPasswordAsync(user.Id, "Password1")).ReturnsAsync(true);
+        identity.Setup(service => service.IsActiveAsync(user.Id)).ReturnsAsync(true);
 
         var result = await CreateHandler().HandleAsync(new LoginCommand(user.Email, "Password1"), CancellationToken.None);
 
@@ -59,5 +60,21 @@ public class LoginCommandHandlerTests
         refreshTokens.Verify(
             repository => repository.AddAsync(It.IsAny<RefreshToken>(), It.IsAny<CancellationToken>()), Times.Once);
         refreshTokens.Verify(repository => repository.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Login_WithDeactivatedAccount_ReturnsForbiddenWithCode()
+    {
+        var user = TestData.User();
+        identity.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
+        identity.Setup(service => service.CheckPasswordAsync(user.Id, "Password1")).ReturnsAsync(true);
+        identity.Setup(service => service.IsActiveAsync(user.Id)).ReturnsAsync(false);
+
+        var result = await CreateHandler().HandleAsync(new LoginCommand(user.Email, "Password1"), CancellationToken.None);
+
+        Assert.Equal(ErrorKind.Forbidden, result.Kind);
+        Assert.Equal(ErrorCodes.AccountDeactivated, result.Code);
+        refreshTokens.Verify(
+            repository => repository.AddAsync(It.IsAny<RefreshToken>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

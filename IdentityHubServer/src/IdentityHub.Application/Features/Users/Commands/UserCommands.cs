@@ -9,4 +9,6 @@ public record UpdateProfileCommand(
 
 public record AssignRoleCommand(string UserId, string Role);
 
-public record RemoveRoleCommand(string UserId, string Role);
+public record RemoveRoleCommand(string UserId, string Role, string CurrentUserId);
+
+public record SetUserStatusCommand(string UserId, bool IsActive, string CurrentUserId);

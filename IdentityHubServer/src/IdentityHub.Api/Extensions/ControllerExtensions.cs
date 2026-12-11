@@ -23,6 +23,13 @@ public static class ControllerExtensions
             _ => (StatusCodes.Status500InternalServerError, "Error")
         };
 
-        return controller.Problem(detail: result.Error, statusCode: status, title: title);
+        var problem = controller.Problem(detail: result.Error, statusCode: status, title: title);
+
+        if (result.Code is not null && problem.Value is ProblemDetails details)
+        {
+            details.Extensions["code"] = result.Code;
+        }
+
+        return problem;
     }
 }
