@@ -14,5 +14,6 @@ public enum AuditAction
     PasswordResetRequested,
     PasswordReset,
     SessionRevoked,
-    OtherSessionsRevoked
+    OtherSessionsRevoked,
+    AssistantQuery
 }

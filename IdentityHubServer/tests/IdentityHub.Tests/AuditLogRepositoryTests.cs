@@ -56,6 +56,16 @@ public sealed class AuditLogRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task List_FiltersByExactActorEmailIgnoringCase()
+    {
+        var result = await repository.ListAsync(
+            null, null, null, null, null, 1, 20, CancellationToken.None, "ALICE@identityhub.dev");
+
+        Assert.Equal(2, result.TotalCount);
+        Assert.All(result.Items, item => Assert.Equal("alice@identityhub.dev", item.ActorEmail, ignoreCase: true));
+    }
+
+    [Fact]
     public async Task List_OrdersByOccurredAtDescending()
     {
         var result = await List();

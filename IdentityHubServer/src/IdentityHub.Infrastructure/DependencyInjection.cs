@@ -38,6 +38,7 @@ public static class DependencyInjection
         services.Configure<SeedAdminSettings>(configuration.GetSection("SeedAdmin"));
         services.Configure<AppSettings>(configuration.GetSection("App"));
         services.Configure<EmailSettings>(configuration.GetSection("Email"));
+        services.Configure<AiSettings>(configuration.GetSection("Ai"));
 
         services.AddScoped<IIdentityService, IdentityService>();
         services.AddScoped<ITokenService, TokenService>();
@@ -45,6 +46,12 @@ public static class DependencyInjection
         services.AddSingleton<IUserAgentParser, UserAgentParser>();
         services.AddScoped<IAuditService, AuditService>();
         services.AddScoped<IAuditLogRepository, AuditLogRepository>();
+
+        services.AddHttpClient<IAiClient, AnthropicAiClient>(client =>
+        {
+            client.BaseAddress = new Uri("https://api.anthropic.com/");
+            client.Timeout = TimeSpan.FromSeconds(Math.Max(configuration.GetValue("Ai:TimeoutSeconds", 30), 1));
+        });
 
         if (string.Equals(configuration["Email:Provider"], "Smtp", StringComparison.OrdinalIgnoreCase))
         {

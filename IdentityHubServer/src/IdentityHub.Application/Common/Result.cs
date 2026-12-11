@@ -6,7 +6,9 @@ public enum ErrorKind
     Unauthorized,
     Forbidden,
     NotFound,
-    Conflict
+    Conflict,
+    Unavailable,
+    BadGateway
 }
 
 public readonly record struct Unit

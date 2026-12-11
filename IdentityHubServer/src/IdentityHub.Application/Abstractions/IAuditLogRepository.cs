@@ -14,5 +14,6 @@ public interface IAuditLogRepository
         DateTime? to,
         int page,
         int pageSize,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        string? actorEmail = null);
 }

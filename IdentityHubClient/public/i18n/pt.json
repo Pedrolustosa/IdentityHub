@@ -4,6 +4,7 @@
     "users": "Usuários",
     "sessions": "Sessões",
     "audit": "Auditoria",
+    "assistant": "Assistente",
     "logout": "Sair",
     "toggleSidebar": "Alternar menu lateral"
   },
@@ -223,7 +224,8 @@
       "PasswordResetRequested": "Recuperação de senha solicitada",
       "PasswordReset": "Senha redefinida",
       "SessionRevoked": "Sessão encerrada",
-      "OtherSessionsRevoked": "Outras sessões encerradas"
+      "OtherSessionsRevoked": "Outras sessões encerradas",
+      "AssistantQuery": "Consulta ao assistente"
     },
     "reasons": {
       "invalid_credentials": "Credenciais inválidas",
@@ -243,6 +245,37 @@
       "page": "Página {{page}} de {{total}}"
     }
   },
+  "assistant": {
+    "title": "Assistente",
+    "subtitle": "Pergunte sobre usuários e auditoria em linguagem natural. As respostas usam apenas consultas de leitura.",
+    "newConversation": "Nova conversa",
+    "empty": "Faça uma pergunta ou escolha uma das sugestões abaixo.",
+    "suggestions": {
+      "failedLogins": "Quem teve falha de login nas últimas 24 horas?",
+      "activeAdmins": "Quantos administradores ativos existem?",
+      "inactiveUsers": "Quais usuários estão desativados?",
+      "roleChanges": "Quais papéis foram atribuídos ou removidos nos últimos 7 dias?"
+    },
+    "toolsUsed": "Consultas:",
+    "tools": {
+      "count_users": "Contagem de usuários",
+      "search_users": "Busca de usuários",
+      "get_user": "Dados do usuário",
+      "list_audit_events": "Eventos de auditoria",
+      "count_audit_events": "Contagem de eventos"
+    },
+    "thinking": "Pensando...",
+    "disabled": {
+      "title": "Assistente não configurado",
+      "message": "O assistente de IA não está habilitado neste servidor. Peça a quem administra a API para configurar o provedor e a chave."
+    },
+    "resend": "Reenviar",
+    "inputLabel": "Sua pergunta",
+    "placeholder": "Pergunte algo sobre usuários ou auditoria...",
+    "send": "Enviar",
+    "hint": "Enter envia, Shift+Enter quebra a linha",
+    "counter": "{{count}}/{{max}}"
+  },
   "errors": {
     "generic": "Algo deu errado. Tente novamente.",
     "network": "Não foi possível conectar ao servidor.",
@@ -257,7 +290,9 @@
       "self_role_removal": "Você não pode remover o seu próprio perfil de Administrador.",
       "last_admin": "Ação não permitida: o sistema precisa manter ao menos um administrador ativo.",
       "account_deactivated": "Sua conta está desativada. Entre em contato com um administrador.",
-      "invalid_reset_token": "Este link de redefinição é inválido ou expirou."
+      "invalid_reset_token": "Este link de redefinição é inválido ou expirou.",
+      "ai_disabled": "O assistente de IA não está configurado.",
+      "ai_unavailable": "O assistente está indisponível no momento. Tente novamente em instantes."
     }
   }
 }
