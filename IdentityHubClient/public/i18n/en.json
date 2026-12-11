@@ -1,6 +1,7 @@
 {
   "nav": {
     "profile": "Profile",
+    "users": "Users",
     "logout": "Logout",
     "toggleSidebar": "Toggle sidebar"
   },
@@ -61,6 +62,76 @@
     "passwordMismatch": "Passwords do not match.",
     "currentPasswordRequired": "Enter your current password to set a new one."
   },
+  "users": {
+    "title": "Users",
+    "subtitle": "Manage accounts, status and access roles.",
+    "you": "you",
+    "noPhone": "—",
+    "filters": {
+      "search": "Search",
+      "searchPlaceholder": "Search by name or email",
+      "role": "Role",
+      "allRoles": "All",
+      "status": "Status",
+      "allStatuses": "All",
+      "active": "Active",
+      "inactive": "Inactive"
+    },
+    "columns": {
+      "name": "Name",
+      "email": "Email",
+      "phone": "Phone",
+      "roles": "Roles",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "status": {
+      "active": "Active",
+      "inactive": "Inactive"
+    },
+    "actions": {
+      "activate": "Activate",
+      "deactivate": "Deactivate",
+      "manageRoles": "Manage roles",
+      "selfDisabled": "You cannot change your own account here."
+    },
+    "pagination": {
+      "previous": "Previous",
+      "next": "Next",
+      "page": "Page {{page}} of {{total}}",
+      "total": "{{count}} records",
+      "pageSize": "Page size",
+      "perPage": "{{size}} per page"
+    },
+    "states": {
+      "loading": "Loading users...",
+      "empty": "No users found.",
+      "retry": "Try again"
+    },
+    "confirm": {
+      "activateTitle": "Activate account",
+      "activateMessage": "Activate the account of {{name}}? The user will be able to sign in again.",
+      "deactivateTitle": "Deactivate account",
+      "deactivateMessage": "Deactivate the account of {{name}}? The user will be signed out and unable to sign in."
+    },
+    "messages": {
+      "activated": "Account activated successfully.",
+      "deactivated": "Account deactivated successfully.",
+      "rolesUpdated": "Roles updated successfully."
+    },
+    "rolesDialog": {
+      "title": "Manage roles",
+      "subtitle": "Select the roles for {{name}}.",
+      "loading": "Loading roles...",
+      "save": "Save",
+      "saving": "Saving..."
+    }
+  },
+  "confirmDialog": {
+    "confirm": "Confirm",
+    "cancel": "Cancel",
+    "processing": "Processing..."
+  },
   "errors": {
     "generic": "Something went wrong. Please try again.",
     "network": "Unable to reach the server.",
@@ -68,6 +139,12 @@
     "forbidden": "You do not have permission to perform this action.",
     "notFound": "Resource not found.",
     "conflict": "This email is already registered.",
-    "validation": "Invalid data. Please check the fields."
+    "validation": "Invalid data. Please check the fields.",
+    "codes": {
+      "self_deactivation": "You cannot deactivate your own account.",
+      "self_role_removal": "You cannot remove your own Admin role.",
+      "last_admin": "This action is not allowed: the system must keep at least one active administrator.",
+      "account_deactivated": "Your account is deactivated. Contact an administrator."
+    }
   }
 }

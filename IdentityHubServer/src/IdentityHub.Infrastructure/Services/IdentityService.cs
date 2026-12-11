@@ -1,7 +1,10 @@
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Common;
 using IdentityHub.Application.Dtos;
+using IdentityHub.Application.Responses;
+using IdentityHub.Domain.Constants;
 using IdentityHub.Infrastructure.Identity;
+using IdentityHub.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,8 +12,125 @@ namespace IdentityHub.Infrastructure.Services;
 
 public class IdentityService(
     UserManager<ApplicationUser> userManager,
-    RoleManager<IdentityRole> roleManager) : IIdentityService
+    RoleManager<IdentityRole> roleManager,
+    AppDbContext context) : IIdentityService
 {
+    public async Task<bool> IsActiveAsync(string userId)
+    {
+        var user = await userManager.FindByIdAsync(userId);
+        return user is not null && IsActive(user);
+    }
+
+    public async Task<PagedResponse<UserListItemDto>> ListUsersAsync(
+        string? search, string? role, bool? isActive, int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var query = userManager.Users.AsNoTracking();
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLower();
+            query = query.Where(user =>
+                user.FullName.ToLower().Contains(term) || user.Email!.ToLower().Contains(term));
+        }
+
+        if (!string.IsNullOrWhiteSpace(role))
+        {
+            query = query.Where(user => context.UserRoles.Any(userRole =>
+                userRole.UserId == user.Id
+                && context.Roles.Any(item => item.Id == userRole.RoleId && item.Name == role)));
+        }
+
+        if (isActive is not null)
+        {
+            query = isActive.Value
+                ? query.Where(user => user.LockoutEnd == null)
+                : query.Where(user => user.LockoutEnd != null);
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken);
+
+        var users = await query
+            .OrderBy(user => user.FullName)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        var userIds = users.Select(user => user.Id).ToList();
+
+        var roles = await context.UserRoles
+            .Where(userRole => userIds.Contains(userRole.UserId))
+            .Join(context.Roles, userRole => userRole.RoleId, item => item.Id,
+                (userRole, item) => new { userRole.UserId, item.Name })
+            .ToListAsync(cancellationToken);
+
+        var items = users
+            .Select(user => ToListItem(
+                user,
+                roles.Where(item => item.UserId == user.Id).Select(item => item.Name!).OrderBy(name => name).ToList()))
+            .ToList();
+
+        var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
+
+        return new PagedResponse<UserListItemDto>(items, page, pageSize, totalCount, totalPages);
+    }
+
+    public async Task<Result<UserListItemDto>> SetActiveAsync(string userId, bool isActive)
+    {
+        var user = await userManager.FindByIdAsync(userId);
+
+        if (user is null)
+        {
+            return Result<UserListItemDto>.Failure(ErrorKind.NotFound, "User not found.");
+        }
+
+        if (!isActive)
+        {
+            var enabled = await userManager.SetLockoutEnabledAsync(user, true);
+
+            if (!enabled.Succeeded)
+            {
+                return Result<UserListItemDto>.Failure(ErrorKind.Validation, JoinErrors(enabled));
+            }
+        }
+
+        var updated = await userManager.SetLockoutEndDateAsync(user, isActive ? null : DateTimeOffset.MaxValue);
+
+        if (!updated.Succeeded)
+        {
+            return Result<UserListItemDto>.Failure(ErrorKind.Validation, JoinErrors(updated));
+        }
+
+        var roles = await userManager.GetRolesAsync(user);
+
+        return Result<UserListItemDto>.Success(ToListItem(user, roles.OrderBy(name => name).ToList()));
+    }
+
+    public Task<int> CountActiveAdminsAsync(string? exceptUserId = null)
+    {
+        return userManager.Users
+            .Where(user => user.LockoutEnd == null && (exceptUserId == null || user.Id != exceptUserId))
+            .Where(user => context.UserRoles.Any(userRole =>
+                userRole.UserId == user.Id
+                && context.Roles.Any(item => item.Id == userRole.RoleId && item.Name == Roles.Admin)))
+            .CountAsync();
+    }
+
+    private static bool IsActive(ApplicationUser user)
+    {
+        return user.LockoutEnd is null || user.LockoutEnd <= DateTimeOffset.UtcNow;
+    }
+
+    private static UserListItemDto ToListItem(ApplicationUser user, IReadOnlyList<string> roles)
+    {
+        return new UserListItemDto(
+            user.Id,
+            user.FullName,
+            user.Email ?? string.Empty,
+            user.PhoneNumber,
+            roles,
+            IsActive(user));
+    }
+
     public async Task<Result<UserDto>> CreateUserAsync(
         string fullName, string email, string? phoneNumber, string password, string role)
     {

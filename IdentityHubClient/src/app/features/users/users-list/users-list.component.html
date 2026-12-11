@@ -1,0 +1,196 @@
+<div class="mx-auto max-w-6xl space-y-6">
+  <header>
+    <h1 class="text-2xl font-semibold text-slate-900">{{ 'users.title' | translate }}</h1>
+    <p class="mt-1 text-sm text-slate-500">{{ 'users.subtitle' | translate }}</p>
+  </header>
+
+  <section class="grid gap-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="sm:col-span-2">
+      <label for="users-search" class="mb-1 block text-sm font-medium text-slate-700">{{ 'users.filters.search' | translate }}</label>
+      <input
+        id="users-search"
+        type="search"
+        #searchInput
+        [value]="search()"
+        (input)="onSearch(searchInput.value)"
+        [placeholder]="'users.filters.searchPlaceholder' | translate"
+        class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
+      />
+    </div>
+
+    <div>
+      <label for="users-role" class="mb-1 block text-sm font-medium text-slate-700">{{ 'users.filters.role' | translate }}</label>
+      <select
+        id="users-role"
+        #roleSelect
+        (change)="onRoleChange(roleSelect.value)"
+        class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
+      >
+        <option value="" [selected]="role() === null">{{ 'users.filters.allRoles' | translate }}</option>
+        @for (option of roleOptions; track option) {
+          <option [value]="option" [selected]="role() === option">{{ 'roles.' + option | translate }}</option>
+        }
+      </select>
+    </div>
+
+    <div>
+      <label for="users-status" class="mb-1 block text-sm font-medium text-slate-700">{{ 'users.filters.status' | translate }}</label>
+      <select
+        id="users-status"
+        #statusSelect
+        (change)="onStatusChange(statusSelect.value)"
+        class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
+      >
+        <option value="all" [selected]="status() === 'all'">{{ 'users.filters.allStatuses' | translate }}</option>
+        <option value="active" [selected]="status() === 'active'">{{ 'users.filters.active' | translate }}</option>
+        <option value="inactive" [selected]="status() === 'inactive'">{{ 'users.filters.inactive' | translate }}</option>
+      </select>
+    </div>
+  </section>
+
+  @if (success(); as message) {
+    <div class="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{{ message | translate }}</div>
+  }
+
+  @if (actionError(); as message) {
+    <div class="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{{ message }}</div>
+  }
+
+  <section class="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
+    @if (loading() && !result()) {
+      <p class="px-6 py-10 text-center text-sm text-slate-500">{{ 'users.states.loading' | translate }}</p>
+    } @else if (error(); as message) {
+      <div class="px-6 py-10 text-center">
+        <p class="text-sm text-red-700">{{ message }}</p>
+        <button
+          type="button"
+          (click)="retry()"
+          class="mt-3 rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+        >
+          {{ 'users.states.retry' | translate }}
+        </button>
+      </div>
+    } @else if (users().length === 0) {
+      <p class="px-6 py-10 text-center text-sm text-slate-500">{{ 'users.states.empty' | translate }}</p>
+    } @else {
+      <div class="overflow-x-auto" [class.opacity-60]="loading()">
+        <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
+          <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <tr>
+              <th scope="col" class="whitespace-nowrap px-4 py-3">{{ 'users.columns.name' | translate }}</th>
+              <th scope="col" class="whitespace-nowrap px-4 py-3">{{ 'users.columns.email' | translate }}</th>
+              <th scope="col" class="whitespace-nowrap px-4 py-3">{{ 'users.columns.phone' | translate }}</th>
+              <th scope="col" class="whitespace-nowrap px-4 py-3">{{ 'users.columns.roles' | translate }}</th>
+              <th scope="col" class="whitespace-nowrap px-4 py-3">{{ 'users.columns.status' | translate }}</th>
+              <th scope="col" class="whitespace-nowrap px-4 py-3 text-right">{{ 'users.columns.actions' | translate }}</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            @for (user of users(); track user.id) {
+              <tr class="hover:bg-slate-50">
+                <td class="whitespace-nowrap px-4 py-3 font-medium text-slate-900">
+                  {{ user.fullName }}
+                  @if (isSelf(user)) {
+                    <span class="ml-1 text-xs font-normal text-slate-400">({{ 'users.you' | translate }})</span>
+                  }
+                </td>
+                <td class="whitespace-nowrap px-4 py-3 text-slate-600">{{ user.email }}</td>
+                <td class="whitespace-nowrap px-4 py-3 text-slate-600">{{ user.phoneNumber || ('users.noPhone' | translate) }}</td>
+                <td class="px-4 py-3">
+                  <div class="flex flex-wrap gap-1.5">
+                    @for (role of user.roles; track role) {
+                      <span class="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700">{{ 'roles.' + role | translate }}</span>
+                    }
+                  </div>
+                </td>
+                <td class="whitespace-nowrap px-4 py-3">
+                  @if (user.isActive) {
+                    <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">{{ 'users.status.active' | translate }}</span>
+                  } @else {
+                    <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">{{ 'users.status.inactive' | translate }}</span>
+                  }
+                </td>
+                <td class="whitespace-nowrap px-4 py-3">
+                  <div class="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      [disabled]="isSelf(user)"
+                      [title]="isSelf(user) ? ('users.actions.selfDisabled' | translate) : ''"
+                      (click)="openStatusDialog(user)"
+                      class="rounded-lg border px-3 py-1.5 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-50"
+                      [class]="user.isActive ? 'border-red-200 text-red-700 hover:bg-red-50' : 'border-emerald-200 text-emerald-700 hover:bg-emerald-50'"
+                    >
+                      {{ (user.isActive ? 'users.actions.deactivate' : 'users.actions.activate') | translate }}
+                    </button>
+                    <button
+                      type="button"
+                      [disabled]="isSelf(user)"
+                      [title]="isSelf(user) ? ('users.actions.selfDisabled' | translate) : ''"
+                      (click)="openRolesDialog(user)"
+                      class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {{ 'users.actions.manageRoles' | translate }}
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    <footer class="flex flex-col gap-3 border-t border-slate-200 px-4 py-3 text-sm text-slate-600 sm:flex-row sm:items-center sm:justify-between">
+      <div class="flex items-center gap-3">
+        <span>{{ 'users.pagination.total' | translate: { count: totalCount() } }}</span>
+        <label for="users-page-size" class="sr-only">{{ 'users.pagination.pageSize' | translate }}</label>
+        <select
+          id="users-page-size"
+          #pageSizeSelect
+          (change)="onPageSizeChange(pageSizeSelect.value)"
+          class="rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
+        >
+          @for (size of pageSizeOptions; track size) {
+            <option [value]="size" [selected]="pageSize() === size">{{ 'users.pagination.perPage' | translate: { size: size } }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <button
+          type="button"
+          [disabled]="loading() || page() <= 1"
+          (click)="goToPage(page() - 1)"
+          class="rounded-lg border border-slate-300 px-3 py-1.5 font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {{ 'users.pagination.previous' | translate }}
+        </button>
+        <span>{{ 'users.pagination.page' | translate: { page: page(), total: totalPages() } }}</span>
+        <button
+          type="button"
+          [disabled]="loading() || page() >= totalPages()"
+          (click)="goToPage(page() + 1)"
+          class="rounded-lg border border-slate-300 px-3 py-1.5 font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {{ 'users.pagination.next' | translate }}
+        </button>
+      </div>
+    </footer>
+  </section>
+</div>
+
+@if (statusTarget(); as target) {
+  <app-confirm-dialog
+    [title]="(target.isActive ? 'users.confirm.deactivateTitle' : 'users.confirm.activateTitle') | translate"
+    [message]="(target.isActive ? 'users.confirm.deactivateMessage' : 'users.confirm.activateMessage') | translate: { name: target.fullName }"
+    [confirmLabel]="(target.isActive ? 'users.actions.deactivate' : 'users.actions.activate') | translate"
+    [danger]="target.isActive"
+    [busy]="statusSaving()"
+    (confirmed)="confirmStatusChange()"
+    (cancelled)="closeStatusDialog()"
+  />
+}
+
+@if (rolesTarget(); as target) {
+  <app-user-roles-dialog [user]="target" (saved)="onRolesSaved()" (closed)="closeRolesDialog()" />
+}

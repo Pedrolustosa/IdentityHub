@@ -6,6 +6,17 @@ export function getErrorMessage(error: unknown, translate: TranslateService): st
     return translate.instant('errors.generic');
   }
 
+  const code: unknown = error.error?.code;
+
+  if (typeof code === 'string') {
+    const key = `errors.codes.${code}`;
+    const message: string = translate.instant(key);
+
+    if (message !== key) {
+      return message;
+    }
+  }
+
   switch (error.status) {
     case 0:
       return translate.instant('errors.network');

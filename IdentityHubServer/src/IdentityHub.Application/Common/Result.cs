@@ -16,30 +16,32 @@ public readonly record struct Unit
 
 public class Result
 {
-    protected Result(bool isSuccess, ErrorKind? kind, string? error)
+    protected Result(bool isSuccess, ErrorKind? kind, string? error, string? code)
     {
         IsSuccess = isSuccess;
         Kind = kind;
         Error = error;
+        Code = code;
     }
 
     public bool IsSuccess { get; }
     public ErrorKind? Kind { get; }
     public string? Error { get; }
+    public string? Code { get; }
 
-    public static Result Success() => new(true, null, null);
+    public static Result Success() => new(true, null, null, null);
 
-    public static Result Failure(ErrorKind kind, string error) => new(false, kind, error);
+    public static Result Failure(ErrorKind kind, string error, string? code = null) => new(false, kind, error, code);
 }
 
 public class Result<T> : Result
 {
-    private Result(T value) : base(true, null, null)
+    private Result(T value) : base(true, null, null, null)
     {
         Value = value;
     }
 
-    private Result(ErrorKind kind, string error) : base(false, kind, error)
+    private Result(ErrorKind kind, string error, string? code) : base(false, kind, error, code)
     {
     }
 
@@ -47,5 +49,5 @@ public class Result<T> : Result
 
     public static Result<T> Success(T value) => new(value);
 
-    public new static Result<T> Failure(ErrorKind kind, string error) => new(kind, error);
+    public new static Result<T> Failure(ErrorKind kind, string error, string? code = null) => new(kind, error, code);
 }

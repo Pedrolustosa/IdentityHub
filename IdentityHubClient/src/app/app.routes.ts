@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/guards/auth.guard';
 import { guestGuard } from './core/guards/guest.guard';
+import { roleGuard } from './core/guards/role.guard';
 
 export const routes: Routes = [
   {
@@ -25,6 +26,13 @@ export const routes: Routes = [
         path: 'profile',
         loadComponent: () =>
           import('./features/profile/profile/profile.component').then((m) => m.ProfileComponent),
+      },
+      {
+        path: 'users',
+        canActivate: [roleGuard],
+        data: { roles: ['Admin'] },
+        loadComponent: () =>
+          import('./features/users/users-list/users-list.component').then((m) => m.UsersListComponent),
       },
       { path: '', pathMatch: 'full', redirectTo: 'profile' },
     ],

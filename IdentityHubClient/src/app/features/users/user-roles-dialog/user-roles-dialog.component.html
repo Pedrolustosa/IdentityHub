@@ -1,0 +1,55 @@
+<div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" (click)="close()">
+  <div
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="roles-dialog-title"
+    class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl ring-1 ring-slate-200"
+    (click)="$event.stopPropagation()"
+  >
+    <h2 id="roles-dialog-title" class="text-lg font-semibold text-slate-900">{{ 'users.rolesDialog.title' | translate }}</h2>
+    <p class="mt-1 text-sm text-slate-500">{{ 'users.rolesDialog.subtitle' | translate: { name: user().fullName } }}</p>
+
+    @if (error(); as message) {
+      <div class="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{{ message }}</div>
+    }
+
+    <div class="mt-5 space-y-3">
+      @if (loading()) {
+        <p class="text-sm text-slate-500">{{ 'users.rolesDialog.loading' | translate }}</p>
+      } @else {
+        @for (role of roles(); track role) {
+          <label class="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 px-4 py-3 transition hover:bg-slate-50">
+            <input
+              type="checkbox"
+              [checked]="selected().has(role)"
+              [disabled]="saving()"
+              (change)="toggle(role, checkbox.checked)"
+              #checkbox
+              class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+            />
+            <span class="text-sm font-medium text-slate-700">{{ 'roles.' + role | translate }}</span>
+          </label>
+        }
+      }
+    </div>
+
+    <div class="mt-6 flex justify-end gap-3">
+      <button
+        type="button"
+        [disabled]="saving()"
+        (click)="close()"
+        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {{ 'confirmDialog.cancel' | translate }}
+      </button>
+      <button
+        type="button"
+        [disabled]="saving() || loading()"
+        (click)="save()"
+        class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {{ (saving() ? 'users.rolesDialog.saving' : 'users.rolesDialog.save') | translate }}
+      </button>
+    </div>
+  </div>
+</div>

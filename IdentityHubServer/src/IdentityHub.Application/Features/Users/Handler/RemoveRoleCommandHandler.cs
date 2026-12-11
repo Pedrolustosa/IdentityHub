@@ -14,10 +14,29 @@ public class RemoveRoleCommandHandler(IIdentityService identity) : ICommandHandl
             return Result<Unit>.Failure(ErrorKind.Validation, "Invalid role.");
         }
 
+        if (command.Role == Roles.Admin)
+        {
+            if (command.UserId == command.CurrentUserId)
+            {
+                return Result<Unit>.Failure(
+                    ErrorKind.Conflict, "You cannot remove your own Admin role.", ErrorCodes.SelfRoleRemoval);
+            }
+
+            var user = await identity.FindByIdAsync(command.UserId);
+
+            if (user is not null
+                && user.Roles.Contains(Roles.Admin)
+                && await identity.CountActiveAdminsAsync(command.UserId) == 0)
+            {
+                return Result<Unit>.Failure(
+                    ErrorKind.Conflict, "The Admin role cannot be removed from the last active admin.", ErrorCodes.LastAdmin);
+            }
+        }
+
         var result = await identity.RemoveFromRoleAsync(command.UserId, command.Role);
 
         return result.IsSuccess
             ? Result<Unit>.Success(Unit.Value)
-            : Result<Unit>.Failure(result.Kind!.Value, result.Error!);
+            : Result<Unit>.Failure(result.Kind!.Value, result.Error!, result.Code);
     }
 }
