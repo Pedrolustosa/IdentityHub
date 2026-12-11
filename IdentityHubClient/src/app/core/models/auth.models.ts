@@ -5,7 +5,13 @@ export const Roles = {
   User: 'User',
 } as const;
 
-export type RoleName = (typeof Roles)[keyof typeof Roles];
+export type SystemRoleName = (typeof Roles)[keyof typeof Roles];
+
+export type RoleName = string;
+
+export function isSystemRole(role: string): role is SystemRoleName {
+  return role === Roles.Admin || role === Roles.User;
+}
 
 export interface User {
   id: string;
@@ -43,7 +49,7 @@ export interface RegisterRequest {
   email: string;
   phoneNumber: string | null;
   password: string;
-  role: RoleName;
+  role: SystemRoleName;
 }
 
 export interface UpdateProfileRequest {

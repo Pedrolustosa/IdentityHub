@@ -17,17 +17,28 @@
       @if (loading()) {
         <p class="text-sm text-slate-500">{{ 'users.rolesDialog.loading' | translate }}</p>
       } @else {
-        @for (role of roles(); track role) {
-          <label class="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 px-4 py-3 transition hover:bg-slate-50">
+        @for (role of roles(); track role.id) {
+          <label
+            class="flex items-start gap-3 rounded-lg border border-slate-200 px-4 py-3 transition"
+            [class]="isLocked(role) ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:bg-slate-50'"
+            [title]="isLocked(role) ? ('users.rolesDialog.adminOnly' | translate) : ''"
+          >
             <input
               type="checkbox"
-              [checked]="selected().has(role)"
-              [disabled]="saving()"
-              (change)="toggle(role, checkbox.checked)"
+              [checked]="selected().has(role.name)"
+              [disabled]="saving() || isLocked(role)"
+              (change)="toggle(role.name, checkbox.checked)"
               #checkbox
-              class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+              class="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
             />
-            <span class="text-sm font-medium text-slate-700">{{ 'roles.' + role | translate }}</span>
+            <span class="min-w-0">
+              <span class="block text-sm font-medium text-slate-700">
+                {{ isSystemRole(role.name) ? ('roles.' + role.name | translate) : role.name }}
+              </span>
+              @if (role.description) {
+                <span class="block text-xs text-slate-500">{{ role.description }}</span>
+              }
+            </span>
           </label>
         }
       }

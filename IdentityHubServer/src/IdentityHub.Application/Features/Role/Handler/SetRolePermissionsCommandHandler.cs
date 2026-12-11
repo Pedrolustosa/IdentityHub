@@ -1,0 +1,101 @@
+using IdentityHub.Application.Abstractions;
+using IdentityHub.Application.Common;
+using IdentityHub.Application.Dtos;
+using IdentityHub.Application.Features.Role.Commands;
+using IdentityHub.Domain.Constants;
+using IdentityHub.Domain.Enums;
+
+namespace IdentityHub.Application.Features.Role.Handler;
+
+public class SetRolePermissionsCommandHandler(
+    IIdentityService identity, IPermissionService permissions, IAuditService audit)
+    : ICommandHandler<SetRolePermissionsCommand, RoleDto>
+{
+    public async Task<Result<RoleDto>> HandleAsync(SetRolePermissionsCommand command, CancellationToken cancellationToken)
+    {
+        var role = await identity.FindRoleByIdAsync(command.RoleId, cancellationToken);
+        var requested = command.Permissions
+            .Select(permission => permission.Trim())
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        var result = await ExecuteAsync(command, role, requested, cancellationToken);
+
+        if (role is not null)
+        {
+            var granted = requested.Count(permission => !role.Permissions.Contains(permission));
+            var removed = role.Permissions.Count(permission => !requested.Contains(permission));
+            var details = result.IsSuccess
+                ? $"{role.Name}: +{granted} -{removed}"
+                : result.FailureDetails(role.Name);
+
+            await audit.TryRecordAsync(
+                new AuditEntry(
+                    AuditAction.RolePermissionsChanged, command.ActorUserId, null, null, null, command.IpAddress,
+                    command.UserAgent, details, result.IsSuccess),
+                cancellationToken);
+        }
+
+        return result;
+    }
+
+    private async Task<Result<RoleDto>> ExecuteAsync(
+        SetRolePermissionsCommand command, RoleDto? role, IReadOnlyList<string> requested, CancellationToken cancellationToken)
+    {
+        if (role is null)
+        {
+            return Result<RoleDto>.Failure(ErrorKind.NotFound, "Role not found.");
+        }
+
+        if (RoleRules.IsAdmin(role.Name))
+        {
+            return Result<RoleDto>.Failure(
+                ErrorKind.Conflict, "The Admin role always has every permission.", ErrorCodes.AdminRoleLocked);
+        }
+
+        var unknown = requested.Where(permission => !Permissions.IsKnown(permission)).ToList();
+
+        if (unknown.Count > 0)
+        {
+            return Result<RoleDto>.Failure(
+                ErrorKind.Validation, $"Unknown permission(s): {string.Join(", ", unknown)}.", ErrorCodes.UnknownPermission);
+        }
+
+        if (await WouldLockOutAsync(command, role, requested, cancellationToken))
+        {
+            return Result<RoleDto>.Failure(
+                ErrorKind.Conflict,
+                "This change would remove your own permission to manage roles.",
+                ErrorCodes.WouldLockOut);
+        }
+
+        var ordered = Permissions.All.Where(requested.Contains).ToList();
+
+        await identity.SetRolePermissionsAsync(role.Id, ordered, cancellationToken);
+        permissions.Invalidate();
+
+        return Result<RoleDto>.Success(role with { Permissions = ordered });
+    }
+
+    private async Task<bool> WouldLockOutAsync(
+        SetRolePermissionsCommand command, RoleDto role, IReadOnlyList<string> requested, CancellationToken cancellationToken)
+    {
+        if (RoleRules.ContainsAdmin(command.ActorRoles) || requested.Contains(Permissions.RolesManage))
+        {
+            return false;
+        }
+
+        var actorHasRole = command.ActorRoles.Any(name => string.Equals(name, role.Name, StringComparison.OrdinalIgnoreCase));
+
+        if (!actorHasRole)
+        {
+            return false;
+        }
+
+        var otherRoles = command.ActorRoles
+            .Where(name => !string.Equals(name, role.Name, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        return !await permissions.HasPermissionAsync(otherRoles, Permissions.RolesManage, cancellationToken);
+    }
+}

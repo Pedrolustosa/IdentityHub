@@ -1,17 +1,17 @@
+using IdentityHub.Api.Authorization;
 using IdentityHub.Api.Extensions;
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Features.Assistant.Commands;
 using IdentityHub.Application.Requests;
 using IdentityHub.Application.Responses;
 using IdentityHub.Domain.Constants;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
 namespace IdentityHub.Api.Controllers;
 
 [ApiController]
-[Authorize(Roles = Roles.Admin)]
+[HasPermission(Permissions.AssistantUse)]
 [Route("api/assistant")]
 public class AssistantController(
     ICommandHandler<AssistantChatCommand, AssistantChatResponse> chat) : ControllerBase

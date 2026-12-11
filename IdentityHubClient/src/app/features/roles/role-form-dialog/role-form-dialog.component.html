@@ -1,0 +1,74 @@
+<div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" (click)="cancel()">
+  <div
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="role-form-title"
+    class="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl ring-1 ring-slate-200"
+    (click)="$event.stopPropagation()"
+  >
+    <h2 id="role-form-title" class="text-lg font-semibold text-slate-900">
+      {{ (role() ? 'roles.form.editTitle' : 'roles.form.createTitle') | translate }}
+    </h2>
+    <p class="mt-1 text-sm text-slate-500">{{ 'roles.form.subtitle' | translate }}</p>
+
+    @if (error(); as message) {
+      <div class="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{{ message }}</div>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="submit()" class="mt-5 space-y-4" novalidate>
+      <div>
+        <label for="role-name" class="mb-1 block text-sm font-medium text-slate-700">{{ 'roles.form.name' | translate }}</label>
+        <input
+          id="role-name"
+          type="text"
+          formControlName="name"
+          maxlength="50"
+          autocomplete="off"
+          [attr.aria-invalid]="form.controls.name.touched && form.controls.name.invalid"
+          class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
+        />
+        @if (hasError('name', 'required')) {
+          <p class="mt-1 text-xs text-red-600">{{ 'roles.form.errors.nameRequired' | translate }}</p>
+        } @else if (hasError('name', 'minlength') || hasError('name', 'maxlength')) {
+          <p class="mt-1 text-xs text-red-600">{{ 'roles.form.errors.nameLength' | translate }}</p>
+        } @else if (hasError('name', 'pattern')) {
+          <p class="mt-1 text-xs text-red-600">{{ 'roles.form.errors.namePattern' | translate }}</p>
+        } @else {
+          <p class="mt-1 text-xs text-slate-500">{{ 'roles.form.nameHint' | translate }}</p>
+        }
+      </div>
+
+      <div>
+        <label for="role-description" class="mb-1 block text-sm font-medium text-slate-700">{{ 'roles.form.description' | translate }}</label>
+        <textarea
+          id="role-description"
+          formControlName="description"
+          rows="3"
+          maxlength="200"
+          class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
+        ></textarea>
+        @if (hasError('description', 'maxlength')) {
+          <p class="mt-1 text-xs text-red-600">{{ 'roles.form.errors.descriptionLength' | translate }}</p>
+        }
+      </div>
+
+      <div class="flex justify-end gap-3 pt-2">
+        <button
+          type="button"
+          [disabled]="saving()"
+          (click)="cancel()"
+          class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {{ 'confirmDialog.cancel' | translate }}
+        </button>
+        <button
+          type="submit"
+          [disabled]="saving()"
+          class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {{ (saving() ? 'roles.form.saving' : 'roles.form.save') | translate }}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>

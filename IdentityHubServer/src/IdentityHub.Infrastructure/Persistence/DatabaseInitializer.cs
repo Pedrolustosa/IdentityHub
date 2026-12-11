@@ -25,13 +25,20 @@ public static class DatabaseInitializer
             await context.Database.EnsureCreatedAsync();
         }
 
-        var roleManager = provider.GetRequiredService<RoleManager<IdentityRole>>();
+        var roleManager = provider.GetRequiredService<RoleManager<ApplicationRole>>();
 
-        foreach (var role in Roles.All)
+        foreach (var name in Roles.All)
         {
-            if (!await roleManager.RoleExistsAsync(role))
+            var role = await roleManager.FindByNameAsync(name);
+
+            if (role is null)
             {
-                await roleManager.CreateAsync(new IdentityRole(role));
+                await roleManager.CreateAsync(new ApplicationRole(name) { IsSystem = true });
+            }
+            else if (!role.IsSystem)
+            {
+                role.IsSystem = true;
+                await roleManager.UpdateAsync(role);
             }
         }
 

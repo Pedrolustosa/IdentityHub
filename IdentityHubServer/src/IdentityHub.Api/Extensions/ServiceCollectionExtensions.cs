@@ -1,9 +1,11 @@
 using System.Threading.RateLimiting;
 using IdentityHub.Api.Authentication;
+using IdentityHub.Api.Authorization;
 using IdentityHub.Infrastructure.Services;
 using Microsoft.AspNetCore.Authentication;
 using IdentityHub.Infrastructure.Settings;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.OpenApi.Models;
 
 namespace IdentityHub.Api.Extensions;
@@ -48,6 +50,8 @@ public static class ServiceCollectionExtensions
             });
 
         services.AddAuthorization();
+        services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
+        services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
 
         return services;
     }

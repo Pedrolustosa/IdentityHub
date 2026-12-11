@@ -1,17 +1,17 @@
 using IdentityHub.Domain.Entities;
 using IdentityHub.Infrastructure.Identity;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace IdentityHub.Infrastructure.Persistence;
 
 public class AppDbContext(DbContextOptions<AppDbContext> options)
-    : IdentityDbContext<ApplicationUser, IdentityRole, string>(options)
+    : IdentityDbContext<ApplicationUser, ApplicationRole, string>(options)
 {
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
+    public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -20,6 +20,21 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.Entity<ApplicationUser>(entity =>
         {
             entity.Property(user => user.FullName).IsRequired().HasMaxLength(150);
+        });
+
+        builder.Entity<ApplicationRole>(entity =>
+        {
+            entity.Property(role => role.Description).HasMaxLength(200);
+        });
+
+        builder.Entity<RolePermission>(entity =>
+        {
+            entity.HasKey(permission => new { permission.RoleId, permission.Permission });
+            entity.Property(permission => permission.Permission).IsRequired().HasMaxLength(100);
+            entity.HasOne<ApplicationRole>()
+                .WithMany()
+                .HasForeignKey(permission => permission.RoleId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<RefreshToken>(entity =>

@@ -2,9 +2,11 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Subject, catchError, debounceTime, distinctUntilChanged, finalize, of, switchMap } from 'rxjs';
-import { RoleName, Roles } from '../../../core/models/auth.models';
+import { RoleName, Roles, isSystemRole } from '../../../core/models/auth.models';
+import { PermissionNames } from '../../../core/models/role.models';
 import { PagedResponse, UserListFilter, UserListItem } from '../../../core/models/user-admin.models';
 import { AuthService } from '../../../core/services/auth.service';
+import { PermissionService } from '../../../core/services/permission.service';
 import { getErrorMessage } from '../../../core/utils/api-error';
 import { ConfirmDialogComponent } from '../../../shared/confirm-dialog/confirm-dialog.component';
 import { UserRolesDialogComponent } from '../user-roles-dialog/user-roles-dialog.component';
@@ -22,6 +24,7 @@ type StatusFilter = 'all' | 'active' | 'inactive';
 export class UsersListComponent {
   private readonly service = inject(UsersAdminService);
   private readonly auth = inject(AuthService);
+  private readonly permissions = inject(PermissionService);
   private readonly translate = inject(TranslateService);
 
   private readonly search$ = new Subject<string>();
@@ -46,6 +49,8 @@ export class UsersListComponent {
   protected readonly statusSaving = signal(false);
   protected readonly rolesTarget = signal<UserListItem | null>(null);
 
+  protected readonly isSystemRole = isSystemRole;
+  protected readonly canManage = computed(() => this.permissions.loaded() && this.permissions.can(PermissionNames.UsersManage));
   protected readonly users = computed(() => this.result()?.items ?? []);
   protected readonly totalCount = computed(() => this.result()?.totalCount ?? 0);
   protected readonly totalPages = computed(() => Math.max(this.result()?.totalPages ?? 0, 1));

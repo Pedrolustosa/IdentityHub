@@ -17,4 +17,11 @@ public static class ErrorCodes
     public const string ApiKeyLimitReached = "api_key_limit_reached";
     public const string ApiKeyNameInUse = "api_key_name_in_use";
     public const string ApiKeyReadOnly = "api_key_read_only";
+    public const string RoleNameInUse = "role_name_in_use";
+    public const string SystemRoleProtected = "system_role_protected";
+    public const string UnknownPermission = "unknown_permission";
+    public const string AdminRoleLocked = "admin_role_locked";
+    public const string WouldLockOut = "would_lock_out";
+    public const string RoleInUse = "role_in_use";
+    public const string AdminRoleRestricted = "admin_role_restricted";
 }

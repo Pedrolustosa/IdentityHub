@@ -28,7 +28,7 @@ public static class DependencyInjection
                 options.Password.RequireUppercase = true;
                 options.Password.RequireNonAlphanumeric = false;
             })
-            .AddRoles<IdentityRole>()
+            .AddRoles<ApplicationRole>()
             .AddEntityFrameworkStores<AppDbContext>()
             .AddDefaultTokenProviders();
 
@@ -49,6 +49,8 @@ public static class DependencyInjection
         services.AddScoped<IAuditLogRepository, AuditLogRepository>();
         services.AddScoped<IApiKeyRepository, ApiKeyRepository>();
         services.AddScoped<IDashboardReader, DashboardReader>();
+        services.AddMemoryCache();
+        services.AddScoped<IPermissionService, PermissionService>();
         services.AddSingleton<IApiKeyGenerator, ApiKeyGenerator>();
 
         services.AddHttpClient<IAiClient, AnthropicAiClient>(client =>

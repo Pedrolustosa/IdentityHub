@@ -3,6 +3,7 @@
     "dashboard": "Dashboard",
     "profile": "Profile",
     "users": "Users",
+    "roles": "Roles",
     "sessions": "Sessions",
     "audit": "Audit",
     "assistant": "Assistant",
@@ -15,7 +16,108 @@
   },
   "roles": {
     "Admin": "Administrator",
-    "User": "User"
+    "User": "User",
+    "page": {
+      "title": "Roles and permissions",
+      "subtitle": "Create roles and choose which permissions each one grants.",
+      "new": "New role",
+      "listLabel": "Roles",
+      "system": "System",
+      "users": "{{count}} user(s)",
+      "permissions": "{{count}} of {{total}} permissions",
+      "edit": "Edit",
+      "delete": "Delete"
+    },
+    "states": {
+      "loading": "Loading roles...",
+      "empty": "No roles found.",
+      "retry": "Try again"
+    },
+    "messages": {
+      "created": "Role created.",
+      "updated": "Role updated.",
+      "deleted": "Role deleted."
+    },
+    "delete": {
+      "title": "Delete role",
+      "message": "Delete the role \"{{name}}\"? This cannot be undone."
+    },
+    "form": {
+      "createTitle": "New role",
+      "editTitle": "Edit role",
+      "subtitle": "Permissions are chosen after the role is created.",
+      "name": "Name",
+      "nameHint": "3 to 50 characters: letters, numbers, spaces, hyphens and underscores.",
+      "description": "Description (optional)",
+      "save": "Save",
+      "saving": "Saving...",
+      "errors": {
+        "nameRequired": "Enter a name.",
+        "nameLength": "The name must have 3 to 50 characters.",
+        "namePattern": "Use only letters, numbers, single spaces, hyphens and underscores.",
+        "descriptionLength": "The description can have at most 200 characters."
+      }
+    },
+    "permissionsPanel": {
+      "title": "Permissions of {{name}}",
+      "subtitle": "Users get a permission when any of their roles grants it.",
+      "adminLocked": "The Admin role always has every permission, including future ones, and cannot be changed.",
+      "readOnly": "You can view these permissions but not change them.",
+      "saved": "Permissions saved.",
+      "selectGroup": "Select all",
+      "reset": "Discard changes",
+      "save": "Save permissions",
+      "saving": "Saving...",
+      "confirmTitle": "Remove permissions?",
+      "confirmMessage": "You are removing {{removed}} permission(s) from \"{{name}}\", which is assigned to {{users}} user(s). They lose access immediately."
+    }
+  },
+  "permissions": {
+    "groups": {
+      "users": "Users",
+      "roles": "Roles",
+      "audit": "Audit",
+      "dashboard": "Dashboard",
+      "assistant": "Assistant"
+    },
+    "items": {
+      "users": {
+        "read": "View users",
+        "manage": "Manage users"
+      },
+      "roles": {
+        "read": "View roles",
+        "manage": "Manage roles"
+      },
+      "audit": {
+        "read": "View audit log"
+      },
+      "dashboard": {
+        "read": "View dashboard"
+      },
+      "assistant": {
+        "use": "Use the assistant"
+      }
+    },
+    "descriptions": {
+      "users": {
+        "read": "List and search users.",
+        "manage": "Activate, deactivate and change the roles of users."
+      },
+      "roles": {
+        "read": "View roles and the permission catalog.",
+        "manage": "Create, edit and delete roles and change their permissions."
+      },
+      "audit": {
+        "read": "View the audit log."
+      },
+      "dashboard": {
+        "read": "View the admin dashboard."
+      },
+      "assistant": {
+        "use": "Ask the AI assistant about users and audit events."
+      }
+    }
   },
   "auth": {
     "login": {
@@ -220,7 +322,8 @@
       "subtitle": "Select the roles for {{name}}.",
       "loading": "Loading roles...",
       "save": "Save",
-      "saving": "Saving..."
+      "saving": "Saving...",
+      "adminOnly": "Only admins can assign or remove the Admin role."
     }
   },
   "confirmDialog": {
@@ -302,7 +405,11 @@
       "TwoFactorRecoveryCodesRegenerated": "Recovery codes regenerated",
       "TwoFactorLoginFailed": "2FA code failed",
       "ApiKeyCreated": "API key created",
-      "ApiKeyRevoked": "API key revoked"
+      "ApiKeyRevoked": "API key revoked",
+      "RoleCreated": "Role created",
+      "RoleUpdated": "Role updated",
+      "RoleDeleted": "Role deleted",
+      "RolePermissionsChanged": "Role permissions changed"
     },
     "reasons": {
       "invalid_credentials": "Invalid credentials",
@@ -377,7 +484,14 @@
       "two_factor_locked_out": "Too many invalid attempts. Wait a few minutes and try again.",
       "api_key_limit_reached": "You've reached the limit of 10 active API keys.",
       "api_key_name_in_use": "An active key with this name already exists.",
-      "api_key_read_only": "This API key is read-only."
+      "api_key_read_only": "This API key is read-only.",
+      "role_name_in_use": "A role with this name already exists.",
+      "system_role_protected": "System roles cannot be renamed or deleted.",
+      "unknown_permission": "One or more permissions are not valid.",
+      "admin_role_locked": "The Admin role always has every permission and cannot be changed.",
+      "would_lock_out": "This change would remove your own permission to manage roles.",
+      "role_in_use": "This role is assigned to users. Remove it from them before deleting.",
+      "admin_role_restricted": "Only admins can assign or remove the Admin role."
     }
   },
   "apiKeys": {

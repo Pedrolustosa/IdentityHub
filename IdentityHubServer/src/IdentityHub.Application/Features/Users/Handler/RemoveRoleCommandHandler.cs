@@ -31,13 +31,16 @@ public class RemoveRoleCommandHandler(IIdentityService identity, IAuditService a
 
     private async Task<Result<Unit>> ExecuteAsync(RemoveRoleCommand command)
     {
-        if (!Roles.All.Contains(command.Role))
-        {
-            return Result<Unit>.Failure(ErrorKind.Validation, "Invalid role.");
-        }
+        var role = command.Role.Trim();
 
-        if (command.Role == Roles.Admin)
+        if (string.Equals(role, Roles.Admin, StringComparison.OrdinalIgnoreCase))
         {
+            if (!command.ActorIsAdmin)
+            {
+                return Result<Unit>.Failure(
+                    ErrorKind.Conflict, "Only admins can remove the Admin role.", ErrorCodes.AdminRoleRestricted);
+            }
+
             if (command.UserId == command.CurrentUserId)
             {
                 return Result<Unit>.Failure(
@@ -55,7 +58,7 @@ public class RemoveRoleCommandHandler(IIdentityService identity, IAuditService a
             }
         }
 
-        var result = await identity.RemoveFromRoleAsync(command.UserId, command.Role);
+        var result = await identity.RemoveFromRoleAsync(command.UserId, role);
 
         return result.IsSuccess
             ? Result<Unit>.Success(Unit.Value)

@@ -1,3 +1,7 @@
 namespace IdentityHub.Application.Features.Role.Query;
 
-public record GetRolesQuery;
+public record ListRolesQuery;
+
+public record ListPermissionsQuery;
+
+public record GetMyPermissionsQuery(IReadOnlyList<string> Roles);
