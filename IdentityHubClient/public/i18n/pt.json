@@ -62,6 +62,20 @@
       "invalidLink": "Este link de redefinição é inválido ou está incompleto.",
       "requestNewLink": "Solicitar um novo link",
       "backToLogin": "Voltar para o login"
+    },
+    "twoFactor": {
+      "title": "Verificação em duas etapas",
+      "subtitle": "Digite o código de 6 dígitos do seu aplicativo autenticador.",
+      "recoverySubtitle": "Digite um dos seus códigos de recuperação. Cada código só pode ser usado uma vez.",
+      "code": "Código de verificação",
+      "codeInvalid": "Informe os 6 dígitos do código.",
+      "recoveryCode": "Código de recuperação",
+      "recoveryCodeInvalid": "Informe um código de recuperação válido.",
+      "submit": "Confirmar",
+      "submitting": "Verificando...",
+      "useRecoveryCode": "Usar código de recuperação",
+      "useAuthenticator": "Usar o aplicativo autenticador",
+      "backToLogin": "Voltar para o login"
     }
   },
   "profile": {
@@ -77,7 +91,62 @@
     "save": "Salvar alterações",
     "saving": "Salvando...",
     "loading": "Carregando perfil...",
-    "updated": "Perfil atualizado com sucesso."
+    "updated": "Perfil atualizado com sucesso.",
+    "twoFactor": {
+      "title": "Segurança",
+      "description": "Proteja sua conta com a verificação em duas etapas usando um aplicativo autenticador.",
+      "status": {
+        "enabled": "2FA ativado",
+        "disabled": "2FA desativado"
+      },
+      "loading": "Carregando...",
+      "disabledHint": "Com o 2FA, o login passa a exigir sua senha e um código do aplicativo autenticador.",
+      "enable": "Ativar 2FA",
+      "disable": "Desativar 2FA",
+      "cancel": "Cancelar",
+      "copy": "Copiar",
+      "copied": "Copiado!",
+      "processing": "Processando...",
+      "codeInvalid": "Informe os 6 dígitos do código.",
+      "codeRequired": "Informe um código do aplicativo ou de recuperação.",
+      "codesLeft": "Códigos de recuperação restantes: {{count}}",
+      "setup": {
+        "step1": "Instale um aplicativo autenticador (Google Authenticator, Microsoft Authenticator, Authy etc.).",
+        "step2": "Escaneie o QR code ou digite a chave manualmente no aplicativo.",
+        "step3": "Digite o código de 6 dígitos gerado para confirmar.",
+        "qrAlt": "QR code para configurar o aplicativo autenticador",
+        "qrUnavailable": "Não foi possível gerar o QR code. Use a chave manual.",
+        "manualKey": "Chave para digitação manual",
+        "code": "Código do aplicativo",
+        "confirm": "Confirmar e ativar"
+      },
+      "codes": {
+        "title": "Seus códigos de recuperação",
+        "warning": "Guarde estes códigos em um lugar seguro. Eles aparecem só desta vez e cada um permite um único acesso caso você perca o celular.",
+        "download": "Baixar .txt",
+        "acknowledge": "Já guardei os códigos",
+        "fileHeader": "IdentityHub - códigos de recuperação (cada código só pode ser usado uma vez)"
+      },
+      "regenerate": {
+        "open": "Gerar novos códigos",
+        "hint": "Os códigos atuais deixarão de funcionar. Confirme com um código do aplicativo autenticador.",
+        "submit": "Gerar novos códigos"
+      },
+      "disableForm": {
+        "hint": "Para desativar, confirme sua senha atual e um código do aplicativo ou de recuperação.",
+        "password": "Senha atual",
+        "code": "Código do aplicativo ou de recuperação"
+      },
+      "confirm": {
+        "regenerateTitle": "Gerar novos códigos de recuperação?",
+        "regenerateMessage": "Os códigos anteriores serão invalidados e as suas outras sessões serão encerradas.",
+        "disableTitle": "Desativar a verificação em duas etapas?",
+        "disableMessage": "Sua conta ficará protegida apenas pela senha e as suas outras sessões serão encerradas."
+      },
+      "messages": {
+        "disabled": "A verificação em duas etapas foi desativada."
+      }
+    }
   },
   "validation": {
     "emailInvalid": "Informe um e-mail válido.",
@@ -225,7 +294,11 @@
       "PasswordReset": "Senha redefinida",
       "SessionRevoked": "Sessão encerrada",
       "OtherSessionsRevoked": "Outras sessões encerradas",
-      "AssistantQuery": "Consulta ao assistente"
+      "AssistantQuery": "Consulta ao assistente",
+      "TwoFactorEnabled": "2FA ativado",
+      "TwoFactorDisabled": "2FA desativado",
+      "TwoFactorRecoveryCodesRegenerated": "Códigos de recuperação gerados",
+      "TwoFactorLoginFailed": "Falha no código 2FA"
     },
     "reasons": {
       "invalid_credentials": "Credenciais inválidas",
@@ -292,7 +365,12 @@
       "account_deactivated": "Sua conta está desativada. Entre em contato com um administrador.",
       "invalid_reset_token": "Este link de redefinição é inválido ou expirou.",
       "ai_disabled": "O assistente de IA não está configurado.",
-      "ai_unavailable": "O assistente está indisponível no momento. Tente novamente em instantes."
+      "ai_unavailable": "O assistente está indisponível no momento. Tente novamente em instantes.",
+      "invalid_two_factor_code": "Código de verificação inválido.",
+      "invalid_challenge": "Sua verificação expirou. Faça login novamente.",
+      "two_factor_already_enabled": "A verificação em duas etapas já está ativada.",
+      "invalid_password": "Senha incorreta.",
+      "two_factor_locked_out": "Muitas tentativas inválidas. Aguarde alguns minutos e tente novamente."
     }
   }
 }

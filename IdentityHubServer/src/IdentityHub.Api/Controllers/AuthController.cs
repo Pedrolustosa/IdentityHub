@@ -15,7 +15,8 @@ namespace IdentityHub.Api.Controllers;
 [Route("api/auth")]
 public class AuthController(
     ICommandHandler<RegisterCommand, UserDto> register,
-    ICommandHandler<LoginCommand, AuthResponse> login,
+    ICommandHandler<LoginCommand, LoginResponse> login,
+    ICommandHandler<TwoFactorLoginCommand, AuthResponse> twoFactorLogin,
     ICommandHandler<RefreshTokenCommand, AuthResponse> refreshToken,
     ICommandHandler<LogoutCommand, Unit> logout,
     ICommandHandler<ForgotPasswordCommand, MessageResponse> forgotPassword,
@@ -40,6 +41,19 @@ public class AuthController(
     {
         var result = await login.HandleAsync(
             new LoginCommand(request.Email, request.Password, this.GetUserAgent(), this.GetIpAddress()), cancellationToken);
+
+        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+    }
+
+    [HttpPost("login/two-factor")]
+    [AllowAnonymous]
+    [EnableRateLimiting(ServiceCollectionExtensions.TwoFactorPolicy)]
+    public async Task<IActionResult> LoginTwoFactor(TwoFactorLoginRequest request, CancellationToken cancellationToken)
+    {
+        var result = await twoFactorLogin.HandleAsync(
+            new TwoFactorLoginCommand(
+                request.ChallengeToken, request.Code, request.RecoveryCode, this.GetUserAgent(), this.GetIpAddress()),
+            cancellationToken);
 
         return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
     }

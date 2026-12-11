@@ -18,11 +18,66 @@ public class LoginCommandHandlerTests
     private const string IpAddress = "203.0.113.10";
 
     private readonly Mock<IRefreshTokenRepository> refreshTokens = new();
+    private readonly Mock<ITokenService> tokens = TestData.TokenService();
 
     private LoginCommandHandler CreateHandler()
     {
-        var issuer = new AuthTokenIssuer(TestData.TokenService().Object, refreshTokens.Object);
-        return new LoginCommandHandler(identity.Object, issuer, refreshTokens.Object, audit.Object);
+        var issuer = new AuthTokenIssuer(tokens.Object, refreshTokens.Object);
+        return new LoginCommandHandler(identity.Object, tokens.Object, issuer, refreshTokens.Object, audit.Object);
+    }
+
+    [Fact]
+    public async Task Login_WithoutTwoFactor_ReturnsTokensDirectly()
+    {
+        var user = TestData.User();
+        identity.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
+        identity.Setup(service => service.CheckPasswordAsync(user.Id, "Password1")).ReturnsAsync(true);
+        identity.Setup(service => service.IsActiveAsync(user.Id)).ReturnsAsync(true);
+
+        var result = await CreateHandler().HandleAsync(
+            new LoginCommand(user.Email, "Password1", UserAgent, IpAddress), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.False(result.Value!.RequiresTwoFactor);
+        Assert.Null(result.Value.ChallengeToken);
+        Assert.NotNull(result.Value.Auth);
+        tokens.Verify(service => service.CreateChallengeToken(It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Login_WithTwoFactorEnabled_ReturnsChallengeWithoutSessionTokens()
+    {
+        var user = TestData.User() with { TwoFactorEnabled = true };
+        identity.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
+        identity.Setup(service => service.CheckPasswordAsync(user.Id, "Password1")).ReturnsAsync(true);
+        identity.Setup(service => service.IsActiveAsync(user.Id)).ReturnsAsync(true);
+
+        var result = await CreateHandler().HandleAsync(
+            new LoginCommand(user.Email, "Password1", UserAgent, IpAddress), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.True(result.Value!.RequiresTwoFactor);
+        Assert.Equal(TestData.ChallengeToken, result.Value.ChallengeToken);
+        Assert.Null(result.Value.Auth);
+        tokens.Verify(service => service.CreateAccessToken(It.IsAny<UserDto>(), It.IsAny<Guid>()), Times.Never);
+        refreshTokens.Verify(
+            repository => repository.AddAsync(It.IsAny<RefreshToken>(), It.IsAny<CancellationToken>()), Times.Never);
+        refreshTokens.Verify(repository => repository.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Login_WithTwoFactorEnabledAndDeactivatedAccount_IsBlockedBeforeSecondFactor()
+    {
+        var user = TestData.User() with { TwoFactorEnabled = true };
+        identity.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
+        identity.Setup(service => service.CheckPasswordAsync(user.Id, "Password1")).ReturnsAsync(true);
+        identity.Setup(service => service.IsActiveAsync(user.Id)).ReturnsAsync(false);
+
+        var result = await CreateHandler().HandleAsync(
+            new LoginCommand(user.Email, "Password1", UserAgent, IpAddress), CancellationToken.None);
+
+        Assert.Equal(ErrorCodes.AccountDeactivated, result.Code);
+        tokens.Verify(service => service.CreateChallengeToken(It.IsAny<string>()), Times.Never);
     }
 
     [Fact]
@@ -61,8 +116,8 @@ public class LoginCommandHandlerTests
         var result = await CreateHandler().HandleAsync(new LoginCommand(user.Email, "Password1", UserAgent, IpAddress), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
-        Assert.Equal("access-token", result.Value!.AccessToken);
-        Assert.Equal("new-refresh-token", result.Value.RefreshToken);
+        Assert.Equal("access-token", result.Value!.Auth!.AccessToken);
+        Assert.Equal("new-refresh-token", result.Value.Auth!.RefreshToken);
         refreshTokens.Verify(
             repository => repository.AddAsync(It.IsAny<RefreshToken>(), It.IsAny<CancellationToken>()), Times.Once);
         refreshTokens.Verify(repository => repository.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
@@ -178,6 +233,6 @@ public class LoginCommandHandlerTests
             new LoginCommand(user.Email, "Password1", UserAgent, IpAddress), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
-        Assert.Equal("access-token", result.Value!.AccessToken);
+        Assert.Equal("access-token", result.Value!.Auth!.AccessToken);
     }
 }

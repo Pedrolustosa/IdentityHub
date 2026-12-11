@@ -39,6 +39,7 @@ public static class DependencyInjection
         services.Configure<AppSettings>(configuration.GetSection("App"));
         services.Configure<EmailSettings>(configuration.GetSection("Email"));
         services.Configure<AiSettings>(configuration.GetSection("Ai"));
+        services.Configure<TwoFactorSettings>(configuration.GetSection("TwoFactor"));
 
         services.AddScoped<IIdentityService, IdentityService>();
         services.AddScoped<ITokenService, TokenService>();

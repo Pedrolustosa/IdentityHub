@@ -12,6 +12,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { UserService } from '../../../core/services/user.service';
 import { getErrorMessage } from '../../../core/utils/api-error';
 import { strongPassword } from '../../../core/validators/form.validators';
+import { TwoFactorSettingsComponent } from '../two-factor-settings/two-factor-settings.component';
 
 function passwordChange(group: AbstractControl): ValidationErrors | null {
   const current = group.get('currentPassword')?.value as string;
@@ -37,7 +38,7 @@ function passwordChange(group: AbstractControl): ValidationErrors | null {
 
 @Component({
   selector: 'app-profile',
-  imports: [ReactiveFormsModule, TranslatePipe],
+  imports: [ReactiveFormsModule, TranslatePipe, TwoFactorSettingsComponent],
   templateUrl: './profile.component.html',
   styleUrl: './profile.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -7,6 +7,8 @@ namespace IdentityHub.Tests;
 
 internal static class TestData
 {
+    public const string ChallengeToken = "challenge-token";
+
     public static UserDto User() =>
         new("user-1", "Test User", "test@identityhub.dev", "+5581999999999", ["User"]);
 
@@ -26,6 +28,9 @@ internal static class TestData
                 CreatedAt = DateTime.UtcNow,
                 ExpiresAt = DateTime.UtcNow.AddDays(7)
             });
+
+        tokens.Setup(service => service.CreateChallengeToken(It.IsAny<string>())).Returns(ChallengeToken);
+        tokens.Setup(service => service.ValidateChallengeToken(ChallengeToken)).Returns("user-1");
 
         return tokens;
     }

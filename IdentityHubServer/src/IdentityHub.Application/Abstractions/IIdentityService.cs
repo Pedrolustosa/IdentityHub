@@ -22,4 +22,14 @@ public interface IIdentityService
         string? search, string? role, bool? isActive, int page, int pageSize, CancellationToken cancellationToken);
     Task<Result<UserListItemDto>> SetActiveAsync(string userId, bool isActive);
     Task<int> CountActiveAdminsAsync(string? exceptUserId = null);
+    Task<TwoFactorStatusDto> GetTwoFactorStatusAsync(string userId);
+    Task<AuthenticatorSetupDto?> ResetAuthenticatorAsync(string userId);
+    Task<bool> VerifyAuthenticatorCodeAsync(string userId, string code);
+    Task<IReadOnlyList<string>?> EnableTwoFactorAsync(string userId);
+    Task<bool> DisableTwoFactorAsync(string userId);
+    Task<IReadOnlyList<string>?> GenerateRecoveryCodesAsync(string userId);
+    Task<bool> RedeemRecoveryCodeAsync(string userId, string code);
+    Task<bool> IsLockedOutAsync(string userId);
+    Task RecordAccessFailedAsync(string userId);
+    Task ResetAccessFailedCountAsync(string userId);
 }

@@ -8,5 +8,10 @@ public static class ErrorCodes
     public const string AccountDeactivated = "account_deactivated";
     public const string InvalidResetToken = "invalid_reset_token";
     public const string AiDisabled = "ai_disabled";
+    public const string InvalidTwoFactorCode = "invalid_two_factor_code";
+    public const string InvalidChallenge = "invalid_challenge";
+    public const string TwoFactorAlreadyEnabled = "two_factor_already_enabled";
+    public const string InvalidPassword = "invalid_password";
+    public const string TwoFactorLockedOut = "two_factor_locked_out";
     public const string AiUnavailable = "ai_unavailable";
 }

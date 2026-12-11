@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, computed, inject } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, finalize, shareReplay, tap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
@@ -7,9 +7,12 @@ import {
   AuthResponse,
   ForgotPasswordRequest,
   LoginRequest,
+  LoginResponse,
   MessageResponse,
   RegisterRequest,
   ResetPasswordRequest,
+  TwoFactorLoginCode,
+  TwoFactorLoginRequest,
   User,
 } from '../models/auth.models';
 import { AppLanguage } from './language.service';
@@ -22,14 +25,45 @@ export class AuthService {
   private readonly storage = inject(TokenStorageService);
   private readonly baseUrl = `${environment.apiUrl}/api/auth`;
   private refreshInFlight$: Observable<AuthResponse> | null = null;
+  private readonly challengeToken = signal<string | null>(null);
 
   readonly currentUser = this.storage.user;
   readonly isAuthenticated = computed(() => this.storage.user() !== null);
+  readonly hasPendingChallenge = computed(() => this.challengeToken() !== null);
 
-  login(request: LoginRequest): Observable<AuthResponse> {
-    return this.http
-      .post<AuthResponse>(`${this.baseUrl}/login`, request)
-      .pipe(tap((response) => this.storage.save(response)));
+  login(request: LoginRequest): Observable<LoginResponse> {
+    this.challengeToken.set(null);
+
+    return this.http.post<LoginResponse>(`${this.baseUrl}/login`, request).pipe(
+      tap((response) => {
+        if (response.auth) {
+          this.storage.save(response.auth);
+        } else if (response.requiresTwoFactor && response.challengeToken) {
+          this.challengeToken.set(response.challengeToken);
+        }
+      }),
+    );
+  }
+
+  loginTwoFactor(code: TwoFactorLoginCode): Observable<AuthResponse> {
+    const challengeToken = this.challengeToken();
+
+    if (!challengeToken) {
+      return throwError(() => new Error('No two-factor challenge in progress.'));
+    }
+
+    const request: TwoFactorLoginRequest = { ...code, challengeToken };
+
+    return this.http.post<AuthResponse>(`${this.baseUrl}/login/two-factor`, request).pipe(
+      tap((response) => {
+        this.challengeToken.set(null);
+        this.storage.save(response);
+      }),
+    );
+  }
+
+  clearChallenge(): void {
+    this.challengeToken.set(null);
   }
 
   register(request: RegisterRequest): Observable<User> {

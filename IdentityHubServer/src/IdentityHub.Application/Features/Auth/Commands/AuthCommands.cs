@@ -13,6 +13,13 @@ public record RegisterCommand(
 
 public record LoginCommand(string Email, string Password, string? UserAgent, string? IpAddress);
 
+public record TwoFactorLoginCommand(
+    string ChallengeToken,
+    string? Code,
+    string? RecoveryCode,
+    string? UserAgent,
+    string? IpAddress);
+
 public record RefreshTokenCommand(string RefreshToken, string? UserAgent, string? IpAddress);
 
 public record LogoutCommand(string UserId, string RefreshToken, string? UserAgent, string? IpAddress);

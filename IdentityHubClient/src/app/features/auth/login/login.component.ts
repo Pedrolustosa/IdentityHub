@@ -27,8 +27,14 @@ export class LoginComponent {
   });
 
   protected readonly loading = signal(false);
-  protected readonly error = signal<string | null>(null);
+  protected readonly error = signal<string | null>(this.initialError());
   protected readonly info = signal<string | null>(this.initialInfo());
+
+  private initialError(): string | null {
+    return this.route.snapshot.queryParamMap.has('challengeExpired')
+      ? this.translate.instant('errors.codes.invalid_challenge')
+      : null;
+  }
 
   private initialInfo(): string | null {
     const query = this.route.snapshot.queryParamMap;
@@ -54,8 +60,16 @@ export class LoginComponent {
       .login(this.form.getRawValue())
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
-        next: () => {
+        next: (response) => {
           const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+
+          if (response.requiresTwoFactor) {
+            void this.router.navigate(['/login/two-factor'], {
+              queryParams: returnUrl?.startsWith('/') ? { returnUrl } : {},
+            });
+            return;
+          }
+
           void this.router.navigateByUrl(returnUrl?.startsWith('/') ? returnUrl : '/profile');
         },
         error: (error) => this.error.set(getErrorMessage(error, this.translate)),

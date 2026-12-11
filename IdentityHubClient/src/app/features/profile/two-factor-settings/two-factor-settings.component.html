@@ -1,0 +1,253 @@
+<section class="space-y-5 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+  <header class="flex flex-wrap items-start justify-between gap-3">
+    <div>
+      <h2 class="text-base font-semibold text-slate-900">{{ 'profile.twoFactor.title' | translate }}</h2>
+      <p class="mt-1 text-sm text-slate-500">{{ 'profile.twoFactor.description' | translate }}</p>
+    </div>
+    @if (status(); as current) {
+      <span
+        class="rounded-full px-2.5 py-0.5 text-xs font-medium"
+        [class]="current.enabled ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'"
+      >
+        {{ (current.enabled ? 'profile.twoFactor.status.enabled' : 'profile.twoFactor.status.disabled') | translate }}
+      </span>
+    }
+  </header>
+
+  @if (error(); as message) {
+    <div class="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{{ message }}</div>
+  }
+
+  @if (success(); as message) {
+    <div class="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{{ message | translate }}</div>
+  }
+
+  @if (loading() && !status()) {
+    <p class="text-sm text-slate-500">{{ 'profile.twoFactor.loading' | translate }}</p>
+  } @else if (status(); as current) {
+    @if (!current.enabled) {
+      @if (mode() === 'setup' && setup(); as data) {
+        <div class="space-y-5">
+          <ol class="list-decimal space-y-1 pl-5 text-sm text-slate-600">
+            <li>{{ 'profile.twoFactor.setup.step1' | translate }}</li>
+            <li>{{ 'profile.twoFactor.setup.step2' | translate }}</li>
+            <li>{{ 'profile.twoFactor.setup.step3' | translate }}</li>
+          </ol>
+
+          <div class="flex flex-col items-center gap-5 sm:flex-row sm:items-start">
+            <div class="flex h-48 w-48 shrink-0 items-center justify-center rounded-xl bg-white ring-1 ring-slate-200">
+              @if (qrCode(); as image) {
+                <img [src]="image" [alt]="'profile.twoFactor.setup.qrAlt' | translate" class="h-44 w-44" />
+              } @else {
+                <span class="px-4 text-center text-xs text-slate-400">{{ 'profile.twoFactor.setup.qrUnavailable' | translate }}</span>
+              }
+            </div>
+
+            <div class="w-full space-y-2">
+              <p class="text-sm font-medium text-slate-700">{{ 'profile.twoFactor.setup.manualKey' | translate }}</p>
+              <div class="flex items-center gap-2">
+                <code class="flex-1 rounded-lg bg-slate-50 px-3 py-2 font-mono text-sm break-all text-slate-800 ring-1 ring-slate-200">{{ data.sharedKey }}</code>
+                <button
+                  type="button"
+                  (click)="copy(data.sharedKey.replaceAll(' ', ''), 'key')"
+                  class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+                >
+                  {{ (copied() === 'key' ? 'profile.twoFactor.copied' : 'profile.twoFactor.copy') | translate }}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <form [formGroup]="enableForm" (ngSubmit)="confirmEnable()" class="space-y-3" novalidate>
+            <div class="max-w-xs">
+              <label for="enable-code" class="mb-1 block text-sm font-medium text-slate-700">{{ 'profile.twoFactor.setup.code' | translate }}</label>
+              <input
+                id="enable-code"
+                type="text"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                maxlength="6"
+                formControlName="code"
+                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-center font-mono tracking-[0.4em] outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
+              />
+              @if (enableForm.controls.code.touched && enableForm.controls.code.invalid) {
+                <p class="mt-1 text-xs text-red-600">{{ 'profile.twoFactor.codeInvalid' | translate }}</p>
+              }
+            </div>
+            <div class="flex gap-3">
+              <button
+                type="submit"
+                [disabled]="busy()"
+                class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {{ (busy() ? 'profile.twoFactor.processing' : 'profile.twoFactor.setup.confirm') | translate }}
+              </button>
+              <button
+                type="button"
+                [disabled]="busy()"
+                (click)="cancel()"
+                class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
+              >
+                {{ 'profile.twoFactor.cancel' | translate }}
+              </button>
+            </div>
+          </form>
+        </div>
+      } @else {
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <p class="text-sm text-slate-600">{{ 'profile.twoFactor.disabledHint' | translate }}</p>
+          <button
+            type="button"
+            [disabled]="busy()"
+            (click)="startSetup()"
+            class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {{ 'profile.twoFactor.enable' | translate }}
+          </button>
+        </div>
+      }
+    } @else {
+      <p class="text-sm text-slate-600">
+        {{ 'profile.twoFactor.codesLeft' | translate: { count: current.recoveryCodesLeft } }}
+      </p>
+
+      @if (mode() === 'regenerate') {
+        <form [formGroup]="regenerateForm" (ngSubmit)="requestConfirmation('regenerate')" class="space-y-3 rounded-xl bg-slate-50 p-4" novalidate>
+          <p class="text-sm text-slate-600">{{ 'profile.twoFactor.regenerate.hint' | translate }}</p>
+          <div class="max-w-xs">
+            <label for="regenerate-code" class="mb-1 block text-sm font-medium text-slate-700">{{ 'profile.twoFactor.setup.code' | translate }}</label>
+            <input
+              id="regenerate-code"
+              type="text"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              maxlength="6"
+              formControlName="code"
+              class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-center font-mono tracking-[0.4em] outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
+            />
+            @if (regenerateForm.controls.code.touched && regenerateForm.controls.code.invalid) {
+              <p class="mt-1 text-xs text-red-600">{{ 'profile.twoFactor.codeInvalid' | translate }}</p>
+            }
+          </div>
+          <div class="flex gap-3">
+            <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700">
+              {{ 'profile.twoFactor.regenerate.submit' | translate }}
+            </button>
+            <button type="button" (click)="cancel()" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50">
+              {{ 'profile.twoFactor.cancel' | translate }}
+            </button>
+          </div>
+        </form>
+      } @else if (mode() === 'disable') {
+        <form [formGroup]="disableForm" (ngSubmit)="requestConfirmation('disable')" class="space-y-3 rounded-xl bg-red-50/50 p-4" novalidate>
+          <p class="text-sm text-slate-600">{{ 'profile.twoFactor.disableForm.hint' | translate }}</p>
+          <div class="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label for="disable-password" class="mb-1 block text-sm font-medium text-slate-700">{{ 'profile.twoFactor.disableForm.password' | translate }}</label>
+              <input
+                id="disable-password"
+                type="password"
+                autocomplete="current-password"
+                formControlName="password"
+                class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
+              />
+              @if (disableForm.controls.password.touched && disableForm.controls.password.invalid) {
+                <p class="mt-1 text-xs text-red-600">{{ 'validation.passwordRequired' | translate }}</p>
+              }
+            </div>
+            <div>
+              <label for="disable-code" class="mb-1 block text-sm font-medium text-slate-700">{{ 'profile.twoFactor.disableForm.code' | translate }}</label>
+              <input
+                id="disable-code"
+                type="text"
+                autocomplete="one-time-code"
+                maxlength="32"
+                formControlName="code"
+                class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
+              />
+              @if (disableForm.controls.code.touched && disableForm.controls.code.invalid) {
+                <p class="mt-1 text-xs text-red-600">{{ 'profile.twoFactor.codeRequired' | translate }}</p>
+              }
+            </div>
+          </div>
+          <div class="flex gap-3">
+            <button type="submit" class="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700">
+              {{ 'profile.twoFactor.disable' | translate }}
+            </button>
+            <button type="button" (click)="cancel()" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50">
+              {{ 'profile.twoFactor.cancel' | translate }}
+            </button>
+          </div>
+        </form>
+      } @else {
+        <div class="flex flex-wrap gap-3">
+          <button
+            type="button"
+            (click)="open('regenerate')"
+            class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+          >
+            {{ 'profile.twoFactor.regenerate.open' | translate }}
+          </button>
+          <button
+            type="button"
+            (click)="open('disable')"
+            class="rounded-lg border border-red-200 px-4 py-2 text-sm font-medium text-red-700 transition hover:bg-red-50"
+          >
+            {{ 'profile.twoFactor.disable' | translate }}
+          </button>
+        </div>
+      }
+    }
+  }
+</section>
+
+@if (mode() === 'codes' && recoveryCodes().length > 0) {
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+    <div role="dialog" aria-modal="true" aria-labelledby="recovery-codes-title" class="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl ring-1 ring-slate-200">
+      <h2 id="recovery-codes-title" class="text-lg font-semibold text-slate-900">{{ 'profile.twoFactor.codes.title' | translate }}</h2>
+      <p class="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">{{ 'profile.twoFactor.codes.warning' | translate }}</p>
+
+      <ul class="mt-4 grid grid-cols-2 gap-2">
+        @for (code of recoveryCodes(); track code) {
+          <li class="rounded-lg bg-slate-50 px-3 py-2 text-center font-mono text-sm text-slate-800 ring-1 ring-slate-200">{{ code }}</li>
+        }
+      </ul>
+
+      <div class="mt-5 flex flex-wrap gap-3">
+        <button
+          type="button"
+          (click)="copy(codesAsText(), 'codes')"
+          class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+        >
+          {{ (copied() === 'codes' ? 'profile.twoFactor.copied' : 'profile.twoFactor.copy') | translate }}
+        </button>
+        <button
+          type="button"
+          (click)="download()"
+          class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+        >
+          {{ 'profile.twoFactor.codes.download' | translate }}
+        </button>
+        <button
+          type="button"
+          (click)="acknowledgeCodes()"
+          class="ml-auto rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700"
+        >
+          {{ 'profile.twoFactor.codes.acknowledge' | translate }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (pendingAction(); as action) {
+  <app-confirm-dialog
+    [title]="(action === 'disable' ? 'profile.twoFactor.confirm.disableTitle' : 'profile.twoFactor.confirm.regenerateTitle') | translate"
+    [message]="(action === 'disable' ? 'profile.twoFactor.confirm.disableMessage' : 'profile.twoFactor.confirm.regenerateMessage') | translate"
+    [confirmLabel]="(action === 'disable' ? 'profile.twoFactor.disable' : 'profile.twoFactor.regenerate.submit') | translate"
+    [danger]="action === 'disable'"
+    [busy]="busy()"
+    (confirmed)="confirmAction()"
+    (cancelled)="closeConfirmation()"
+  />
+}
