@@ -1,0 +1,48 @@
+<div class="@container">
+  <div class="flex flex-col items-center gap-6 @md:flex-row @md:justify-center">
+    <svg viewBox="0 0 100 100" class="h-auto w-full max-w-40 shrink-0" role="img" [attr.aria-label]="ariaLabel()">
+      <circle cx="50" cy="50" [attr.r]="radius" fill="none" class="stroke-slate-100" stroke-width="14" />
+      <g transform="rotate(-90 50 50)">
+        @for (arc of arcs(); track arc.label) {
+          @if (arc.visible) {
+            <circle
+              cx="50"
+              cy="50"
+              [attr.r]="radius"
+              fill="none"
+              [attr.stroke]="arc.color"
+              stroke-width="14"
+              [attr.stroke-dasharray]="arc.dashArray"
+              [attr.stroke-dashoffset]="arc.dashOffset"
+            >
+              <title>{{ arc.label }}</title>
+            </circle>
+          }
+        }
+      </g>
+      <text x="50" y="48" text-anchor="middle" dominant-baseline="middle" class="fill-slate-900 text-[16px] font-semibold">
+        {{ totalLabel() }}
+      </text>
+      @if (centerLabel()) {
+        <text x="50" y="62" text-anchor="middle" dominant-baseline="middle" class="fill-slate-500 text-[7px]">
+          {{ centerLabel() }}
+        </text>
+      }
+    </svg>
+
+    <ul class="w-full min-w-0 max-w-xs space-y-2 text-sm">
+      @for (item of legend(); track item.label) {
+        <li class="flex items-center justify-between gap-3">
+          <span class="flex min-w-0 items-center gap-2 text-slate-700">
+            <span class="swatch shrink-0" [style.background-color]="item.color"></span>
+            <span class="truncate">{{ item.label }}</span>
+          </span>
+          <span class="shrink-0 whitespace-nowrap tabular-nums text-slate-900">
+            <span class="font-semibold">{{ item.count }}</span>
+            <span class="ml-1 text-slate-500">({{ item.percent }})</span>
+          </span>
+        </li>
+      }
+    </ul>
+  </div>
+</div>

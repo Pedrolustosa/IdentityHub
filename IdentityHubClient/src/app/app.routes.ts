@@ -41,6 +41,13 @@ export const routes: Routes = [
       import('./layout/main-layout/main-layout.component').then((m) => m.MainLayoutComponent),
     children: [
       {
+        path: 'dashboard',
+        canActivate: [authGuard, roleGuard],
+        data: { roles: ['Admin'] },
+        loadComponent: () =>
+          import('./features/dashboard/dashboard/dashboard.component').then((m) => m.DashboardComponent),
+      },
+      {
         path: 'profile',
         loadComponent: () =>
           import('./features/profile/profile/profile.component').then((m) => m.ProfileComponent),

@@ -148,3 +148,15 @@ Endpoints (signed-in user):
 - `DELETE /api/api-keys/{id}`: revokes a key (calling it again has no effect).
 
 Managing API keys, two-factor authentication, changing your password (`PUT /api/users/me`) and administering users and roles require signing in with a JWT. API keys are rejected on those routes. In Swagger, use **Authorize** with either the bearer token or the `X-Api-Key` value.
+
+## Admin dashboard
+
+Admins land on the **Dashboard** page after signing in. It shows the health of the system in one place:
+
+- Summary cards: total, active and inactive users, new users in the period (from `Register` audit events), percentage of users with 2FA, active sessions and active API keys.
+- Logins per day (successful and failed, UTC days, including days with no events) and users by role (`Admin` and `User`).
+- The 5 accounts with the most failed logins in the period, with masked emails (`ma***@domain.com`), and the 10 most recent audit events.
+
+Each block is built from an existing module (user management, audit log, 2FA, sessions, API keys). If a module is missing, its block is left out of the response and of the page, with no placeholder values.
+
+Endpoint (Admin only): `GET /api/admin/dashboard?days=7`. `days` accepts `7`, `30` or `90` (default `7`); any other value returns `400`. Responses are cached in memory for 60 seconds per period.
