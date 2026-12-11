@@ -47,6 +47,8 @@ public static class DependencyInjection
         services.AddSingleton<IUserAgentParser, UserAgentParser>();
         services.AddScoped<IAuditService, AuditService>();
         services.AddScoped<IAuditLogRepository, AuditLogRepository>();
+        services.AddScoped<IApiKeyRepository, ApiKeyRepository>();
+        services.AddSingleton<IApiKeyGenerator, ApiKeyGenerator>();
 
         services.AddHttpClient<IAiClient, AnthropicAiClient>(client =>
         {

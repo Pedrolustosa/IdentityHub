@@ -1,0 +1,114 @@
+<div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" (click)="cancel()">
+  <div
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="api-key-dialog-title"
+    class="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl ring-1 ring-slate-200"
+    (click)="$event.stopPropagation()"
+  >
+    @if (createdKey(); as key) {
+      <h2 id="api-key-dialog-title" class="text-lg font-semibold text-slate-900">{{ 'apiKeys.reveal.title' | translate }}</h2>
+
+      <div class="mt-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">{{ 'apiKeys.reveal.warning' | translate }}</div>
+
+      <div class="mt-4 flex items-center gap-2">
+        <code class="min-w-0 flex-1 break-all rounded-lg bg-slate-100 px-3 py-2 font-mono text-sm text-slate-800">{{ key }}</code>
+        <button
+          type="button"
+          (click)="copy()"
+          class="shrink-0 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+        >
+          {{ (copied() ? 'apiKeys.reveal.copied' : 'apiKeys.reveal.copy') | translate }}
+        </button>
+      </div>
+
+      <div class="mt-6 flex justify-end">
+        <button
+          type="button"
+          (click)="acknowledge()"
+          class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-700"
+        >
+          {{ 'apiKeys.reveal.acknowledge' | translate }}
+        </button>
+      </div>
+    } @else {
+      <h2 id="api-key-dialog-title" class="text-lg font-semibold text-slate-900">{{ 'apiKeys.form.title' | translate }}</h2>
+      <p class="mt-1 text-sm text-slate-500">{{ 'apiKeys.form.subtitle' | translate }}</p>
+
+      @if (error(); as message) {
+        <div class="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{{ message }}</div>
+      }
+
+      <form [formGroup]="form" (ngSubmit)="submit()" class="mt-5 space-y-4" novalidate>
+        <div>
+          <label for="api-key-name" class="block text-sm font-medium text-slate-700">{{ 'apiKeys.form.name' | translate }}</label>
+          <input
+            id="api-key-name"
+            type="text"
+            formControlName="name"
+            maxlength="80"
+            autocomplete="off"
+            [placeholder]="'apiKeys.form.namePlaceholder' | translate"
+            class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+            [class.border-red-400]="nameError()"
+          />
+          @if (nameError(); as message) {
+            <p class="mt-1 text-xs text-red-600">{{ message | translate }}</p>
+          }
+        </div>
+
+        <fieldset>
+          <legend class="block text-sm font-medium text-slate-700">{{ 'apiKeys.form.scope' | translate }}</legend>
+          <div class="mt-2 space-y-2">
+            @for (scope of scopes; track scope) {
+              <label class="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 px-4 py-3 transition hover:bg-slate-50">
+                <input type="radio" formControlName="scope" [value]="scope" class="mt-0.5 h-4 w-4 border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+                <span>
+                  <span class="block text-sm font-medium text-slate-700">{{ 'apiKeys.scope.' + scope | translate }}</span>
+                  <span class="block text-xs text-slate-500">{{ 'apiKeys.form.scopeHint.' + scope | translate }}</span>
+                </span>
+              </label>
+            }
+          </div>
+        </fieldset>
+
+        <div>
+          <label for="api-key-expiration" class="block text-sm font-medium text-slate-700">{{ 'apiKeys.form.expiration' | translate }}</label>
+          <select
+            id="api-key-expiration"
+            formControlName="expiration"
+            class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+          >
+            @for (option of expirationOptions; track option) {
+              <option [value]="option">
+                @if (option === 'never') {
+                  {{ 'apiKeys.form.noExpiration' | translate }}
+                } @else {
+                  {{ 'apiKeys.form.days' | translate: { count: option } }}
+                }
+              </option>
+            }
+          </select>
+        </div>
+
+        <div class="flex justify-end gap-3 pt-2">
+          <button
+            type="button"
+            [disabled]="saving()"
+            (click)="cancel()"
+            class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {{ 'apiKeys.form.cancel' | translate }}
+          </button>
+          <button
+            type="submit"
+            [disabled]="saving()"
+            class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {{ (saving() ? 'apiKeys.form.creating' : 'apiKeys.form.create') | translate }}
+          </button>
+        </div>
+      </form>
+    }
+  </div>
+</div>

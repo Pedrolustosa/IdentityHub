@@ -14,4 +14,7 @@ public static class ErrorCodes
     public const string InvalidPassword = "invalid_password";
     public const string TwoFactorLockedOut = "two_factor_locked_out";
     public const string AiUnavailable = "ai_unavailable";
+    public const string ApiKeyLimitReached = "api_key_limit_reached";
+    public const string ApiKeyNameInUse = "api_key_name_in_use";
+    public const string ApiKeyReadOnly = "api_key_read_only";
 }

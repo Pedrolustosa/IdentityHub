@@ -1,3 +1,4 @@
+using IdentityHub.Api.Authentication;
 using IdentityHub.Api.Extensions;
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Common;
@@ -12,7 +13,7 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace IdentityHub.Api.Controllers;
 
 [ApiController]
-[Authorize]
+[Authorize(AuthenticationSchemes = ApiKeyAuthenticationDefaults.JwtOnly)]
 [Route("api/two-factor")]
 public class TwoFactorController(
     IQueryHandler<GetTwoFactorStatusQuery, TwoFactorStatusResponse> getStatus,

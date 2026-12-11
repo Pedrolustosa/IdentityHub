@@ -6,7 +6,8 @@
     "audit": "Audit",
     "assistant": "Assistant",
     "logout": "Logout",
-    "toggleSidebar": "Toggle sidebar"
+    "toggleSidebar": "Toggle sidebar",
+    "apiKeys": "API keys"
   },
   "language": {
     "label": "Language"
@@ -298,7 +299,9 @@
       "TwoFactorEnabled": "2FA enabled",
       "TwoFactorDisabled": "2FA disabled",
       "TwoFactorRecoveryCodesRegenerated": "Recovery codes regenerated",
-      "TwoFactorLoginFailed": "2FA code failed"
+      "TwoFactorLoginFailed": "2FA code failed",
+      "ApiKeyCreated": "API key created",
+      "ApiKeyRevoked": "API key revoked"
     },
     "reasons": {
       "invalid_credentials": "Invalid credentials",
@@ -370,7 +373,81 @@
       "invalid_challenge": "Your verification expired. Please sign in again.",
       "two_factor_already_enabled": "Two-step verification is already enabled.",
       "invalid_password": "Incorrect password.",
-      "two_factor_locked_out": "Too many invalid attempts. Wait a few minutes and try again."
+      "two_factor_locked_out": "Too many invalid attempts. Wait a few minutes and try again.",
+      "api_key_limit_reached": "You've reached the limit of 10 active API keys.",
+      "api_key_name_in_use": "An active key with this name already exists.",
+      "api_key_read_only": "This API key is read-only."
+    }
+  },
+  "apiKeys": {
+    "title": "API keys",
+    "subtitle": "Create keys to access the IdentityHub API from scripts and integrations without your email and password.",
+    "new": "New key",
+    "revoke": "Revoke",
+    "scope": {
+      "ReadOnly": "Read-only",
+      "FullAccess": "Full access"
+    },
+    "status": {
+      "Active": "Active",
+      "Expired": "Expired",
+      "Revoked": "Revoked"
+    },
+    "fields": {
+      "createdAt": "Created",
+      "expiresAt": "Expires",
+      "lastUsedAt": "Last used",
+      "lastUsedIp": "Last used from IP",
+      "never": "Never expires",
+      "neverUsed": "Never used"
+    },
+    "states": {
+      "loading": "Loading keys...",
+      "empty": "You don't have any API keys yet.",
+      "retry": "Try again"
+    },
+    "form": {
+      "title": "New API key",
+      "subtitle": "The key acts on your behalf, with your permissions.",
+      "name": "Name",
+      "namePlaceholder": "E.g. Reports script",
+      "scope": "Scope",
+      "scopeHint": {
+        "ReadOnly": "Allows read requests only (GET).",
+        "FullAccess": "Allows reads and changes."
+      },
+      "expiration": "Expiration",
+      "days": "{{count}} days",
+      "noExpiration": "No expiration",
+      "cancel": "Cancel",
+      "create": "Create key",
+      "creating": "Creating...",
+      "errors": {
+        "nameRequired": "Enter a name for the key.",
+        "nameLength": "The name must be between 3 and 80 characters."
+      }
+    },
+    "reveal": {
+      "title": "Your new API key",
+      "warning": "Copy and store this key now. For security, you won't be able to see it again.",
+      "copy": "Copy",
+      "copied": "Copied!",
+      "acknowledge": "I've copied the key"
+    },
+    "confirm": {
+      "revokeTitle": "Revoke API key?",
+      "revokeMessage": "The key \"{{name}}\" will stop working immediately. This can't be undone."
+    },
+    "messages": {
+      "created": "API key created.",
+      "revoked": "API key revoked."
+    },
+    "usage": {
+      "title": "How to use",
+      "description": "Send the key in the X-Api-Key header of each request:",
+      "readOnly": "Read-only keys accept only GET, HEAD and OPTIONS.",
+      "jwtOnly": "Managing keys, 2FA, your password and users requires signing in; API keys can't access those routes.",
+      "limits": "Up to 10 active keys per user and 60 requests per minute per key."
     }
   }
 }

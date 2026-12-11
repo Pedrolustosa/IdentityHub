@@ -1,3 +1,4 @@
+using IdentityHub.Api.Authentication;
 using IdentityHub.Api.Extensions;
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Common;
@@ -24,7 +25,7 @@ public class UsersController(
     ICommandHandler<RemoveRoleCommand, Unit> removeRole) : ControllerBase
 {
     [HttpGet]
-    [Authorize(Roles = Roles.Admin)]
+    [Authorize(AuthenticationSchemes = ApiKeyAuthenticationDefaults.JwtOnly, Roles = Roles.Admin)]
     public async Task<IActionResult> List([FromQuery] ListUsersRequest request, CancellationToken cancellationToken)
     {
         var query = new ListUsersQuery(request.Search, request.Role, request.IsActive, request.Page, request.PageSize);
@@ -43,6 +44,7 @@ public class UsersController(
     }
 
     [HttpPut("me")]
+    [Authorize(AuthenticationSchemes = ApiKeyAuthenticationDefaults.JwtOnly)]
     public async Task<IActionResult> UpdateMe(UpdateProfileRequest request, CancellationToken cancellationToken)
     {
         var command = new UpdateProfileCommand(
@@ -60,7 +62,7 @@ public class UsersController(
     }
 
     [HttpPatch("{id}/status")]
-    [Authorize(Roles = Roles.Admin)]
+    [Authorize(AuthenticationSchemes = ApiKeyAuthenticationDefaults.JwtOnly, Roles = Roles.Admin)]
     public async Task<IActionResult> UpdateStatus(
         string id, UpdateUserStatusRequest request, CancellationToken cancellationToken)
     {
@@ -71,7 +73,7 @@ public class UsersController(
     }
 
     [HttpPost("{id}/roles")]
-    [Authorize(Roles = Roles.Admin)]
+    [Authorize(AuthenticationSchemes = ApiKeyAuthenticationDefaults.JwtOnly, Roles = Roles.Admin)]
     public async Task<IActionResult> AssignRole(string id, AssignRoleRequest request, CancellationToken cancellationToken)
     {
         var result = await assignRole.HandleAsync(new AssignRoleCommand(id, request.Role, User.GetUserId(), this.GetUserAgent(), this.GetIpAddress()), cancellationToken);
@@ -80,7 +82,7 @@ public class UsersController(
     }
 
     [HttpDelete("{id}/roles/{role}")]
-    [Authorize(Roles = Roles.Admin)]
+    [Authorize(AuthenticationSchemes = ApiKeyAuthenticationDefaults.JwtOnly, Roles = Roles.Admin)]
     public async Task<IActionResult> RemoveRole(string id, string role, CancellationToken cancellationToken)
     {
         var result = await removeRole.HandleAsync(

@@ -11,6 +11,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 {
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -46,6 +47,19 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.HasIndex(log => log.OccurredAt);
             entity.HasIndex(log => log.Action);
             entity.HasIndex(log => log.ActorEmail);
+        });
+
+        builder.Entity<ApiKey>(entity =>
+        {
+            entity.HasKey(key => key.Id);
+            entity.Property(key => key.UserId).IsRequired().HasMaxLength(450);
+            entity.Property(key => key.Name).IsRequired().HasMaxLength(80);
+            entity.Property(key => key.Prefix).IsRequired().HasMaxLength(16);
+            entity.Property(key => key.KeyHash).IsRequired().HasMaxLength(64);
+            entity.Property(key => key.Scope).HasConversion<string>().HasMaxLength(20);
+            entity.Property(key => key.LastUsedIp).HasMaxLength(64);
+            entity.HasIndex(key => key.KeyHash).IsUnique();
+            entity.HasIndex(key => key.UserId);
         });
     }
 }
