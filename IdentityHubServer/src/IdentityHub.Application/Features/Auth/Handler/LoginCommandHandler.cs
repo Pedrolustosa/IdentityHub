@@ -27,7 +27,8 @@ public class LoginCommandHandler(
                 ErrorKind.Forbidden, "Account is deactivated.", ErrorCodes.AccountDeactivated);
         }
 
-        var response = await tokenIssuer.IssueAsync(user, cancellationToken);
+        var response = await tokenIssuer.IssueAsync(
+            user, Guid.NewGuid(), DateTime.UtcNow, command.UserAgent, command.IpAddress, cancellationToken);
         await refreshTokens.SaveChangesAsync(cancellationToken);
 
         return Result<AuthResponse>.Success(response);

@@ -28,7 +28,13 @@ public class RefreshTokenCommandHandler(
             return Result<AuthResponse>.Failure(ErrorKind.Unauthorized, "Invalid refresh token.");
         }
 
-        var response = await tokenIssuer.IssueAsync(user, cancellationToken);
+        var response = await tokenIssuer.IssueAsync(
+            user,
+            stored.SessionId,
+            stored.CreatedAt,
+            string.IsNullOrWhiteSpace(command.UserAgent) ? stored.UserAgent : command.UserAgent,
+            string.IsNullOrWhiteSpace(command.IpAddress) ? stored.IpAddress : command.IpAddress,
+            cancellationToken);
         stored.Revoke(response.RefreshToken);
         await refreshTokens.SaveChangesAsync(cancellationToken);
 

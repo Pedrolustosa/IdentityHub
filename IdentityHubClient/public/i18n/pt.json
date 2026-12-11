@@ -2,6 +2,7 @@
   "nav": {
     "profile": "Perfil",
     "users": "Usuários",
+    "sessions": "Sessões",
     "logout": "Sair",
     "toggleSidebar": "Alternar menu lateral"
   },
@@ -153,6 +154,34 @@
     "confirm": "Confirmar",
     "cancel": "Cancelar",
     "processing": "Processando..."
+  },
+  "sessions": {
+    "title": "Sessões ativas",
+    "subtitle": "Dispositivos em que a sua conta está conectada. Encerre qualquer sessão que você não reconheça.",
+    "current": "Este dispositivo",
+    "ip": "Endereço IP",
+    "unknownIp": "Desconhecido",
+    "createdAt": "Login em",
+    "lastUsedAt": "Último uso",
+    "revoke": "Encerrar sessão",
+    "logout": "Sair",
+    "revokeOthers": "Encerrar todas as outras sessões",
+    "unknownDevice": "Dispositivo desconhecido",
+    "states": {
+      "loading": "Carregando sessões...",
+      "empty": "Nenhuma sessão ativa.",
+      "retry": "Tentar novamente"
+    },
+    "confirm": {
+      "revokeTitle": "Encerrar sessão",
+      "revokeMessage": "Encerrar a sessão em {{device}}? Esse dispositivo será desconectado.",
+      "revokeOthersTitle": "Encerrar todas as outras sessões",
+      "revokeOthersMessage": "Desconectar todos os dispositivos, exceto este?"
+    },
+    "messages": {
+      "revoked": "Sessão encerrada com sucesso.",
+      "othersRevoked": "Todas as outras sessões foram encerradas."
+    }
   },
   "errors": {
     "generic": "Algo deu errado. Tente novamente.",

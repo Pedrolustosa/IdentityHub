@@ -50,3 +50,13 @@ dotnet user-secrets set "Email:Password" "<password>" --project src/IdentityHub.
 ```
 
 or with the environment variables `Email__Username` and `Email__Password`.
+
+## Sessions
+
+Each login starts a session. The refresh tokens issued for it share one session id, which stays the same across token rotation, and the access token carries it in the `sid` claim. Logging out ends the whole session.
+
+- `GET /api/sessions`: active sessions of the signed-in user (device, IP, login time, last use), current one first.
+- `DELETE /api/sessions/{sessionId}`: ends one of your sessions (404 if it is not yours or does not exist).
+- `DELETE /api/sessions/others`: ends every session except the current one.
+
+Ending a session revokes its refresh tokens, but its current access token stays valid until it expires (15 minutes by default), because the API does not check the database on every request.

@@ -2,6 +2,7 @@
   "nav": {
     "profile": "Profile",
     "users": "Users",
+    "sessions": "Sessions",
     "logout": "Logout",
     "toggleSidebar": "Toggle sidebar"
   },
@@ -153,6 +154,34 @@
     "confirm": "Confirm",
     "cancel": "Cancel",
     "processing": "Processing..."
+  },
+  "sessions": {
+    "title": "Active sessions",
+    "subtitle": "Devices where your account is signed in. End any session you do not recognize.",
+    "current": "This device",
+    "ip": "IP address",
+    "unknownIp": "Unknown",
+    "createdAt": "Signed in",
+    "lastUsedAt": "Last used",
+    "revoke": "End session",
+    "logout": "Sign out",
+    "revokeOthers": "End all other sessions",
+    "unknownDevice": "Unknown device",
+    "states": {
+      "loading": "Loading sessions...",
+      "empty": "No active sessions.",
+      "retry": "Try again"
+    },
+    "confirm": {
+      "revokeTitle": "End session",
+      "revokeMessage": "End the session on {{device}}? That device will be signed out.",
+      "revokeOthersTitle": "End all other sessions",
+      "revokeOthersMessage": "Sign out of every device except this one?"
+    },
+    "messages": {
+      "revoked": "Session ended successfully.",
+      "othersRevoked": "All other sessions were ended."
+    }
   },
   "errors": {
     "generic": "Something went wrong. Please try again.",

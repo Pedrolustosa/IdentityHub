@@ -14,7 +14,7 @@ internal static class TestData
     {
         var tokens = new Mock<ITokenService>();
 
-        tokens.Setup(service => service.CreateAccessToken(It.IsAny<UserDto>()))
+        tokens.Setup(service => service.CreateAccessToken(It.IsAny<UserDto>(), It.IsAny<Guid>()))
             .Returns(new AccessTokenResult("access-token", DateTime.UtcNow.AddMinutes(15)));
 
         tokens.Setup(service => service.CreateRefreshToken(It.IsAny<string>()))

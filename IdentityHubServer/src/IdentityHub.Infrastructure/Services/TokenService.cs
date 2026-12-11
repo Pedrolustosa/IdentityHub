@@ -15,7 +15,7 @@ public class TokenService(IOptions<JwtSettings> options) : ITokenService
 {
     private readonly JwtSettings settings = options.Value;
 
-    public AccessTokenResult CreateAccessToken(UserDto user)
+    public AccessTokenResult CreateAccessToken(UserDto user, Guid sessionId)
     {
         var expiresAt = DateTime.UtcNow.AddMinutes(settings.AccessTokenMinutes);
 
@@ -24,6 +24,7 @@ public class TokenService(IOptions<JwtSettings> options) : ITokenService
             new("sub", user.Id),
             new("email", user.Email),
             new("name", user.FullName),
+            new("sid", sessionId.ToString()),
             new("jti", Guid.NewGuid().ToString())
         };
 

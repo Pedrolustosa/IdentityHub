@@ -12,7 +12,7 @@ public class LogoutCommandHandler(IRefreshTokenRepository refreshTokens) : IComm
 
         if (stored is not null && stored.UserId == command.UserId && stored.IsActive)
         {
-            stored.Revoke();
+            await refreshTokens.RevokeSessionAsync(command.UserId, stored.SessionId, cancellationToken);
             await refreshTokens.SaveChangesAsync(cancellationToken);
         }
 

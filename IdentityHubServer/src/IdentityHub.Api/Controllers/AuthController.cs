@@ -36,7 +36,8 @@ public class AuthController(
     [AllowAnonymous]
     public async Task<IActionResult> Login(LoginRequest request, CancellationToken cancellationToken)
     {
-        var result = await login.HandleAsync(new LoginCommand(request.Email, request.Password), cancellationToken);
+        var result = await login.HandleAsync(
+            new LoginCommand(request.Email, request.Password, GetUserAgent(), GetIpAddress()), cancellationToken);
 
         return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
     }
@@ -45,7 +46,8 @@ public class AuthController(
     [AllowAnonymous]
     public async Task<IActionResult> RefreshToken(RefreshTokenRequest request, CancellationToken cancellationToken)
     {
-        var result = await refreshToken.HandleAsync(new RefreshTokenCommand(request.RefreshToken), cancellationToken);
+        var result = await refreshToken.HandleAsync(
+            new RefreshTokenCommand(request.RefreshToken, GetUserAgent(), GetIpAddress()), cancellationToken);
 
         return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
     }
@@ -80,4 +82,8 @@ public class AuthController(
 
         return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
     }
+
+    private string GetUserAgent() => Request.Headers.UserAgent.ToString();
+
+    private string? GetIpAddress() => HttpContext.Connection.RemoteIpAddress?.ToString();
 }
