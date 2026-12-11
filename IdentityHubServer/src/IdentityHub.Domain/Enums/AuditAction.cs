@@ -21,5 +21,9 @@ public enum AuditAction
     TwoFactorRecoveryCodesRegenerated,
     TwoFactorLoginFailed,
     ApiKeyCreated,
-    ApiKeyRevoked
+    ApiKeyRevoked,
+    RoleCreated,
+    RoleUpdated,
+    RoleDeleted,
+    RolePermissionsChanged
 }

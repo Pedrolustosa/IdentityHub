@@ -1,0 +1,107 @@
+<section class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200" [attr.aria-labelledby]="'role-permissions-title'">
+  <div class="flex flex-col gap-1">
+    <h2 id="role-permissions-title" class="text-base font-semibold text-slate-900">
+      {{ 'roles.permissionsPanel.title' | translate: { name: role().name } }}
+    </h2>
+    <p class="text-sm text-slate-500">{{ 'roles.permissionsPanel.subtitle' | translate }}</p>
+  </div>
+
+  @if (isAdminRole()) {
+    <div class="mt-4 rounded-lg bg-indigo-50 px-4 py-3 text-sm text-indigo-800">{{ 'roles.permissionsPanel.adminLocked' | translate }}</div>
+  } @else if (!canManage()) {
+    <div class="mt-4 rounded-lg bg-slate-50 px-4 py-3 text-sm text-slate-600">{{ 'roles.permissionsPanel.readOnly' | translate }}</div>
+  }
+
+  @if (error(); as message) {
+    <div class="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{{ message }}</div>
+  }
+
+  @if (success()) {
+    <div class="mt-4 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-700" role="status">{{ 'roles.permissionsPanel.saved' | translate }}</div>
+  }
+
+  <div class="mt-5 space-y-4">
+    @for (group of groups(); track group.resource) {
+      @let groupKey = 'permissions.groups.' + group.resource;
+      @let groupLabel = groupKey | translate;
+      @let state = groupState(group);
+      <fieldset class="rounded-xl border border-slate-200">
+        <legend class="sr-only">{{ groupLabel === groupKey ? group.resource : groupLabel }}</legend>
+        <label class="flex items-center gap-3 border-b border-slate-200 bg-slate-50 px-4 py-2.5" [class.cursor-pointer]="!readOnly()">
+          <input
+            type="checkbox"
+            #groupBox
+            [checked]="state === 'all'"
+            [indeterminate]="state === 'some'"
+            [disabled]="readOnly() || saving()"
+            (change)="toggleGroup(group, groupBox.checked)"
+            class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+          />
+          <span class="text-sm font-semibold text-slate-800">{{ groupLabel === groupKey ? group.resource : groupLabel }}</span>
+          <span class="ml-auto text-xs text-slate-500">{{ 'roles.permissionsPanel.selectGroup' | translate }}</span>
+        </label>
+
+        <ul class="divide-y divide-slate-100">
+          @for (permission of group.permissions; track permission) {
+            @let itemKey = 'permissions.items.' + permission;
+            @let itemLabel = itemKey | translate;
+            @let descriptionKey = 'permissions.descriptions.' + permission;
+            @let description = descriptionKey | translate;
+            <li>
+              <label class="flex items-start gap-3 px-4 py-3" [class.cursor-pointer]="!readOnly()">
+                <input
+                  type="checkbox"
+                  #box
+                  [checked]="isChecked(permission)"
+                  [disabled]="readOnly() || saving()"
+                  (change)="toggle(permission, box.checked)"
+                  class="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                />
+                <span class="min-w-0">
+                  <span class="block text-sm font-medium text-slate-700">{{ itemLabel === itemKey ? permission : itemLabel }}</span>
+                  <span class="block font-mono text-xs text-slate-400">{{ permission }}</span>
+                  @if (description !== descriptionKey) {
+                    <span class="mt-0.5 block text-xs text-slate-500">{{ description }}</span>
+                  }
+                </span>
+              </label>
+            </li>
+          }
+        </ul>
+      </fieldset>
+    }
+  </div>
+
+  @if (!readOnly()) {
+    <div class="mt-5 flex justify-end gap-3">
+      <button
+        type="button"
+        [disabled]="!dirty() || saving()"
+        (click)="reset()"
+        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        {{ 'roles.permissionsPanel.reset' | translate }}
+      </button>
+      <button
+        type="button"
+        [disabled]="!dirty() || saving()"
+        (click)="requestSave()"
+        class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        {{ (saving() ? 'roles.permissionsPanel.saving' : 'roles.permissionsPanel.save') | translate }}
+      </button>
+    </div>
+  }
+</section>
+
+@if (confirmOpen()) {
+  <app-confirm-dialog
+    [title]="'roles.permissionsPanel.confirmTitle' | translate"
+    [message]="'roles.permissionsPanel.confirmMessage' | translate: { removed: removedCount(), users: role().userCount, name: role().name }"
+    [confirmLabel]="'roles.permissionsPanel.save' | translate"
+    [danger]="true"
+    [busy]="saving()"
+    (confirmed)="save()"
+    (cancelled)="cancelConfirm()"
+  />
+}

@@ -15,7 +15,13 @@ public interface IIdentityService
     Task<Result> ChangePasswordAsync(string userId, string currentPassword, string newPassword);
     Task<string?> GeneratePasswordResetTokenAsync(string userId);
     Task<Result> ResetPasswordAsync(string userId, string token, string newPassword);
-    Task<IReadOnlyList<string>> GetRolesAsync();
+    Task<IReadOnlyList<RoleDto>> ListRolesAsync(CancellationToken cancellationToken);
+    Task<RoleDto?> FindRoleByIdAsync(string roleId, CancellationToken cancellationToken);
+    Task<bool> RoleNameExistsAsync(string name, string? exceptRoleId, CancellationToken cancellationToken);
+    Task<Result<RoleDto>> CreateRoleAsync(string name, string? description, CancellationToken cancellationToken);
+    Task<Result<RoleDto>> UpdateRoleAsync(string roleId, string name, string? description, CancellationToken cancellationToken);
+    Task SetRolePermissionsAsync(string roleId, IReadOnlyCollection<string> permissions, CancellationToken cancellationToken);
+    Task<Result> DeleteRoleAsync(string roleId, CancellationToken cancellationToken);
     Task<Result> AddToRoleAsync(string userId, string role);
     Task<Result> RemoveFromRoleAsync(string userId, string role);
     Task<PagedResponse<UserListItemDto>> ListUsersAsync(

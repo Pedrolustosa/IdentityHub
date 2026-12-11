@@ -1,0 +1,249 @@
+using System.ComponentModel.DataAnnotations;
+using IdentityHub.Application.Abstractions;
+using IdentityHub.Application.Common;
+using IdentityHub.Application.Dtos;
+using IdentityHub.Application.Features.Role.Commands;
+using IdentityHub.Application.Features.Role.Handler;
+using IdentityHub.Application.Features.Role.Query;
+using IdentityHub.Application.Requests;
+using IdentityHub.Domain.Constants;
+using IdentityHub.Domain.Enums;
+using Moq;
+
+namespace IdentityHub.Tests;
+
+public class RoleCommandHandlerTests
+{
+    private readonly Mock<IIdentityService> identity = new();
+    private readonly Mock<IPermissionService> permissions = new();
+    private readonly Mock<IAuditService> audit = new();
+
+    private static RoleDto Role(string id, string name, bool isSystem = false, int userCount = 0, params string[] granted) =>
+        new(id, name, null, isSystem, userCount, granted);
+
+    private void SetupRole(RoleDto role) =>
+        identity.Setup(service => service.FindRoleByIdAsync(role.Id, It.IsAny<CancellationToken>())).ReturnsAsync(role);
+
+    [Fact]
+    public async Task Create_WithExistingNameIgnoringCase_ReturnsRoleNameInUse()
+    {
+        identity.Setup(service => service.RoleNameExistsAsync("SUPPORT", null, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+
+        var result = await new CreateRoleCommandHandler(identity.Object, audit.Object)
+            .HandleAsync(new CreateRoleCommand(" SUPPORT ", null, "admin-1", null, null), CancellationToken.None);
+
+        Assert.Equal(ErrorKind.Conflict, result.Kind);
+        Assert.Equal(ErrorCodes.RoleNameInUse, result.Code);
+        identity.Verify(
+            service => service.CreateRoleAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task Create_WithNewName_CreatesRoleAndRecordsAudit()
+    {
+        identity.Setup(service => service.CreateRoleAsync("Support", "Help desk", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<RoleDto>.Success(Role("role-1", "Support")));
+
+        var result = await new CreateRoleCommandHandler(identity.Object, audit.Object)
+            .HandleAsync(new CreateRoleCommand("Support", " Help desk ", "admin-1", null, null), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        audit.Verify(
+            service => service.RecordAsync(
+                It.Is<AuditEntry>(entry => entry.Action == AuditAction.RoleCreated && entry.Details == "Support" && entry.Succeeded),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Theory]
+    [InlineData("ab")]
+    [InlineData("bad!name")]
+    [InlineData(" Support")]
+    [InlineData("Support  Team")]
+    [InlineData("")]
+    public void CreateRequest_WithInvalidName_IsRejected(string name)
+    {
+        Assert.False(RequestValidation.IsValid(new CreateRoleRequest(name)));
+    }
+
+    [Theory]
+    [InlineData("Support")]
+    [InlineData("Help-Desk_2")]
+    [InlineData("Suporte Técnico")]
+    public void CreateRequest_WithValidName_IsAccepted(string name)
+    {
+        Assert.True(RequestValidation.IsValid(new CreateRoleRequest(name, "Optional description")));
+    }
+
+    [Fact]
+    public void SetPermissionsRequest_WithDuplicates_IsRejected()
+    {
+        var duplicated = new SetRolePermissionsRequest([Permissions.UsersRead, Permissions.UsersRead]);
+        var distinct = new SetRolePermissionsRequest([Permissions.UsersRead, Permissions.AuditRead]);
+
+        Assert.NotEmpty(duplicated.Validate(new ValidationContext(duplicated)));
+        Assert.Empty(distinct.Validate(new ValidationContext(distinct)));
+    }
+
+    [Fact]
+    public async Task Update_SystemRole_ReturnsSystemRoleProtected()
+    {
+        SetupRole(Role("role-user", Roles.User, isSystem: true));
+
+        var result = await new UpdateRoleCommandHandler(identity.Object, permissions.Object, audit.Object)
+            .HandleAsync(new UpdateRoleCommand("role-user", "Members", null, "admin-1", null, null), CancellationToken.None);
+
+        Assert.Equal(ErrorCodes.SystemRoleProtected, result.Code);
+    }
+
+    private SetRolePermissionsCommandHandler SetPermissionsHandler() =>
+        new(identity.Object, permissions.Object, audit.Object);
+
+    [Fact]
+    public async Task SetPermissions_WithUnknownPermission_ReturnsUnknownPermission()
+    {
+        SetupRole(Role("role-1", "Support"));
+
+        var result = await SetPermissionsHandler().HandleAsync(
+            new SetRolePermissionsCommand("role-1", [Permissions.UsersRead, "users.delete"], "admin-1", [Roles.Admin], null, null),
+            CancellationToken.None);
+
+        Assert.Equal(ErrorKind.Validation, result.Kind);
+        Assert.Equal(ErrorCodes.UnknownPermission, result.Code);
+        identity.Verify(
+            service => service.SetRolePermissionsAsync(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task SetPermissions_OnAdminRole_ReturnsAdminRoleLocked()
+    {
+        SetupRole(Role("role-admin", Roles.Admin, isSystem: true));
+
+        var result = await SetPermissionsHandler().HandleAsync(
+            new SetRolePermissionsCommand("role-admin", [Permissions.UsersRead], "admin-1", [Roles.Admin], null, null),
+            CancellationToken.None);
+
+        Assert.Equal(ErrorKind.Conflict, result.Kind);
+        Assert.Equal(ErrorCodes.AdminRoleLocked, result.Code);
+    }
+
+    [Fact]
+    public async Task SetPermissions_RemovingOwnLastRolesManage_ReturnsWouldLockOut()
+    {
+        SetupRole(Role("role-1", "Managers", false, 2, Permissions.RolesRead, Permissions.RolesManage));
+        permissions.Setup(service => service.HasPermissionAsync(
+                It.Is<IEnumerable<string>>(roles => roles.SequenceEqual(new[] { Roles.User })),
+                Permissions.RolesManage,
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+
+        var result = await SetPermissionsHandler().HandleAsync(
+            new SetRolePermissionsCommand("role-1", [Permissions.RolesRead], "manager-1", ["managers", Roles.User], null, null),
+            CancellationToken.None);
+
+        Assert.Equal(ErrorKind.Conflict, result.Kind);
+        Assert.Equal(ErrorCodes.WouldLockOut, result.Code);
+        permissions.Verify(service => service.Invalidate(), Times.Never);
+    }
+
+    [Fact]
+    public async Task SetPermissions_WhenAnotherOwnRoleStillGrantsRolesManage_Succeeds()
+    {
+        SetupRole(Role("role-1", "Managers", false, 2, Permissions.RolesManage));
+        permissions.Setup(service => service.HasPermissionAsync(
+                It.IsAny<IEnumerable<string>>(), Permissions.RolesManage, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+
+        var result = await SetPermissionsHandler().HandleAsync(
+            new SetRolePermissionsCommand("role-1", [], "manager-1", ["Managers", "Owners"], null, null),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
+    public async Task SetPermissions_SavesInCatalogOrder_InvalidatesCache_AndAuditsCountsOnly()
+    {
+        SetupRole(Role("role-1", "Support", false, 0, Permissions.UsersManage));
+
+        var result = await SetPermissionsHandler().HandleAsync(
+            new SetRolePermissionsCommand("role-1", [Permissions.AuditRead, Permissions.UsersRead], "admin-1", [Roles.Admin], null, null),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal([Permissions.UsersRead, Permissions.AuditRead], result.Value!.Permissions);
+        identity.Verify(
+            service => service.SetRolePermissionsAsync(
+                "role-1",
+                It.Is<IReadOnlyCollection<string>>(items => items.SequenceEqual(new[] { Permissions.UsersRead, Permissions.AuditRead })),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+        permissions.Verify(service => service.Invalidate(), Times.Once);
+        audit.Verify(
+            service => service.RecordAsync(
+                It.Is<AuditEntry>(entry =>
+                    entry.Action == AuditAction.RolePermissionsChanged && entry.Details == "Support: +2 -1" && entry.Succeeded),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    private DeleteRoleCommandHandler DeleteHandler() => new(identity.Object, permissions.Object, audit.Object);
+
+    [Fact]
+    public async Task Delete_SystemRole_ReturnsSystemRoleProtected()
+    {
+        SetupRole(Role("role-user", Roles.User, isSystem: true));
+
+        var result = await DeleteHandler().HandleAsync(new DeleteRoleCommand("role-user", "admin-1", null, null), CancellationToken.None);
+
+        Assert.Equal(ErrorKind.Conflict, result.Kind);
+        Assert.Equal(ErrorCodes.SystemRoleProtected, result.Code);
+    }
+
+    [Fact]
+    public async Task Delete_RoleWithUsers_ReturnsRoleInUseWithCount()
+    {
+        SetupRole(Role("role-1", "Support", false, 3));
+
+        var result = await DeleteHandler().HandleAsync(new DeleteRoleCommand("role-1", "admin-1", null, null), CancellationToken.None);
+
+        Assert.Equal(ErrorCodes.RoleInUse, result.Code);
+        Assert.Contains("3", result.Error);
+        identity.Verify(service => service.DeleteRoleAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Delete_UnusedCustomRole_DeletesAndInvalidatesCache()
+    {
+        SetupRole(Role("role-1", "Support"));
+        identity.Setup(service => service.DeleteRoleAsync("role-1", It.IsAny<CancellationToken>())).ReturnsAsync(Result.Success());
+
+        var result = await DeleteHandler().HandleAsync(new DeleteRoleCommand("role-1", "admin-1", null, null), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        permissions.Verify(service => service.Invalidate(), Times.Once);
+    }
+
+    [Fact]
+    public async Task Delete_MissingRole_ReturnsNotFound()
+    {
+        var result = await DeleteHandler().HandleAsync(new DeleteRoleCommand("missing", "admin-1", null, null), CancellationToken.None);
+
+        Assert.Equal(ErrorKind.NotFound, result.Kind);
+    }
+
+    [Fact]
+    public async Task GetMyPermissions_ForAdmin_ReportsIsAdmin()
+    {
+        permissions.Setup(service => service.GetPermissionsAsync(It.IsAny<IEnumerable<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Permissions.All);
+
+        var result = await new GetMyPermissionsQueryHandler(permissions.Object)
+            .HandleAsync(new GetMyPermissionsQuery([Roles.Admin]), CancellationToken.None);
+
+        Assert.True(result.Value!.IsAdmin);
+        Assert.Equal(Permissions.All, result.Value.Permissions);
+    }
+}

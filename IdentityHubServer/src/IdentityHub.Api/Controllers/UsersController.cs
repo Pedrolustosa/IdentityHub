@@ -1,4 +1,5 @@
 using IdentityHub.Api.Authentication;
+using IdentityHub.Api.Authorization;
 using IdentityHub.Api.Extensions;
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Common;
@@ -7,6 +8,7 @@ using IdentityHub.Application.Requests;
 using IdentityHub.Application.Responses;
 using IdentityHub.Application.Features.Users.Commands;
 using IdentityHub.Application.Features.Users.Query;
+using IdentityHub.Application.Features.Role.Query;
 using IdentityHub.Domain.Constants;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -22,10 +24,11 @@ public class UsersController(
     ICommandHandler<UpdateProfileCommand, UserDto> updateProfile,
     ICommandHandler<SetUserStatusCommand, UserListItemDto> setUserStatus,
     ICommandHandler<AssignRoleCommand, Unit> assignRole,
-    ICommandHandler<RemoveRoleCommand, Unit> removeRole) : ControllerBase
+    ICommandHandler<RemoveRoleCommand, Unit> removeRole,
+    IQueryHandler<GetMyPermissionsQuery, PermissionsResponse> getMyPermissions) : ControllerBase
 {
     [HttpGet]
-    [Authorize(AuthenticationSchemes = ApiKeyAuthenticationDefaults.JwtOnly, Roles = Roles.Admin)]
+    [HasPermission(Permissions.UsersRead, AuthenticationSchemes = ApiKeyAuthenticationDefaults.JwtOnly)]
     public async Task<IActionResult> List([FromQuery] ListUsersRequest request, CancellationToken cancellationToken)
     {
         var query = new ListUsersQuery(request.Search, request.Role, request.IsActive, request.Page, request.PageSize);
@@ -39,6 +42,14 @@ public class UsersController(
     public async Task<IActionResult> GetMe(CancellationToken cancellationToken)
     {
         var result = await getCurrentUser.HandleAsync(new GetCurrentUserQuery(User.GetUserId()), cancellationToken);
+
+        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+    }
+
+    [HttpGet("me/permissions")]
+    public async Task<IActionResult> GetMyPermissions(CancellationToken cancellationToken)
+    {
+        var result = await getMyPermissions.HandleAsync(new GetMyPermissionsQuery(User.GetRoles()), cancellationToken);
 
         return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
     }
@@ -62,7 +73,7 @@ public class UsersController(
     }
 
     [HttpPatch("{id}/status")]
-    [Authorize(AuthenticationSchemes = ApiKeyAuthenticationDefaults.JwtOnly, Roles = Roles.Admin)]
+    [HasPermission(Permissions.UsersManage, AuthenticationSchemes = ApiKeyAuthenticationDefaults.JwtOnly)]
     public async Task<IActionResult> UpdateStatus(
         string id, UpdateUserStatusRequest request, CancellationToken cancellationToken)
     {
@@ -73,20 +84,21 @@ public class UsersController(
     }
 
     [HttpPost("{id}/roles")]
-    [Authorize(AuthenticationSchemes = ApiKeyAuthenticationDefaults.JwtOnly, Roles = Roles.Admin)]
+    [HasPermission(Permissions.UsersManage, AuthenticationSchemes = ApiKeyAuthenticationDefaults.JwtOnly)]
     public async Task<IActionResult> AssignRole(string id, AssignRoleRequest request, CancellationToken cancellationToken)
     {
-        var result = await assignRole.HandleAsync(new AssignRoleCommand(id, request.Role, User.GetUserId(), this.GetUserAgent(), this.GetIpAddress()), cancellationToken);
+        var result = await assignRole.HandleAsync(new AssignRoleCommand(
+                id, request.Role, User.GetUserId(), User.IsAdmin(), this.GetUserAgent(), this.GetIpAddress()), cancellationToken);
 
         return result.IsSuccess ? NoContent() : this.ToProblem(result);
     }
 
     [HttpDelete("{id}/roles/{role}")]
-    [Authorize(AuthenticationSchemes = ApiKeyAuthenticationDefaults.JwtOnly, Roles = Roles.Admin)]
+    [HasPermission(Permissions.UsersManage, AuthenticationSchemes = ApiKeyAuthenticationDefaults.JwtOnly)]
     public async Task<IActionResult> RemoveRole(string id, string role, CancellationToken cancellationToken)
     {
         var result = await removeRole.HandleAsync(
-            new RemoveRoleCommand(id, role, User.GetUserId(), this.GetUserAgent(), this.GetIpAddress()), cancellationToken);
+            new RemoveRoleCommand(id, role, User.GetUserId(), User.IsAdmin(), this.GetUserAgent(), this.GetIpAddress()), cancellationToken);
 
         return result.IsSuccess ? NoContent() : this.ToProblem(result);
     }

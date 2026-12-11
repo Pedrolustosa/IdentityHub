@@ -3,7 +3,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { finalize } from 'rxjs';
-import { RoleName, Roles } from '../../../core/models/auth.models';
+import { Roles, SystemRoleName } from '../../../core/models/auth.models';
 import { AuthService } from '../../../core/services/auth.service';
 import { getErrorMessage } from '../../../core/utils/api-error';
 import { matchFields, strongPassword } from '../../../core/validators/form.validators';
@@ -22,7 +22,7 @@ export class RegisterComponent {
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
 
-  protected readonly roles: RoleName[] = [Roles.User, Roles.Admin];
+  protected readonly roles: SystemRoleName[] = [Roles.User, Roles.Admin];
 
   protected readonly form = this.fb.group(
     {
@@ -31,7 +31,7 @@ export class RegisterComponent {
       phoneNumber: [''],
       password: ['', [Validators.required, Validators.minLength(8), strongPassword]],
       confirmPassword: ['', Validators.required],
-      role: [Roles.User as RoleName, Validators.required],
+      role: [Roles.User as SystemRoleName, Validators.required],
     },
     { validators: [matchFields('password', 'confirmPassword')] },
   );

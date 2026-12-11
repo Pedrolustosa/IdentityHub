@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using IdentityHub.Application.Common;
+using IdentityHub.Domain.Constants;
 using Microsoft.AspNetCore.Mvc;
 
 namespace IdentityHub.Api.Extensions;
@@ -9,6 +10,16 @@ public static class ControllerExtensions
     public static string GetUserId(this ClaimsPrincipal user)
     {
         return user.FindFirst("sub")?.Value ?? string.Empty;
+    }
+
+    public static IReadOnlyList<string> GetRoles(this ClaimsPrincipal user)
+    {
+        return user.FindAll("role").Select(claim => claim.Value).ToList();
+    }
+
+    public static bool IsAdmin(this ClaimsPrincipal user)
+    {
+        return user.GetRoles().Any(role => string.Equals(role, Roles.Admin, StringComparison.OrdinalIgnoreCase));
     }
 
     public static Guid? GetSessionId(this ClaimsPrincipal user)

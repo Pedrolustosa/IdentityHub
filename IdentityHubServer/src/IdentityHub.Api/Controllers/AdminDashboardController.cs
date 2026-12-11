@@ -1,16 +1,16 @@
+using IdentityHub.Api.Authorization;
 using IdentityHub.Api.Extensions;
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Features.Dashboard.Query;
 using IdentityHub.Application.Requests;
 using IdentityHub.Application.Responses;
 using IdentityHub.Domain.Constants;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace IdentityHub.Api.Controllers;
 
 [ApiController]
-[Authorize(Roles = Roles.Admin)]
+[HasPermission(Permissions.DashboardRead)]
 [Route("api/admin/dashboard")]
 public class AdminDashboardController(
     IQueryHandler<GetDashboardQuery, DashboardResponse> getDashboard) : ControllerBase

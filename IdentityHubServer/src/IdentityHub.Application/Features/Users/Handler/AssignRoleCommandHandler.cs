@@ -31,15 +31,18 @@ public class AssignRoleCommandHandler(IIdentityService identity, IAuditService a
 
     private async Task<Result<Unit>> ExecuteAsync(AssignRoleCommand command)
     {
-        if (!Roles.All.Contains(command.Role))
+        var role = command.Role.Trim();
+
+        if (string.Equals(role, Roles.Admin, StringComparison.OrdinalIgnoreCase) && !command.ActorIsAdmin)
         {
-            return Result<Unit>.Failure(ErrorKind.Validation, "Invalid role.");
+            return Result<Unit>.Failure(
+                ErrorKind.Conflict, "Only admins can assign the Admin role.", ErrorCodes.AdminRoleRestricted);
         }
 
-        var result = await identity.AddToRoleAsync(command.UserId, command.Role);
+        var result = await identity.AddToRoleAsync(command.UserId, role);
 
         return result.IsSuccess
             ? Result<Unit>.Success(Unit.Value)
-            : Result<Unit>.Failure(result.Kind!.Value, result.Error!);
+            : Result<Unit>.Failure(result.Kind!.Value, result.Error!, result.Code);
     }
 }

@@ -2,7 +2,11 @@ import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, input, 
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable, finalize, forkJoin } from 'rxjs';
+import { Roles, isSystemRole } from '../../../core/models/auth.models';
+import { Role } from '../../../core/models/role.models';
 import { UserListItem } from '../../../core/models/user-admin.models';
+import { PermissionService } from '../../../core/services/permission.service';
+import { RoleService } from '../../../core/services/role.service';
 import { getErrorMessage } from '../../../core/utils/api-error';
 import { UsersAdminService } from '../users-admin.service';
 
@@ -16,6 +20,8 @@ import { UsersAdminService } from '../users-admin.service';
 })
 export class UserRolesDialogComponent implements OnInit {
   private readonly service = inject(UsersAdminService);
+  private readonly roleService = inject(RoleService);
+  private readonly permissions = inject(PermissionService);
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -23,7 +29,8 @@ export class UserRolesDialogComponent implements OnInit {
   readonly saved = output<void>();
   readonly closed = output<void>();
 
-  protected readonly roles = signal<string[]>([]);
+  protected readonly isSystemRole = isSystemRole;
+  protected readonly roles = signal<Role[]>([]);
   protected readonly selected = signal<ReadonlySet<string>>(new Set());
   protected readonly loading = signal(true);
   protected readonly saving = signal(false);
@@ -32,8 +39,8 @@ export class UserRolesDialogComponent implements OnInit {
   ngOnInit(): void {
     this.selected.set(new Set(this.user().roles));
 
-    this.service
-      .getRoles()
+    this.roleService
+      .list()
       .pipe(
         finalize(() => this.loading.set(false)),
         takeUntilDestroyed(this.destroyRef),
@@ -42,6 +49,10 @@ export class UserRolesDialogComponent implements OnInit {
         next: (roles) => this.roles.set(roles),
         error: (error) => this.error.set(getErrorMessage(error, this.translate)),
       });
+  }
+
+  protected isLocked(role: Role): boolean {
+    return role.name === Roles.Admin && !this.permissions.isAdmin();
   }
 
   protected toggle(role: string, checked: boolean): void {

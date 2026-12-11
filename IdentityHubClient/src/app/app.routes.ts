@@ -1,7 +1,8 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/guards/auth.guard';
 import { guestGuard } from './core/guards/guest.guard';
-import { roleGuard } from './core/guards/role.guard';
+import { permissionGuard } from './core/guards/permission.guard';
+import { PermissionNames } from './core/models/role.models';
 
 export const routes: Routes = [
   {
@@ -42,8 +43,7 @@ export const routes: Routes = [
     children: [
       {
         path: 'dashboard',
-        canActivate: [authGuard, roleGuard],
-        data: { roles: ['Admin'] },
+        canActivate: [authGuard, permissionGuard(PermissionNames.DashboardRead)],
         loadComponent: () =>
           import('./features/dashboard/dashboard/dashboard.component').then((m) => m.DashboardComponent),
       },
@@ -54,10 +54,14 @@ export const routes: Routes = [
       },
       {
         path: 'users',
-        canActivate: [roleGuard],
-        data: { roles: ['Admin'] },
+        canActivate: [authGuard, permissionGuard(PermissionNames.UsersRead)],
         loadComponent: () =>
           import('./features/users/users-list/users-list.component').then((m) => m.UsersListComponent),
+      },
+      {
+        path: 'roles',
+        canActivate: [authGuard, permissionGuard(PermissionNames.RolesRead)],
+        loadComponent: () => import('./features/roles/roles/roles.component').then((m) => m.RolesComponent),
       },
       {
         path: 'sessions',
@@ -73,14 +77,12 @@ export const routes: Routes = [
       },
       {
         path: 'audit',
-        canActivate: [authGuard, roleGuard],
-        data: { roles: ['Admin'] },
+        canActivate: [authGuard, permissionGuard(PermissionNames.AuditRead)],
         loadComponent: () => import('./features/audit/audit/audit.component').then((m) => m.AuditComponent),
       },
       {
         path: 'assistant',
-        canActivate: [authGuard, roleGuard],
-        data: { roles: ['Admin'] },
+        canActivate: [authGuard, permissionGuard(PermissionNames.AssistantUse)],
         loadComponent: () =>
           import('./features/assistant/assistant/assistant.component').then((m) => m.AssistantComponent),
       },

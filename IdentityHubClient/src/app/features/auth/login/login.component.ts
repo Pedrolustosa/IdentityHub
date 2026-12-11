@@ -3,8 +3,9 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { finalize } from 'rxjs';
-import { Roles } from '../../../core/models/auth.models';
+import { PermissionNames } from '../../../core/models/role.models';
 import { AuthService } from '../../../core/services/auth.service';
+import { PermissionService } from '../../../core/services/permission.service';
 import { getErrorMessage } from '../../../core/utils/api-error';
 import { LanguageSwitcherComponent } from '../../../shared/language-switcher/language-switcher.component';
 
@@ -18,6 +19,7 @@ import { LanguageSwitcherComponent } from '../../../shared/language-switcher/lan
 export class LoginComponent {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly auth = inject(AuthService);
+  private readonly permissions = inject(PermissionService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly translate = inject(TranslateService);
@@ -71,11 +73,22 @@ export class LoginComponent {
             return;
           }
 
-          void this.router.navigateByUrl(
-            returnUrl?.startsWith('/') ? returnUrl : this.auth.hasRole(Roles.Admin) ? '/dashboard' : '/profile',
-          );
+          this.redirectAfterLogin(returnUrl);
         },
         error: (error) => this.error.set(getErrorMessage(error, this.translate)),
       });
+  }
+
+  private redirectAfterLogin(returnUrl: string | null): void {
+    if (returnUrl?.startsWith('/')) {
+      void this.router.navigateByUrl(returnUrl);
+      return;
+    }
+
+    this.permissions.ensureLoaded().subscribe({
+      next: () =>
+        void this.router.navigateByUrl(this.permissions.can(PermissionNames.DashboardRead) ? '/dashboard' : '/profile'),
+      error: () => void this.router.navigateByUrl('/profile'),
+    });
   }
 }

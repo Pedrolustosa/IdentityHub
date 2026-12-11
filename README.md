@@ -160,3 +160,28 @@ Admins land on the **Dashboard** page after signing in. It shows the health of t
 Each block is built from an existing module (user management, audit log, 2FA, sessions, API keys). If a module is missing, its block is left out of the response and of the page, with no placeholder values.
 
 Endpoint (Admin only): `GET /api/admin/dashboard?days=7`. `days` accepts `7`, `30` or `90` (default `7`); any other value returns `400`. Responses are cached in memory for 60 seconds per period.
+
+## Roles and permissions
+
+Access to admin areas is decided by **permissions** (`resource.action`), not by role names. A role grants a set of permissions, and a user has a permission when any of their roles grants it. API keys inherit the permissions of their owner's roles.
+
+- The `Admin` role always has every permission, including ones added in future versions. Its permissions cannot be edited, and it cannot be renamed or deleted.
+- `Admin` and `User` are system roles. `User` has no permissions by default.
+- To create a custom role, open **Roles**, choose **New role**, give it a name and an optional description, then select its permissions and save. Assign it to users from **Users** > **Manage roles**.
+- Custom roles cannot be deleted while they are assigned to users, and a change that would remove your own `roles.manage` is rejected.
+
+Permission catalog:
+
+| Permission | Grants |
+|---|---|
+| `users.read` | List and search users |
+| `users.manage` | Activate, deactivate and change user roles |
+| `roles.read` | View roles and the permission catalog |
+| `roles.manage` | Create, edit and delete roles and change their permissions |
+| `audit.read` | View the audit log |
+| `dashboard.read` | View the admin dashboard |
+| `assistant.use` | Use the AI assistant |
+
+The catalog lives in code; the database only stores which permissions each custom role has. Permissions are not stored in the JWT: the server checks them on every request, from the roles in the token, with a 5-minute cache that is invalidated immediately when a role's permissions change or a role is renamed or deleted.
+
+Endpoints (JWT only): `GET /api/permissions`, `GET/POST /api/roles`, `PUT /api/roles/{id}`, `PUT /api/roles/{id}/permissions` and `DELETE /api/roles/{id}`. `GET /api/users/me/permissions` returns the signed-in user's effective permissions.

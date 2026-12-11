@@ -3,6 +3,7 @@
     "dashboard": "Painel",
     "profile": "Perfil",
     "users": "Usuários",
+    "roles": "Roles",
     "sessions": "Sessões",
     "audit": "Auditoria",
     "assistant": "Assistente",
@@ -15,7 +16,108 @@
   },
   "roles": {
     "Admin": "Administrador",
-    "User": "Usuário"
+    "User": "Usuário",
+    "page": {
+      "title": "Roles e permissões",
+      "subtitle": "Crie roles e escolha quais permissões cada uma concede.",
+      "new": "Nova role",
+      "listLabel": "Roles",
+      "system": "Sistema",
+      "users": "{{count}} usuário(s)",
+      "permissions": "{{count}} de {{total}} permissões",
+      "edit": "Editar",
+      "delete": "Excluir"
+    },
+    "states": {
+      "loading": "Carregando roles...",
+      "empty": "Nenhuma role encontrada.",
+      "retry": "Tentar novamente"
+    },
+    "messages": {
+      "created": "Role criada.",
+      "updated": "Role atualizada.",
+      "deleted": "Role excluída."
+    },
+    "delete": {
+      "title": "Excluir role",
+      "message": "Excluir a role \"{{name}}\"? Esta ação não pode ser desfeita."
+    },
+    "form": {
+      "createTitle": "Nova role",
+      "editTitle": "Editar role",
+      "subtitle": "As permissões são escolhidas depois de criar a role.",
+      "name": "Nome",
+      "nameHint": "De 3 a 50 caracteres: letras, números, espaços, hífens e sublinhados.",
+      "description": "Descrição (opcional)",
+      "save": "Salvar",
+      "saving": "Salvando...",
+      "errors": {
+        "nameRequired": "Informe um nome.",
+        "nameLength": "O nome deve ter de 3 a 50 caracteres.",
+        "namePattern": "Use apenas letras, números, espaços simples, hífens e sublinhados.",
+        "descriptionLength": "A descrição pode ter no máximo 200 caracteres."
+      }
+    },
+    "permissionsPanel": {
+      "title": "Permissões de {{name}}",
+      "subtitle": "O usuário tem uma permissão quando qualquer uma das roles dele a concede.",
+      "adminLocked": "A role Admin sempre tem todas as permissões, inclusive as futuras, e não pode ser alterada.",
+      "readOnly": "Você pode ver estas permissões, mas não alterá-las.",
+      "saved": "Permissões salvas.",
+      "selectGroup": "Selecionar todas",
+      "reset": "Descartar alterações",
+      "save": "Salvar permissões",
+      "saving": "Salvando...",
+      "confirmTitle": "Remover permissões?",
+      "confirmMessage": "Você está removendo {{removed}} permissão(ões) de \"{{name}}\", que está atribuída a {{users}} usuário(s). Eles perdem o acesso imediatamente."
+    }
+  },
+  "permissions": {
+    "groups": {
+      "users": "Usuários",
+      "roles": "Roles",
+      "audit": "Auditoria",
+      "dashboard": "Painel",
+      "assistant": "Assistente"
+    },
+    "items": {
+      "users": {
+        "read": "Ver usuários",
+        "manage": "Gerenciar usuários"
+      },
+      "roles": {
+        "read": "Ver roles",
+        "manage": "Gerenciar roles"
+      },
+      "audit": {
+        "read": "Ver auditoria"
+      },
+      "dashboard": {
+        "read": "Ver painel"
+      },
+      "assistant": {
+        "use": "Usar o assistente"
+      }
+    },
+    "descriptions": {
+      "users": {
+        "read": "Listar e pesquisar usuários.",
+        "manage": "Ativar, desativar e alterar as roles dos usuários."
+      },
+      "roles": {
+        "read": "Ver as roles e o catálogo de permissões.",
+        "manage": "Criar, editar e excluir roles e alterar suas permissões."
+      },
+      "audit": {
+        "read": "Ver o log de auditoria."
+      },
+      "dashboard": {
+        "read": "Ver o painel do administrador."
+      },
+      "assistant": {
+        "use": "Perguntar ao assistente de IA sobre usuários e eventos de auditoria."
+      }
+    }
   },
   "auth": {
     "login": {
@@ -220,7 +322,8 @@
       "subtitle": "Selecione os perfis de {{name}}.",
       "loading": "Carregando perfis...",
       "save": "Salvar",
-      "saving": "Salvando..."
+      "saving": "Salvando...",
+      "adminOnly": "Somente administradores podem atribuir ou remover a role Admin."
     }
   },
   "confirmDialog": {
@@ -302,7 +405,11 @@
       "TwoFactorRecoveryCodesRegenerated": "Códigos de recuperação gerados",
       "TwoFactorLoginFailed": "Falha no código 2FA",
       "ApiKeyCreated": "Chave de API criada",
-      "ApiKeyRevoked": "Chave de API revogada"
+      "ApiKeyRevoked": "Chave de API revogada",
+      "RoleCreated": "Role criada",
+      "RoleUpdated": "Role atualizada",
+      "RoleDeleted": "Role excluída",
+      "RolePermissionsChanged": "Permissões da role alteradas"
     },
     "reasons": {
       "invalid_credentials": "Credenciais inválidas",
@@ -377,7 +484,14 @@
       "two_factor_locked_out": "Muitas tentativas inválidas. Aguarde alguns minutos e tente novamente.",
       "api_key_limit_reached": "Você atingiu o limite de 10 chaves de API ativas.",
       "api_key_name_in_use": "Já existe uma chave ativa com esse nome.",
-      "api_key_read_only": "Esta chave de API é somente leitura."
+      "api_key_read_only": "Esta chave de API é somente leitura.",
+      "role_name_in_use": "Já existe uma role com este nome.",
+      "system_role_protected": "Roles de sistema não podem ser renomeadas nem excluídas.",
+      "unknown_permission": "Uma ou mais permissões não são válidas.",
+      "admin_role_locked": "A role Admin sempre tem todas as permissões e não pode ser alterada.",
+      "would_lock_out": "Esta alteração removeria sua própria permissão de gerenciar roles.",
+      "role_in_use": "Esta role está atribuída a usuários. Remova-a deles antes de excluir.",
+      "admin_role_restricted": "Somente administradores podem atribuir ou remover a role Admin."
     }
   },
   "apiKeys": {

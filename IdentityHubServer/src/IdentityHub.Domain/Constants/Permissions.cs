@@ -1,0 +1,36 @@
+namespace IdentityHub.Domain.Constants;
+
+public static class Permissions
+{
+    public const string UsersRead = "users.read";
+    public const string UsersManage = "users.manage";
+    public const string RolesRead = "roles.read";
+    public const string RolesManage = "roles.manage";
+    public const string AuditRead = "audit.read";
+    public const string DashboardRead = "dashboard.read";
+    public const string AssistantUse = "assistant.use";
+
+    public static readonly IReadOnlyList<string> All =
+    [
+        UsersRead,
+        UsersManage,
+        RolesRead,
+        RolesManage,
+        AuditRead,
+        DashboardRead,
+        AssistantUse
+    ];
+
+    public static readonly IReadOnlyList<KeyValuePair<string, IReadOnlyList<string>>> Groups = All
+        .GroupBy(GetResource)
+        .Select(group => new KeyValuePair<string, IReadOnlyList<string>>(group.Key, group.ToList()))
+        .ToList();
+
+    public static bool IsKnown(string? permission) => permission is not null && All.Contains(permission);
+
+    public static string GetResource(string permission)
+    {
+        var separator = permission.IndexOf('.');
+        return separator < 0 ? permission : permission[..separator];
+    }
+}

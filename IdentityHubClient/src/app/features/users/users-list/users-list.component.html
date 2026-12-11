@@ -99,7 +99,7 @@
                 <td class="px-4 py-3">
                   <div class="flex flex-wrap gap-1.5">
                     @for (role of user.roles; track role) {
-                      <span class="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700">{{ 'roles.' + role | translate }}</span>
+                      <span class="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700">{{ isSystemRole(role) ? ('roles.' + role | translate) : role }}</span>
                     }
                   </div>
                 </td>
@@ -111,27 +111,29 @@
                   }
                 </td>
                 <td class="whitespace-nowrap px-4 py-3">
-                  <div class="flex justify-end gap-2">
-                    <button
-                      type="button"
-                      [disabled]="isSelf(user)"
-                      [title]="isSelf(user) ? ('users.actions.selfDisabled' | translate) : ''"
-                      (click)="openStatusDialog(user)"
-                      class="rounded-lg border px-3 py-1.5 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-50"
-                      [class]="user.isActive ? 'border-red-200 text-red-700 hover:bg-red-50' : 'border-emerald-200 text-emerald-700 hover:bg-emerald-50'"
-                    >
-                      {{ (user.isActive ? 'users.actions.deactivate' : 'users.actions.activate') | translate }}
-                    </button>
-                    <button
-                      type="button"
-                      [disabled]="isSelf(user)"
-                      [title]="isSelf(user) ? ('users.actions.selfDisabled' | translate) : ''"
-                      (click)="openRolesDialog(user)"
-                      class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      {{ 'users.actions.manageRoles' | translate }}
-                    </button>
-                  </div>
+                  @if (canManage()) {
+                    <div class="flex justify-end gap-2">
+                      <button
+                        type="button"
+                        [disabled]="isSelf(user)"
+                        [title]="isSelf(user) ? ('users.actions.selfDisabled' | translate) : ''"
+                        (click)="openStatusDialog(user)"
+                        class="rounded-lg border px-3 py-1.5 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-50"
+                        [class]="user.isActive ? 'border-red-200 text-red-700 hover:bg-red-50' : 'border-emerald-200 text-emerald-700 hover:bg-emerald-50'"
+                      >
+                        {{ (user.isActive ? 'users.actions.deactivate' : 'users.actions.activate') | translate }}
+                      </button>
+                      <button
+                        type="button"
+                        [disabled]="isSelf(user)"
+                        [title]="isSelf(user) ? ('users.actions.selfDisabled' | translate) : ''"
+                        (click)="openRolesDialog(user)"
+                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {{ 'users.actions.manageRoles' | translate }}
+                      </button>
+                    </div>
+                  }
                 </td>
               </tr>
             }

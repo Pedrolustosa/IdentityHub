@@ -39,8 +39,4 @@ export class UsersAdminService {
   removeRole(id: string, role: string): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/users/${id}/roles/${encodeURIComponent(role)}`);
   }
-
-  getRoles(): Observable<string[]> {
-    return this.http.get<string[]>(`${this.baseUrl}/roles`);
-  }
 }
