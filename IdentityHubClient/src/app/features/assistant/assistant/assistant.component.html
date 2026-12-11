@@ -1,0 +1,120 @@
+<div class="mx-auto flex h-[calc(100dvh-8rem)] min-h-[28rem] max-w-4xl flex-col gap-4">
+  <header class="flex flex-wrap items-start justify-between gap-3">
+    <div>
+      <h1 class="text-2xl font-semibold text-slate-900">{{ 'assistant.title' | translate }}</h1>
+      <p class="mt-1 text-sm text-slate-500">{{ 'assistant.subtitle' | translate }}</p>
+    </div>
+    <button
+      type="button"
+      [disabled]="messages().length === 0 && !error()"
+      (click)="newConversation()"
+      class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+    >
+      {{ 'assistant.newConversation' | translate }}
+    </button>
+  </header>
+
+  <section class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
+    <div #scrollArea class="flex-1 space-y-4 overflow-y-auto px-4 py-5 sm:px-6" aria-live="polite">
+      @if (messages().length === 0 && !sending()) {
+        <div class="flex h-full flex-col items-center justify-center gap-4 text-center">
+          <p class="max-w-md text-sm text-slate-500">{{ 'assistant.empty' | translate }}</p>
+          <div class="grid w-full max-w-2xl gap-2 sm:grid-cols-2">
+            @for (suggestion of suggestions; track suggestion) {
+              <button
+                type="button"
+                (click)="ask(suggestion)"
+                class="rounded-xl border border-slate-200 px-4 py-3 text-left text-sm text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50"
+              >
+                {{ 'assistant.suggestions.' + suggestion | translate }}
+              </button>
+            }
+          </div>
+        </div>
+      }
+
+      @for (message of messages(); track $index) {
+        @if (message.role === 'user') {
+          <div class="flex justify-end">
+            <div class="max-w-[85%] rounded-2xl rounded-br-sm bg-indigo-600 px-4 py-2.5 text-sm whitespace-pre-line break-words text-white">{{ message.content }}</div>
+          </div>
+        } @else {
+          <div class="flex flex-col items-start gap-1.5">
+            <div class="max-w-[85%] rounded-2xl rounded-bl-sm bg-slate-100 px-4 py-2.5 text-sm whitespace-pre-line break-words text-slate-800">{{ message.content }}</div>
+            @if (message.toolsUsed?.length) {
+              <div class="flex flex-wrap items-center gap-1.5 pl-1">
+                <span class="text-xs text-slate-400">{{ 'assistant.toolsUsed' | translate }}</span>
+                @for (tool of message.toolsUsed; track tool) {
+                  @let toolKey = 'assistant.tools.' + tool;
+                  @let toolLabel = toolKey | translate;
+                  <span class="rounded-full bg-slate-50 px-2 py-0.5 text-xs text-slate-500 ring-1 ring-slate-200">{{ toolLabel === toolKey ? tool : toolLabel }}</span>
+                }
+              </div>
+            }
+          </div>
+        }
+      }
+
+      @if (sending()) {
+        <div class="flex items-center gap-2 text-sm text-slate-500" role="status">
+          <span class="flex gap-1">
+            <span class="h-2 w-2 animate-bounce rounded-full bg-slate-400"></span>
+            <span class="h-2 w-2 animate-bounce rounded-full bg-slate-400 [animation-delay:150ms]"></span>
+            <span class="h-2 w-2 animate-bounce rounded-full bg-slate-400 [animation-delay:300ms]"></span>
+          </span>
+          {{ 'assistant.thinking' | translate }}
+        </div>
+      }
+
+      @if (error(); as chatError) {
+        @if (chatError.disabled) {
+          <div class="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            <p class="font-medium">{{ 'assistant.disabled.title' | translate }}</p>
+            <p class="mt-1">{{ 'assistant.disabled.message' | translate }}</p>
+          </div>
+        } @else {
+          <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
+            <span>{{ chatError.message }}</span>
+            @if (canResend()) {
+              <button
+                type="button"
+                (click)="resend()"
+                class="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-700 transition hover:bg-red-50"
+              >
+                {{ 'assistant.resend' | translate }}
+              </button>
+            }
+          </div>
+        }
+      }
+    </div>
+
+    <form class="border-t border-slate-200 p-3 sm:p-4" (submit)="$event.preventDefault(); send()">
+      <label for="assistant-input" class="sr-only">{{ 'assistant.inputLabel' | translate }}</label>
+      <div class="flex items-end gap-2">
+        <textarea
+          id="assistant-input"
+          #input
+          rows="2"
+          [value]="draft()"
+          [attr.maxlength]="maxLength"
+          (input)="onInput(input.value)"
+          (keydown)="onKeydown($event)"
+          [placeholder]="'assistant.placeholder' | translate"
+          class="max-h-40 min-h-[2.75rem] flex-1 resize-y rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
+        ></textarea>
+        <button
+          type="submit"
+          [disabled]="!canSend()"
+          class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {{ 'assistant.send' | translate }}
+        </button>
+      </div>
+      <div class="mt-1.5 flex justify-between text-xs text-slate-400">
+        <span>{{ 'assistant.hint' | translate }}</span>
+        <span [class.text-red-600]="remaining() === 0">{{ 'assistant.counter' | translate: { count: draft().length, max: maxLength } }}</span>
+      </div>
+    </form>
+  </section>
+</div>

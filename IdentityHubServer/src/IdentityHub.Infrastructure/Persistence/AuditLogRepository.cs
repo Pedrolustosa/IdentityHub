@@ -16,7 +16,8 @@ public class AuditLogRepository(AppDbContext context) : IAuditLogRepository
         DateTime? to,
         int page,
         int pageSize,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? actorEmail = null)
     {
         var query = context.AuditLogs.AsNoTracking();
 
@@ -26,6 +27,12 @@ public class AuditLogRepository(AppDbContext context) : IAuditLogRepository
             query = query.Where(log =>
                 (log.ActorEmail != null && log.ActorEmail.ToLower().Contains(term))
                 || (log.TargetEmail != null && log.TargetEmail.ToLower().Contains(term)));
+        }
+
+        if (!string.IsNullOrWhiteSpace(actorEmail))
+        {
+            var actor = actorEmail.Trim().ToLower();
+            query = query.Where(log => log.ActorEmail != null && log.ActorEmail.ToLower() == actor);
         }
 
         if (action is not null)

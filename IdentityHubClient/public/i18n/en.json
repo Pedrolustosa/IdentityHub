@@ -4,6 +4,7 @@
     "users": "Users",
     "sessions": "Sessions",
     "audit": "Audit",
+    "assistant": "Assistant",
     "logout": "Logout",
     "toggleSidebar": "Toggle sidebar"
   },
@@ -223,7 +224,8 @@
       "PasswordResetRequested": "Password reset requested",
       "PasswordReset": "Password reset",
       "SessionRevoked": "Session revoked",
-      "OtherSessionsRevoked": "Other sessions revoked"
+      "OtherSessionsRevoked": "Other sessions revoked",
+      "AssistantQuery": "Assistant query"
     },
     "reasons": {
       "invalid_credentials": "Invalid credentials",
@@ -243,6 +245,37 @@
       "page": "Page {{page}} of {{total}}"
     }
   },
+  "assistant": {
+    "title": "Assistant",
+    "subtitle": "Ask about users and audit in natural language. Answers use read-only queries only.",
+    "newConversation": "New conversation",
+    "empty": "Ask a question or pick one of the suggestions below.",
+    "suggestions": {
+      "failedLogins": "Who had a failed login in the last 24 hours?",
+      "activeAdmins": "How many active admins are there?",
+      "inactiveUsers": "Which users are deactivated?",
+      "roleChanges": "Which roles were assigned or removed in the last 7 days?"
+    },
+    "toolsUsed": "Queries:",
+    "tools": {
+      "count_users": "User count",
+      "search_users": "User search",
+      "get_user": "User details",
+      "list_audit_events": "Audit events",
+      "count_audit_events": "Event count"
+    },
+    "thinking": "Thinking...",
+    "disabled": {
+      "title": "Assistant not configured",
+      "message": "The AI assistant is not enabled on this server. Ask whoever runs the API to configure the provider and the key."
+    },
+    "resend": "Resend",
+    "inputLabel": "Your question",
+    "placeholder": "Ask something about users or audit...",
+    "send": "Send",
+    "hint": "Enter sends, Shift+Enter adds a new line",
+    "counter": "{{count}}/{{max}}"
+  },
   "errors": {
     "generic": "Something went wrong. Please try again.",
     "network": "Unable to reach the server.",
@@ -257,7 +290,9 @@
       "self_role_removal": "You cannot remove your own Admin role.",
       "last_admin": "This action is not allowed: the system must keep at least one active administrator.",
       "account_deactivated": "Your account is deactivated. Contact an administrator.",
-      "invalid_reset_token": "This reset link is invalid or has expired."
+      "invalid_reset_token": "This reset link is invalid or has expired.",
+      "ai_disabled": "The AI assistant is not configured.",
+      "ai_unavailable": "The assistant is unavailable right now. Please try again shortly."
     }
   }
 }

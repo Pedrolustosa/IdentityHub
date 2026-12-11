@@ -35,6 +35,8 @@ public static class ControllerExtensions
             ErrorKind.Forbidden => (StatusCodes.Status403Forbidden, "Forbidden"),
             ErrorKind.NotFound => (StatusCodes.Status404NotFound, "Not found"),
             ErrorKind.Conflict => (StatusCodes.Status409Conflict, "Conflict"),
+            ErrorKind.Unavailable => (StatusCodes.Status503ServiceUnavailable, "Service unavailable"),
+            ErrorKind.BadGateway => (StatusCodes.Status502BadGateway, "Bad gateway"),
             _ => (StatusCodes.Status500InternalServerError, "Error")
         };
 

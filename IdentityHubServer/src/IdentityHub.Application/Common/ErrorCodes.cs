@@ -7,4 +7,6 @@ public static class ErrorCodes
     public const string LastAdmin = "last_admin";
     public const string AccountDeactivated = "account_deactivated";
     public const string InvalidResetToken = "invalid_reset_token";
+    public const string AiDisabled = "ai_disabled";
+    public const string AiUnavailable = "ai_unavailable";
 }

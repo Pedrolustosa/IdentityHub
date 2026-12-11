@@ -32,3 +32,15 @@ public class EmailSettings
     public string FromAddress { get; set; } = string.Empty;
     public string FromName { get; set; } = string.Empty;
 }
+
+public class AiSettings
+{
+    public const string AnthropicProvider = "Anthropic";
+
+    public string Provider { get; set; } = "Disabled";
+    public string Model { get; set; } = string.Empty;
+    public int MaxTokens { get; set; } = 1024;
+    public int TimeoutSeconds { get; set; } = 30;
+    public int MaxToolRounds { get; set; } = 5;
+    public string ApiKey { get; set; } = string.Empty;
+}

@@ -76,3 +76,22 @@ Endpoints (Admin only):
 - `GET /api/audit-logs/actions`: the available action names.
 
 In the client, admins see it on the **Audit** page.
+
+## Admin assistant
+
+Admins can ask questions in natural language on the **Assistant** page (for example "who had a failed login in the last 24 hours?" or "how many active admins are there?"). The answers come from the system's real data.
+
+- The model never touches the database. It can only call read-only tools defined by the API: `count_users`, `search_users`, `get_user`, `list_audit_events` and `count_audit_events`. The API validates every parameter before running a tool.
+- Tool results never include passwords, hashes, tokens, security stamps or raw user agents. Each question is recorded in the audit log as `AssistantQuery` with only the names of the tools used.
+- No conversation is stored on the server. The history lives only in the browser tab and is lost on "New conversation" or reload.
+- `POST /api/assistant/chat` is Admin only and limited to 10 requests per minute per user.
+
+The assistant is disabled by default (`Ai:Provider = Disabled`), and the endpoint answers `503` with the code `ai_disabled`. To enable it, set `Ai:Provider` to `Anthropic` and provide the API key. Never put the key in `appsettings.json`; use user-secrets:
+
+```
+cd IdentityHubServer
+dotnet user-secrets set "Ai:Provider" "Anthropic" --project src/IdentityHub.Api
+dotnet user-secrets set "Ai:ApiKey" "<api-key>" --project src/IdentityHub.Api
+```
+
+or the environment variables `Ai__Provider` and `Ai__ApiKey`. Without a key the assistant stays disabled. `Ai:Model`, `Ai:MaxTokens`, `Ai:TimeoutSeconds` and `Ai:MaxToolRounds` can be changed in the `Ai` section.

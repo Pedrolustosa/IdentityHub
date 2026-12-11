@@ -1,4 +1,5 @@
 using IdentityHub.Application.Abstractions;
+using IdentityHub.Application.Features.Assistant.Tools;
 using IdentityHub.Application.Features.Auth;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -26,6 +27,12 @@ public static class DependencyInjection
         }
 
         services.AddScoped<AuthTokenIssuer>();
+        services.AddScoped<IAssistantTool, CountUsersTool>();
+        services.AddScoped<IAssistantTool, SearchUsersTool>();
+        services.AddScoped<IAssistantTool, GetUserTool>();
+        services.AddScoped<IAssistantTool, ListAuditEventsTool>();
+        services.AddScoped<IAssistantTool, CountAuditEventsTool>();
+        services.AddScoped<ToolRegistry>();
 
         return services;
     }

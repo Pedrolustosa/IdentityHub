@@ -58,6 +58,13 @@ export const routes: Routes = [
         data: { roles: ['Admin'] },
         loadComponent: () => import('./features/audit/audit/audit.component').then((m) => m.AuditComponent),
       },
+      {
+        path: 'assistant',
+        canActivate: [authGuard, roleGuard],
+        data: { roles: ['Admin'] },
+        loadComponent: () =>
+          import('./features/assistant/assistant/assistant.component').then((m) => m.AssistantComponent),
+      },
       { path: '', pathMatch: 'full', redirectTo: 'profile' },
     ],
   },
