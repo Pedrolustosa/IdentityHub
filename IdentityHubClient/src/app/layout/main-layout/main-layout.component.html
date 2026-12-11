@@ -1,0 +1,9 @@
+<app-sidebar [open]="sidebarOpen()" (closed)="closeSidebar()" />
+
+<div class="flex min-h-screen flex-col transition-[padding] duration-200" [class]="sidebarOpen() ? 'lg:pl-64' : ''">
+  <app-navbar (menuToggle)="toggleSidebar()" />
+
+  <main class="flex-1 p-4 sm:p-6">
+    <router-outlet />
+  </main>
+</div>

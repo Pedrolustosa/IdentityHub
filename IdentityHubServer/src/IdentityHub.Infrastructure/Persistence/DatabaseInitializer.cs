@@ -1,0 +1,74 @@
+using IdentityHub.Domain.Constants;
+using IdentityHub.Infrastructure.Identity;
+using IdentityHub.Infrastructure.Settings;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+
+namespace IdentityHub.Infrastructure.Persistence;
+
+public static class DatabaseInitializer
+{
+    public static async Task InitializeAsync(IServiceProvider services)
+    {
+        using var scope = services.CreateScope();
+        var provider = scope.ServiceProvider;
+        var context = provider.GetRequiredService<AppDbContext>();
+
+        if (context.Database.GetMigrations().Any())
+        {
+            await context.Database.MigrateAsync();
+        }
+        else
+        {
+            await context.Database.EnsureCreatedAsync();
+        }
+
+        var roleManager = provider.GetRequiredService<RoleManager<IdentityRole>>();
+
+        foreach (var role in Roles.All)
+        {
+            if (!await roleManager.RoleExistsAsync(role))
+            {
+                await roleManager.CreateAsync(new IdentityRole(role));
+            }
+        }
+
+        await SeedAdminAsync(provider);
+    }
+
+    private static async Task SeedAdminAsync(IServiceProvider provider)
+    {
+        var settings = provider.GetRequiredService<IOptions<SeedAdminSettings>>().Value;
+
+        if (string.IsNullOrWhiteSpace(settings.Email) || string.IsNullOrWhiteSpace(settings.Password))
+        {
+            return;
+        }
+
+        var userManager = provider.GetRequiredService<UserManager<ApplicationUser>>();
+
+        if (await userManager.FindByEmailAsync(settings.Email) is not null)
+        {
+            return;
+        }
+
+        var admin = new ApplicationUser
+        {
+            UserName = settings.Email,
+            Email = settings.Email,
+            FullName = settings.FullName
+        };
+
+        var created = await userManager.CreateAsync(admin, settings.Password);
+
+        if (!created.Succeeded)
+        {
+            throw new InvalidOperationException(
+                "Failed to seed admin user: " + string.Join(" ", created.Errors.Select(error => error.Description)));
+        }
+
+        await userManager.AddToRoleAsync(admin, Roles.Admin);
+    }
+}

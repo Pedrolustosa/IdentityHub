@@ -1,0 +1,133 @@
+<div class="mx-auto max-w-3xl space-y-6">
+  @if (user(); as current) {
+    <section class="flex items-center gap-4 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+      <span class="flex h-16 w-16 items-center justify-center rounded-full bg-indigo-100 text-xl font-semibold text-indigo-700">
+        {{ initials() }}
+      </span>
+      <div class="min-w-0">
+        <h1 class="truncate text-xl font-semibold text-slate-900">{{ current.fullName }}</h1>
+        <p class="truncate text-sm text-slate-500">{{ current.email }}</p>
+        <div class="mt-2 flex flex-wrap gap-2">
+          @for (role of current.roles; track role) {
+            <span class="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700">{{ 'roles.' + role | translate }}</span>
+          }
+        </div>
+      </div>
+    </section>
+  }
+
+  @if (error(); as message) {
+    <div class="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{{ message }}</div>
+  }
+
+  @if (success(); as message) {
+    <div class="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{{ message | translate }}</div>
+  }
+
+  @if (loading()) {
+    <p class="text-sm text-slate-500">{{ 'profile.loading' | translate }}</p>
+  } @else {
+    <form [formGroup]="form" (ngSubmit)="submit()" class="space-y-6" novalidate>
+      <section class="space-y-5 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+        <h2 class="text-lg font-semibold text-slate-900">{{ 'profile.personalInfo' | translate }}</h2>
+
+        <div class="grid gap-5 sm:grid-cols-2">
+          <div>
+            <label for="fullName" class="mb-1 block text-sm font-medium text-slate-700">{{ 'profile.fullName' | translate }}</label>
+            <input
+              id="fullName"
+              type="text"
+              formControlName="fullName"
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
+            />
+            @if (form.controls.fullName.touched && form.controls.fullName.invalid) {
+              <p class="mt-1 text-xs text-red-600">{{ 'validation.fullNameRequired' | translate }}</p>
+            }
+          </div>
+
+          <div>
+            <label for="phoneNumber" class="mb-1 block text-sm font-medium text-slate-700">{{ 'profile.phone' | translate }}</label>
+            <input
+              id="phoneNumber"
+              type="tel"
+              formControlName="phoneNumber"
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label for="email" class="mb-1 block text-sm font-medium text-slate-700">{{ 'profile.email' | translate }}</label>
+          <input
+            id="email"
+            type="email"
+            [value]="user()?.email ?? ''"
+            disabled
+            class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-500"
+          />
+        </div>
+      </section>
+
+      <section class="space-y-5 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+        <div>
+          <h2 class="text-lg font-semibold text-slate-900">{{ 'profile.changePassword' | translate }}</h2>
+          <p class="text-sm text-slate-500">{{ 'profile.changePasswordHint' | translate }}</p>
+        </div>
+
+        <div>
+          <label for="currentPassword" class="mb-1 block text-sm font-medium text-slate-700">{{ 'profile.currentPassword' | translate }}</label>
+          <input
+            id="currentPassword"
+            type="password"
+            formControlName="currentPassword"
+            autocomplete="current-password"
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
+          />
+          @if (form.touched && form.hasError('currentRequired')) {
+            <p class="mt-1 text-xs text-red-600">{{ 'validation.currentPasswordRequired' | translate }}</p>
+          }
+        </div>
+
+        <div class="grid gap-5 sm:grid-cols-2">
+          <div>
+            <label for="newPassword" class="mb-1 block text-sm font-medium text-slate-700">{{ 'profile.newPassword' | translate }}</label>
+            <input
+              id="newPassword"
+              type="password"
+              formControlName="newPassword"
+              autocomplete="new-password"
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
+            />
+            @if (form.controls.newPassword.touched && form.controls.newPassword.invalid) {
+              <p class="mt-1 text-xs text-red-600">{{ 'validation.passwordWeak' | translate }}</p>
+            }
+          </div>
+
+          <div>
+            <label for="confirmNewPassword" class="mb-1 block text-sm font-medium text-slate-700">{{ 'profile.confirmNewPassword' | translate }}</label>
+            <input
+              id="confirmNewPassword"
+              type="password"
+              formControlName="confirmNewPassword"
+              autocomplete="new-password"
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
+            />
+            @if (form.touched && form.hasError('mismatch')) {
+              <p class="mt-1 text-xs text-red-600">{{ 'validation.passwordMismatch' | translate }}</p>
+            }
+          </div>
+        </div>
+      </section>
+
+      <div class="flex justify-end">
+        <button
+          type="submit"
+          [disabled]="saving()"
+          class="rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {{ (saving() ? 'profile.saving' : 'profile.save') | translate }}
+        </button>
+      </div>
+    </form>
+  }
+</div>

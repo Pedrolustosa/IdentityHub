@@ -1,0 +1,60 @@
+# .NET build output
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+artifacts/
+publish/
+
+# Visual Studio / Rider
+.vs/
+.idea/
+*.user
+*.suo
+*.userprefs
+*.rsuser
+*.DotSettings.user
+launchSettings.local.json
+
+# Tests and coverage
+TestResults/
+coverage/
+*.trx
+*.coverage
+
+# Local database (SQLite)
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Node and Angular
+node_modules/
+dist/
+out-tsc/
+.angular/
+.sass-cache/
+npm-debug.log*
+yarn-error.log*
+.eslintcache
+
+# Editors
+.vscode/
+*.code-workspace
+
+# Environment and secrets
+.env
+.env.*
+appsettings.*.local.json
+*.pfx
+
+# Logs and temp files
+*.log
+*.tmp
+*.bak
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini

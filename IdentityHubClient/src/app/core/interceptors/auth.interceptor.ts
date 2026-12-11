@@ -1,0 +1,39 @@
+import { HttpErrorResponse, HttpInterceptorFn, HttpRequest } from '@angular/common/http';
+import { inject } from '@angular/core';
+import { catchError, switchMap, throwError } from 'rxjs';
+import { environment } from '../../../environments/environment';
+import { AuthService } from '../services/auth.service';
+import { TokenStorageService } from '../services/token-storage.service';
+
+const PUBLIC_ENDPOINTS = /\/api\/auth\/(login|register|refresh-token)/;
+
+function withToken(request: HttpRequest<unknown>, token: string): HttpRequest<unknown> {
+  return request.clone({ setHeaders: { Authorization: `Bearer ${token}` } });
+}
+
+export const authInterceptor: HttpInterceptorFn = (request, next) => {
+  const auth = inject(AuthService);
+  const storage = inject(TokenStorageService);
+
+  const isApiRequest = request.url.startsWith(environment.apiUrl);
+  const isProtected = isApiRequest && !PUBLIC_ENDPOINTS.test(request.url);
+  const accessToken = storage.getAccessToken();
+
+  const outgoing = isProtected && accessToken ? withToken(request, accessToken) : request;
+
+  return next(outgoing).pipe(
+    catchError((error: HttpErrorResponse) => {
+      if (error.status !== 401 || !isProtected || !storage.getRefreshToken()) {
+        return throwError(() => error);
+      }
+
+      return auth.refreshToken().pipe(
+        switchMap((response) => next(withToken(request, response.accessToken))),
+        catchError((refreshError) => {
+          auth.clearSession();
+          return throwError(() => refreshError);
+        }),
+      );
+    }),
+  );
+};

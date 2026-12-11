@@ -1,0 +1,12 @@
+using IdentityHub.Application.Dtos;
+using IdentityHub.Domain.Entities;
+
+namespace IdentityHub.Application.Abstractions;
+
+public record AccessTokenResult(string Token, DateTime ExpiresAt);
+
+public interface ITokenService
+{
+    AccessTokenResult CreateAccessToken(UserDto user);
+    RefreshToken CreateRefreshToken(string userId);
+}

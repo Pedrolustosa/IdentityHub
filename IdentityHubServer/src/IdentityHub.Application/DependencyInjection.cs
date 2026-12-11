@@ -1,0 +1,32 @@
+using IdentityHub.Application.Abstractions;
+using IdentityHub.Application.Features.Auth;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace IdentityHub.Application;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddApplication(this IServiceCollection services)
+    {
+        var handlerInterfaces = new[] { typeof(ICommandHandler<,>), typeof(IQueryHandler<,>) };
+
+        var implementations = typeof(DependencyInjection).Assembly
+            .GetTypes()
+            .Where(type => type is { IsClass: true, IsAbstract: false });
+
+        foreach (var implementation in implementations)
+        {
+            var interfaces = implementation.GetInterfaces()
+                .Where(i => i.IsGenericType && handlerInterfaces.Contains(i.GetGenericTypeDefinition()));
+
+            foreach (var serviceType in interfaces)
+            {
+                services.AddScoped(serviceType, implementation);
+            }
+        }
+
+        services.AddScoped<AuthTokenIssuer>();
+
+        return services;
+    }
+}

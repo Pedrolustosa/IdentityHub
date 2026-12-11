@@ -1,0 +1,73 @@
+{
+  "nav": {
+    "profile": "Profile",
+    "logout": "Logout",
+    "toggleSidebar": "Toggle sidebar"
+  },
+  "language": {
+    "label": "Language"
+  },
+  "roles": {
+    "Admin": "Administrator",
+    "User": "User"
+  },
+  "auth": {
+    "login": {
+      "title": "Welcome back",
+      "subtitle": "Sign in to your IdentityHub account",
+      "email": "Email",
+      "password": "Password",
+      "submit": "Sign in",
+      "submitting": "Signing in...",
+      "noAccount": "Don't have an account?",
+      "createAccount": "Create one",
+      "registered": "Account created successfully. Sign in to continue."
+    },
+    "register": {
+      "title": "Create your account",
+      "subtitle": "Join IdentityHub in a few seconds",
+      "fullName": "Full name",
+      "email": "Email",
+      "phone": "Phone (optional)",
+      "password": "Password",
+      "confirmPassword": "Confirm password",
+      "role": "Access role",
+      "submit": "Create account",
+      "submitting": "Creating account...",
+      "hasAccount": "Already have an account?",
+      "signIn": "Sign in"
+    }
+  },
+  "profile": {
+    "personalInfo": "Personal information",
+    "fullName": "Full name",
+    "phone": "Phone",
+    "email": "Email",
+    "changePassword": "Change password",
+    "changePasswordHint": "Leave blank to keep your current password.",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "confirmNewPassword": "Confirm new password",
+    "save": "Save changes",
+    "saving": "Saving...",
+    "loading": "Loading profile...",
+    "updated": "Profile updated successfully."
+  },
+  "validation": {
+    "emailInvalid": "Enter a valid email address.",
+    "passwordRequired": "Password is required.",
+    "fullNameRequired": "Full name is required.",
+    "passwordWeak": "Use at least 8 characters with upper case, lower case and a number.",
+    "passwordMismatch": "Passwords do not match.",
+    "currentPasswordRequired": "Enter your current password to set a new one."
+  },
+  "errors": {
+    "generic": "Something went wrong. Please try again.",
+    "network": "Unable to reach the server.",
+    "unauthorized": "Invalid credentials or expired session.",
+    "forbidden": "You do not have permission to perform this action.",
+    "notFound": "Resource not found.",
+    "conflict": "This email is already registered.",
+    "validation": "Invalid data. Please check the fields."
+  }
+}

@@ -1,0 +1,73 @@
+{
+  "nav": {
+    "profile": "Perfil",
+    "logout": "Sair",
+    "toggleSidebar": "Alternar menu lateral"
+  },
+  "language": {
+    "label": "Idioma"
+  },
+  "roles": {
+    "Admin": "Administrador",
+    "User": "Usuário"
+  },
+  "auth": {
+    "login": {
+      "title": "Bem-vindo de volta",
+      "subtitle": "Entre na sua conta IdentityHub",
+      "email": "E-mail",
+      "password": "Senha",
+      "submit": "Entrar",
+      "submitting": "Entrando...",
+      "noAccount": "Não tem uma conta?",
+      "createAccount": "Criar conta",
+      "registered": "Conta criada com sucesso. Entre para continuar."
+    },
+    "register": {
+      "title": "Crie sua conta",
+      "subtitle": "Entre para o IdentityHub em poucos segundos",
+      "fullName": "Nome completo",
+      "email": "E-mail",
+      "phone": "Telefone (opcional)",
+      "password": "Senha",
+      "confirmPassword": "Confirmar senha",
+      "role": "Perfil de acesso",
+      "submit": "Criar conta",
+      "submitting": "Criando conta...",
+      "hasAccount": "Já tem uma conta?",
+      "signIn": "Entrar"
+    }
+  },
+  "profile": {
+    "personalInfo": "Informações pessoais",
+    "fullName": "Nome completo",
+    "phone": "Telefone",
+    "email": "E-mail",
+    "changePassword": "Alterar senha",
+    "changePasswordHint": "Deixe em branco para manter a senha atual.",
+    "currentPassword": "Senha atual",
+    "newPassword": "Nova senha",
+    "confirmNewPassword": "Confirmar nova senha",
+    "save": "Salvar alterações",
+    "saving": "Salvando...",
+    "loading": "Carregando perfil...",
+    "updated": "Perfil atualizado com sucesso."
+  },
+  "validation": {
+    "emailInvalid": "Informe um e-mail válido.",
+    "passwordRequired": "A senha é obrigatória.",
+    "fullNameRequired": "O nome completo é obrigatório.",
+    "passwordWeak": "Use ao menos 8 caracteres com letra maiúscula, minúscula e número.",
+    "passwordMismatch": "As senhas não coincidem.",
+    "currentPasswordRequired": "Informe a senha atual para definir uma nova."
+  },
+  "errors": {
+    "generic": "Algo deu errado. Tente novamente.",
+    "network": "Não foi possível conectar ao servidor.",
+    "unauthorized": "Credenciais inválidas ou sessão expirada.",
+    "forbidden": "Você não tem permissão para esta ação.",
+    "notFound": "Recurso não encontrado.",
+    "conflict": "Este e-mail já está cadastrado.",
+    "validation": "Dados inválidos. Verifique os campos."
+  }
+}

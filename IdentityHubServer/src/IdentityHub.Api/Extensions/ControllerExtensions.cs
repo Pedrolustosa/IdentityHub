@@ -1,0 +1,28 @@
+using System.Security.Claims;
+using IdentityHub.Application.Common;
+using Microsoft.AspNetCore.Mvc;
+
+namespace IdentityHub.Api.Extensions;
+
+public static class ControllerExtensions
+{
+    public static string GetUserId(this ClaimsPrincipal user)
+    {
+        return user.FindFirst("sub")?.Value ?? string.Empty;
+    }
+
+    public static IActionResult ToProblem(this ControllerBase controller, Result result)
+    {
+        var (status, title) = result.Kind switch
+        {
+            ErrorKind.Validation => (StatusCodes.Status400BadRequest, "Validation error"),
+            ErrorKind.Unauthorized => (StatusCodes.Status401Unauthorized, "Unauthorized"),
+            ErrorKind.Forbidden => (StatusCodes.Status403Forbidden, "Forbidden"),
+            ErrorKind.NotFound => (StatusCodes.Status404NotFound, "Not found"),
+            ErrorKind.Conflict => (StatusCodes.Status409Conflict, "Conflict"),
+            _ => (StatusCodes.Status500InternalServerError, "Error")
+        };
+
+        return controller.Problem(detail: result.Error, statusCode: status, title: title);
+    }
+}

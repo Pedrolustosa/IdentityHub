@@ -1,0 +1,78 @@
+<div class="relative flex min-h-screen items-center justify-center bg-slate-100 px-4 py-12">
+  <div class="absolute right-4 top-4">
+    <app-language-switcher />
+  </div>
+
+  <div class="w-full max-w-md rounded-2xl bg-white p-8 shadow-sm ring-1 ring-slate-200">
+    <div class="mb-8 text-center">
+      <span class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-600 text-base font-bold text-white">IH</span>
+      <h1 class="text-2xl font-semibold text-slate-900">{{ 'auth.register.title' | translate }}</h1>
+      <p class="mt-1 text-sm text-slate-500">{{ 'auth.register.subtitle' | translate }}</p>
+    </div>
+
+    @if (error(); as message) {
+      <div class="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{{ message }}</div>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="submit()" class="space-y-5" novalidate>
+      <div>
+        <label for="fullName" class="mb-1 block text-sm font-medium text-slate-700">{{ 'auth.register.fullName' | translate }}</label>
+        <input id="fullName" type="text" formControlName="fullName" autocomplete="name" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200" />
+        @if (form.controls.fullName.touched && form.controls.fullName.invalid) {
+          <p class="mt-1 text-xs text-red-600">{{ 'validation.fullNameRequired' | translate }}</p>
+        }
+      </div>
+
+      <div>
+        <label for="email" class="mb-1 block text-sm font-medium text-slate-700">{{ 'auth.register.email' | translate }}</label>
+        <input id="email" type="email" formControlName="email" autocomplete="email" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200" />
+        @if (form.controls.email.touched && form.controls.email.invalid) {
+          <p class="mt-1 text-xs text-red-600">{{ 'validation.emailInvalid' | translate }}</p>
+        }
+      </div>
+
+      <div>
+        <label for="phoneNumber" class="mb-1 block text-sm font-medium text-slate-700">{{ 'auth.register.phone' | translate }}</label>
+        <input id="phoneNumber" type="tel" formControlName="phoneNumber" autocomplete="tel" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200" />
+      </div>
+
+      <div>
+        <label for="role" class="mb-1 block text-sm font-medium text-slate-700">{{ 'auth.register.role' | translate }}</label>
+        <select id="role" formControlName="role" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200">
+          @for (role of roles; track role) {
+            <option [value]="role">{{ 'roles.' + role | translate }}</option>
+          }
+        </select>
+      </div>
+
+      <div>
+        <label for="password" class="mb-1 block text-sm font-medium text-slate-700">{{ 'auth.register.password' | translate }}</label>
+        <input id="password" type="password" formControlName="password" autocomplete="new-password" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200" />
+        @if (form.controls.password.touched && form.controls.password.invalid) {
+          <p class="mt-1 text-xs text-red-600">{{ 'validation.passwordWeak' | translate }}</p>
+        }
+      </div>
+
+      <div>
+        <label for="confirmPassword" class="mb-1 block text-sm font-medium text-slate-700">{{ 'auth.register.confirmPassword' | translate }}</label>
+        <input id="confirmPassword" type="password" formControlName="confirmPassword" autocomplete="new-password" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200" />
+        @if (form.controls.confirmPassword.touched && form.hasError('mismatch')) {
+          <p class="mt-1 text-xs text-red-600">{{ 'validation.passwordMismatch' | translate }}</p>
+        }
+      </div>
+
+      <button
+        type="submit"
+        [disabled]="loading()"
+        class="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {{ (loading() ? 'auth.register.submitting' : 'auth.register.submit') | translate }}
+      </button>
+    </form>
+
+    <p class="mt-6 text-center text-sm text-slate-500">
+      {{ 'auth.register.hasAccount' | translate }}
+      <a routerLink="/login" class="font-medium text-indigo-600 hover:text-indigo-700">{{ 'auth.register.signIn' | translate }}</a>
+    </p>
+  </div>
+</div>

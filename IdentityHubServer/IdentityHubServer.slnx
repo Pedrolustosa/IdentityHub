@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/IdentityHub.Domain/IdentityHub.Domain.csproj" />
+    <Project Path="src/IdentityHub.Application/IdentityHub.Application.csproj" />
+    <Project Path="src/IdentityHub.Infrastructure/IdentityHub.Infrastructure.csproj" />
+    <Project Path="src/IdentityHub.Api/IdentityHub.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/IdentityHub.Tests/IdentityHub.Tests.csproj" />
+  </Folder>
+</Solution>

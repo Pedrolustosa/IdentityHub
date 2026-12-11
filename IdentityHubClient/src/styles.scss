@@ -1,0 +1,11 @@
+@use "tailwindcss";
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  @apply bg-slate-50 text-slate-800 antialiased;
+}

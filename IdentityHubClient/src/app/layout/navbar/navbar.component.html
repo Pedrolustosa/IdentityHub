@@ -1,0 +1,35 @@
+<header class="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-slate-200 bg-white/90 px-4 backdrop-blur sm:px-6">
+  <button
+    type="button"
+    (click)="menuToggle.emit()"
+    class="rounded-lg p-2 text-slate-600 transition hover:bg-slate-100"
+    [attr.aria-label]="'nav.toggleSidebar' | translate"
+  >
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-6 w-6">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+    </svg>
+  </button>
+
+  <div class="flex items-center gap-4">
+    <app-language-switcher />
+
+    @if (user(); as current) {
+      <div class="hidden text-right sm:block">
+        <p class="text-sm font-medium text-slate-900">{{ current.fullName }}</p>
+        <p class="text-xs text-slate-500">
+          @for (role of current.roles; track role) {
+            {{ 'roles.' + role | translate }}{{ $last ? '' : ', ' }}
+          }
+        </p>
+      </div>
+    }
+
+    <button
+      type="button"
+      (click)="logout()"
+      class="rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
+    >
+      {{ 'nav.logout' | translate }}
+    </button>
+  </div>
+</header>
