@@ -980,5 +980,21 @@
       "badge": "Gerado por IA",
       "disclaimer": "Gerado por IA a partir de dados anonimizados. Pode conter imprecisões."
     }
+  },
+  "pwa": {
+    "update": {
+      "message": "Uma nova versão do IdentityHub está disponível.",
+      "action": "Atualizar agora",
+      "later": "Depois"
+    },
+    "offline": {
+      "message": "Sem conexão. Algumas ações precisam de internet."
+    },
+    "install": {
+      "button": "Instalar aplicativo"
+    },
+    "reload": {
+      "message": "Esta versão não pode mais ser carregada. Recarregue para continuar."
+    }
   }
 }

@@ -58,7 +58,7 @@ public class StorageSettings
 
 public class OidcSettings
 {
-    public string Issuer { get; set; } = "http://localhost:5000";
+    public string Issuer { get; set; } = "https://localhost:5001";
     public string LoginUiUrl { get; set; } = "http://localhost:4200";
     public string SigningKeyPath { get; set; } = "keys/oidc-signing.pem";
     public string EncryptionKeyPath { get; set; } = "keys/oidc-encryption.pem";

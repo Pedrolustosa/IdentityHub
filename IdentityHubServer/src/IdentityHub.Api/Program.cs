@@ -16,6 +16,12 @@ builder.Services.AddRateLimiting();
 builder.Services.AddProblemDetails();
 builder.Services.AddControllers()
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.AddHsts(options =>
+{
+    options.MaxAge = TimeSpan.FromDays(180);
+    options.IncludeSubDomains = false;
+    options.Preload = false;
+});
 
 var app = builder.Build();
 
@@ -27,6 +33,13 @@ app.UseExceptionHandler(new ExceptionHandlerOptions
         ? badRequest.StatusCode
         : StatusCodes.Status500InternalServerError
 });
+
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+}
+
+app.UseHttpsRedirection();
 
 if (app.Environment.IsDevelopment())
 {

@@ -1,0 +1,42 @@
+<div class="pwa-banner pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4" role="status" aria-live="polite">
+  @switch (mode()) {
+    @case ('reload') {
+      <div class="pointer-events-auto flex w-full max-w-md flex-wrap items-center gap-3 rounded-xl bg-slate-900 px-4 py-3 text-sm text-white shadow-lg">
+        <p class="flex-1">{{ 'pwa.reload.message' | translate }}</p>
+        <button
+          type="button"
+          (click)="reload()"
+          class="rounded-lg bg-indigo-600 px-3 py-1.5 font-medium text-white transition hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+        >
+          {{ 'pwa.update.action' | translate }}
+        </button>
+      </div>
+    }
+    @case ('update') {
+      <div class="pointer-events-auto flex w-full max-w-md flex-wrap items-center gap-3 rounded-xl bg-slate-900 px-4 py-3 text-sm text-white shadow-lg">
+        <p class="flex-1">{{ 'pwa.update.message' | translate }}</p>
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            (click)="later()"
+            class="rounded-lg px-3 py-1.5 font-medium text-slate-200 transition hover:bg-slate-800 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          >
+            {{ 'pwa.update.later' | translate }}
+          </button>
+          <button
+            type="button"
+            (click)="update()"
+            class="rounded-lg bg-indigo-600 px-3 py-1.5 font-medium text-white transition hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          >
+            {{ 'pwa.update.action' | translate }}
+          </button>
+        </div>
+      </div>
+    }
+    @case ('offline') {
+      <p class="pointer-events-auto rounded-full bg-slate-800 px-4 py-2 text-center text-xs font-medium text-white shadow-md">
+        {{ 'pwa.offline.message' | translate }}
+      </p>
+    }
+  }
+</div>

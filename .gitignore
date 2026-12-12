@@ -54,6 +54,7 @@ yarn-error.log*
 .env.*
 appsettings.*.local.json
 *.pfx
+*.p12
 
 # Logs and temp files
 *.log
