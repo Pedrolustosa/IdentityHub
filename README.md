@@ -150,6 +150,7 @@ Settings live in `IdentityHubServer/src/IdentityHub.Api/appsettings.json`. Secre
 | `Oidc` | OpenID Connect issuer, keys and token lifetimes | [OIDC configuration](#configuration-1) |
 | `Storage` | Folder for profile pictures | [Profile picture](#profile-picture) |
 | `Cors` | Origins allowed to call the API | |
+| `ForwardedHeaders` | Reverse proxies trusted to report the client IP | [Client IP address](#client-ip-address) |
 
 ## Testing
 
@@ -481,8 +482,15 @@ dotnet run --project src/IdentityHub.Api --launch-profile https
 **Production.**
 
 - HTTPS is required. HSTS (180 days, without subdomains or preload) is sent outside `Development`; it is off in development so it does not affect other projects on `localhost`.
-- Give Kestrel a certificate through environment variables, for example `Kestrel__Certificates__Default__Path=/certs/identityhub.pfx` and `Kestrel__Certificates__Default__Password=...`, or put the API behind a reverse proxy that terminates TLS. Behind a proxy, `UseForwardedHeaders` may be needed so the API sees the original scheme and host.
+- Give Kestrel a certificate through environment variables, for example `Kestrel__Certificates__Default__Path=/certs/identityhub.pfx` and `Kestrel__Certificates__Default__Password=...`, or put the API behind a reverse proxy that terminates TLS. Behind a proxy, list its address in `ForwardedHeaders:KnownProxies` (see [Client IP address](#client-ip-address)).
 - Never commit certificates, keys or passwords. `*.pfx` and `*.p12` are ignored by Git.
+
+### Client IP address
+
+Sessions, the audit log, API keys and rate limits record the client's IP address.
+
+- IPv4 addresses received over IPv6 (`::ffff:203.0.113.7`) are saved as plain IPv4 (`203.0.113.7`), and local requests (`::1`) as `127.0.0.1`.
+- Behind a reverse proxy, the API reads the client address from `X-Forwarded-For` only when the request comes from a trusted proxy: the same machine (loopback) or an address listed in `ForwardedHeaders:KnownProxies`, for example `ForwardedHeaders__KnownProxies__0=10.0.0.5`. From anyone else the header is ignored, so clients cannot fake their IP.
 
 ## PWA
 

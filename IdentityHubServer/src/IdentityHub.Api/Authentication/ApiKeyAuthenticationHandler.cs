@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Text.Encodings.Web;
+using IdentityHub.Api.Extensions;
 using IdentityHub.Application.Abstractions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
@@ -59,7 +60,7 @@ public class ApiKeyAuthenticationHandler(
 
         claims.AddRange(user.Roles.Select(role => new Claim("role", role)));
 
-        if (apiKey.TryRecordUsage(now, Context.Connection.RemoteIpAddress?.ToString()))
+        if (apiKey.TryRecordUsage(now, Context.GetClientIp()))
         {
             try
             {
