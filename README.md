@@ -11,6 +11,7 @@ Identity and access management platform: authentication with 2FA, granular permi
 ## Contents
 
 - [Features](#features)
+- [Screenshots](#screenshots)
 - [Architecture](#architecture)
 - [Getting started](#getting-started)
 - [Configuration](#configuration)
@@ -50,19 +51,27 @@ Identity and access management platform: authentication with 2FA, granular permi
 | **Profile** | Edit profile, upload a profile picture, manage connected apps |
 | **Internationalization** | Full UI in Portuguese and English |
 
-<!--
 ## Screenshots
 
-Save the images in docs/images/ and remove this comment to show the section.
-
-| Dashboard | Access simulator |
+| Dashboard | Users |
 |---|---|
-| ![Dashboard](docs/images/dashboard.png) | ![Access simulator](docs/images/access-simulator.png) |
+| ![Dashboard](docs/images/dashboard.png) | ![Users](docs/images/users.png) |
 
-| Login with 2FA | AI assistant |
+| Roles and permissions | Access simulator |
 |---|---|
-| ![Login with 2FA](docs/images/two-factor-login.png) | ![AI assistant](docs/images/assistant.png) |
--->
+| ![Roles and permissions](docs/images/roles.png) | ![Access simulator](docs/images/access-simulator.png) |
+
+| Audit log | Active sessions |
+|---|---|
+| ![Audit log](docs/images/audit.png) | ![Active sessions](docs/images/sessions.png) |
+
+| API keys | OIDC apps |
+|---|---|
+| ![API keys](docs/images/api-keys.png) | ![OIDC apps](docs/images/oidc-clients.png) |
+
+| Profile | Login | Login with 2FA |
+|---|---|---|
+| ![Profile](docs/images/profile.png) | ![Login](docs/images/login.png) | ![Login with 2FA](docs/images/two-factor-login.png) |
 
 ## Architecture
 
