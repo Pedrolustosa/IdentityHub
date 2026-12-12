@@ -38,6 +38,7 @@ public sealed class OidcTestFactory : WebApplicationFactory<Program>
 
     public HttpClient CreateBrowser() => CreateClient(new WebApplicationFactoryClientOptions
     {
+        BaseAddress = new Uri("https://localhost"),
         AllowAutoRedirect = false,
         HandleCookies = true
     });

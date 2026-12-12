@@ -19,7 +19,8 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const isProtected = isApiRequest && !PUBLIC_ENDPOINTS.test(request.url);
   const accessToken = storage.getAccessToken();
 
-  const outgoing = isProtected && accessToken ? withToken(request, accessToken) : request;
+  const apiRequest = isApiRequest ? request.clone({ setHeaders: { 'ngsw-bypass': 'true' } }) : request;
+  const outgoing = isProtected && accessToken ? withToken(apiRequest, accessToken) : apiRequest;
 
   return next(outgoing).pipe(
     catchError((error: HttpErrorResponse) => {
@@ -28,7 +29,7 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
       }
 
       return auth.refreshToken().pipe(
-        switchMap((response) => next(withToken(request, response.accessToken))),
+        switchMap((response) => next(withToken(apiRequest, response.accessToken))),
         catchError((refreshError) => {
           auth.clearSession();
           return throwError(() => refreshError);

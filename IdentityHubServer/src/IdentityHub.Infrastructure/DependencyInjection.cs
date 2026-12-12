@@ -14,7 +14,6 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using OpenIddict.Server;
-using OpenIddict.Server.AspNetCore;
 using IdentityHub.Domain.Constants;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
@@ -157,9 +156,5 @@ public static class DependencyInjection
                 options.EncryptionCredentials.Add(new EncryptingCredentials(
                     encryptionKey, SecurityAlgorithms.RsaOAEP, SecurityAlgorithms.Aes256CbcHmacSha512));
             });
-
-        services.AddOptions<OpenIddictServerAspNetCoreOptions>()
-            .Configure<IHostEnvironment>((options, environment) =>
-                options.DisableTransportSecurityRequirement = environment.IsDevelopment());
     }
 }

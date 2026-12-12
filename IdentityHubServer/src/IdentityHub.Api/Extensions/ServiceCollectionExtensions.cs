@@ -56,7 +56,7 @@ public static class ServiceCollectionExtensions
             .AddCookie(OidcSessionDefaults.Scheme);
 
         services.AddOptions<CookieAuthenticationOptions>(OidcSessionDefaults.Scheme)
-            .Configure<IHostEnvironment, IOptions<OidcSettings>>((options, environment, settings) =>
+            .Configure<IOptions<OidcSettings>>((options, settings) =>
             {
                 options.Cookie.Name = OidcSessionDefaults.Scheme;
                 options.Cookie.HttpOnly = true;
@@ -64,9 +64,7 @@ public static class ServiceCollectionExtensions
                 options.Cookie.SameSite = Enum.TryParse<SameSiteMode>(settings.Value.IdpCookieSameSite, true, out var sameSite)
                     ? sameSite
                     : SameSiteMode.Lax;
-                options.Cookie.SecurePolicy = environment.IsDevelopment()
-                    ? CookieSecurePolicy.SameAsRequest
-                    : CookieSecurePolicy.Always;
+                options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
                 options.ExpireTimeSpan = TimeSpan.FromHours(settings.Value.IdpSessionHours);
                 options.SlidingExpiration = false;
                 options.Events.OnRedirectToLogin = context =>
