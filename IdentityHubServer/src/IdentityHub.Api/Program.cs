@@ -11,6 +11,7 @@ builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddJwtAuthentication(builder.Configuration);
 builder.Services.AddCorsPolicy(builder.Configuration);
+builder.Services.AddForwardedHeadersSupport(builder.Configuration);
 builder.Services.AddSwagger();
 builder.Services.AddRateLimiting();
 builder.Services.AddProblemDetails();
@@ -26,6 +27,8 @@ builder.Services.AddHsts(options =>
 var app = builder.Build();
 
 await DatabaseInitializer.InitializeAsync(app.Services);
+
+app.UseForwardedHeaders();
 
 app.UseExceptionHandler(new ExceptionHandlerOptions
 {

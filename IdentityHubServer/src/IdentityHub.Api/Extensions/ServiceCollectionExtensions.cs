@@ -1,3 +1,4 @@
+using System.Net;
 using System.Threading.RateLimiting;
 using IdentityHub.Api.Authentication;
 using IdentityHub.Api.Authorization;
@@ -9,6 +10,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.OpenApi.Models;
 
 namespace IdentityHub.Api.Extensions;
@@ -153,6 +155,24 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
+    public static IServiceCollection AddForwardedHeadersSupport(this IServiceCollection services, IConfiguration configuration)
+    {
+        var proxies = configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>() ?? [];
+
+        services.Configure<ForwardedHeadersOptions>(options =>
+        {
+            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+            options.ForwardLimit = 1;
+
+            foreach (var proxy in proxies)
+            {
+                options.KnownProxies.Add(IPAddress.Parse(proxy));
+            }
+        });
+
+        return services;
+    }
+
     public static IServiceCollection AddRateLimiting(this IServiceCollection services)
     {
         services.AddRateLimiter(options =>
@@ -177,7 +197,7 @@ public static class ServiceCollectionExtensions
 
             options.AddPolicy(PasswordResetPolicy, context =>
                 RateLimitPartition.GetFixedWindowLimiter(
-                    context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    context.GetClientIp() ?? "unknown",
                     _ => new FixedWindowRateLimiterOptions
                     {
                         PermitLimit = 5,
@@ -187,7 +207,7 @@ public static class ServiceCollectionExtensions
 
             options.AddPolicy(TwoFactorPolicy, context =>
                 RateLimitPartition.GetFixedWindowLimiter(
-                    context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    context.GetClientIp() ?? "unknown",
                     _ => new FixedWindowRateLimiterOptions
                     {
                         PermitLimit = 5,
@@ -197,7 +217,7 @@ public static class ServiceCollectionExtensions
 
             options.AddPolicy(AssistantPolicy, context =>
                 RateLimitPartition.GetFixedWindowLimiter(
-                    context.User.FindFirst("sub")?.Value ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    context.User.FindFirst("sub")?.Value ?? context.GetClientIp() ?? "unknown",
                     _ => new FixedWindowRateLimiterOptions
                     {
                         PermitLimit = 10,
@@ -207,7 +227,7 @@ public static class ServiceCollectionExtensions
 
             options.AddPolicy(AvatarPolicy, context =>
                 RateLimitPartition.GetFixedWindowLimiter(
-                    context.User.FindFirst("sub")?.Value ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    context.User.FindFirst("sub")?.Value ?? context.GetClientIp() ?? "unknown",
                     _ => new FixedWindowRateLimiterOptions
                     {
                         PermitLimit = 10,
@@ -228,7 +248,7 @@ public static class ServiceCollectionExtensions
             RejectionStatusCode = StatusCodes.Status429TooManyRequests,
             GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
                 RateLimitPartition.GetFixedWindowLimiter(
-                    context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    context.GetClientIp() ?? "unknown",
                     _ => new FixedWindowRateLimiterOptions
                     {
                         PermitLimit = TokenRequestsPerMinute,

@@ -34,7 +34,7 @@ public static class ControllerExtensions
 
     public static string? GetIpAddress(this ControllerBase controller)
     {
-        return controller.HttpContext.Connection.RemoteIpAddress?.ToString();
+        return controller.HttpContext.GetClientIp();
     }
 
     public static IActionResult ToProblem(this ControllerBase controller, Result result)
