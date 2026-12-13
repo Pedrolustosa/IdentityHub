@@ -4,9 +4,12 @@ import { provideRouter } from '@angular/router';
 import { provideServiceWorker } from '@angular/service-worker';
 import { provideTranslateService } from '@ngx-translate/core';
 import { provideTranslateHttpLoader } from '@ngx-translate/http-loader';
+import { provideToastr } from 'ngx-toastr';
 import { routes } from './app.routes';
 import { authInterceptor } from './core/interceptors/auth.interceptor';
 import { getInitialLanguage } from './core/services/language.service';
+
+const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -17,6 +20,21 @@ export const appConfig: ApplicationConfig = {
       loader: provideTranslateHttpLoader({ prefix: '/i18n/', suffix: '.json' }),
       lang: getInitialLanguage(),
       fallbackLang: 'en',
+    }),
+    provideToastr({
+      positionClass: 'toast-top-right',
+      timeOut: 4000,
+      extendedTimeOut: 2000,
+      progressBar: true,
+      closeButton: true,
+      preventDuplicates: true,
+      countDuplicates: true,
+      maxOpened: 4,
+      autoDismiss: true,
+      newestOnTop: true,
+      tapToDismiss: true,
+      enableHtml: false,
+      easeTime: prefersReducedMotion ? 0 : 300,
     }),
     provideServiceWorker('ngsw-worker.js', {
       enabled: !isDevMode(),

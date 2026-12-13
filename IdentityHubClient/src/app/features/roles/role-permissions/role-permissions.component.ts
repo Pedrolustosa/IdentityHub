@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 import { finalize } from 'rxjs';
 import { Roles } from '../../../core/models/auth.models';
 import { Permission, PermissionGroup, Role } from '../../../core/models/role.models';
 import { RoleService } from '../../../core/services/role.service';
-import { getErrorMessage } from '../../../core/utils/api-error';
+import { NotificationService } from '../../../core/services/notification.service';
 import { ConfirmDialogComponent } from '../../../shared/confirm-dialog/confirm-dialog.component';
 
 @Component({
@@ -22,13 +22,11 @@ export class RolePermissionsComponent {
   readonly saved = output<Role>();
 
   private readonly roles = inject(RoleService);
-  private readonly translate = inject(TranslateService);
+  private readonly notifications = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly selected = linkedSignal<ReadonlySet<Permission>>(() => new Set(this.role().permissions));
   protected readonly saving = signal(false);
-  protected readonly error = signal<string | null>(null);
-  protected readonly success = signal(false);
   protected readonly confirmOpen = signal(false);
 
   protected readonly isAdminRole = computed(() => this.role().name === Roles.Admin);
@@ -55,7 +53,6 @@ export class RolePermissionsComponent {
   }
 
   protected toggle(permission: Permission, checked: boolean): void {
-    this.success.set(false);
     this.selected.update((current) => {
       const next = new Set(current);
 
@@ -70,7 +67,6 @@ export class RolePermissionsComponent {
   }
 
   protected toggleGroup(group: PermissionGroup, checked: boolean): void {
-    this.success.set(false);
     this.selected.update((current) => {
       const next = new Set(current);
 
@@ -88,7 +84,6 @@ export class RolePermissionsComponent {
 
   protected reset(): void {
     this.selected.set(new Set(this.role().permissions));
-    this.error.set(null);
   }
 
   protected requestSave(): void {
@@ -112,8 +107,6 @@ export class RolePermissionsComponent {
       .filter((permission) => selected.has(permission));
 
     this.saving.set(true);
-    this.error.set(null);
-    this.success.set(false);
 
     this.roles
       .setPermissions(role.id, permissions)
@@ -126,10 +119,10 @@ export class RolePermissionsComponent {
       )
       .subscribe({
         next: (result) => {
-          this.success.set(true);
+          this.notifications.success('toast.rolePermissionsSaved');
           this.saved.emit(result);
         },
-        error: (error) => this.error.set(getErrorMessage(error, this.translate)),
+        error: (error) => this.notifications.fromError(error),
       });
   }
 

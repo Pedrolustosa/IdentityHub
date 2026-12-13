@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, output, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 import { finalize } from 'rxjs';
 import { ApiKeyScope } from '../../../core/models/api-key.models';
 import { ApiKeyService } from '../../../core/services/api-key.service';
-import { getErrorMessage } from '../../../core/utils/api-error';
+import { NotificationService } from '../../../core/services/notification.service';
 
 export const EXPIRATION_OPTIONS = ['30', '90', '365', 'never'] as const;
 
@@ -22,16 +22,14 @@ export class ApiKeyFormDialogComponent {
   readonly closed = output<void>();
 
   private readonly apiKeys = inject(ApiKeyService);
-  private readonly translate = inject(TranslateService);
+  private readonly notifications = inject(NotificationService);
   private readonly fb = inject(NonNullableFormBuilder);
 
   protected readonly expirationOptions = EXPIRATION_OPTIONS;
   protected readonly scopes: ApiKeyScope[] = ['ReadOnly', 'FullAccess'];
 
   protected readonly saving = signal(false);
-  protected readonly error = signal<string | null>(null);
   protected readonly createdKey = signal<string | null>(null);
-  protected readonly copied = signal(false);
 
   protected readonly form = this.fb.group({
     name: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(80)]],
@@ -70,7 +68,6 @@ export class ApiKeyFormDialogComponent {
     const { scope, expiration } = this.form.getRawValue();
 
     this.saving.set(true);
-    this.error.set(null);
 
     this.apiKeys
       .create({ name, scope, expiresInDays: expiration === 'never' ? null : Number(expiration) })
@@ -80,7 +77,7 @@ export class ApiKeyFormDialogComponent {
           this.createdKey.set(response.key);
           this.created.emit();
         },
-        error: (error) => this.error.set(getErrorMessage(error, this.translate)),
+        error: (error) => this.notifications.fromError(error),
       });
   }
 
@@ -99,15 +96,14 @@ export class ApiKeyFormDialogComponent {
 
     try {
       await navigator.clipboard.writeText(key);
-      this.copied.set(true);
+      this.notifications.success('toast.copied');
     } catch {
-      this.copied.set(false);
+      this.notifications.error('toast.copyFailed');
     }
   }
 
   protected acknowledge(): void {
     this.createdKey.set(null);
-    this.copied.set(false);
     this.closed.emit();
   }
 }

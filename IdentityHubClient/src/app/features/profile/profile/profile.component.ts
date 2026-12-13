@@ -9,6 +9,7 @@ import {
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { finalize } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
+import { NotificationService } from '../../../core/services/notification.service';
 import { UserService } from '../../../core/services/user.service';
 import { getErrorMessage } from '../../../core/utils/api-error';
 import { strongPassword } from '../../../core/validators/form.validators';
@@ -50,6 +51,7 @@ export class ProfileComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly userService = inject(UserService);
   private readonly translate = inject(TranslateService);
+  private readonly notifications = inject(NotificationService);
 
   protected readonly user = this.auth.currentUser;
 
@@ -67,7 +69,6 @@ export class ProfileComponent implements OnInit {
   protected readonly loading = signal(true);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
-  protected readonly success = signal<string | null>(null);
 
   ngOnInit(): void {
     this.userService
@@ -91,8 +92,6 @@ export class ProfileComponent implements OnInit {
     const { fullName, phoneNumber, currentPassword, newPassword } = this.form.getRawValue();
 
     this.saving.set(true);
-    this.error.set(null);
-    this.success.set(null);
 
     this.userService
       .updateMe({
@@ -107,9 +106,9 @@ export class ProfileComponent implements OnInit {
           this.auth.setUser(user);
           this.form.patchValue({ currentPassword: '', newPassword: '', confirmNewPassword: '' });
           this.form.markAsUntouched();
-          this.success.set('profile.updated');
+          this.notifications.success('toast.profileUpdated');
         },
-        error: (error) => this.error.set(getErrorMessage(error, this.translate)),
+        error: (error) => this.notifications.fromError(error),
       });
   }
 }

@@ -16,6 +16,9 @@
   "language": {
     "label": "Idioma"
   },
+  "theme": {
+    "dark": "Tema escuro"
+  },
   "roles": {
     "Admin": "Administrador",
     "User": "Usuário",
@@ -34,11 +37,6 @@
       "loading": "Carregando roles...",
       "empty": "Nenhuma role encontrada.",
       "retry": "Tentar novamente"
-    },
-    "messages": {
-      "created": "Role criada.",
-      "updated": "Role atualizada.",
-      "deleted": "Role excluída."
     },
     "delete": {
       "title": "Excluir role",
@@ -65,7 +63,6 @@
       "subtitle": "O usuário tem uma permissão quando qualquer uma das roles dele a concede.",
       "adminLocked": "A role Admin sempre tem todas as permissões, inclusive as futuras, e não pode ser alterada.",
       "readOnly": "Você pode ver estas permissões, mas não alterá-las.",
-      "saved": "Permissões salvas.",
       "selectGroup": "Selecionar todas",
       "reset": "Descartar alterações",
       "save": "Salvar permissões",
@@ -151,9 +148,7 @@
       "submitting": "Entrando...",
       "noAccount": "Não tem uma conta?",
       "createAccount": "Criar conta",
-      "registered": "Conta criada com sucesso. Entre para continuar.",
-      "forgotPassword": "Esqueci minha senha",
-      "passwordReset": "Senha redefinida com sucesso. Entre com a sua nova senha."
+      "forgotPassword": "Esqueci minha senha"
     },
     "register": {
       "title": "Crie sua conta",
@@ -217,7 +212,6 @@
     "save": "Salvar alterações",
     "saving": "Salvando...",
     "loading": "Carregando perfil...",
-    "updated": "Perfil atualizado com sucesso.",
     "twoFactor": {
       "title": "Segurança",
       "description": "Proteja sua conta com a verificação em duas etapas usando um aplicativo autenticador.",
@@ -231,7 +225,6 @@
       "disable": "Desativar 2FA",
       "cancel": "Cancelar",
       "copy": "Copiar",
-      "copied": "Copiado!",
       "processing": "Processando...",
       "codeInvalid": "Informe os 6 dígitos do código.",
       "codeRequired": "Informe um código do aplicativo ou de recuperação.",
@@ -268,9 +261,6 @@
         "regenerateMessage": "Os códigos anteriores serão invalidados e as suas outras sessões serão encerradas.",
         "disableTitle": "Desativar a verificação em duas etapas?",
         "disableMessage": "Sua conta ficará protegida apenas pela senha e as suas outras sessões serão encerradas."
-      },
-      "messages": {
-        "disabled": "A verificação em duas etapas foi desativada."
       }
     },
     "avatar": {
@@ -283,8 +273,6 @@
       "hint": "PNG, JPEG ou WebP de até 10 MB. A foto é recortada em formato quadrado.",
       "confirmTitle": "Remover foto de perfil?",
       "confirmMessage": "Suas iniciais serão exibidas no lugar da foto.",
-      "saved": "Foto de perfil atualizada.",
-      "removed": "Foto de perfil removida.",
       "invalidType": "Escolha uma imagem PNG, JPEG ou WebP.",
       "tooLarge": "A imagem deve ter no máximo 10 MB.",
       "unreadable": "Não foi possível ler a imagem. Tente outro arquivo."
@@ -297,7 +285,6 @@
       "retry": "Tentar novamente",
       "since": "Conectado em {{date}}",
       "revoke": "Revogar acesso",
-      "revoked": "Acesso revogado.",
       "confirmTitle": "Revogar acesso?",
       "confirmMessage": "{{app}} perderá o acesso à sua conta e precisará da sua permissão novamente."
     }
@@ -362,11 +349,6 @@
       "deactivateTitle": "Desativar conta",
       "deactivateMessage": "Desativar a conta de {{name}}? O usuário será desconectado e não poderá entrar."
     },
-    "messages": {
-      "activated": "Conta ativada com sucesso.",
-      "deactivated": "Conta desativada com sucesso.",
-      "rolesUpdated": "Perfis atualizados com sucesso."
-    },
     "rolesDialog": {
       "title": "Gerenciar perfis",
       "subtitle": "Selecione os perfis de {{name}}.",
@@ -403,10 +385,6 @@
       "revokeMessage": "Encerrar a sessão em {{device}}? Esse dispositivo será desconectado.",
       "revokeOthersTitle": "Encerrar todas as outras sessões",
       "revokeOthersMessage": "Desconectar todos os dispositivos, exceto este?"
-    },
-    "messages": {
-      "revoked": "Sessão encerrada com sucesso.",
-      "othersRevoked": "Todas as outras sessões foram encerradas."
     }
   },
   "audit": {
@@ -613,16 +591,11 @@
       "title": "Sua nova chave de API",
       "warning": "Copie e guarde esta chave agora. Por segurança, ela não poderá ser vista de novo.",
       "copy": "Copiar",
-      "copied": "Copiada!",
       "acknowledge": "Já copiei a chave"
     },
     "confirm": {
       "revokeTitle": "Revogar chave de API?",
       "revokeMessage": "A chave \"{{name}}\" deixará de funcionar imediatamente. Essa ação não pode ser desfeita."
-    },
-    "messages": {
-      "created": "Chave de API criada.",
-      "revoked": "Chave de API revogada."
     },
     "usage": {
       "title": "Como usar",
@@ -758,7 +731,6 @@
       "subtitle": "Segredo de {{clientId}}",
       "warning": "Copie agora. Ele não será exibido novamente; se perder, gere um novo segredo.",
       "copy": "Copiar",
-      "copied": "Copiado",
       "done": "Já copiei o segredo"
     },
     "setup": {
@@ -768,7 +740,6 @@
       "discovery": "URL de discovery",
       "clientId": "Client ID",
       "copy": "Copiar",
-      "copied": "Copiado",
       "none": "Nenhuma"
     },
     "clients": {
@@ -797,12 +768,6 @@
       "confirmDelete": {
         "title": "Excluir este aplicativo?",
         "message": "{{name}} será removido e todas as autorizações de usuários e tokens emitidos serão revogados. Esta ação não pode ser desfeita."
-      },
-      "messages": {
-        "created": "Aplicativo criado.",
-        "updated": "Aplicativo atualizado.",
-        "rotated": "Novo segredo gerado.",
-        "deleted": "Aplicativo excluído."
       }
     },
     "scopes": {
@@ -996,5 +961,38 @@
     "reload": {
       "message": "Esta versão não pode mais ser carregada. Recarregue para continuar."
     }
+  },
+  "toast": {
+    "profileUpdated": "Perfil atualizado com sucesso.",
+    "registered": "Conta criada com sucesso. Entre para continuar.",
+    "passwordReset": "Senha redefinida. Entre com a sua nova senha.",
+    "challengeExpired": "Sua verificação expirou. Faça login novamente.",
+    "loggedOut": "Você saiu da sua conta.",
+    "languageChanged": "Idioma alterado para {{language}}.",
+    "copied": "Copiado para a área de transferência.",
+    "copyFailed": "Não foi possível copiar. Copie manualmente.",
+    "genericError": "Algo deu errado. Tente novamente.",
+    "networkError": "Não foi possível conectar ao servidor. Verifique sua conexão.",
+    "userActivated": "Conta ativada com sucesso.",
+    "userDeactivated": "Conta desativada com sucesso.",
+    "userRolesUpdated": "Perfis atualizados com sucesso.",
+    "sessionRevoked": "Sessão encerrada com sucesso.",
+    "otherSessionsRevoked": "Todas as outras sessões foram encerradas.",
+    "apiKeyCreated": "Chave de API criada.",
+    "apiKeyRevoked": "Chave de API revogada.",
+    "roleCreated": "Role criada.",
+    "roleUpdated": "Role atualizada.",
+    "roleDeleted": "Role excluída.",
+    "rolePermissionsSaved": "Permissões salvas.",
+    "oidcClientCreated": "Aplicativo criado.",
+    "oidcClientUpdated": "Aplicativo atualizado.",
+    "oidcClientSecretRotated": "Novo segredo gerado.",
+    "oidcClientDeleted": "Aplicativo excluído.",
+    "appAccessRevoked": "Acesso do aplicativo revogado.",
+    "twoFactorEnabled": "Verificação em duas etapas ativada.",
+    "recoveryCodesRegenerated": "Novos códigos de recuperação gerados.",
+    "twoFactorDisabled": "A verificação em duas etapas foi desativada.",
+    "avatarUpdated": "Foto de perfil atualizada.",
+    "avatarRemoved": "Foto de perfil removida."
   }
 }

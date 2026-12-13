@@ -4,7 +4,7 @@ Identity and access management platform: authentication with 2FA, granular permi
 
 ![C#](https://img.shields.io/badge/C%23-239120?style=for-the-badge&logo=c-sharp&logoColor=white) ![.NET](https://img.shields.io/badge/.NET_10-512BD4?style=for-the-badge&logo=dotnet&logoColor=white) ![ASP.NET Core](https://img.shields.io/badge/ASP.NET_Core-512BD4?style=for-the-badge&logo=dotnet&logoColor=white) ![EF Core](https://img.shields.io/badge/EF_Core-512BD4?style=for-the-badge&logo=dotnet&logoColor=white) ![SQLite](https://img.shields.io/badge/SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white) ![JWT](https://img.shields.io/badge/JWT-000000?style=for-the-badge&logo=jsonwebtokens&logoColor=white) ![OpenIddict](https://img.shields.io/badge/OpenIddict-F7931E?style=for-the-badge&logo=openid&logoColor=white) ![Swagger](https://img.shields.io/badge/Swagger-85EA2D?style=for-the-badge&logo=swagger&logoColor=black) ![xUnit](https://img.shields.io/badge/xUnit-5E1F87?style=for-the-badge&logo=dotnet&logoColor=white)
 
-![Angular](https://img.shields.io/badge/Angular_22-DD0031?style=for-the-badge&logo=angular&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-007ACC?style=for-the-badge&logo=typescript&logoColor=white) ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white) ![Sass](https://img.shields.io/badge/Sass-CC6699?style=for-the-badge&logo=sass&logoColor=white)
+![Angular](https://img.shields.io/badge/Angular_22-DD0031?style=for-the-badge&logo=angular&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-007ACC?style=for-the-badge&logo=typescript&logoColor=white) ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white) ![Sass](https://img.shields.io/badge/Sass-CC6699?style=for-the-badge&logo=sass&logoColor=white) ![ngx-toastr](https://img.shields.io/badge/ngx--toastr-4F46E5?style=for-the-badge&logo=angular&logoColor=white)
 
 [![LinkedIn](https://img.shields.io/badge/LinkedIn-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/pedrolustosadev/) [![Buy Me a Coffee](https://img.shields.io/badge/Buy_Me_a_Coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/pedrolustosa) [![License: MIT](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
 
@@ -30,6 +30,7 @@ Identity and access management platform: authentication with 2FA, granular permi
   - [Profile picture](#profile-picture)
 - [HTTPS](#https)
 - [PWA](#pwa)
+- [Notifications and language selector](#notifications-and-language-selector)
 - [Security notes](#security-notes)
 - [Author and support](#author-and-support)
 - [License](#license)
@@ -510,6 +511,19 @@ npx http-server -p 4200 -c-1 dist/IdentityHubClient/browser
 ```
 
 Open `http://localhost:4200` in Chrome or Edge and check **DevTools → Application → Manifest / Service workers**, then install from the address bar. Installing in production requires HTTPS (`localhost` is the exception). To pick up a new build while testing, enable **Update on reload** or use **Clear site data** in the same panel.
+
+## Notifications and language selector
+
+**Notifications.** Action results (saved, created, deleted, copied, failed) appear as toasts from [`ngx-toastr`](https://www.npmjs.com/package/ngx-toastr), always through `NotificationService` (`core/services/notification.service.ts`). Screens never call the Toastr directly: they pass translation keys under `toast.*` (`success`, `info`, `warning`, `error`) or an HTTP error to `fromError`, which reuses `getErrorMessage`. Field validation, load errors with a retry button, one-time secrets and the PWA banner stay on the page. Toasts never carry passwords, tokens, keys, client secrets or recovery codes.
+
+**Adding a language.**
+
+1. Add an entry to `LANGUAGE_OPTIONS` in `core/models/language.models.ts` (code, flag file name, native name).
+2. Add `public/i18n/<code>.json` with the same keys as `en.json`.
+3. Add the flag SVG to `public/flags/<flag>.svg`.
+4. Add the code to the `AppLanguage` type and to the saved-language check in `core/services/language.service.ts`.
+
+The flags come from the [flag-icons](https://github.com/lipis/flag-icons) collection (MIT license, see `public/flags/LICENSE.txt`). Only the needed SVGs are copied; the collection is not a dependency.
 
 ---
 

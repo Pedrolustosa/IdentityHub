@@ -16,6 +16,9 @@
   "language": {
     "label": "Language"
   },
+  "theme": {
+    "dark": "Dark theme"
+  },
   "roles": {
     "Admin": "Administrator",
     "User": "User",
@@ -34,11 +37,6 @@
       "loading": "Loading roles...",
       "empty": "No roles found.",
       "retry": "Try again"
-    },
-    "messages": {
-      "created": "Role created.",
-      "updated": "Role updated.",
-      "deleted": "Role deleted."
     },
     "delete": {
       "title": "Delete role",
@@ -65,7 +63,6 @@
       "subtitle": "Users get a permission when any of their roles grants it.",
       "adminLocked": "The Admin role always has every permission, including future ones, and cannot be changed.",
       "readOnly": "You can view these permissions but not change them.",
-      "saved": "Permissions saved.",
       "selectGroup": "Select all",
       "reset": "Discard changes",
       "save": "Save permissions",
@@ -151,9 +148,7 @@
       "submitting": "Signing in...",
       "noAccount": "Don't have an account?",
       "createAccount": "Create one",
-      "registered": "Account created successfully. Sign in to continue.",
-      "forgotPassword": "Forgot password?",
-      "passwordReset": "Password reset successfully. Sign in with your new password."
+      "forgotPassword": "Forgot password?"
     },
     "register": {
       "title": "Create your account",
@@ -217,7 +212,6 @@
     "save": "Save changes",
     "saving": "Saving...",
     "loading": "Loading profile...",
-    "updated": "Profile updated successfully.",
     "twoFactor": {
       "title": "Security",
       "description": "Protect your account with two-step verification using an authenticator app.",
@@ -231,7 +225,6 @@
       "disable": "Disable 2FA",
       "cancel": "Cancel",
       "copy": "Copy",
-      "copied": "Copied!",
       "processing": "Processing...",
       "codeInvalid": "Enter the 6-digit code.",
       "codeRequired": "Enter an app code or a recovery code.",
@@ -268,9 +261,6 @@
         "regenerateMessage": "Your previous codes will be invalidated and your other sessions will be signed out.",
         "disableTitle": "Disable two-step verification?",
         "disableMessage": "Your account will be protected only by your password and your other sessions will be signed out."
-      },
-      "messages": {
-        "disabled": "Two-step verification has been disabled."
       }
     },
     "avatar": {
@@ -283,8 +273,6 @@
       "hint": "PNG, JPEG or WebP up to 10 MB. The photo is cropped to a square.",
       "confirmTitle": "Remove profile picture?",
       "confirmMessage": "Your initials will be shown instead of the photo.",
-      "saved": "Profile picture updated.",
-      "removed": "Profile picture removed.",
       "invalidType": "Choose a PNG, JPEG or WebP image.",
       "tooLarge": "The image must be 10 MB or smaller.",
       "unreadable": "The image could not be read. Try another file."
@@ -297,7 +285,6 @@
       "retry": "Try again",
       "since": "Connected on {{date}}",
       "revoke": "Revoke access",
-      "revoked": "Access revoked.",
       "confirmTitle": "Revoke access?",
       "confirmMessage": "{{app}} will lose access to your account and will need your permission again."
     }
@@ -362,11 +349,6 @@
       "deactivateTitle": "Deactivate account",
       "deactivateMessage": "Deactivate the account of {{name}}? The user will be signed out and unable to sign in."
     },
-    "messages": {
-      "activated": "Account activated successfully.",
-      "deactivated": "Account deactivated successfully.",
-      "rolesUpdated": "Roles updated successfully."
-    },
     "rolesDialog": {
       "title": "Manage roles",
       "subtitle": "Select the roles for {{name}}.",
@@ -403,10 +385,6 @@
       "revokeMessage": "End the session on {{device}}? That device will be signed out.",
       "revokeOthersTitle": "End all other sessions",
       "revokeOthersMessage": "Sign out of every device except this one?"
-    },
-    "messages": {
-      "revoked": "Session ended successfully.",
-      "othersRevoked": "All other sessions were ended."
     }
   },
   "audit": {
@@ -613,16 +591,11 @@
       "title": "Your new API key",
       "warning": "Copy and store this key now. For security, you won't be able to see it again.",
       "copy": "Copy",
-      "copied": "Copied!",
       "acknowledge": "I've copied the key"
     },
     "confirm": {
       "revokeTitle": "Revoke API key?",
       "revokeMessage": "The key \"{{name}}\" will stop working immediately. This can't be undone."
-    },
-    "messages": {
-      "created": "API key created.",
-      "revoked": "API key revoked."
     },
     "usage": {
       "title": "How to use",
@@ -758,7 +731,6 @@
       "subtitle": "Secret for {{clientId}}",
       "warning": "Copy it now. It will not be shown again; if lost, rotate the secret.",
       "copy": "Copy",
-      "copied": "Copied",
       "done": "I have copied the secret"
     },
     "setup": {
@@ -768,7 +740,6 @@
       "discovery": "Discovery URL",
       "clientId": "Client ID",
       "copy": "Copy",
-      "copied": "Copied",
       "none": "None"
     },
     "clients": {
@@ -797,12 +768,6 @@
       "confirmDelete": {
         "title": "Delete this app?",
         "message": "{{name}} will be removed and all of its user authorizations and issued tokens will be revoked. This cannot be undone."
-      },
-      "messages": {
-        "created": "App created.",
-        "updated": "App updated.",
-        "rotated": "Secret rotated.",
-        "deleted": "App deleted."
       }
     },
     "scopes": {
@@ -996,5 +961,38 @@
     "reload": {
       "message": "This version can no longer be loaded. Reload to continue."
     }
+  },
+  "toast": {
+    "profileUpdated": "Profile updated successfully.",
+    "registered": "Account created successfully. Sign in to continue.",
+    "passwordReset": "Password reset. Sign in with your new password.",
+    "challengeExpired": "Your verification expired. Please sign in again.",
+    "loggedOut": "You have signed out.",
+    "languageChanged": "Language changed to {{language}}.",
+    "copied": "Copied to clipboard.",
+    "copyFailed": "Could not copy. Please copy it manually.",
+    "genericError": "Something went wrong. Please try again.",
+    "networkError": "Unable to reach the server. Check your connection.",
+    "userActivated": "Account activated successfully.",
+    "userDeactivated": "Account deactivated successfully.",
+    "userRolesUpdated": "Roles updated successfully.",
+    "sessionRevoked": "Session ended successfully.",
+    "otherSessionsRevoked": "All other sessions were ended.",
+    "apiKeyCreated": "API key created.",
+    "apiKeyRevoked": "API key revoked.",
+    "roleCreated": "Role created.",
+    "roleUpdated": "Role updated.",
+    "roleDeleted": "Role deleted.",
+    "rolePermissionsSaved": "Permissions saved.",
+    "oidcClientCreated": "App created.",
+    "oidcClientUpdated": "App updated.",
+    "oidcClientSecretRotated": "Secret rotated.",
+    "oidcClientDeleted": "App deleted.",
+    "appAccessRevoked": "App access revoked.",
+    "twoFactorEnabled": "Two-step verification enabled.",
+    "recoveryCodesRegenerated": "New recovery codes generated.",
+    "twoFactorDisabled": "Two-step verification has been disabled.",
+    "avatarUpdated": "Profile picture updated.",
+    "avatarRemoved": "Profile picture removed."
   }
 }

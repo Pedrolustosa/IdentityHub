@@ -1,3 +1,39 @@
 :host {
-  display: block;
+  display: inline-flex;
+}
+
+.flag {
+  box-shadow: 0 0 0 1px rgb(148 163 184); // slate-400 outline keeps light flag edges visible
+  opacity: 0.7;
+  transition: opacity 150ms, box-shadow 150ms;
+}
+
+.flag-option:hover .flag,
+.flag-option:focus-visible .flag {
+  opacity: 1;
+}
+
+.flag-option.is-active .flag {
+  opacity: 1;
+  box-shadow:
+    0 0 0 1px #fff,
+    0 0 0 3px var(--color-indigo-600, #4f46e5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flag {
+    transition: none;
+  }
+}
+
+:host-context(.dark) {
+  .flag {
+    box-shadow: 0 0 0 1px rgb(71 85 105); // slate-600
+  }
+
+  .flag-option.is-active .flag {
+    box-shadow:
+      0 0 0 1px var(--color-slate-950, #020617),
+      0 0 0 3px var(--color-indigo-400, #818cf8);
+  }
 }

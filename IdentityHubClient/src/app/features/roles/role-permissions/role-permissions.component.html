@@ -1,23 +1,15 @@
-<section class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200" [attr.aria-labelledby]="'role-permissions-title'">
+<section class="rounded-2xl bg-white dark:bg-slate-900 p-5 shadow-sm ring-1 ring-slate-200 dark:ring-slate-800" [attr.aria-labelledby]="'role-permissions-title'">
   <div class="flex flex-col gap-1">
-    <h2 id="role-permissions-title" class="text-base font-semibold text-slate-900">
+    <h2 id="role-permissions-title" class="text-base font-semibold text-slate-900 dark:text-slate-100">
       {{ 'roles.permissionsPanel.title' | translate: { name: role().name } }}
     </h2>
-    <p class="text-sm text-slate-500">{{ 'roles.permissionsPanel.subtitle' | translate }}</p>
+    <p class="text-sm text-slate-500 dark:text-slate-400">{{ 'roles.permissionsPanel.subtitle' | translate }}</p>
   </div>
 
   @if (isAdminRole()) {
-    <div class="mt-4 rounded-lg bg-indigo-50 px-4 py-3 text-sm text-indigo-800">{{ 'roles.permissionsPanel.adminLocked' | translate }}</div>
+    <div class="mt-4 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 px-4 py-3 text-sm text-indigo-800 dark:text-indigo-200">{{ 'roles.permissionsPanel.adminLocked' | translate }}</div>
   } @else if (!canManage()) {
-    <div class="mt-4 rounded-lg bg-slate-50 px-4 py-3 text-sm text-slate-600">{{ 'roles.permissionsPanel.readOnly' | translate }}</div>
-  }
-
-  @if (error(); as message) {
-    <div class="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{{ message }}</div>
-  }
-
-  @if (success()) {
-    <div class="mt-4 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-700" role="status">{{ 'roles.permissionsPanel.saved' | translate }}</div>
+    <div class="mt-4 rounded-lg bg-slate-50 dark:bg-slate-800/50 px-4 py-3 text-sm text-slate-600 dark:text-slate-400">{{ 'roles.permissionsPanel.readOnly' | translate }}</div>
   }
 
   <div class="mt-5 space-y-4">
@@ -25,9 +17,9 @@
       @let groupKey = 'permissions.groups.' + group.resource;
       @let groupLabel = groupKey | translate;
       @let state = groupState(group);
-      <fieldset class="rounded-xl border border-slate-200">
+      <fieldset class="rounded-xl border border-slate-200 dark:border-slate-700">
         <legend class="sr-only">{{ groupLabel === groupKey ? group.resource : groupLabel }}</legend>
-        <label class="flex items-center gap-3 border-b border-slate-200 bg-slate-50 px-4 py-2.5" [class.cursor-pointer]="!readOnly()">
+        <label class="flex items-center gap-3 border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 px-4 py-2.5" [class.cursor-pointer]="!readOnly()">
           <input
             type="checkbox"
             #groupBox
@@ -35,13 +27,13 @@
             [indeterminate]="state === 'some'"
             [disabled]="readOnly() || saving()"
             (change)="toggleGroup(group, groupBox.checked)"
-            class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+            class="h-4 w-4 rounded border-slate-300 dark:border-slate-600 text-indigo-600 dark:text-indigo-400 focus:ring-indigo-500"
           />
-          <span class="text-sm font-semibold text-slate-800">{{ groupLabel === groupKey ? group.resource : groupLabel }}</span>
-          <span class="ml-auto text-xs text-slate-500">{{ 'roles.permissionsPanel.selectGroup' | translate }}</span>
+          <span class="text-sm font-semibold text-slate-800 dark:text-slate-200">{{ groupLabel === groupKey ? group.resource : groupLabel }}</span>
+          <span class="ml-auto text-xs text-slate-500 dark:text-slate-400">{{ 'roles.permissionsPanel.selectGroup' | translate }}</span>
         </label>
 
-        <ul class="divide-y divide-slate-100">
+        <ul class="divide-y divide-slate-100 dark:divide-slate-800">
           @for (permission of group.permissions; track permission) {
             @let itemKey = 'permissions.items.' + permission;
             @let itemLabel = itemKey | translate;
@@ -55,13 +47,13 @@
                   [checked]="isChecked(permission)"
                   [disabled]="readOnly() || saving()"
                   (change)="toggle(permission, box.checked)"
-                  class="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                  class="mt-0.5 h-4 w-4 rounded border-slate-300 dark:border-slate-600 text-indigo-600 dark:text-indigo-400 focus:ring-indigo-500"
                 />
                 <span class="min-w-0">
-                  <span class="block text-sm font-medium text-slate-700">{{ itemLabel === itemKey ? permission : itemLabel }}</span>
-                  <span class="block font-mono text-xs text-slate-400">{{ permission }}</span>
+                  <span class="block text-sm font-medium text-slate-700 dark:text-slate-300">{{ itemLabel === itemKey ? permission : itemLabel }}</span>
+                  <span class="block font-mono text-xs text-slate-400 dark:text-slate-500">{{ permission }}</span>
                   @if (description !== descriptionKey) {
-                    <span class="mt-0.5 block text-xs text-slate-500">{{ description }}</span>
+                    <span class="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">{{ description }}</span>
                   }
                 </span>
               </label>
@@ -78,7 +70,7 @@
         type="button"
         [disabled]="!dirty() || saving()"
         (click)="reset()"
-        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+        class="rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 transition hover:bg-slate-50 dark:hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
       >
         {{ 'roles.permissionsPanel.reset' | translate }}
       </button>

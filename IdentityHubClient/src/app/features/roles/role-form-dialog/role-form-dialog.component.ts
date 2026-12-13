@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 import { finalize } from 'rxjs';
 import { Role, RoleFormRequest } from '../../../core/models/role.models';
 import { RoleService } from '../../../core/services/role.service';
-import { getErrorMessage } from '../../../core/utils/api-error';
+import { NotificationService } from '../../../core/services/notification.service';
 
 export const ROLE_NAME_PATTERN = /^[\p{L}\p{N}_-]+(?: [\p{L}\p{N}_-]+)*$/u;
 
@@ -23,12 +23,11 @@ export class RoleFormDialogComponent implements OnInit {
   readonly closed = output<void>();
 
   private readonly roles = inject(RoleService);
-  private readonly translate = inject(TranslateService);
+  private readonly notifications = inject(NotificationService);
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly saving = signal(false);
-  protected readonly error = signal<string | null>(null);
 
   protected readonly form = this.fb.group({
     name: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(50), Validators.pattern(ROLE_NAME_PATTERN)]],
@@ -62,7 +61,6 @@ export class RoleFormDialogComponent implements OnInit {
     const role = this.role();
 
     this.saving.set(true);
-    this.error.set(null);
 
     (role ? this.roles.update(role.id, request) : this.roles.create(request))
       .pipe(
@@ -71,7 +69,7 @@ export class RoleFormDialogComponent implements OnInit {
       )
       .subscribe({
         next: (result) => this.saved.emit(result),
-        error: (error) => this.error.set(getErrorMessage(error, this.translate)),
+        error: (error) => this.notifications.fromError(error),
       });
   }
 

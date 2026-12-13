@@ -8,6 +8,7 @@ import { PagedResponse, UserListFilter, UserListItem } from '../../../core/model
 import { AuthService } from '../../../core/services/auth.service';
 import { PermissionService } from '../../../core/services/permission.service';
 import { getErrorMessage } from '../../../core/utils/api-error';
+import { NotificationService } from '../../../core/services/notification.service';
 import { AvatarComponent } from '../../../shared/avatar/avatar.component';
 import { ConfirmDialogComponent } from '../../../shared/confirm-dialog/confirm-dialog.component';
 import { UserRolesDialogComponent } from '../user-roles-dialog/user-roles-dialog.component';
@@ -27,6 +28,7 @@ export class UsersListComponent {
   private readonly auth = inject(AuthService);
   private readonly permissions = inject(PermissionService);
   private readonly translate = inject(TranslateService);
+  private readonly notifications = inject(NotificationService);
 
   private readonly search$ = new Subject<string>();
   private readonly reload$ = new Subject<void>();
@@ -43,8 +45,6 @@ export class UsersListComponent {
   protected readonly result = signal<PagedResponse<UserListItem> | null>(null);
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
-  protected readonly actionError = signal<string | null>(null);
-  protected readonly success = signal<string | null>(null);
 
   protected readonly statusTarget = signal<UserListItem | null>(null);
   protected readonly statusSaving = signal(false);
@@ -135,7 +135,6 @@ export class UsersListComponent {
   }
 
   protected openStatusDialog(user: UserListItem): void {
-    this.clearMessages();
     this.statusTarget.set(user);
   }
 
@@ -159,18 +158,17 @@ export class UsersListComponent {
       .subscribe({
         next: () => {
           this.statusTarget.set(null);
-          this.success.set(activate ? 'users.messages.activated' : 'users.messages.deactivated');
+          this.notifications.success(activate ? 'toast.userActivated' : 'toast.userDeactivated');
           this.reload$.next();
         },
         error: (error) => {
           this.statusTarget.set(null);
-          this.actionError.set(getErrorMessage(error, this.translate));
+          this.notifications.fromError(error);
         },
       });
   }
 
   protected openRolesDialog(user: UserListItem): void {
-    this.clearMessages();
     this.rolesTarget.set(user);
   }
 
@@ -180,18 +178,12 @@ export class UsersListComponent {
 
   protected onRolesSaved(): void {
     this.rolesTarget.set(null);
-    this.success.set('users.messages.rolesUpdated');
+    this.notifications.success('toast.userRolesUpdated');
     this.reload$.next();
   }
 
   private applyFilter(): void {
     this.page.set(1);
-    this.clearMessages();
     this.reload$.next();
-  }
-
-  private clearMessages(): void {
-    this.success.set(null);
-    this.actionError.set(null);
   }
 }

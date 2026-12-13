@@ -7,6 +7,7 @@ import { PermissionNames } from '../../../core/models/role.models';
 import { OidcClientService } from '../../../core/services/oidc-client.service';
 import { PermissionService } from '../../../core/services/permission.service';
 import { getErrorMessage } from '../../../core/utils/api-error';
+import { NotificationService } from '../../../core/services/notification.service';
 import { ConfirmDialogComponent } from '../../../shared/confirm-dialog/confirm-dialog.component';
 import { ClientFormDialogComponent } from '../client-form-dialog/client-form-dialog.component';
 import { ClientSecretDialogComponent } from '../client-secret-dialog/client-secret-dialog.component';
@@ -29,13 +30,12 @@ export class OidcClientsComponent {
   private readonly service = inject(OidcClientService);
   private readonly permissions = inject(PermissionService);
   private readonly translate = inject(TranslateService);
+  private readonly notifications = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly clients = signal<OidcClient[]>([]);
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
-  protected readonly actionError = signal<string | null>(null);
-  protected readonly success = signal<string | null>(null);
   protected readonly selectedId = signal<string | null>(null);
   protected readonly detail = signal<OidcClientDetail | null>(null);
   protected readonly detailLoading = signal(false);
@@ -44,7 +44,6 @@ export class OidcClientsComponent {
   protected readonly rotateTarget = signal<OidcClient | null>(null);
   protected readonly deleteTarget = signal<OidcClient | null>(null);
   protected readonly busy = signal(false);
-  protected readonly copiedField = signal<string | null>(null);
 
   protected readonly canManage = computed(
     () => this.permissions.loaded() && this.permissions.can(PermissionNames.OidcClientsManage),
@@ -101,17 +100,15 @@ export class OidcClientsComponent {
             this.detail.set(detail);
           }
         },
-        error: (error) => this.actionError.set(getErrorMessage(error, this.translate)),
+        error: (error) => this.notifications.fromError(error),
       });
   }
 
   protected openCreate(): void {
-    this.clearMessages();
     this.formTarget.set({ mode: 'create' });
   }
 
   protected openEdit(client: OidcClient): void {
-    this.clearMessages();
     this.formTarget.set({ mode: 'edit', client });
   }
 
@@ -122,7 +119,7 @@ export class OidcClientsComponent {
   protected onSaved(response: OidcClientSecretResponse): void {
     const created = this.formTarget()?.mode === 'create';
     this.formTarget.set(null);
-    this.success.set(created ? 'oidc.clients.messages.created' : 'oidc.clients.messages.updated');
+    this.notifications.success(created ? 'toast.oidcClientCreated' : 'toast.oidcClientUpdated');
 
     if (response.secret) {
       this.revealedSecret.set({ clientId: response.client.clientId, secret: response.secret });
@@ -137,7 +134,6 @@ export class OidcClientsComponent {
   }
 
   protected openRotate(client: OidcClient): void {
-    this.clearMessages();
     this.rotateTarget.set(client);
   }
 
@@ -171,14 +167,13 @@ export class OidcClientsComponent {
             this.revealedSecret.set({ clientId: response.client.clientId, secret: response.secret });
           }
 
-          this.success.set('oidc.clients.messages.rotated');
+          this.notifications.success('toast.oidcClientSecretRotated');
         },
-        error: (error) => this.actionError.set(getErrorMessage(error, this.translate)),
+        error: (error) => this.notifications.fromError(error),
       });
   }
 
   protected openDelete(client: OidcClient): void {
-    this.clearMessages();
     this.deleteTarget.set(client);
   }
 
@@ -213,24 +208,19 @@ export class OidcClientsComponent {
             this.detail.set(null);
           }
 
-          this.success.set('oidc.clients.messages.deleted');
+          this.notifications.success('toast.oidcClientDeleted');
           this.load();
         },
-        error: (error) => this.actionError.set(getErrorMessage(error, this.translate)),
+        error: (error) => this.notifications.fromError(error),
       });
   }
 
-  protected async copy(field: string, value: string): Promise<void> {
+  protected async copy(value: string): Promise<void> {
     try {
       await navigator.clipboard.writeText(value);
-      this.copiedField.set(field);
+      this.notifications.success('toast.copied');
     } catch {
-      this.copiedField.set(null);
+      this.notifications.error('toast.copyFailed');
     }
-  }
-
-  private clearMessages(): void {
-    this.success.set(null);
-    this.actionError.set(null);
   }
 }

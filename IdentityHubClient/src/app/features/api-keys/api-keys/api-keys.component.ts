@@ -4,20 +4,21 @@ import { finalize } from 'rxjs';
 import { ApiKey } from '../../../core/models/api-key.models';
 import { ApiKeyService } from '../../../core/services/api-key.service';
 import { LanguageService } from '../../../core/services/language.service';
+import { NotificationService } from '../../../core/services/notification.service';
 import { getErrorMessage } from '../../../core/utils/api-error';
 import { environment } from '../../../../environments/environment';
 import { ConfirmDialogComponent } from '../../../shared/confirm-dialog/confirm-dialog.component';
 import { ApiKeyFormDialogComponent } from '../api-key-form-dialog/api-key-form-dialog.component';
 
 const STATUS_CLASSES: Record<ApiKey['status'], string> = {
-  Active: 'bg-emerald-50 text-emerald-700',
-  Expired: 'bg-amber-50 text-amber-700',
-  Revoked: 'bg-slate-100 text-slate-600',
+  Active: 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300',
+  Expired: 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300',
+  Revoked: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400',
 };
 
 const SCOPE_CLASSES: Record<ApiKey['scope'], string> = {
-  ReadOnly: 'bg-sky-50 text-sky-700',
-  FullAccess: 'bg-violet-50 text-violet-700',
+  ReadOnly: 'bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300',
+  FullAccess: 'bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300',
 };
 
 @Component({
@@ -31,12 +32,11 @@ export class ApiKeysComponent {
   private readonly apiKeyService = inject(ApiKeyService);
   private readonly language = inject(LanguageService);
   private readonly translate = inject(TranslateService);
+  private readonly notifications = inject(NotificationService);
 
   protected readonly keys = signal<ApiKey[]>([]);
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
-  protected readonly actionError = signal<string | null>(null);
-  protected readonly success = signal<string | null>(null);
   protected readonly formOpen = signal(false);
   protected readonly revokeTarget = signal<ApiKey | null>(null);
   protected readonly busy = signal(false);
@@ -84,12 +84,11 @@ export class ApiKeysComponent {
   }
 
   protected openForm(): void {
-    this.clearMessages();
     this.formOpen.set(true);
   }
 
   protected onCreated(): void {
-    this.success.set('apiKeys.messages.created');
+    this.notifications.success('toast.apiKeyCreated');
     this.load();
   }
 
@@ -98,7 +97,6 @@ export class ApiKeysComponent {
   }
 
   protected askRevoke(key: ApiKey): void {
-    this.clearMessages();
     this.revokeTarget.set(key);
   }
 
@@ -121,19 +119,15 @@ export class ApiKeysComponent {
       .subscribe({
         next: () => {
           this.revokeTarget.set(null);
-          this.success.set('apiKeys.messages.revoked');
+          this.notifications.success('toast.apiKeyRevoked');
           this.load();
         },
         error: (error) => {
           this.revokeTarget.set(null);
-          this.actionError.set(getErrorMessage(error, this.translate));
+          this.notifications.fromError(error);
           this.load();
         },
       });
   }
 
-  private clearMessages(): void {
-    this.success.set(null);
-    this.actionError.set(null);
-  }
 }

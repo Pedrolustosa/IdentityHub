@@ -7,6 +7,7 @@ import { PermissionGroup, PermissionNames, Role } from '../../../core/models/rol
 import { PermissionService } from '../../../core/services/permission.service';
 import { RoleService } from '../../../core/services/role.service';
 import { getErrorMessage } from '../../../core/utils/api-error';
+import { NotificationService } from '../../../core/services/notification.service';
 import { ConfirmDialogComponent } from '../../../shared/confirm-dialog/confirm-dialog.component';
 import { RoleFormDialogComponent } from '../role-form-dialog/role-form-dialog.component';
 import { RolePermissionsComponent } from '../role-permissions/role-permissions.component';
@@ -24,6 +25,7 @@ export class RolesComponent {
   private readonly service = inject(RoleService);
   private readonly permissions = inject(PermissionService);
   private readonly translate = inject(TranslateService);
+  private readonly notifications = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly isSystemRole = isSystemRole;
@@ -32,8 +34,6 @@ export class RolesComponent {
   protected readonly groups = signal<PermissionGroup[]>([]);
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
-  protected readonly actionError = signal<string | null>(null);
-  protected readonly success = signal<string | null>(null);
   protected readonly selectedId = signal<string | null>(null);
   protected readonly formTarget = signal<FormTarget | null>(null);
   protected readonly deleteTarget = signal<Role | null>(null);
@@ -84,12 +84,10 @@ export class RolesComponent {
   }
 
   protected openCreate(): void {
-    this.clearMessages();
     this.formTarget.set({ mode: 'create' });
   }
 
   protected openEdit(role: Role): void {
-    this.clearMessages();
     this.formTarget.set({ mode: 'edit', role });
   }
 
@@ -101,18 +99,16 @@ export class RolesComponent {
     const created = this.formTarget()?.mode === 'create';
     this.formTarget.set(null);
     this.selectedId.set(role.id);
-    this.success.set(created ? 'roles.messages.created' : 'roles.messages.updated');
+    this.notifications.success(created ? 'toast.roleCreated' : 'toast.roleUpdated');
     this.refreshRoles();
   }
 
   protected onPermissionsSaved(role: Role): void {
-    this.clearMessages();
     this.roles.update((roles) => roles.map((item) => (item.id === role.id ? { ...item, permissions: role.permissions } : item)));
     this.refreshRoles();
   }
 
   protected openDelete(role: Role): void {
-    this.clearMessages();
     this.deleteTarget.set(role);
   }
 
@@ -146,10 +142,10 @@ export class RolesComponent {
             this.selectedId.set(null);
           }
 
-          this.success.set('roles.messages.deleted');
+          this.notifications.success('toast.roleDeleted');
           this.refreshRoles();
         },
-        error: (error) => this.actionError.set(getErrorMessage(error, this.translate)),
+        error: (error) => this.notifications.fromError(error),
       });
   }
 
@@ -159,12 +155,7 @@ export class RolesComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (roles) => this.roles.set(roles),
-        error: (error) => this.actionError.set(getErrorMessage(error, this.translate)),
+        error: (error) => this.notifications.fromError(error),
       });
-  }
-
-  private clearMessages(): void {
-    this.success.set(null);
-    this.actionError.set(null);
   }
 }
