@@ -4,6 +4,7 @@ import { DatePipe } from '@angular/common';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { finalize } from 'rxjs';
 import { OidcAuthorization } from '../../../core/models/oidc.models';
+import { NotificationService } from '../../../core/services/notification.service';
 import { OidcAuthorizationService } from '../../../core/services/oidc-authorization.service';
 import { getErrorMessage } from '../../../core/utils/api-error';
 import { ConfirmDialogComponent } from '../../../shared/confirm-dialog/confirm-dialog.component';
@@ -18,12 +19,12 @@ import { ConfirmDialogComponent } from '../../../shared/confirm-dialog/confirm-d
 export class ConnectedAppsComponent {
   private readonly service = inject(OidcAuthorizationService);
   private readonly translate = inject(TranslateService);
+  private readonly notifications = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly authorizations = signal<OidcAuthorization[]>([]);
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
-  protected readonly success = signal<string | null>(null);
   protected readonly revokeTarget = signal<OidcAuthorization | null>(null);
   protected readonly busy = signal(false);
 
@@ -48,8 +49,6 @@ export class ConnectedAppsComponent {
   }
 
   protected openRevoke(authorization: OidcAuthorization): void {
-    this.success.set(null);
-    this.error.set(null);
     this.revokeTarget.set(authorization);
   }
 
@@ -80,9 +79,9 @@ export class ConnectedAppsComponent {
       .subscribe({
         next: () => {
           this.authorizations.update((items) => items.filter((item) => item.id !== target.id));
-          this.success.set('profile.connectedApps.revoked');
+          this.notifications.success('toast.appAccessRevoked');
         },
-        error: (error) => this.error.set(getErrorMessage(error, this.translate)),
+        error: (error) => this.notifications.fromError(error),
       });
   }
 }

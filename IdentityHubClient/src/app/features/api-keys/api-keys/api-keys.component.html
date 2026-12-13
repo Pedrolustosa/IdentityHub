@@ -14,14 +14,6 @@
     </button>
   </header>
 
-  @if (success(); as message) {
-    <div class="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{{ message | translate }}</div>
-  }
-
-  @if (actionError(); as message) {
-    <div class="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{{ message }}</div>
-  }
-
   @if (loading() && keys().length === 0) {
     <p class="rounded-2xl bg-white px-6 py-10 text-center text-sm text-slate-500 shadow-sm ring-1 ring-slate-200">
       {{ 'apiKeys.states.loading' | translate }}

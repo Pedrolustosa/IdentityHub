@@ -9,3 +9,75 @@ body {
   margin: 0;
   @apply bg-slate-50 text-slate-800 antialiased;
 }
+
+/* Toasts (ngx-toastr): white text and icon on Tailwind 700/600 shades, all >= 4.5:1 contrast. */
+.toast-container.toast-top-right {
+  top: 4.5rem; /* below the 64px navbar and the language switcher */
+}
+
+.toast-container .ngx-toastr {
+  @apply w-80 rounded-xl text-sm leading-5 text-white shadow-lg ring-1 ring-black/10;
+  padding: 0.875rem 2.5rem 0.875rem 3rem;
+  background-position: 1rem center;
+  background-size: 1.25rem;
+}
+
+.toast-container .ngx-toastr:hover {
+  @apply shadow-xl;
+}
+
+.toast-container .toast-success {
+  @apply bg-emerald-700;
+}
+
+.toast-container .toast-error {
+  @apply bg-red-700;
+}
+
+.toast-container .toast-warning {
+  @apply bg-amber-700;
+}
+
+.toast-container .toast-info {
+  @apply bg-indigo-600;
+}
+
+.toast-container .toast-close-button {
+  @apply absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-md text-xl leading-none text-white;
+  float: none;
+  text-shadow: none;
+}
+
+.toast-container .toast-close-button:hover,
+.toast-container .toast-close-button:focus-visible {
+  @apply bg-white/20 text-white opacity-100;
+}
+
+.toast-container .toast-close-button:focus-visible {
+  @apply outline-2 outline-offset-1 outline-white;
+}
+
+.toast-container .toast-progress {
+  @apply h-1 bg-white opacity-40;
+}
+
+@media (max-width: 639px) {
+  .toast-container.toast-top-right {
+    @apply left-3 right-3;
+  }
+
+  .toast-container.toast-top-right .ngx-toastr {
+    @apply w-full;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast-container .ngx-toastr {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .toast-container .toast-progress {
+    display: none;
+  }
+}

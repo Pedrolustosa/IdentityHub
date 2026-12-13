@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 import { Observable, finalize, map } from 'rxjs';
 import {
   OidcClient,
@@ -13,7 +13,7 @@ import {
   isValidRedirectUri,
 } from '../../../core/models/oidc.models';
 import { OidcClientService } from '../../../core/services/oidc-client.service';
-import { getErrorMessage } from '../../../core/utils/api-error';
+import { NotificationService } from '../../../core/services/notification.service';
 import { ConfirmDialogComponent } from '../../../shared/confirm-dialog/confirm-dialog.component';
 
 type UriList = 'redirect' | 'postLogout';
@@ -29,7 +29,7 @@ type UriList = 'redirect' | 'postLogout';
 export class ClientFormDialogComponent implements OnInit {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly service = inject(OidcClientService);
-  private readonly translate = inject(TranslateService);
+  private readonly notifications = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly client = input<OidcClient | null>(null);
@@ -53,7 +53,6 @@ export class ClientFormDialogComponent implements OnInit {
   protected readonly confirmingImplicit = signal(false);
   protected readonly submitted = signal(false);
   protected readonly saving = signal(false);
-  protected readonly error = signal<string | null>(null);
 
   protected readonly editing = computed(() => this.client() !== null);
 
@@ -177,7 +176,6 @@ export class ClientFormDialogComponent implements OnInit {
     }
 
     this.saving.set(true);
-    this.error.set(null);
 
     const values = this.form.getRawValue();
     const common = {
@@ -200,7 +198,7 @@ export class ClientFormDialogComponent implements OnInit {
       )
       .subscribe({
         next: (response) => this.saved.emit(response),
-        error: (error) => this.error.set(getErrorMessage(error, this.translate)),
+        error: (error) => this.notifications.fromError(error),
       });
   }
 

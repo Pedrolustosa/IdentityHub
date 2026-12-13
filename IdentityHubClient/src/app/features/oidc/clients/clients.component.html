@@ -16,14 +16,6 @@
     }
   </header>
 
-  @if (success(); as message) {
-    <div class="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-700" role="status">{{ message | translate }}</div>
-  }
-
-  @if (actionError(); as message) {
-    <div class="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{{ message }}</div>
-  }
-
   @if (loading() && clients().length === 0) {
     <p class="rounded-2xl bg-white px-6 py-10 text-center text-sm text-slate-500 shadow-sm ring-1 ring-slate-200">
       {{ 'oidc.clients.loading' | translate }}
@@ -138,10 +130,10 @@
                   <code class="min-w-0 flex-1 truncate rounded-lg bg-slate-100 px-3 py-2 font-mono text-xs text-slate-800" [title]="field.value">{{ field.value }}</code>
                   <button
                     type="button"
-                    (click)="copy(field.key, field.value)"
+                    (click)="copy(field.value)"
                     class="shrink-0 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
                   >
-                    {{ (copiedField() === field.key ? 'oidc.setup.copied' : 'oidc.setup.copy') | translate }}
+                    {{ 'oidc.setup.copy' | translate }}
                   </button>
                 </dd>
               </div>

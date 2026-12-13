@@ -18,10 +18,6 @@
     <div class="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{{ message }}</div>
   }
 
-  @if (success(); as message) {
-    <div class="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{{ message | translate }}</div>
-  }
-
   @if (loading() && !status()) {
     <p class="text-sm text-slate-500">{{ 'profile.twoFactor.loading' | translate }}</p>
   } @else if (status(); as current) {
@@ -49,10 +45,10 @@
                 <code class="flex-1 rounded-lg bg-slate-50 px-3 py-2 font-mono text-sm break-all text-slate-800 ring-1 ring-slate-200">{{ data.sharedKey }}</code>
                 <button
                   type="button"
-                  (click)="copy(data.sharedKey.replaceAll(' ', ''), 'key')"
+                  (click)="copy(data.sharedKey.replaceAll(' ', ''))"
                   class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
                 >
-                  {{ (copied() === 'key' ? 'profile.twoFactor.copied' : 'profile.twoFactor.copy') | translate }}
+                  {{ 'profile.twoFactor.copy' | translate }}
                 </button>
               </div>
             </div>
@@ -216,10 +212,10 @@
       <div class="mt-5 flex flex-wrap gap-3">
         <button
           type="button"
-          (click)="copy(codesAsText(), 'codes')"
+          (click)="copy(codesAsText())"
           class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
         >
-          {{ (copied() === 'codes' ? 'profile.twoFactor.copied' : 'profile.twoFactor.copy') | translate }}
+          {{ 'profile.twoFactor.copy' | translate }}
         </button>
         <button
           type="button"

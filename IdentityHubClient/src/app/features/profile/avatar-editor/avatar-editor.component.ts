@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 import { finalize } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { AvatarService } from '../../../core/services/avatar.service';
-import { getErrorMessage } from '../../../core/utils/api-error';
+import { NotificationService } from '../../../core/services/notification.service';
 import { AvatarComponent } from '../../../shared/avatar/avatar.component';
 import { ConfirmDialogComponent } from '../../../shared/confirm-dialog/confirm-dialog.component';
 
@@ -27,7 +27,7 @@ interface Preview {
 export class AvatarEditorComponent {
   private readonly auth = inject(AuthService);
   private readonly avatars = inject(AvatarService);
-  private readonly translate = inject(TranslateService);
+  private readonly notifications = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly fileInput = viewChild.required<ElementRef<HTMLInputElement>>('fileInput');
@@ -38,8 +38,6 @@ export class AvatarEditorComponent {
   protected readonly processing = signal(false);
   protected readonly confirmingRemove = signal(false);
   protected readonly errorKey = signal<string | null>(null);
-  protected readonly errorMessage = signal<string | null>(null);
-  protected readonly successKey = signal<string | null>(null);
 
   constructor() {
     this.destroyRef.onDestroy(() => this.clearPreview());
@@ -109,9 +107,9 @@ export class AvatarEditorComponent {
           this.avatars.invalidate(user.id);
           this.auth.setUser(user);
           this.clearPreview();
-          this.successKey.set('profile.avatar.saved');
+          this.notifications.success('toast.avatarUpdated');
         },
-        error: (error) => this.errorMessage.set(getErrorMessage(error, this.translate)),
+        error: (error) => this.notifications.fromError(error),
       });
   }
 
@@ -138,9 +136,9 @@ export class AvatarEditorComponent {
         next: () => {
           this.avatars.invalidate(current.id);
           this.auth.setUser({ ...current, hasAvatar: false, avatarVersion: null });
-          this.successKey.set('profile.avatar.removed');
+          this.notifications.success('toast.avatarRemoved');
         },
-        error: (error) => this.errorMessage.set(getErrorMessage(error, this.translate)),
+        error: (error) => this.notifications.fromError(error),
       });
   }
 
@@ -212,7 +210,5 @@ export class AvatarEditorComponent {
 
   private resetMessages(): void {
     this.errorKey.set(null);
-    this.errorMessage.set(null);
-    this.successKey.set(null);
   }
 }

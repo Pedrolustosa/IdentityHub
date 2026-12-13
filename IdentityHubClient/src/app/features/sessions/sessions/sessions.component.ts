@@ -4,6 +4,7 @@ import { finalize } from 'rxjs';
 import { Session, UNKNOWN_DEVICE } from '../../../core/models/session.models';
 import { AuthService } from '../../../core/services/auth.service';
 import { LanguageService } from '../../../core/services/language.service';
+import { NotificationService } from '../../../core/services/notification.service';
 import { SessionService } from '../../../core/services/session.service';
 import { getErrorMessage } from '../../../core/utils/api-error';
 import { ConfirmDialogComponent } from '../../../shared/confirm-dialog/confirm-dialog.component';
@@ -24,12 +25,11 @@ export class SessionsComponent {
   private readonly auth = inject(AuthService);
   private readonly language = inject(LanguageService);
   private readonly translate = inject(TranslateService);
+  private readonly notifications = inject(NotificationService);
 
   protected readonly sessions = signal<Session[]>([]);
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
-  protected readonly actionError = signal<string | null>(null);
-  protected readonly success = signal<string | null>(null);
   protected readonly confirmTarget = signal<ConfirmTarget | null>(null);
   protected readonly busy = signal(false);
 
@@ -80,12 +80,10 @@ export class SessionsComponent {
   }
 
   protected askRevoke(session: Session): void {
-    this.clearMessages();
     this.confirmTarget.set({ kind: 'one', session });
   }
 
   protected askRevokeOthers(): void {
-    this.clearMessages();
     this.confirmTarget.set({ kind: 'others' });
   }
 
@@ -108,12 +106,12 @@ export class SessionsComponent {
     request.pipe(finalize(() => this.busy.set(false))).subscribe({
       next: () => {
         this.confirmTarget.set(null);
-        this.success.set(target.kind === 'one' ? 'sessions.messages.revoked' : 'sessions.messages.othersRevoked');
+        this.notifications.success(target.kind === 'one' ? 'toast.sessionRevoked' : 'toast.otherSessionsRevoked');
         this.load();
       },
       error: (error) => {
         this.confirmTarget.set(null);
-        this.actionError.set(getErrorMessage(error, this.translate));
+        this.notifications.fromError(error);
         this.load();
       },
     });
@@ -121,10 +119,6 @@ export class SessionsComponent {
 
   protected logout(): void {
     this.auth.logout();
-  }
-
-  private clearMessages(): void {
-    this.success.set(null);
-    this.actionError.set(null);
+    this.notifications.success('toast.loggedOut');
   }
 }

@@ -1,12 +1,12 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 import { finalize } from 'rxjs';
 import { PermissionNames } from '../../../core/models/role.models';
 import { AuthService } from '../../../core/services/auth.service';
+import { NotificationService } from '../../../core/services/notification.service';
 import { PermissionService } from '../../../core/services/permission.service';
-import { getErrorMessage } from '../../../core/utils/api-error';
 import { LanguageSwitcherComponent } from '../../../shared/language-switcher/language-switcher.component';
 
 @Component({
@@ -16,13 +16,13 @@ import { LanguageSwitcherComponent } from '../../../shared/language-switcher/lan
   styleUrl: './login.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class LoginComponent {
+export class LoginComponent implements OnInit {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly auth = inject(AuthService);
   private readonly permissions = inject(PermissionService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
-  private readonly translate = inject(TranslateService);
+  private readonly notifications = inject(NotificationService);
 
   protected readonly form = this.fb.group({
     email: ['', [Validators.required, Validators.email]],
@@ -30,23 +30,26 @@ export class LoginComponent {
   });
 
   protected readonly loading = signal(false);
-  protected readonly error = signal<string | null>(this.initialError());
-  protected readonly info = signal<string | null>(this.initialInfo());
 
-  private initialError(): string | null {
-    return this.route.snapshot.queryParamMap.has('challengeExpired')
-      ? this.translate.instant('errors.codes.invalid_challenge')
-      : null;
-  }
-
-  private initialInfo(): string | null {
+  ngOnInit(): void {
     const query = this.route.snapshot.queryParamMap;
 
-    if (query.has('passwordReset')) {
-      return 'auth.login.passwordReset';
+    if (query.has('challengeExpired')) {
+      this.notifications.warning('toast.challengeExpired');
+    } else if (query.has('passwordReset')) {
+      this.notifications.success('toast.passwordReset');
+    } else if (query.has('registered')) {
+      this.notifications.success('toast.registered');
+    } else {
+      return;
     }
 
-    return query.has('registered') ? 'auth.login.registered' : null;
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { registered: null, passwordReset: null, challengeExpired: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   protected submit(): void {
@@ -56,8 +59,6 @@ export class LoginComponent {
     }
 
     this.loading.set(true);
-    this.error.set(null);
-    this.info.set(null);
 
     this.auth
       .login(this.form.getRawValue())
@@ -75,7 +76,7 @@ export class LoginComponent {
 
           this.redirectAfterLogin(returnUrl);
         },
-        error: (error) => this.error.set(getErrorMessage(error, this.translate)),
+        error: (error) => this.notifications.fromError(error),
       });
   }
 

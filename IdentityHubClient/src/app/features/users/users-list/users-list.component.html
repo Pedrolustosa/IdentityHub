@@ -48,14 +48,6 @@
     </div>
   </section>
 
-  @if (success(); as message) {
-    <div class="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{{ message | translate }}</div>
-  }
-
-  @if (actionError(); as message) {
-    <div class="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{{ message }}</div>
-  }
-
   <section class="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
     @if (loading() && !result()) {
       <p class="px-6 py-10 text-center text-sm text-slate-500">{{ 'users.states.loading' | translate }}</p>

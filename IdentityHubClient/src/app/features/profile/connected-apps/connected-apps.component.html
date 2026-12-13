@@ -4,10 +4,6 @@
     <p class="mt-1 text-sm text-slate-500">{{ 'profile.connectedApps.description' | translate }}</p>
   </header>
 
-  @if (success(); as message) {
-    <div class="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-700" role="status">{{ message | translate }}</div>
-  }
-
   @if (error(); as message) {
     <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
       <span>{{ message }}</span>

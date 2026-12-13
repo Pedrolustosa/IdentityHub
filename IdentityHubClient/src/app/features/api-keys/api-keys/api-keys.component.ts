@@ -4,6 +4,7 @@ import { finalize } from 'rxjs';
 import { ApiKey } from '../../../core/models/api-key.models';
 import { ApiKeyService } from '../../../core/services/api-key.service';
 import { LanguageService } from '../../../core/services/language.service';
+import { NotificationService } from '../../../core/services/notification.service';
 import { getErrorMessage } from '../../../core/utils/api-error';
 import { environment } from '../../../../environments/environment';
 import { ConfirmDialogComponent } from '../../../shared/confirm-dialog/confirm-dialog.component';
@@ -31,12 +32,11 @@ export class ApiKeysComponent {
   private readonly apiKeyService = inject(ApiKeyService);
   private readonly language = inject(LanguageService);
   private readonly translate = inject(TranslateService);
+  private readonly notifications = inject(NotificationService);
 
   protected readonly keys = signal<ApiKey[]>([]);
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
-  protected readonly actionError = signal<string | null>(null);
-  protected readonly success = signal<string | null>(null);
   protected readonly formOpen = signal(false);
   protected readonly revokeTarget = signal<ApiKey | null>(null);
   protected readonly busy = signal(false);
@@ -84,12 +84,11 @@ export class ApiKeysComponent {
   }
 
   protected openForm(): void {
-    this.clearMessages();
     this.formOpen.set(true);
   }
 
   protected onCreated(): void {
-    this.success.set('apiKeys.messages.created');
+    this.notifications.success('toast.apiKeyCreated');
     this.load();
   }
 
@@ -98,7 +97,6 @@ export class ApiKeysComponent {
   }
 
   protected askRevoke(key: ApiKey): void {
-    this.clearMessages();
     this.revokeTarget.set(key);
   }
 
@@ -121,19 +119,15 @@ export class ApiKeysComponent {
       .subscribe({
         next: () => {
           this.revokeTarget.set(null);
-          this.success.set('apiKeys.messages.revoked');
+          this.notifications.success('toast.apiKeyRevoked');
           this.load();
         },
         error: (error) => {
           this.revokeTarget.set(null);
-          this.actionError.set(getErrorMessage(error, this.translate));
+          this.notifications.fromError(error);
           this.load();
         },
       });
   }
 
-  private clearMessages(): void {
-    this.success.set(null);
-    this.actionError.set(null);
-  }
 }

@@ -7,6 +7,7 @@ import { TwoFactorSetup, TwoFactorStatus } from '../../../core/models/two-factor
 import { AuthService } from '../../../core/services/auth.service';
 import { TwoFactorService } from '../../../core/services/two-factor.service';
 import { getErrorMessage } from '../../../core/utils/api-error';
+import { NotificationService } from '../../../core/services/notification.service';
 import { ConfirmDialogComponent } from '../../../shared/confirm-dialog/confirm-dialog.component';
 
 type Mode = 'idle' | 'setup' | 'codes' | 'regenerate' | 'disable';
@@ -26,18 +27,17 @@ export class TwoFactorSettingsComponent implements OnInit {
   private readonly service = inject(TwoFactorService);
   private readonly auth = inject(AuthService);
   private readonly translate = inject(TranslateService);
+  private readonly notifications = inject(NotificationService);
 
   protected readonly status = signal<TwoFactorStatus | null>(null);
   protected readonly loading = signal(true);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
-  protected readonly success = signal<string | null>(null);
   protected readonly mode = signal<Mode>('idle');
   protected readonly setup = signal<TwoFactorSetup | null>(null);
   protected readonly qrCode = signal<string | null>(null);
   protected readonly recoveryCodes = signal<string[]>([]);
   protected readonly pendingAction = signal<PendingAction | null>(null);
-  protected readonly copied = signal<'key' | 'codes' | null>(null);
 
   protected readonly enableForm = this.fb.group({
     code: ['', [Validators.required, Validators.pattern(CODE_PATTERN)]],
@@ -79,7 +79,7 @@ export class TwoFactorSettingsComponent implements OnInit {
             this.qrCode.set(null);
           }
         },
-        error: (error) => this.error.set(getErrorMessage(error, this.translate)),
+        error: (error) => this.notifications.fromError(error),
       });
   }
 
@@ -104,17 +104,17 @@ export class TwoFactorSettingsComponent implements OnInit {
           this.mode.set('codes');
           this.updateUser(true);
           this.loadStatus();
+          this.notifications.success('toast.twoFactorEnabled');
         },
         error: (error) => {
           this.enableForm.reset();
-          this.error.set(getErrorMessage(error, this.translate));
+          this.notifications.fromError(error);
         },
       });
   }
 
   protected acknowledgeCodes(): void {
     this.recoveryCodes.set([]);
-    this.copied.set(null);
     this.mode.set('idle');
   }
 
@@ -158,11 +158,11 @@ export class TwoFactorSettingsComponent implements OnInit {
     }
   }
 
-  protected copy(text: string, target: 'key' | 'codes'): void {
+  protected copy(text: string): void {
     void navigator.clipboard
       .writeText(text)
-      .then(() => this.copied.set(target))
-      .catch(() => this.copied.set(null));
+      .then(() => this.notifications.success('toast.copied'))
+      .catch(() => this.notifications.error('toast.copyFailed'));
   }
 
   protected codesAsText(): string {
@@ -193,11 +193,12 @@ export class TwoFactorSettingsComponent implements OnInit {
           this.recoveryCodes.set(response.recoveryCodes);
           this.mode.set('codes');
           this.loadStatus();
+          this.notifications.success('toast.recoveryCodesRegenerated');
         },
         error: (error) => {
           this.pendingAction.set(null);
           this.regenerateForm.reset();
-          this.error.set(getErrorMessage(error, this.translate));
+          this.notifications.fromError(error);
         },
       });
   }
@@ -214,14 +215,14 @@ export class TwoFactorSettingsComponent implements OnInit {
           this.pendingAction.set(null);
           this.disableForm.reset();
           this.mode.set('idle');
-          this.success.set('profile.twoFactor.messages.disabled');
+          this.notifications.success('toast.twoFactorDisabled');
           this.updateUser(false);
           this.loadStatus();
         },
         error: (error) => {
           this.pendingAction.set(null);
           this.disableForm.reset();
-          this.error.set(getErrorMessage(error, this.translate));
+          this.notifications.fromError(error);
         },
       });
   }
@@ -250,7 +251,6 @@ export class TwoFactorSettingsComponent implements OnInit {
     this.setup.set(null);
     this.qrCode.set(null);
     this.recoveryCodes.set([]);
-    this.copied.set(null);
     this.enableForm.reset();
     this.regenerateForm.reset();
     this.disableForm.reset();
@@ -258,6 +258,5 @@ export class TwoFactorSettingsComponent implements OnInit {
 
   private resetMessages(): void {
     this.error.set(null);
-    this.success.set(null);
   }
 }

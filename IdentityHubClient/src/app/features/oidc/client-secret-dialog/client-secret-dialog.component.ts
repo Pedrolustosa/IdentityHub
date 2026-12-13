@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
+import { NotificationService } from '../../../core/services/notification.service';
 
 @Component({
   selector: 'app-client-secret-dialog',
@@ -14,14 +15,14 @@ export class ClientSecretDialogComponent {
 
   readonly closed = output<void>();
 
-  protected readonly copied = signal(false);
+  private readonly notifications = inject(NotificationService);
 
   protected async copy(): Promise<void> {
     try {
       await navigator.clipboard.writeText(this.secret());
-      this.copied.set(true);
+      this.notifications.success('toast.copied');
     } catch {
-      this.copied.set(false);
+      this.notifications.error('toast.copyFailed');
     }
   }
 }

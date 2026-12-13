@@ -71,14 +71,6 @@
     @if (errorKey(); as key) {
       <p class="max-w-48 text-center text-xs text-red-600" role="alert">{{ key | translate }}</p>
     }
-
-    @if (errorMessage(); as message) {
-      <p class="max-w-48 text-center text-xs text-red-600" role="alert">{{ message }}</p>
-    }
-
-    @if (successKey(); as key) {
-      <p class="max-w-48 text-center text-xs text-emerald-600" role="status">{{ key | translate }}</p>
-    }
   </div>
 
   @if (confirmingRemove()) {

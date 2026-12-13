@@ -18,7 +18,7 @@
           (click)="copy()"
           class="shrink-0 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
         >
-          {{ (copied() ? 'apiKeys.reveal.copied' : 'apiKeys.reveal.copy') | translate }}
+          {{ 'apiKeys.reveal.copy' | translate }}
         </button>
       </div>
 
@@ -34,10 +34,6 @@
     } @else {
       <h2 id="api-key-dialog-title" class="text-lg font-semibold text-slate-900">{{ 'apiKeys.form.title' | translate }}</h2>
       <p class="mt-1 text-sm text-slate-500">{{ 'apiKeys.form.subtitle' | translate }}</p>
-
-      @if (error(); as message) {
-        <div class="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{{ message }}</div>
-      }
 
       <form [formGroup]="form" (ngSubmit)="submit()" class="mt-5 space-y-4" novalidate>
         <div>

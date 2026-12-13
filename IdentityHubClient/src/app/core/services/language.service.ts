@@ -3,11 +3,6 @@ import { TranslateService } from '@ngx-translate/core';
 
 export type AppLanguage = 'pt' | 'en';
 
-export const SUPPORTED_LANGUAGES: { code: AppLanguage; label: string }[] = [
-  { code: 'pt', label: 'Português' },
-  { code: 'en', label: 'English' },
-];
-
 const STORAGE_KEY = 'identityhub.lang';
 
 export function getInitialLanguage(): AppLanguage {

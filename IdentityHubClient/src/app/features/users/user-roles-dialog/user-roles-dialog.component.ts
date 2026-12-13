@@ -5,6 +5,7 @@ import { Observable, finalize, forkJoin } from 'rxjs';
 import { Roles, isSystemRole } from '../../../core/models/auth.models';
 import { Role } from '../../../core/models/role.models';
 import { UserListItem } from '../../../core/models/user-admin.models';
+import { NotificationService } from '../../../core/services/notification.service';
 import { PermissionService } from '../../../core/services/permission.service';
 import { RoleService } from '../../../core/services/role.service';
 import { getErrorMessage } from '../../../core/utils/api-error';
@@ -23,6 +24,7 @@ export class UserRolesDialogComponent implements OnInit {
   private readonly roleService = inject(RoleService);
   private readonly permissions = inject(PermissionService);
   private readonly translate = inject(TranslateService);
+  private readonly notifications = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly user = input.required<UserListItem>();
@@ -83,7 +85,6 @@ export class UserRolesDialogComponent implements OnInit {
     }
 
     this.saving.set(true);
-    this.error.set(null);
 
     forkJoin(requests)
       .pipe(
@@ -92,7 +93,7 @@ export class UserRolesDialogComponent implements OnInit {
       )
       .subscribe({
         next: () => this.saved.emit(),
-        error: (error) => this.error.set(getErrorMessage(error, this.translate)),
+        error: (error) => this.notifications.fromError(error),
       });
   }
 

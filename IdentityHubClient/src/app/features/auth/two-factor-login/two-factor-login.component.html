@@ -12,10 +12,6 @@
       </p>
     </div>
 
-    @if (error(); as message) {
-      <div class="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{{ message }}</div>
-    }
-
     <form [formGroup]="form" (ngSubmit)="submit()" class="space-y-5" novalidate>
       @if (useRecoveryCode()) {
         <div>

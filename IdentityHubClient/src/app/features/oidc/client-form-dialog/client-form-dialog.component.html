@@ -11,10 +11,6 @@
     </h2>
     <p class="mt-1 text-sm text-slate-500">{{ 'oidc.form.subtitle' | translate }}</p>
 
-    @if (error(); as message) {
-      <div class="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{{ message }}</div>
-    }
-
     <form [formGroup]="form" (ngSubmit)="submit()" class="mt-5 space-y-5" novalidate>
       <div class="grid gap-4 sm:grid-cols-2">
         <div>

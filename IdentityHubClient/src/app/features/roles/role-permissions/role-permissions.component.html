@@ -12,14 +12,6 @@
     <div class="mt-4 rounded-lg bg-slate-50 px-4 py-3 text-sm text-slate-600">{{ 'roles.permissionsPanel.readOnly' | translate }}</div>
   }
 
-  @if (error(); as message) {
-    <div class="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{{ message }}</div>
-  }
-
-  @if (success()) {
-    <div class="mt-4 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-700" role="status">{{ 'roles.permissionsPanel.saved' | translate }}</div>
-  }
-
   <div class="mt-5 space-y-4">
     @for (group of groups(); track group.resource) {
       @let groupKey = 'permissions.groups.' + group.resource;

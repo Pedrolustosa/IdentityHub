@@ -1,9 +1,25 @@
-<select
-  (change)="onChange($event)"
-  [attr.aria-label]="'language.label' | translate"
-  class="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm font-medium text-slate-700 outline-none transition hover:bg-slate-100 focus:border-indigo-500"
->
-  @for (item of languages; track item.code) {
-    <option [value]="item.code" [selected]="item.code === language.current()">{{ item.label }}</option>
+<div role="radiogroup" [attr.aria-label]="'language.label' | translate" class="flex items-center gap-0.5">
+  @for (option of options; track option.code; let i = $index) {
+    @let active = option.code === current();
+    <button
+      #option
+      type="button"
+      role="radio"
+      class="flag-option relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-600"
+      [class.is-active]="active"
+      [attr.aria-checked]="active"
+      [attr.aria-label]="option.nativeName"
+      [attr.lang]="option.code"
+      [title]="option.nativeName"
+      [tabIndex]="i === focusIndex() ? 0 : -1"
+      (click)="select(option)"
+      (keydown)="onKeydown($event, i)"
+      (focus)="focusIndex.set(i)"
+    >
+      <img class="flag h-[21px] w-7 rounded-[3px] object-cover" [src]="'flags/' + option.flag + '.svg'" alt="" width="28" height="21" />
+      @if (active) {
+        <span class="absolute bottom-0.5 left-1/2 h-1 w-4 -translate-x-1/2 rounded-full bg-indigo-600" aria-hidden="true"></span>
+      }
+    </button>
   }
-</select>
+</div>
