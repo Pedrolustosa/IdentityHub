@@ -9,13 +9,14 @@ import { AuthService } from '../../../core/services/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { PermissionService } from '../../../core/services/permission.service';
 import { LanguageSwitcherComponent } from '../../../shared/language-switcher/language-switcher.component';
+import { ThemeToggleComponent } from '../../../shared/theme-toggle/theme-toggle.component';
 
 const CODE_PATTERN = /^\d{6}$/;
 const RECOVERY_CODE_PATTERN = /^[A-Za-z0-9-]{4,32}$/;
 
 @Component({
   selector: 'app-two-factor-login',
-  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, LanguageSwitcherComponent],
+  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, LanguageSwitcherComponent, ThemeToggleComponent],
   templateUrl: './two-factor-login.component.html',
   styleUrl: './two-factor-login.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

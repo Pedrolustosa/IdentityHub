@@ -7,10 +7,11 @@ import { AuthService } from '../../../core/services/auth.service';
 import { getErrorMessage } from '../../../core/utils/api-error';
 import { matchFields, strongPassword } from '../../../core/validators/form.validators';
 import { LanguageSwitcherComponent } from '../../../shared/language-switcher/language-switcher.component';
+import { ThemeToggleComponent } from '../../../shared/theme-toggle/theme-toggle.component';
 
 @Component({
   selector: 'app-reset-password',
-  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, LanguageSwitcherComponent],
+  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, LanguageSwitcherComponent, ThemeToggleComponent],
   templateUrl: './reset-password.component.html',
   styleUrl: './reset-password.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -16,6 +16,9 @@
   "language": {
     "label": "Idioma"
   },
+  "theme": {
+    "dark": "Tema escuro"
+  },
   "roles": {
     "Admin": "Administrador",
     "User": "Usuário",

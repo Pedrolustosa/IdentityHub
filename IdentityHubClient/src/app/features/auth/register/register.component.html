@@ -1,40 +1,41 @@
-<div class="relative flex min-h-screen items-center justify-center bg-slate-100 px-4 py-12">
-  <div class="absolute right-4 top-4">
+<div class="relative flex min-h-screen items-center justify-center bg-slate-100 dark:bg-slate-950 px-4 py-12">
+  <div class="absolute right-4 top-4 flex items-center gap-1">
+    <app-theme-toggle />
     <app-language-switcher />
   </div>
 
-  <div class="w-full max-w-md rounded-2xl bg-white p-8 shadow-sm ring-1 ring-slate-200">
+  <div class="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 p-8 shadow-sm ring-1 ring-slate-200 dark:ring-slate-800">
     <div class="mb-8 text-center">
       <img src="android-chrome-192x192.png" alt="IdentityHub" class="mx-auto mb-4 h-12 w-12" width="48" height="48" />
-      <h1 class="text-2xl font-semibold text-slate-900">{{ 'auth.register.title' | translate }}</h1>
-      <p class="mt-1 text-sm text-slate-500">{{ 'auth.register.subtitle' | translate }}</p>
+      <h1 class="text-2xl font-semibold text-slate-900 dark:text-slate-100">{{ 'auth.register.title' | translate }}</h1>
+      <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ 'auth.register.subtitle' | translate }}</p>
     </div>
 
     <form [formGroup]="form" (ngSubmit)="submit()" class="space-y-5" novalidate>
       <div>
-        <label for="fullName" class="mb-1 block text-sm font-medium text-slate-700">{{ 'auth.register.fullName' | translate }}</label>
-        <input id="fullName" type="text" formControlName="fullName" autocomplete="name" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200" />
+        <label for="fullName" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">{{ 'auth.register.fullName' | translate }}</label>
+        <input id="fullName" type="text" formControlName="fullName" autocomplete="name" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40" />
         @if (form.controls.fullName.touched && form.controls.fullName.invalid) {
-          <p class="mt-1 text-xs text-red-600">{{ 'validation.fullNameRequired' | translate }}</p>
+          <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ 'validation.fullNameRequired' | translate }}</p>
         }
       </div>
 
       <div>
-        <label for="email" class="mb-1 block text-sm font-medium text-slate-700">{{ 'auth.register.email' | translate }}</label>
-        <input id="email" type="email" formControlName="email" autocomplete="email" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200" />
+        <label for="email" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">{{ 'auth.register.email' | translate }}</label>
+        <input id="email" type="email" formControlName="email" autocomplete="email" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40" />
         @if (form.controls.email.touched && form.controls.email.invalid) {
-          <p class="mt-1 text-xs text-red-600">{{ 'validation.emailInvalid' | translate }}</p>
+          <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ 'validation.emailInvalid' | translate }}</p>
         }
       </div>
 
       <div>
-        <label for="phoneNumber" class="mb-1 block text-sm font-medium text-slate-700">{{ 'auth.register.phone' | translate }}</label>
-        <input id="phoneNumber" type="tel" formControlName="phoneNumber" autocomplete="tel" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200" />
+        <label for="phoneNumber" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">{{ 'auth.register.phone' | translate }}</label>
+        <input id="phoneNumber" type="tel" formControlName="phoneNumber" autocomplete="tel" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40" />
       </div>
 
       <div>
-        <label for="role" class="mb-1 block text-sm font-medium text-slate-700">{{ 'auth.register.role' | translate }}</label>
-        <select id="role" formControlName="role" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200">
+        <label for="role" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">{{ 'auth.register.role' | translate }}</label>
+        <select id="role" formControlName="role" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40">
           @for (role of roles; track role) {
             <option [value]="role">{{ 'roles.' + role | translate }}</option>
           }
@@ -42,18 +43,18 @@
       </div>
 
       <div>
-        <label for="password" class="mb-1 block text-sm font-medium text-slate-700">{{ 'auth.register.password' | translate }}</label>
-        <input id="password" type="password" formControlName="password" autocomplete="new-password" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200" />
+        <label for="password" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">{{ 'auth.register.password' | translate }}</label>
+        <input id="password" type="password" formControlName="password" autocomplete="new-password" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40" />
         @if (form.controls.password.touched && form.controls.password.invalid) {
-          <p class="mt-1 text-xs text-red-600">{{ 'validation.passwordWeak' | translate }}</p>
+          <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ 'validation.passwordWeak' | translate }}</p>
         }
       </div>
 
       <div>
-        <label for="confirmPassword" class="mb-1 block text-sm font-medium text-slate-700">{{ 'auth.register.confirmPassword' | translate }}</label>
-        <input id="confirmPassword" type="password" formControlName="confirmPassword" autocomplete="new-password" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200" />
+        <label for="confirmPassword" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">{{ 'auth.register.confirmPassword' | translate }}</label>
+        <input id="confirmPassword" type="password" formControlName="confirmPassword" autocomplete="new-password" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40" />
         @if (form.controls.confirmPassword.touched && form.hasError('mismatch')) {
-          <p class="mt-1 text-xs text-red-600">{{ 'validation.passwordMismatch' | translate }}</p>
+          <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ 'validation.passwordMismatch' | translate }}</p>
         }
       </div>
 
@@ -66,9 +67,9 @@
       </button>
     </form>
 
-    <p class="mt-6 text-center text-sm text-slate-500">
+    <p class="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
       {{ 'auth.register.hasAccount' | translate }}
-      <a routerLink="/login" class="font-medium text-indigo-600 hover:text-indigo-700">{{ 'auth.register.signIn' | translate }}</a>
+      <a routerLink="/login" class="font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300">{{ 'auth.register.signIn' | translate }}</a>
     </p>
   </div>
 </div>

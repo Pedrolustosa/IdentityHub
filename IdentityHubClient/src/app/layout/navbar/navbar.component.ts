@@ -5,10 +5,11 @@ import { InstallPromptService } from '../../core/services/install-prompt.service
 import { NotificationService } from '../../core/services/notification.service';
 import { AvatarComponent } from '../../shared/avatar/avatar.component';
 import { LanguageSwitcherComponent } from '../../shared/language-switcher/language-switcher.component';
+import { ThemeToggleComponent } from '../../shared/theme-toggle/theme-toggle.component';
 
 @Component({
   selector: 'app-navbar',
-  imports: [TranslatePipe, LanguageSwitcherComponent, AvatarComponent],
+  imports: [TranslatePipe, LanguageSwitcherComponent, ThemeToggleComponent, AvatarComponent],
   templateUrl: './navbar.component.html',
   styleUrl: './navbar.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

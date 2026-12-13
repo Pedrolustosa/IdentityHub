@@ -8,13 +8,14 @@ import { AuthService } from '../../../core/services/auth.service';
 import { OidcAuthorizeService } from '../../../core/services/oidc-authorize.service';
 import { getErrorMessage } from '../../../core/utils/api-error';
 import { LanguageSwitcherComponent } from '../../../shared/language-switcher/language-switcher.component';
+import { ThemeToggleComponent } from '../../../shared/theme-toggle/theme-toggle.component';
 import { ConsentCardComponent } from '../consent-card/consent-card.component';
 
 type AuthorizeState = 'loading' | 'redirecting' | 'consent' | 'error';
 
 @Component({
   selector: 'app-oidc-authorize',
-  imports: [TranslatePipe, RouterLink, LanguageSwitcherComponent, ConsentCardComponent],
+  imports: [TranslatePipe, RouterLink, LanguageSwitcherComponent, ThemeToggleComponent, ConsentCardComponent],
   templateUrl: './authorize.component.html',
   styleUrl: './authorize.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

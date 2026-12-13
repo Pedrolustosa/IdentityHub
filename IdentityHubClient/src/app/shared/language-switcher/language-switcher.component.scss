@@ -25,3 +25,15 @@
     transition: none;
   }
 }
+
+:host-context(.dark) {
+  .flag {
+    box-shadow: 0 0 0 1px rgb(71 85 105); // slate-600
+  }
+
+  .flag-option.is-active .flag {
+    box-shadow:
+      0 0 0 1px var(--color-slate-950, #020617),
+      0 0 0 3px var(--color-indigo-400, #818cf8);
+  }
+}

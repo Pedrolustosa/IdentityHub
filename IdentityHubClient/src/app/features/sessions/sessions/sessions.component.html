@@ -1,15 +1,15 @@
 <div class="mx-auto max-w-7xl space-y-6">
   <header class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
     <div>
-      <h1 class="text-2xl font-semibold text-slate-900">{{ 'sessions.title' | translate }}</h1>
-      <p class="mt-1 text-sm text-slate-500">{{ 'sessions.subtitle' | translate }}</p>
+      <h1 class="text-2xl font-semibold text-slate-900 dark:text-slate-100">{{ 'sessions.title' | translate }}</h1>
+      <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ 'sessions.subtitle' | translate }}</p>
     </div>
 
     @if (hasOthers()) {
       <button
         type="button"
         (click)="askRevokeOthers()"
-        class="shrink-0 rounded-lg border border-red-200 px-4 py-2 text-sm font-medium text-red-700 transition hover:bg-red-50"
+        class="shrink-0 rounded-lg border border-red-200 dark:border-red-800 px-4 py-2 text-sm font-medium text-red-700 dark:text-red-300 transition hover:bg-red-50 dark:hover:bg-red-950/40"
       >
         {{ 'sessions.revokeOthers' | translate }}
       </button>
@@ -17,32 +17,32 @@
   </header>
 
   @if (loading() && sessions().length === 0) {
-    <p class="rounded-2xl bg-white px-6 py-10 text-center text-sm text-slate-500 shadow-sm ring-1 ring-slate-200">
+    <p class="rounded-2xl bg-white dark:bg-slate-900 px-6 py-10 text-center text-sm text-slate-500 dark:text-slate-400 shadow-sm ring-1 ring-slate-200 dark:ring-slate-800">
       {{ 'sessions.states.loading' | translate }}
     </p>
   } @else if (error(); as message) {
-    <div class="rounded-2xl bg-white px-6 py-10 text-center shadow-sm ring-1 ring-slate-200">
-      <p class="text-sm text-red-700">{{ message }}</p>
+    <div class="rounded-2xl bg-white dark:bg-slate-900 px-6 py-10 text-center shadow-sm ring-1 ring-slate-200 dark:ring-slate-800">
+      <p class="text-sm text-red-700 dark:text-red-300">{{ message }}</p>
       <button
         type="button"
         (click)="load()"
-        class="mt-3 rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+        class="mt-3 rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-sm font-medium text-slate-700 dark:text-slate-300 transition hover:bg-slate-50 dark:hover:bg-slate-800"
       >
         {{ 'sessions.states.retry' | translate }}
       </button>
     </div>
   } @else if (sessions().length === 0) {
-    <p class="rounded-2xl bg-white px-6 py-10 text-center text-sm text-slate-500 shadow-sm ring-1 ring-slate-200">
+    <p class="rounded-2xl bg-white dark:bg-slate-900 px-6 py-10 text-center text-sm text-slate-500 dark:text-slate-400 shadow-sm ring-1 ring-slate-200 dark:ring-slate-800">
       {{ 'sessions.states.empty' | translate }}
     </p>
   } @else {
     <ul class="space-y-4" [class.opacity-60]="loading()">
       @for (session of sessions(); track session.sessionId) {
         <li
-          class="flex flex-col gap-4 rounded-2xl bg-white p-5 shadow-sm ring-1 sm:flex-row sm:items-center"
-          [class]="session.isCurrent ? 'ring-indigo-200' : 'ring-slate-200'"
+          class="flex flex-col gap-4 rounded-2xl bg-white dark:bg-slate-900 p-5 shadow-sm ring-1 sm:flex-row sm:items-center"
+          [class]="session.isCurrent ? 'ring-indigo-200 dark:ring-indigo-800' : 'ring-slate-200 dark:ring-slate-800'"
         >
-          <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+          <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400">
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-6 w-6" aria-hidden="true">
               @if (isMobile(session)) {
                 <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 1.5H8.25A2.25 2.25 0 0 0 6 3.75v16.5a2.25 2.25 0 0 0 2.25 2.25h7.5A2.25 2.25 0 0 0 18 20.25V3.75a2.25 2.25 0 0 0-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 18.75h3" />
@@ -54,7 +54,7 @@
 
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2">
-              <h2 class="truncate text-base font-semibold text-slate-900">
+              <h2 class="truncate text-base font-semibold text-slate-900 dark:text-slate-100">
                 @if (isUnknownDevice(session)) {
                   {{ 'sessions.unknownDevice' | translate }}
                 } @else {
@@ -62,21 +62,21 @@
                 }
               </h2>
               @if (session.isCurrent) {
-                <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">{{ 'sessions.current' | translate }}</span>
+                <span class="rounded-full bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">{{ 'sessions.current' | translate }}</span>
               }
             </div>
-            <dl class="mt-2 grid gap-x-6 gap-y-1 text-sm text-slate-500 sm:grid-cols-3">
+            <dl class="mt-2 grid gap-x-6 gap-y-1 text-sm text-slate-500 dark:text-slate-400 sm:grid-cols-3">
               <div>
-                <dt class="text-xs uppercase tracking-wide text-slate-400">{{ 'sessions.ip' | translate }}</dt>
-                <dd class="text-slate-700">{{ session.ipAddress || ('sessions.unknownIp' | translate) }}</dd>
+                <dt class="text-xs uppercase tracking-wide text-slate-400 dark:text-slate-500">{{ 'sessions.ip' | translate }}</dt>
+                <dd class="text-slate-700 dark:text-slate-300">{{ session.ipAddress || ('sessions.unknownIp' | translate) }}</dd>
               </div>
               <div>
-                <dt class="text-xs uppercase tracking-wide text-slate-400">{{ 'sessions.createdAt' | translate }}</dt>
-                <dd class="text-slate-700">{{ formatDate(session.createdAt) }}</dd>
+                <dt class="text-xs uppercase tracking-wide text-slate-400 dark:text-slate-500">{{ 'sessions.createdAt' | translate }}</dt>
+                <dd class="text-slate-700 dark:text-slate-300">{{ formatDate(session.createdAt) }}</dd>
               </div>
               <div>
-                <dt class="text-xs uppercase tracking-wide text-slate-400">{{ 'sessions.lastUsedAt' | translate }}</dt>
-                <dd class="text-slate-700">{{ formatDate(session.lastUsedAt) }}</dd>
+                <dt class="text-xs uppercase tracking-wide text-slate-400 dark:text-slate-500">{{ 'sessions.lastUsedAt' | translate }}</dt>
+                <dd class="text-slate-700 dark:text-slate-300">{{ formatDate(session.lastUsedAt) }}</dd>
               </div>
             </dl>
           </div>
@@ -85,7 +85,7 @@
             <button
               type="button"
               (click)="logout()"
-              class="shrink-0 rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+              class="shrink-0 rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 transition hover:bg-slate-50 dark:hover:bg-slate-800"
             >
               {{ 'sessions.logout' | translate }}
             </button>
@@ -93,7 +93,7 @@
             <button
               type="button"
               (click)="askRevoke(session)"
-              class="shrink-0 rounded-lg border border-red-200 px-4 py-2 text-sm font-medium text-red-700 transition hover:bg-red-50"
+              class="shrink-0 rounded-lg border border-red-200 dark:border-red-800 px-4 py-2 text-sm font-medium text-red-700 dark:text-red-300 transition hover:bg-red-50 dark:hover:bg-red-950/40"
             >
               {{ 'sessions.revoke' | translate }}
             </button>

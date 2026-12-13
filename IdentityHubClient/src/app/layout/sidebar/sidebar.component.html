@@ -1,23 +1,23 @@
 @if (open()) {
-  <div class="fixed inset-0 z-30 bg-slate-900/40 lg:hidden" (click)="closed.emit()"></div>
+  <div class="fixed inset-0 z-30 bg-slate-900/40 dark:bg-black/60 lg:hidden" (click)="closed.emit()"></div>
 }
 
 <aside
-  class="fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-slate-200 bg-white transition-transform duration-200"
+  class="fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 transition-transform duration-200"
   [class.-translate-x-full]="!open()"
 >
-  <div class="flex h-16 items-center gap-3 border-b border-slate-200 px-6">
+  <div class="flex h-16 items-center gap-3 border-b border-slate-200 dark:border-slate-700 px-6">
     <img src="android-chrome-192x192.png" alt="" class="h-9 w-9 shrink-0" width="36" height="36" />
-    <span class="text-lg font-semibold text-slate-900">IdentityHub</span>
+    <span class="text-lg font-semibold text-slate-900 dark:text-slate-100">IdentityHub</span>
   </div>
 
   <nav class="flex-1 space-y-1 p-4">
     @for (item of items(); track item.route) {
       <a
         [routerLink]="item.route"
-        routerLinkActive="bg-indigo-50 text-indigo-700"
+        routerLinkActive="bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300"
         (click)="onNavigate()"
-        class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+        class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 dark:text-slate-400 transition hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100"
       >
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5">
           <path stroke-linecap="round" stroke-linejoin="round" [attr.d]="item.icon" />

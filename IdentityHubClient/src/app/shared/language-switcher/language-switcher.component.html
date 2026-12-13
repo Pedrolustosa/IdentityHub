@@ -5,7 +5,7 @@
       #option
       type="button"
       role="radio"
-      class="flag-option relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-600"
+      class="flag-option relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-600 dark:focus-visible:outline-indigo-400"
       [class.is-active]="active"
       [attr.aria-checked]="active"
       [attr.aria-label]="option.nativeName"
@@ -18,7 +18,7 @@
     >
       <img class="flag h-[21px] w-7 rounded-[3px] object-cover" [src]="'flags/' + option.flag + '.svg'" alt="" width="28" height="21" />
       @if (active) {
-        <span class="absolute bottom-0.5 left-1/2 h-1 w-4 -translate-x-1/2 rounded-full bg-indigo-600" aria-hidden="true"></span>
+        <span class="absolute bottom-0.5 left-1/2 h-1 w-4 -translate-x-1/2 rounded-full bg-indigo-600 dark:bg-indigo-400" aria-hidden="true"></span>
       }
     </button>
   }
