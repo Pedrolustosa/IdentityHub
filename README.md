@@ -20,6 +20,7 @@ Identity and access management platform: authentication with 2FA, granular permi
   - [Authentication and password reset](#authentication-and-password-reset)
   - [Two-factor authentication](#two-factor-authentication)
   - [Sessions](#sessions)
+  - [User management](#user-management)
   - [Roles and permissions](#roles-and-permissions)
   - [API keys](#api-keys)
   - [Audit log](#audit-log)
@@ -30,7 +31,7 @@ Identity and access management platform: authentication with 2FA, granular permi
   - [Profile picture](#profile-picture)
 - [HTTPS](#https)
 - [PWA](#pwa)
-- [Notifications and language selector](#notifications-and-language-selector)
+- [Notifications, theme and language](#notifications-theme-and-language)
 - [Security notes](#security-notes)
 - [Author and support](#author-and-support)
 - [License](#license)
@@ -42,6 +43,7 @@ Identity and access management platform: authentication with 2FA, granular permi
 | **Authentication** | Register, login with JWT access tokens and rotating refresh tokens, password reset by email |
 | **Two-factor authentication** | TOTP with any authenticator app, QR code setup, single-use recovery codes, lockout after failed codes |
 | **Sessions** | List active sessions per device and IP, end one session or all the others |
+| **User management** | Search and filter users, activate or deactivate accounts, assign and remove roles |
 | **Roles and permissions** | System and custom roles built from granular `resource.action` permissions |
 | **API keys** | Personal keys for scripts, read-only or full access, hashed at rest, rate limited |
 | **Audit log** | Records every sensitive identity and access action, with filters and paging |
@@ -50,17 +52,23 @@ Identity and access management platform: authentication with 2FA, granular permi
 | **Access simulator** | Explains effective permissions and simulates role changes before applying them |
 | **OpenID Connect provider** | "Sign in with IdentityHub" for other apps (Authorization Code + PKCE) |
 | **Profile** | Edit profile, upload a profile picture, manage connected apps |
-| **Internationalization** | Full UI in Portuguese and English |
+| **Internationalization** | Full UI in Portuguese and English, switched with a flag selector |
+| **Light and dark theme** | Follows the system preference until the user picks one |
+| **Installable app (PWA)** | Installs on desktop and mobile, opens offline, announces new versions |
 
 ## Screenshots
 
-| Dashboard | Users |
+| Dashboard | Dashboard in dark theme |
 |---|---|
-| ![Dashboard](docs/images/dashboard.png) | ![Users](docs/images/users.png) |
+| ![Dashboard](docs/images/dashboard.png) | ![Dashboard in dark theme](docs/images/dashboard-dark.png) |
 
-| Roles and permissions | Access simulator |
+| Users | Roles and permissions |
 |---|---|
-| ![Roles and permissions](docs/images/roles.png) | ![Access simulator](docs/images/access-simulator.png) |
+| ![Users](docs/images/users.png) | ![Roles and permissions](docs/images/roles.png) |
+
+| Access simulator: user access | Access simulator: simulate changes |
+|---|---|
+| ![Access simulator: user access](docs/images/access-simulator.png) | ![Access simulator: simulate changes](docs/images/access-simulator-what-if.png) |
 
 | Audit log | Active sessions |
 |---|---|
@@ -70,9 +78,15 @@ Identity and access management platform: authentication with 2FA, granular permi
 |---|---|
 | ![API keys](docs/images/api-keys.png) | ![OIDC apps](docs/images/oidc-clients.png) |
 
-| Profile | Login | Login with 2FA |
+| Profile | Two-factor setup | OIDC consent |
 |---|---|---|
-| ![Profile](docs/images/profile.png) | ![Login](docs/images/login.png) | ![Login with 2FA](docs/images/two-factor-login.png) |
+| ![Profile](docs/images/profile.png) | ![Two-factor setup](docs/images/two-factor-setup.png) | ![OIDC consent](docs/images/oidc-consent.png) |
+
+| Login | Login with 2FA |
+|---|---|
+| ![Login](docs/images/login.png) | ![Login with 2FA](docs/images/two-factor-login.png) |
+
+All screenshots use fictional demo data.
 
 ## Architecture
 
@@ -160,7 +174,7 @@ cd IdentityHubServer
 dotnet test
 ```
 
-The server has about 270 xUnit tests covering handlers, authentication, authorization, the audit log, API keys, 2FA, the OIDC provider, the access simulator and the AI assistant tools. They use Moq and `Microsoft.AspNetCore.Mvc.Testing`.
+The server has more than 270 xUnit tests covering handlers, authentication, authorization, the audit log, API keys, 2FA, the OIDC provider, the access simulator and the AI assistant tools. They use Moq and `Microsoft.AspNetCore.Mvc.Testing`.
 
 ---
 
@@ -168,7 +182,23 @@ The server has about 270 xUnit tests covering handlers, authentication, authoriz
 
 Users register with email and password and sign in to receive a short-lived JWT access token (15 minutes by default) and a refresh token. Refresh tokens rotate on every use.
 
+| Endpoint | Purpose |
+|---|---|
+| `POST /api/auth/register` | Creates an account |
+| `POST /api/auth/login` | Signs in; may ask for a 2FA code (see [Two-factor authentication](#two-factor-authentication)) |
+| `POST /api/auth/login/two-factor` | Second login step with an app or recovery code |
+| `POST /api/auth/refresh-token` | Exchanges a refresh token for new tokens (the old one stops working) |
+| `POST /api/auth/logout` | Ends the current session |
+| `POST /api/auth/forgot-password` | Sends a reset link |
+| `POST /api/auth/reset-password` | Sets a new password with the token from the link |
+
 ### Password reset
+
+On the login screen, **Forgot password?** asks for the email and sends a link to the **Reset password** screen, where the user chooses a new password.
+
+- `forgot-password` always returns the same message, whether or not the email is registered, so it cannot be used to find accounts. Attempts with an unknown email are still recorded in the audit log.
+- A successful reset ends every session of the user.
+- `forgot-password` and `reset-password` are limited to 5 requests per minute per IP.
 
 By default (`Email:Provider = Log`) the reset link is not emailed: it is written to the API console log.
 
@@ -222,6 +252,33 @@ Each login starts a session, so users can see where they are signed in and sign 
 | `DELETE /api/sessions/others` | Ends every session except the current one |
 
 Ending a session revokes its refresh tokens, but its current access token stays valid until it expires (15 minutes by default), because the API does not check the database on every request.
+
+## User management
+
+The **Users** page lists every account with its photo, name, email, phone, roles and status. It can be searched by name or email and filtered by role and status, page by page. Viewing it requires `users.read`; changing anything requires `users.manage`.
+
+- **Activate / Deactivate**: a deactivated user cannot sign in, and all of their sessions end immediately. API keys of a deactivated user stop working too.
+- **Manage roles**: assign or remove roles, including custom ones.
+
+Safety rules:
+
+| Rule | Error code |
+|---|---|
+| You cannot deactivate your own account | `self_deactivation` |
+| You cannot remove your own `Admin` role | `self_role_removal` |
+| The last active admin cannot be deactivated or lose the `Admin` role | `last_admin` |
+| Only admins can assign or remove the `Admin` role | `admin_role_restricted` |
+
+Every change, including blocked attempts, is recorded in the [audit log](#audit-log).
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/users` | Paged list. Query parameters: `search`, `role`, `isActive`, `page`, `pageSize` (1–50) |
+| `PATCH /api/users/{id}/status` | Activates or deactivates a user (`{ "isActive": false }`) |
+| `POST /api/users/{id}/roles` | Assigns a role (`{ "role": "..." }`) |
+| `DELETE /api/users/{id}/roles/{role}` | Removes a role |
+
+These routes are JWT only. The signed-in user's own data is under `/api/users/me` (`GET` to read, `PUT` to edit the profile or change the password).
 
 ## Roles and permissions
 
@@ -406,6 +463,16 @@ Users with the `oidc.clients.manage` permission register apps on the **OIDC apps
 
 Users see the apps they have allowed under **Profile** > **Connected apps** and can revoke access there; revoking also invalidates the app's tokens.
 
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/oidc/clients`, `GET /api/oidc/clients/{id}` | Registered apps (`oidc.clients.read`) |
+| `POST /api/oidc/clients` | Registers an app and returns its secret once, if confidential (`oidc.clients.manage`) |
+| `PUT /api/oidc/clients/{id}` | Edits an app (`oidc.clients.manage`) |
+| `POST /api/oidc/clients/{id}/rotate-secret` | Issues a new secret and returns it once; the old one stops working (`oidc.clients.manage`) |
+| `DELETE /api/oidc/clients/{id}` | Deletes an app and revokes its authorizations and tokens (`oidc.clients.manage`) |
+| `GET /api/oidc/my-authorizations` | Apps the signed-in user has allowed |
+| `DELETE /api/oidc/my-authorizations/{id}` | Revokes access for one app |
+
 ### Manual test with curl
 
 Register a public client with `client_id` `demo`, the redirect URI `http://localhost:8080/callback` and the scopes `openid profile email offline_access`. Then generate a PKCE pair (Git Bash, Linux or macOS):
@@ -512,9 +579,17 @@ npx http-server -p 4200 -c-1 dist/IdentityHubClient/browser
 
 Open `http://localhost:4200` in Chrome or Edge and check **DevTools → Application → Manifest / Service workers**, then install from the address bar. Installing in production requires HTTPS (`localhost` is the exception). To pick up a new build while testing, enable **Update on reload** or use **Clear site data** in the same panel.
 
-## Notifications and language selector
+## Notifications, theme and language
 
 **Notifications.** Action results (saved, created, deleted, copied, failed) appear as toasts from [`ngx-toastr`](https://www.npmjs.com/package/ngx-toastr), always through `NotificationService` (`core/services/notification.service.ts`). Screens never call the Toastr directly: they pass translation keys under `toast.*` (`success`, `info`, `warning`, `error`) or an HTTP error to `fromError`, which reuses `getErrorMessage`. Field validation, load errors with a retry button, one-time secrets and the PWA banner stay on the page. Toasts never carry passwords, tokens, keys, client secrets or recovery codes.
+
+**Theme.** The interface has a light and a dark theme, switched with the sun/moon button next to the language flags, in the top bar and on the sign-in, consent and signed-out screens.
+
+- Until the user picks a theme, it follows the system setting (`prefers-color-scheme`) and changes along with it.
+- The choice is saved in the browser (`localStorage`, key `identityhub.theme`) and wins over the system setting from then on.
+- The theme is applied in `main.ts`, before Angular starts, so the page does not flash the wrong colors on load. The logic lives in `core/services/theme.service.ts`; styles use Tailwind's `dark:` variant on the `dark` class of `<html>`.
+
+**Language.** The flags in the top bar switch between Portuguese and English. They work as a radio group: arrow keys move between flags, and Enter or Space selects one. The choice is saved in the browser.
 
 **Adding a language.**
 
