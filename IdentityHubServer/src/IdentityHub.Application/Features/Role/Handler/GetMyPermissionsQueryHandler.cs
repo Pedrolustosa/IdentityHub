@@ -10,8 +10,8 @@ public class GetMyPermissionsQueryHandler(IPermissionService permissions)
 {
     public async Task<Result<PermissionsResponse>> HandleAsync(GetMyPermissionsQuery query, CancellationToken cancellationToken)
     {
-        var granted = await permissions.GetPermissionsAsync(query.Roles, cancellationToken);
+        var response = await permissions.GetUserPermissionsAsync(query.UserId, query.Roles, cancellationToken);
 
-        return Result<PermissionsResponse>.Success(new PermissionsResponse(RoleRules.ContainsAdmin(query.Roles), granted));
+        return Result<PermissionsResponse>.Success(response);
     }
 }

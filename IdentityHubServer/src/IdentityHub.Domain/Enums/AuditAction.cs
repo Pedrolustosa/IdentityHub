@@ -33,5 +33,11 @@ public enum AuditAction
     OidcClientDeleted,
     OidcClientSecretRotated,
     OidcConsentGranted,
-    OidcConsentRevoked
+    OidcConsentRevoked,
+    AccessRequested,
+    AccessApproved,
+    AccessDenied,
+    AccessCancelled,
+    AccessRevoked,
+    AccessExpired
 }

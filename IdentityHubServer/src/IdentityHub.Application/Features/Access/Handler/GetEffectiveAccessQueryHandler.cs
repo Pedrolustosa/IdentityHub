@@ -23,7 +23,11 @@ public class GetEffectiveAccessQueryHandler(IAccessSnapshotReader reader)
         var snapshot = new AccessSnapshot(await reader.LoadRolesAsync(cancellationToken), [user]);
         var current = snapshot.FindUser(user.Id)!;
         var permissions = AccessEvaluator.Effective(snapshot, current)
-            .Select(item => new EffectivePermissionDto(item.Permission, item.Sources, item.Implicit))
+            .Select(item => new EffectivePermissionDto(
+                item.Permission,
+                item.Sources,
+                item.Implicit,
+                item.TemporarySources.Select(grant => new TemporaryGrantDto(grant.Role, grant.ExpiresAt)).ToList()))
             .ToList();
 
         return Result<EffectiveAccessResponse>.Success(new EffectiveAccessResponse(
@@ -33,6 +37,7 @@ public class GetEffectiveAccessQueryHandler(IAccessSnapshotReader reader)
             current.IsActive,
             AccessEvaluator.IsAdmin(current),
             AccessEvaluator.OrderedRoles(current),
-            permissions));
+            permissions,
+            AccessEvaluator.OrderedGrants(current).Select(grant => new TemporaryGrantDto(grant.Role, grant.ExpiresAt)).ToList()));
     }
 }

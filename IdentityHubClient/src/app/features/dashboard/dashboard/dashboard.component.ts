@@ -29,6 +29,8 @@ const SUMMARY_KEYS: SummaryKey[] = [
   'twoFactorEnabledPercent',
   'activeSessions',
   'activeApiKeys',
+  'pendingAccessRequests',
+  'activeTemporaryGrants',
 ];
 
 const ROLE_COLORS: Record<string, string> = {

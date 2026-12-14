@@ -56,6 +56,14 @@ public class StorageSettings
     public long MaxAvatarBytes { get; set; } = 2097152;
 }
 
+public class AccessRequestSettings
+{
+    public int MaxPendingPerUser { get; set; } = 3;
+    public int PendingExpirationHours { get; set; } = 72;
+    public int SweepIntervalSeconds { get; set; } = 60;
+    public bool AllowAdminRole { get; set; }
+}
+
 public class OidcSettings
 {
     public string Issuer { get; set; } = "https://localhost:5001";

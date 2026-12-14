@@ -20,7 +20,7 @@ public sealed class PermissionServiceTests : IDisposable
         connection.Open();
         context = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
         context.Database.EnsureCreated();
-        service = new PermissionService(context, cache);
+        service = new PermissionService(context, cache, TimeProvider.System);
 
         AddRole("role-admin", Roles.Admin, true);
         AddRole("role-user", Roles.User, true);
@@ -98,7 +98,7 @@ public sealed class PermissionServiceTests : IDisposable
         context.RolePermissions.Add(new RolePermission { RoleId = "role-user", Permission = Permissions.DashboardRead });
         await context.SaveChangesAsync();
 
-        new PermissionService(context, cache).Invalidate();
+        new PermissionService(context, cache, TimeProvider.System).Invalidate();
 
         Assert.Equal([Permissions.DashboardRead], await service.GetPermissionsAsync([Roles.User]));
     }

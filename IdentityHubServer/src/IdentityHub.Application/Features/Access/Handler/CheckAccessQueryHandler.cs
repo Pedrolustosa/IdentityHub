@@ -22,7 +22,7 @@ public class CheckAccessQueryHandler(AccessInspector inspector) : IQueryHandler<
         return Result<CheckAccessResponse>.Success(new CheckAccessResponse(
             result.Allowed,
             result.Decision,
-            result.Trace.Select(step => new AccessTraceStepDto(step.Role, step.Grants)).ToList(),
+            result.Trace.Select(step => new AccessTraceStepDto(step.Role, step.Grants, step.Temporary, step.ExpiresAt)).ToList(),
             result.GrantableBy));
     }
 }

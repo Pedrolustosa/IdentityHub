@@ -6,6 +6,7 @@ using IdentityHub.Application.Features.Role.Commands;
 using IdentityHub.Application.Features.Role.Handler;
 using IdentityHub.Application.Features.Role.Query;
 using IdentityHub.Application.Requests;
+using IdentityHub.Application.Responses;
 using IdentityHub.Domain.Constants;
 using IdentityHub.Domain.Enums;
 using Moq;
@@ -35,14 +36,14 @@ public class RoleCommandHandlerTests
         Assert.Equal(ErrorKind.Conflict, result.Kind);
         Assert.Equal(ErrorCodes.RoleNameInUse, result.Code);
         identity.Verify(
-            service => service.CreateRoleAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()),
+            service => service.CreateRoleAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<bool>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }
 
     [Fact]
     public async Task Create_WithNewName_CreatesRoleAndRecordsAudit()
     {
-        identity.Setup(service => service.CreateRoleAsync("Support", "Help desk", It.IsAny<CancellationToken>()))
+        identity.Setup(service => service.CreateRoleAsync("Support", "Help desk", false, null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<RoleDto>.Success(Role("role-1", "Support")));
 
         var result = await new CreateRoleCommandHandler(identity.Object, audit.Object)
@@ -95,6 +96,49 @@ public class RoleCommandHandlerTests
             .HandleAsync(new UpdateRoleCommand("role-user", "Members", null, "admin-1", null, null), CancellationToken.None);
 
         Assert.Equal(ErrorCodes.SystemRoleProtected, result.Code);
+    }
+
+    [Fact]
+    public async Task Update_AdminRequestable_WhenNotAllowed_IsRejected()
+    {
+        SetupRole(Role("role-admin", Roles.Admin, isSystem: true) with { CanBeRequestable = false });
+
+        var result = await new UpdateRoleCommandHandler(identity.Object, permissions.Object, audit.Object)
+            .HandleAsync(new UpdateRoleCommand("role-admin", Roles.Admin, null, "admin-1", null, null, true, 2), CancellationToken.None);
+
+        Assert.Equal(ErrorCodes.SystemRoleProtected, result.Code);
+        identity.Verify(
+            service => service.UpdateRoleAsync(
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<bool>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task Update_AdminRequestable_WhenAllowed_ChangesOnlyRequestability()
+    {
+        SetupRole(Role("role-admin", Roles.Admin, isSystem: true) with { CanBeRequestable = true });
+        identity.Setup(service => service.UpdateRoleAsync("role-admin", Roles.Admin, null, true, 2, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<RoleDto>.Success(Role("role-admin", Roles.Admin, isSystem: true) with { IsRequestable = true, MaxGrantHours = 2 }));
+
+        var renamed = await new UpdateRoleCommandHandler(identity.Object, permissions.Object, audit.Object)
+            .HandleAsync(new UpdateRoleCommand("role-admin", "Root", null, "admin-1", null, null, true, 2), CancellationToken.None);
+        var flagged = await new UpdateRoleCommandHandler(identity.Object, permissions.Object, audit.Object)
+            .HandleAsync(new UpdateRoleCommand("role-admin", Roles.Admin, null, "admin-1", null, null, true, 2), CancellationToken.None);
+
+        Assert.Equal(ErrorCodes.SystemRoleProtected, renamed.Code);
+        Assert.True(flagged.IsSuccess);
+        permissions.Verify(service => service.Invalidate(), Times.Once);
+    }
+
+    [Fact]
+    public async Task Update_RequestableWithoutMaxHours_IsRejected()
+    {
+        SetupRole(Role("role-1", "Support") with { CanBeRequestable = true });
+
+        var result = await new UpdateRoleCommandHandler(identity.Object, permissions.Object, audit.Object)
+            .HandleAsync(new UpdateRoleCommand("role-1", "Support", null, "admin-1", null, null, true, null), CancellationToken.None);
+
+        Assert.Equal(ErrorKind.Validation, result.Kind);
     }
 
     private SetRolePermissionsCommandHandler SetPermissionsHandler() =>
@@ -237,11 +281,12 @@ public class RoleCommandHandlerTests
     [Fact]
     public async Task GetMyPermissions_ForAdmin_ReportsIsAdmin()
     {
-        permissions.Setup(service => service.GetPermissionsAsync(It.IsAny<IEnumerable<string>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Permissions.All);
+        permissions.Setup(service => service.GetUserPermissionsAsync(
+                "admin-1", It.IsAny<IEnumerable<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new PermissionsResponse(true, Permissions.All, []));
 
         var result = await new GetMyPermissionsQueryHandler(permissions.Object)
-            .HandleAsync(new GetMyPermissionsQuery([Roles.Admin]), CancellationToken.None);
+            .HandleAsync(new GetMyPermissionsQuery("admin-1", [Roles.Admin]), CancellationToken.None);
 
         Assert.True(result.Value!.IsAdmin);
         Assert.Equal(Permissions.All, result.Value.Permissions);

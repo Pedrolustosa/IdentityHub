@@ -9,9 +9,16 @@ public static class AccessDecisions
     public const string DeniedAccountDeactivated = "denied_account_deactivated";
 }
 
-public sealed record EffectivePermission(string Permission, IReadOnlyList<string> Sources, bool Implicit);
+public sealed record EffectivePermission(
+    string Permission,
+    IReadOnlyList<string> Sources,
+    bool Implicit,
+    IReadOnlyList<AccessTemporaryGrant>? Temporary = null)
+{
+    public IReadOnlyList<AccessTemporaryGrant> TemporarySources => Temporary ?? [];
+}
 
-public sealed record AccessTraceStep(string Role, bool Grants);
+public sealed record AccessTraceStep(string Role, bool Grants, bool Temporary = false, DateTime? ExpiresAt = null);
 
 public sealed record AccessCheckResult(
     bool Allowed, string Decision, IReadOnlyList<AccessTraceStep> Trace, IReadOnlyList<string> GrantableBy);
@@ -27,7 +34,15 @@ public static class AccessEvaluator
 {
     public static bool IsAdmin(AccessUser user)
     {
-        return user.Roles.Any(IsAdminRole);
+        return user.Roles.Any(IsAdminRole) || user.Grants.Any(grant => IsAdminRole(grant.Role));
+    }
+
+    public static IReadOnlyList<AccessTemporaryGrant> OrderedGrants(AccessUser user)
+    {
+        return user.Grants
+            .OrderBy(grant => grant.Role, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(grant => grant.ExpiresAt)
+            .ToList();
     }
 
     public static bool IsAdminRole(string role)
@@ -62,10 +77,17 @@ public static class AccessEvaluator
             return [];
         }
 
+        var grants = OrderedGrants(user);
+
         if (IsAdmin(user))
         {
+            IReadOnlyList<AccessTemporaryGrant> adminGrants = user.Roles.Any(IsAdminRole)
+                ? []
+                : grants.Where(grant => IsAdminRole(grant.Role)).ToList();
+            IReadOnlyList<string> adminSources = adminGrants.Count == 0 ? [Roles.Admin] : [];
+
             return snapshot.Catalog
-                .Select(permission => new EffectivePermission(permission, [Roles.Admin], true))
+                .Select(permission => new EffectivePermission(permission, adminSources, true, adminGrants))
                 .ToList();
         }
 
@@ -75,10 +97,11 @@ public static class AccessEvaluator
             .Select(permission => new
             {
                 Permission = permission,
-                Sources = roles.Where(role => RoleGrants(snapshot, role, permission)).ToList()
+                Sources = roles.Where(role => RoleGrants(snapshot, role, permission)).ToList(),
+                Temporary = grants.Where(grant => RoleGrants(snapshot, grant.Role, permission)).ToList()
             })
-            .Where(item => item.Sources.Count > 0)
-            .Select(item => new EffectivePermission(item.Permission, item.Sources, false))
+            .Where(item => item.Sources.Count > 0 || item.Temporary.Count > 0)
+            .Select(item => new EffectivePermission(item.Permission, item.Sources, false, item.Temporary))
             .ToList();
     }
 
@@ -91,6 +114,8 @@ public static class AccessEvaluator
     {
         var trace = OrderedRoles(user)
             .Select(role => new AccessTraceStep(role, RoleGrants(snapshot, role, permission)))
+            .Concat(OrderedGrants(user)
+                .Select(grant => new AccessTraceStep(grant.Role, RoleGrants(snapshot, grant.Role, permission), true, grant.ExpiresAt)))
             .ToList();
 
         if (!user.IsActive)

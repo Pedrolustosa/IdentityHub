@@ -59,7 +59,7 @@ public class UsersController(
     [HttpGet("me/permissions")]
     public async Task<IActionResult> GetMyPermissions(CancellationToken cancellationToken)
     {
-        var result = await getMyPermissions.HandleAsync(new GetMyPermissionsQuery(User.GetRoles()), cancellationToken);
+        var result = await getMyPermissions.HandleAsync(new GetMyPermissionsQuery(User.GetUserId(), User.GetRoles()), cancellationToken);
 
         return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
     }

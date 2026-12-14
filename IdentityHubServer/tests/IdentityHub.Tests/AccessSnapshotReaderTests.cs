@@ -46,7 +46,8 @@ public sealed class AccessSnapshotReaderTests : IDisposable
         reader = new AccessSnapshotReader(
             context,
             scope.ServiceProvider.GetRequiredService<RoleManager<ApplicationRole>>(),
-            scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>());
+            scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>(),
+            TimeProvider.System);
     }
 
     public void Dispose()

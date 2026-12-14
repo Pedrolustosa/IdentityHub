@@ -11,6 +11,18 @@
   </button>
 
   <div class="flex items-center gap-4">
+    @for (grant of temporaryAccess(); track grant.role) {
+      <span
+        role="status"
+        class="hidden items-center gap-1.5 rounded-full bg-amber-50 dark:bg-amber-950/40 px-3 py-1 text-xs font-medium text-amber-800 dark:text-amber-300 ring-1 ring-amber-200 dark:ring-amber-800 md:inline-flex"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+        </svg>
+        <span class="tabular-nums">{{ 'accessRequests.navbar.badge' | translate: { role: grant.role, remaining: grant.remaining } }}</span>
+      </span>
+    }
+
     @if (canInstall()) {
       <button
         type="button"

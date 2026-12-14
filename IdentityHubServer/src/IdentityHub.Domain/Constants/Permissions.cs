@@ -12,6 +12,7 @@ public static class Permissions
     public const string OidcClientsRead = "oidc.clients.read";
     public const string OidcClientsManage = "oidc.clients.manage";
     public const string AccessSimulate = "access.simulate";
+    public const string AccessReview = "access.review";
 
     public static readonly IReadOnlyList<string> All =
     [
@@ -24,7 +25,8 @@ public static class Permissions
         AssistantUse,
         OidcClientsRead,
         OidcClientsManage,
-        AccessSimulate
+        AccessSimulate,
+        AccessReview
     ];
 
     public static readonly IReadOnlyList<string> Sensitive =

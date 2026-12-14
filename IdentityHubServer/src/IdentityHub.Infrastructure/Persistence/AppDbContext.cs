@@ -12,6 +12,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
     public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
+    public DbSet<AccessRequest> AccessRequests => Set<AccessRequest>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -26,6 +27,23 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.Entity<ApplicationRole>(entity =>
         {
             entity.Property(role => role.Description).HasMaxLength(200);
+        });
+
+        builder.Entity<AccessRequest>(entity =>
+        {
+            entity.HasKey(request => request.Id);
+            entity.Property(request => request.RequesterId).IsRequired().HasMaxLength(450);
+            entity.Property(request => request.RequesterEmail).IsRequired().HasMaxLength(256);
+            entity.Property(request => request.RoleId).IsRequired().HasMaxLength(450);
+            entity.Property(request => request.RoleName).IsRequired().HasMaxLength(256);
+            entity.Property(request => request.Reason).IsRequired().HasMaxLength(AccessRequest.ReasonMaxLength);
+            entity.Property(request => request.Status).HasConversion<string>().HasMaxLength(20).IsConcurrencyToken();
+            entity.Property(request => request.DeciderId).HasMaxLength(450);
+            entity.Property(request => request.DeciderEmail).HasMaxLength(256);
+            entity.Property(request => request.DecisionNote).HasMaxLength(AccessRequest.NoteMaxLength);
+            entity.HasIndex(request => new { request.RequesterId, request.Status });
+            entity.HasIndex(request => new { request.Status, request.GrantExpiresAt });
+            entity.HasIndex(request => request.RoleId);
         });
 
         builder.Entity<RolePermission>(entity =>

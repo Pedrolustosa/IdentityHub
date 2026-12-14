@@ -27,6 +27,7 @@ Identity and access management platform: authentication with 2FA, granular permi
   - [Admin dashboard](#admin-dashboard)
   - [AI assistant](#ai-assistant)
   - [Access simulator](#access-simulator)
+  - [Temporary access (just-in-time)](#temporary-access-just-in-time)
   - [OpenID Connect provider](#openid-connect-provider)
   - [Profile picture](#profile-picture)
 - [HTTPS](#https)
@@ -420,6 +421,38 @@ When the AI assistant is configured (`Ai:Provider` other than `Disabled`), an **
 | `GET /api/access/permissions/{permission}/holders?page=1&pageSize=20` | Users that hold a permission |
 | `POST /api/access/simulate` | Simulates a scenario of changes |
 | `POST /api/access/explain` | Plain-text explanation with AI |
+
+## Temporary access (just-in-time)
+
+Users do not need to carry high privileges all the time. On the **Access** page a user requests a role for a few hours with a reason (10 to 500 characters). A reviewer decides on the **Approvals** page, and the access ends by itself when the time is up.
+
+- **Request**: only roles marked as requestable are offered, up to the role's maximum hours. A user cannot request a role they already have, cannot have two open requests or grants for the same role, and can have at most 3 pending requests. Pending requests can be cancelled by their owner and expire after 72 hours without a decision.
+- **Review** (permission `access.review`; Admins have it implicitly): the Pending, Active and History tabs show the requester, the role and its permissions, the hours requested, the reason and how long it has been waiting. The reviewer can approve the same or fewer hours, deny with a note (3 to 500 characters) or revoke an active grant. The sidebar shows how many requests are pending.
+- **Four eyes and no escalation**: nobody can review their own request (`self_review`), and a reviewer who is not Admin must hold every permission of the role to approve it (`insufficient_privileges`). Two reviewers deciding at the same time cannot both succeed.
+- **Immediate effect**: the grant is never added to the user's roles, to the JWT or to the OIDC `role` claim. Effective permissions are the permanent roles plus the roles of active grants, checked against the server clock on every request, so access starts on approval and stops at the exact expiry or on revoke without signing in again. A background job marks finished grants and stale requests as expired, but security never depends on it. The navbar shows a countdown for each active grant, and the access simulator lists active grants as temporary sources with their expiry.
+- **Requestable roles**: on the **Roles** page, edit a role and check "Can be requested temporarily" with a maximum of 1 to 72 hours. Admin is never requestable unless `AccessRequests:AllowAdminRole` is `true`; in that case only these two fields of Admin can be changed.
+- **Audit**: requests, approvals, denials, cancellations, revocations and expirations are recorded with the role and the hours, never with the reason. The dashboard shows pending requests and active temporary access.
+
+| Setting (`AccessRequests`) | Default | Meaning |
+|---|---|---|
+| `MaxPendingPerUser` | `3` | Pending requests a user can have at the same time |
+| `PendingExpirationHours` | `72` | Hours before an undecided request expires |
+| `SweepIntervalSeconds` | `60` | How often the background job tidies up statuses |
+| `AllowAdminRole` | `false` | Allows Admin to be marked as requestable |
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/access-requests/requestable-roles` | Roles the user can request |
+| `POST /api/access-requests` | Requests a role for some hours |
+| `GET /api/access-requests/mine` | The user's own requests |
+| `POST /api/access-requests/{id}/cancel` | Cancels an own pending request |
+| `GET /api/access-requests?status=&search=&roleId=&page=1&pageSize=10` | Lists requests for reviewers |
+| `GET /api/access-requests/pending-count` | Number of pending requests |
+| `POST /api/access-requests/{id}/approve` | Approves with the granted hours and an optional note |
+| `POST /api/access-requests/{id}/deny` | Denies with a note |
+| `POST /api/access-requests/{id}/revoke` | Ends an active grant |
+
+All routes are JWT-only (API keys are rejected), and the POSTs are limited to 10 requests per minute per user. `GET /api/users/me/permissions` also returns `temporaryGrants` with each active role and its expiry.
 
 ## OpenID Connect provider
 

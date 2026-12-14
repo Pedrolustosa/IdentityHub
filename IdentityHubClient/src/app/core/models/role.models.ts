@@ -9,6 +9,7 @@ export const PermissionNames = {
   OidcClientsRead: 'oidc.clients.read',
   OidcClientsManage: 'oidc.clients.manage',
   AccessSimulate: 'access.simulate',
+  AccessReview: 'access.review',
 } as const;
 
 export type Permission = string;
@@ -20,6 +21,9 @@ export interface Role {
   isSystem: boolean;
   userCount: number;
   permissions: Permission[];
+  isRequestable: boolean;
+  maxGrantHours: number | null;
+  canBeRequestable: boolean;
 }
 
 export interface PermissionGroup {
@@ -27,12 +31,20 @@ export interface PermissionGroup {
   permissions: Permission[];
 }
 
+export interface TemporaryGrant {
+  roleName: string;
+  expiresAt: string;
+}
+
 export interface PermissionsResponse {
   isAdmin: boolean;
   permissions: Permission[];
+  temporaryGrants: TemporaryGrant[];
 }
 
 export interface RoleFormRequest {
   name: string;
   description: string | null;
+  isRequestable: boolean;
+  maxGrantHours: number | null;
 }

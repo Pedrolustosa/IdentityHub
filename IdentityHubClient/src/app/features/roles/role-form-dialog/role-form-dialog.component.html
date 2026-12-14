@@ -9,7 +9,7 @@
     <h2 id="role-form-title" class="text-lg font-semibold text-slate-900 dark:text-slate-100">
       {{ (role() ? 'roles.form.editTitle' : 'roles.form.createTitle') | translate }}
     </h2>
-    <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ 'roles.form.subtitle' | translate }}</p>
+    <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ (isSystem() ? 'roles.form.systemSubtitle' : 'roles.form.subtitle') | translate }}</p>
 
     <form [formGroup]="form" (ngSubmit)="submit()" class="mt-5 space-y-4" novalidate>
       <div>
@@ -45,6 +45,40 @@
         ></textarea>
         @if (hasError('description', 'maxlength')) {
           <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ 'roles.form.errors.descriptionLength' | translate }}</p>
+        }
+      </div>
+
+      <div class="rounded-lg bg-slate-50 dark:bg-slate-800/50 p-4">
+        <label class="flex items-start gap-3" [class.opacity-60]="!canBeRequestable()">
+          <input
+            type="checkbox"
+            formControlName="isRequestable"
+            class="mt-0.5 h-4 w-4 rounded border-slate-300 dark:border-slate-600 text-indigo-600 focus:ring-indigo-500"
+          />
+          <span>
+            <span class="block text-sm font-medium text-slate-700 dark:text-slate-300">{{ 'roles.form.requestable' | translate }}</span>
+            <span class="block text-xs text-slate-500 dark:text-slate-400">
+              {{ (canBeRequestable() ? 'roles.form.requestableHint' : 'roles.form.requestableBlocked') | translate }}
+            </span>
+          </span>
+        </label>
+
+        @if (requestable()) {
+          <div class="mt-3">
+            <label for="role-max-hours" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">{{ 'roles.form.maxGrantHours' | translate }}</label>
+            <input
+              id="role-max-hours"
+              type="number"
+              formControlName="maxGrantHours"
+              [min]="minHours"
+              [max]="maxHours"
+              [attr.aria-invalid]="form.controls.maxGrantHours.touched && form.controls.maxGrantHours.invalid"
+              class="w-28 rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40"
+            />
+            @if (hasError('maxGrantHours', 'required') || hasError('maxGrantHours', 'min') || hasError('maxGrantHours', 'max')) {
+              <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ 'roles.form.errors.maxGrantHours' | translate: { min: minHours, max: maxHours } }}</p>
+            }
+          </div>
         }
       </div>
 

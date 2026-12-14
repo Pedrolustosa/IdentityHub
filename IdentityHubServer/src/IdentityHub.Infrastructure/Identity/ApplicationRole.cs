@@ -14,4 +14,6 @@ public class ApplicationRole : IdentityRole
 
     public string? Description { get; set; }
     public bool IsSystem { get; set; }
+    public bool IsRequestable { get; set; }
+    public int? MaxGrantHours { get; set; }
 }

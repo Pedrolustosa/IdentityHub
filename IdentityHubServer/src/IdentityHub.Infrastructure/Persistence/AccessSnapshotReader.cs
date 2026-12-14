@@ -1,6 +1,7 @@
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Common.Access;
 using IdentityHub.Application.Responses;
+using IdentityHub.Domain.Enums;
 using IdentityHub.Infrastructure.Identity;
 using IdentityHub.Infrastructure.Services;
 using Microsoft.AspNetCore.Identity;
@@ -9,7 +10,10 @@ using Microsoft.EntityFrameworkCore;
 namespace IdentityHub.Infrastructure.Persistence;
 
 public class AccessSnapshotReader(
-    AppDbContext context, RoleManager<ApplicationRole> roleManager, UserManager<ApplicationUser> userManager)
+    AppDbContext context,
+    RoleManager<ApplicationRole> roleManager,
+    UserManager<ApplicationUser> userManager,
+    TimeProvider timeProvider)
     : IAccessSnapshotReader
 {
     public async Task<IReadOnlyList<AccessRole>> LoadRolesAsync(CancellationToken cancellationToken)
@@ -56,6 +60,18 @@ public class AccessSnapshotReader(
                 (userRole, role) => new { userRole.UserId, role.Name })
             .ToListAsync(cancellationToken);
 
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+
+        var grants = await context.AccessRequests
+            .AsNoTracking()
+            .Where(item => ids.Contains(item.RequesterId)
+                && item.Status == AccessRequestStatus.Approved
+                && item.GrantStartsAt <= now
+                && item.GrantExpiresAt > now)
+            .Join(context.Roles, item => item.RoleId, role => role.Id,
+                (item, role) => new { item.RequesterId, role.Name, ExpiresAt = item.GrantExpiresAt!.Value })
+            .ToListAsync(cancellationToken);
+
         return users
             .Select(user => new AccessUser(
                 user.Id,
@@ -65,7 +81,11 @@ public class AccessSnapshotReader(
                 roles
                     .Where(item => item.UserId == user.Id && item.Name is not null)
                     .Select(item => item.Name!)
-                    .ToHashSet(StringComparer.OrdinalIgnoreCase)))
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase),
+                grants
+                    .Where(item => item.RequesterId == user.Id && item.Name is not null)
+                    .Select(item => new AccessTemporaryGrant(item.Name!, DateTime.SpecifyKind(item.ExpiresAt, DateTimeKind.Utc)))
+                    .ToList()))
             .ToList();
     }
 

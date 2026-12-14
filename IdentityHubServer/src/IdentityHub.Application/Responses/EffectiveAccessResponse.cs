@@ -9,4 +9,5 @@ public record EffectiveAccessResponse(
     bool IsActive,
     bool IsAdmin,
     IReadOnlyList<string> Roles,
-    IReadOnlyList<EffectivePermissionDto> Permissions);
+    IReadOnlyList<EffectivePermissionDto> Permissions,
+    IReadOnlyList<TemporaryGrantDto>? TemporaryGrants = null);

@@ -5,7 +5,18 @@ namespace IdentityHub.Application.Common.Access;
 
 public sealed record AccessRole(string Name, bool IsSystem, IReadOnlySet<string> Permissions);
 
-public sealed record AccessUser(string Id, string FullName, string Email, bool IsActive, IReadOnlySet<string> Roles);
+public sealed record AccessTemporaryGrant(string Role, DateTime ExpiresAt);
+
+public sealed record AccessUser(
+    string Id,
+    string FullName,
+    string Email,
+    bool IsActive,
+    IReadOnlySet<string> Roles,
+    IReadOnlyList<AccessTemporaryGrant>? TemporaryGrants = null)
+{
+    public IReadOnlyList<AccessTemporaryGrant> Grants => TemporaryGrants ?? [];
+}
 
 public sealed class AccessSnapshot
 {
