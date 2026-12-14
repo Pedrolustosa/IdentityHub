@@ -6,4 +6,7 @@ public record RoleDto(
     string? Description,
     bool IsSystem,
     int UserCount,
-    IReadOnlyList<string> Permissions);
+    IReadOnlyList<string> Permissions,
+    bool IsRequestable = false,
+    int? MaxGrantHours = null,
+    bool CanBeRequestable = false);

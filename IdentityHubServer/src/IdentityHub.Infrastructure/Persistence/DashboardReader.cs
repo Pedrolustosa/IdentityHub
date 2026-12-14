@@ -3,13 +3,33 @@ using IdentityHub.Application.Dtos;
 using IdentityHub.Domain.Enums;
 using IdentityHub.Infrastructure.Identity;
 using IdentityHub.Infrastructure.Services;
+using IdentityHub.Infrastructure.Settings;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace IdentityHub.Infrastructure.Persistence;
 
-public class DashboardReader(AppDbContext context, UserManager<ApplicationUser> userManager) : IDashboardReader
+public class DashboardReader(
+    AppDbContext context, UserManager<ApplicationUser> userManager, IOptions<AccessRequestSettings> accessRequestOptions)
+    : IDashboardReader
 {
+    public async Task<int?> CountPendingAccessRequestsAsync(DateTime now, CancellationToken cancellationToken)
+    {
+        var cutoff = now.AddHours(-accessRequestOptions.Value.PendingExpirationHours);
+
+        return await context.AccessRequests
+            .CountAsync(item => item.Status == AccessRequestStatus.Pending && item.CreatedAt > cutoff, cancellationToken);
+    }
+
+    public async Task<int?> CountActiveTemporaryGrantsAsync(DateTime now, CancellationToken cancellationToken)
+    {
+        return await context.AccessRequests
+            .CountAsync(item => item.Status == AccessRequestStatus.Approved
+                && item.GrantStartsAt <= now
+                && item.GrantExpiresAt > now, cancellationToken);
+    }
+
     public Task<int> CountUsersAsync(CancellationToken cancellationToken)
     {
         return userManager.Users.CountAsync(cancellationToken);

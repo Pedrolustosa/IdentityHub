@@ -35,4 +35,11 @@ public static class ErrorCodes
     public const string RoleNotFound = "role_not_found";
     public const string UserNotFound = "user_not_found";
     public const string SimulationTooBroad = "simulation_too_broad";
+    public const string RoleAlreadyAssigned = "role_already_assigned";
+    public const string RequestAlreadyOpen = "request_already_open";
+    public const string TooManyPending = "too_many_pending";
+    public const string RequestNotPending = "request_not_pending";
+    public const string SelfReview = "self_review";
+    public const string InsufficientPrivileges = "insufficient_privileges";
+    public const string RoleNotRequestable = "role_not_requestable";
 }

@@ -11,7 +11,9 @@
     "toggleSidebar": "Alternar menu lateral",
     "apiKeys": "Chaves de API",
     "oidcClients": "Aplicativos OIDC",
-    "accessSimulator": "Simulador de acesso"
+    "accessSimulator": "Simulador de acesso",
+    "accessRequests": "Acessos",
+    "approvals": "Aprovações"
   },
   "language": {
     "label": "Idioma"
@@ -55,8 +57,14 @@
         "nameRequired": "Informe um nome.",
         "nameLength": "O nome deve ter de 3 a 50 caracteres.",
         "namePattern": "Use apenas letras, números, espaços simples, hífens e sublinhados.",
-        "descriptionLength": "A descrição pode ter no máximo 200 caracteres."
-      }
+        "descriptionLength": "A descrição pode ter no máximo 200 caracteres.",
+        "maxGrantHours": "Informe um número inteiro de horas de {{min}} a {{max}}."
+      },
+      "systemSubtitle": "Esta é uma role de sistema: só o acesso temporário pode ser alterado.",
+      "requestable": "Pode ser solicitada temporariamente",
+      "requestableHint": "Usuários podem pedir esta role por algumas horas, com aprovação.",
+      "requestableBlocked": "Esta role não pode ser solicitada temporariamente.",
+      "maxGrantHours": "Máximo de horas por concessão"
     },
     "permissionsPanel": {
       "title": "Permissões de {{name}}",
@@ -106,7 +114,8 @@
         }
       },
       "access": {
-        "simulate": "Usar o simulador de acesso"
+        "simulate": "Usar o simulador de acesso",
+        "review": "Revisar solicitações de acesso temporário"
       }
     },
     "descriptions": {
@@ -134,7 +143,8 @@
         }
       },
       "access": {
-        "simulate": "Explicar e simular o acesso de qualquer usuário. Somente leitura."
+        "simulate": "Explicar e simular o acesso de qualquer usuário. Somente leitura.",
+        "review": "Aprovar, negar e revogar o acesso temporário de outros usuários."
       }
     }
   },
@@ -443,7 +453,13 @@
       "OidcClientDeleted": "Aplicativo OIDC excluído",
       "OidcClientSecretRotated": "Segredo de aplicativo OIDC renovado",
       "OidcConsentGranted": "Consentimento OIDC concedido",
-      "OidcConsentRevoked": "Consentimento OIDC revogado"
+      "OidcConsentRevoked": "Consentimento OIDC revogado",
+      "AccessRequested": "Acesso temporário solicitado",
+      "AccessApproved": "Acesso temporário aprovado",
+      "AccessDenied": "Acesso temporário negado",
+      "AccessCancelled": "Solicitação de acesso temporário cancelada",
+      "AccessRevoked": "Acesso temporário revogado",
+      "AccessExpired": "Acesso temporário expirado"
     },
     "reasons": {
       "invalid_credentials": "Credenciais inválidas",
@@ -536,7 +552,14 @@
       "oidc_client_not_found": "Aplicativo não encontrado.",
       "role_not_found": "Role não encontrada.",
       "user_not_found": "Usuário não encontrado.",
-      "simulation_too_broad": "A simulação afeta mais de 500 usuários. Reduza o cenário."
+      "simulation_too_broad": "A simulação afeta mais de 500 usuários. Reduza o cenário.",
+      "role_already_assigned": "Você já tem esta role.",
+      "request_already_open": "Já existe uma solicitação aberta ou um acesso ativo para esta role.",
+      "too_many_pending": "Você atingiu o limite de solicitações pendentes.",
+      "request_not_pending": "Esta solicitação não está mais pendente nem ativa.",
+      "self_review": "Você não pode revisar sua própria solicitação.",
+      "insufficient_privileges": "Você precisa ter todas as permissões desta role para aprová-la.",
+      "role_not_requestable": "Esta role não pode ser solicitada temporariamente."
     }
   },
   "apiKeys": {
@@ -622,7 +645,9 @@
       "newUsersInPeriod": "Novos usuários ({{count}} dias)",
       "twoFactorEnabledPercent": "Usuários com 2FA",
       "activeSessions": "Sessões ativas",
-      "activeApiKeys": "Chaves de API ativas"
+      "activeApiKeys": "Chaves de API ativas",
+      "pendingAccessRequests": "Solicitações de acesso pendentes",
+      "activeTemporaryGrants": "Acessos temporários ativos"
     },
     "charts": {
       "accessTitle": "Acessos por dia",
@@ -831,7 +856,9 @@
       "effective": "Permissões efetivas",
       "noPermissions": "Este usuário não tem permissões.",
       "deactivated": "A conta está desativada, então não tem acesso efetivo mesmo com roles.",
-      "implicit": "Implícito"
+      "implicit": "Implícito",
+      "temporaryRole": "{{role}} (temporária até {{expiresAt}})",
+      "temporarySource": "{{role}} · temporária até {{expiresAt}}"
     },
     "check": {
       "title": "Por que esta permissão?",
@@ -843,7 +870,8 @@
       "trace": "Roles avaliadas",
       "grants": "concede",
       "doesNotGrant": "não concede",
-      "grantableBy": "Roles que concederiam"
+      "grantableBy": "Roles que concederiam",
+      "temporary": "temporária até {{expiresAt}}"
     },
     "decisions": {
       "granted": "Permitido: pelo menos uma role concede esta permissão.",
@@ -946,6 +974,119 @@
       "disclaimer": "Gerado por IA a partir de dados anonimizados. Pode conter imprecisões."
     }
   },
+  "accessRequests": {
+    "navbar": {
+      "badge": "Acesso temporário: {{role}}, expira em {{remaining}}"
+    },
+    "mine": {
+      "title": "Acesso temporário",
+      "subtitle": "Peça uma role por algumas horas. Um revisor precisa aprovar e o acesso termina sozinho.",
+      "listTitle": "Minhas solicitações",
+      "cancel": "Cancelar",
+      "cancelTitle": "Cancelar solicitação",
+      "cancelMessage": "Cancelar sua solicitação pendente de {{role}}?",
+      "expiresIn": "Expira em {{remaining}}"
+    },
+    "form": {
+      "title": "Solicitar acesso",
+      "subtitle": "Explique por que precisa. A justificativa só aparece para os revisores.",
+      "noRoles": "Não há roles que você possa solicitar agora.",
+      "role": "Role",
+      "chooseRole": "Escolha uma role",
+      "maxHours": "Até {{count}} h",
+      "grants": "Concede",
+      "noPermissions": "Esta role não tem permissões.",
+      "hours": "Duração (horas)",
+      "reason": "Justificativa",
+      "reasonPlaceholder": "Exemplo: investigar o chamado #1234 em produção",
+      "reasonHint": "De 10 a 500 caracteres.",
+      "submit": "Enviar solicitação",
+      "submitting": "Enviando...",
+      "errors": {
+        "roleRequired": "Escolha uma role.",
+        "hoursRange": "Informe um número inteiro de horas de 1 a {{max}}.",
+        "reasonLength": "A justificativa deve ter de {{min}} a {{max}} caracteres."
+      }
+    },
+    "status": {
+      "Pending": "Pendente",
+      "Approved": "Aprovada",
+      "Denied": "Negada",
+      "Cancelled": "Cancelada",
+      "Expired": "Expirada",
+      "Revoked": "Revogada",
+      "Active": "Ativa"
+    },
+    "fields": {
+      "createdAt": "Solicitada em",
+      "decidedAt": "Decidida em",
+      "decidedBy": "Revisor",
+      "expiresAt": "Expira em",
+      "endedAt": "Encerrada em",
+      "reviewerNote": "Nota do revisor"
+    },
+    "duration": {
+      "daysHours": "{{days}}d {{hours}}h",
+      "hoursMinutes": "{{hours}}h {{minutes}}min",
+      "minutesSeconds": "{{minutes}}min {{seconds}}s",
+      "seconds": "{{seconds}}s",
+      "justNow": "agora mesmo",
+      "ago": "há {{duration}}",
+      "hours": "{{count}} h"
+    },
+    "states": {
+      "loading": "Carregando...",
+      "retry": "Tentar novamente",
+      "emptyMine": "Você ainda não solicitou acesso temporário."
+    },
+    "review": {
+      "title": "Aprovações",
+      "subtitle": "Revise as solicitações de acesso temporário. Você não pode decidir sobre as suas.",
+      "tabs": {
+        "Pending": "Pendentes",
+        "Active": "Ativos",
+        "History": "Histórico"
+      },
+      "search": "Buscar por e-mail",
+      "role": "Role",
+      "allRoles": "Todas as roles",
+      "own": "Sua solicitação",
+      "requested": "Pediu {{duration}}",
+      "granted": "concedidas {{duration}}",
+      "waiting": "aguardando desde {{elapsed}}",
+      "approve": "Aprovar",
+      "deny": "Negar",
+      "revoke": "Revogar",
+      "pendingBadge": "{{count}} solicitações pendentes",
+      "total": "{{count}} solicitações",
+      "page": "Página {{page}} de {{total}}",
+      "previous": "Anterior",
+      "next": "Próxima",
+      "empty": {
+        "Pending": "Nenhuma solicitação pendente.",
+        "Active": "Nenhum acesso temporário ativo.",
+        "History": "Nenhuma solicitação anterior."
+      }
+    },
+    "approve": {
+      "title": "Aprovar solicitação",
+      "subtitle": "{{email}} pediu {{role}}.",
+      "hours": "Horas a conceder",
+      "hoursHint": "Até as {{count}} h pedidas.",
+      "note": "Nota (opcional)"
+    },
+    "deny": {
+      "title": "Negar solicitação",
+      "subtitle": "{{email}} pediu {{role}}.",
+      "note": "Motivo da recusa",
+      "noteError": "A nota deve ter de {{min}} a {{max}} caracteres."
+    },
+    "revoke": {
+      "title": "Revogar acesso",
+      "message": "Encerrar agora o acesso temporário de {{role}} de {{email}}?",
+      "note": "Nota (opcional)"
+    }
+  },
   "pwa": {
     "update": {
       "message": "Uma nova versão do IdentityHub está disponível.",
@@ -993,6 +1134,11 @@
     "recoveryCodesRegenerated": "Novos códigos de recuperação gerados.",
     "twoFactorDisabled": "A verificação em duas etapas foi desativada.",
     "avatarUpdated": "Foto de perfil atualizada.",
-    "avatarRemoved": "Foto de perfil removida."
+    "avatarRemoved": "Foto de perfil removida.",
+    "accessRequested": "Solicitação enviada para revisão.",
+    "accessRequestCancelled": "Solicitação cancelada.",
+    "accessApproved": "Acesso aprovado.",
+    "accessDenied": "Solicitação negada.",
+    "accessRevoked": "Acesso revogado."
   }
 }

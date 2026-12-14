@@ -1,0 +1,101 @@
+using IdentityHub.Application.Abstractions;
+using IdentityHub.Application.Common;
+using IdentityHub.Application.Dtos;
+using IdentityHub.Application.Features.AccessRequest.Commands;
+using IdentityHub.Domain.Enums;
+using Entity = IdentityHub.Domain.Entities.AccessRequest;
+
+namespace IdentityHub.Application.Features.AccessRequest.Handler;
+
+public class ApproveAccessRequestCommandHandler(
+    IAccessRequestRepository requests,
+    IIdentityService identity,
+    IPermissionService permissions,
+    IAuditService audit,
+    TimeProvider timeProvider) : ICommandHandler<ApproveAccessRequestCommand, AccessRequestDto>
+{
+    public async Task<Result<AccessRequestDto>> HandleAsync(ApproveAccessRequestCommand command, CancellationToken cancellationToken)
+    {
+        var request = await requests.GetAsync(command.RequestId, cancellationToken);
+
+        if (request is null)
+        {
+            return AccessRequestRules.NotFound();
+        }
+
+        var result = await ExecuteAsync(command, request, cancellationToken);
+
+        await AccessRequestRules.RecordAsync(
+            audit,
+            AuditAction.AccessApproved,
+            command.ActorUserId,
+            request,
+            AccessRequestRules.Details(request.RoleName, command.Hours),
+            result,
+            command.IpAddress,
+            command.UserAgent,
+            cancellationToken);
+
+        return result;
+    }
+
+    private async Task<Result<AccessRequestDto>> ExecuteAsync(
+        ApproveAccessRequestCommand command, Entity request, CancellationToken cancellationToken)
+    {
+        if (request.RequesterId == command.ActorUserId)
+        {
+            return Result<AccessRequestDto>.Failure(
+                ErrorKind.Conflict, "You cannot review your own request.", ErrorCodes.SelfReview);
+        }
+
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+
+        if (!request.IsOpenPending(now, command.PendingExpirationHours))
+        {
+            return AccessRequestRules.NotPending();
+        }
+
+        if (command.Hours < Entity.MinHours || command.Hours > request.RequestedHours)
+        {
+            return Result<AccessRequestDto>.Failure(
+                ErrorKind.Validation, $"Hours must be between {Entity.MinHours} and {request.RequestedHours}.");
+        }
+
+        var role = await identity.FindRoleByIdAsync(request.RoleId, cancellationToken);
+
+        if (role is null)
+        {
+            return Result<AccessRequestDto>.Failure(ErrorKind.NotFound, "Role not found.", ErrorCodes.RoleNotFound);
+        }
+
+        if (!AccessRequestRules.IsRequestable(role))
+        {
+            return Result<AccessRequestDto>.Failure(
+                ErrorKind.Conflict, "This role cannot be requested temporarily.", ErrorCodes.RoleNotRequestable);
+        }
+
+        var reviewer = await permissions.GetUserPermissionsAsync(command.ActorUserId, command.ActorRoles, cancellationToken);
+
+        if (!reviewer.IsAdmin && role.Permissions.Any(permission => !reviewer.Permissions.Contains(permission)))
+        {
+            return Result<AccessRequestDto>.Failure(
+                ErrorKind.Conflict,
+                "You can only approve roles whose permissions you already have.",
+                ErrorCodes.InsufficientPrivileges);
+        }
+
+        var decider = await identity.FindByIdAsync(command.ActorUserId);
+
+        request.Approve(command.ActorUserId, decider?.Email, AccessRequestRules.NormalizeNote(command.Note), command.Hours, now);
+
+        if (!await requests.TrySaveChangesAsync(cancellationToken))
+        {
+            return AccessRequestRules.NotPending();
+        }
+
+        permissions.InvalidateUser(request.RequesterId);
+
+        return Result<AccessRequestDto>.Success(
+            AccessRequestRules.ToDto(request, now, command.PendingExpirationHours, role.Permissions));
+    }
+}

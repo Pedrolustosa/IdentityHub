@@ -20,3 +20,10 @@ export function matchFields(field: string, confirmField: string): ValidatorFn {
     return value === confirm ? null : { mismatch: true };
   };
 }
+
+export function trimmedLength(min: number, max: number): ValidatorFn {
+  return (control: AbstractControl): ValidationErrors | null => {
+    const length = String(control.value ?? '').trim().length;
+    return length < min || length > max ? { trimmedLength: { min, max, actual: length } } : null;
+  };
+}

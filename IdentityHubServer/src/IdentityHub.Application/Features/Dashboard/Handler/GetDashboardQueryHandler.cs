@@ -73,6 +73,8 @@ public class GetDashboardQueryHandler(IDashboardReader reader, IMemoryCache cach
         var twoFactorEnabled = await reader.CountTwoFactorEnabledAsync(cancellationToken);
         var activeSessions = await reader.CountActiveSessionsAsync(now, cancellationToken);
         var activeApiKeys = await reader.CountActiveApiKeysAsync(now, cancellationToken);
+        var pendingAccessRequests = await reader.CountPendingAccessRequestsAsync(now, cancellationToken);
+        var activeTemporaryGrants = await reader.CountActiveTemporaryGrantsAsync(now, cancellationToken);
         var daily = await reader.GetDailyActivityAsync(from, now, cancellationToken);
         var failedLogins = await reader.GetTopFailedLoginsAsync(from, now, TopFailedLoginsCount + 1, cancellationToken);
         var recent = await reader.GetRecentActivityAsync(RecentActivityCount, cancellationToken);
@@ -91,7 +93,9 @@ public class GetDashboardQueryHandler(IDashboardReader reader, IMemoryCache cach
                 NewUsersInPeriod = series?.Sum(item => item.Registrations),
                 TwoFactorEnabledPercent = twoFactorEnabled is null ? null : Percent(twoFactorEnabled.Value, totalUsers),
                 ActiveSessions = activeSessions,
-                ActiveApiKeys = activeApiKeys
+                ActiveApiKeys = activeApiKeys,
+                PendingAccessRequests = pendingAccessRequests,
+                ActiveTemporaryGrants = activeTemporaryGrants
             },
             UsersByRole = Roles.All
                 .Select(role => new RoleCountDto(

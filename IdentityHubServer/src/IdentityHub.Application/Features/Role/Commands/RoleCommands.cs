@@ -1,10 +1,23 @@
 namespace IdentityHub.Application.Features.Role.Commands;
 
 public record CreateRoleCommand(
-    string Name, string? Description, string ActorUserId, string? UserAgent, string? IpAddress);
+    string Name,
+    string? Description,
+    string ActorUserId,
+    string? UserAgent,
+    string? IpAddress,
+    bool IsRequestable = false,
+    int? MaxGrantHours = null);
 
 public record UpdateRoleCommand(
-    string RoleId, string Name, string? Description, string ActorUserId, string? UserAgent, string? IpAddress);
+    string RoleId,
+    string Name,
+    string? Description,
+    string ActorUserId,
+    string? UserAgent,
+    string? IpAddress,
+    bool IsRequestable = false,
+    int? MaxGrantHours = null);
 
 public record SetRolePermissionsCommand(
     string RoleId,

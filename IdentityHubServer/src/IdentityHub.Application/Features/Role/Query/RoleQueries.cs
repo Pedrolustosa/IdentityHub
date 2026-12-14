@@ -4,4 +4,4 @@ public record ListRolesQuery;
 
 public record ListPermissionsQuery;
 
-public record GetMyPermissionsQuery(IReadOnlyList<string> Roles);
+public record GetMyPermissionsQuery(string UserId, IReadOnlyList<string> Roles);

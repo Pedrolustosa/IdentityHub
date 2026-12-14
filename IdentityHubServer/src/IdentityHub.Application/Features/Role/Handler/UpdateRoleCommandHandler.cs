@@ -32,10 +32,19 @@ public class UpdateRoleCommandHandler(IIdentityService identity, IPermissionServ
             return Result<RoleDto>.Failure(ErrorKind.NotFound, "Role not found.");
         }
 
-        if (role.IsSystem)
+        var description = RoleRules.NormalizeDescription(command.Description);
+
+        if (role.IsSystem && !IsRequestabilityOnlyChange(role, name, description))
         {
             return Result<RoleDto>.Failure(
                 ErrorKind.Conflict, "System roles cannot be changed.", ErrorCodes.SystemRoleProtected);
+        }
+
+        var invalid = RoleRules.ValidateRequestable(command.IsRequestable, command.MaxGrantHours, role.CanBeRequestable);
+
+        if (invalid is not null)
+        {
+            return Result<RoleDto>.Failure(invalid.Kind!.Value, invalid.Error!, invalid.Code);
         }
 
         if (await identity.RoleNameExistsAsync(name, role.Id, cancellationToken))
@@ -43,7 +52,13 @@ public class UpdateRoleCommandHandler(IIdentityService identity, IPermissionServ
             return Result<RoleDto>.Failure(ErrorKind.Conflict, "A role with this name already exists.", ErrorCodes.RoleNameInUse);
         }
 
-        var result = await identity.UpdateRoleAsync(role.Id, name, RoleRules.NormalizeDescription(command.Description), cancellationToken);
+        var result = await identity.UpdateRoleAsync(
+            role.Id,
+            role.IsSystem ? role.Name : name,
+            role.IsSystem ? role.Description : description,
+            command.IsRequestable,
+            RoleRules.NormalizeMaxGrantHours(command.IsRequestable, command.MaxGrantHours),
+            cancellationToken);
 
         if (result.IsSuccess)
         {
@@ -51,5 +66,12 @@ public class UpdateRoleCommandHandler(IIdentityService identity, IPermissionServ
         }
 
         return result;
+    }
+
+    private static bool IsRequestabilityOnlyChange(RoleDto role, string name, string? description)
+    {
+        return role.CanBeRequestable
+            && string.Equals(role.Name, name, StringComparison.Ordinal)
+            && string.Equals(role.Description, description, StringComparison.Ordinal);
     }
 }

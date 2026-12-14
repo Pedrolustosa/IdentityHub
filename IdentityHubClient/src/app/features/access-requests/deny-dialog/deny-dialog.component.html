@@ -1,0 +1,49 @@
+<div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-black/60 p-4" (click)="cancel()">
+  <div
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="deny-dialog-title"
+    class="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-xl ring-1 ring-slate-200 dark:ring-slate-800"
+    (click)="$event.stopPropagation()"
+  >
+    <h2 id="deny-dialog-title" class="text-lg font-semibold text-slate-900 dark:text-slate-100">{{ 'accessRequests.deny.title' | translate }}</h2>
+    <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+      {{ 'accessRequests.deny.subtitle' | translate: { email: request().requesterEmail, role: request().roleName } }}
+    </p>
+
+    <form [formGroup]="form" (ngSubmit)="submit()" class="mt-5 space-y-4" novalidate>
+      <div>
+        <label for="deny-note" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">{{ 'accessRequests.deny.note' | translate }}</label>
+        <textarea
+          id="deny-note"
+          formControlName="note"
+          rows="3"
+          [attr.maxlength]="noteMax"
+          [attr.aria-invalid]="hasError()"
+          class="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40"
+        ></textarea>
+        @if (hasError()) {
+          <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ 'accessRequests.deny.noteError' | translate: { min: noteMin, max: noteMax } }}</p>
+        }
+      </div>
+
+      <div class="flex justify-end gap-3 pt-2">
+        <button
+          type="button"
+          [disabled]="saving()"
+          (click)="cancel()"
+          class="rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 transition hover:bg-slate-50 dark:hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {{ 'confirmDialog.cancel' | translate }}
+        </button>
+        <button
+          type="submit"
+          [disabled]="saving()"
+          class="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {{ (saving() ? 'confirmDialog.processing' : 'accessRequests.review.deny') | translate }}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>

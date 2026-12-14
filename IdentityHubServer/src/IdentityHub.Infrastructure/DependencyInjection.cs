@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -53,6 +54,7 @@ public static class DependencyInjection
         services.Configure<TwoFactorSettings>(configuration.GetSection("TwoFactor"));
         services.Configure<StorageSettings>(configuration.GetSection("Storage"));
         services.Configure<OidcSettings>(configuration.GetSection("Oidc"));
+        services.Configure<AccessRequestSettings>(configuration.GetSection("AccessRequests"));
 
         services.AddScoped<IIdentityService, IdentityService>();
         services.AddScoped<ITokenService, TokenService>();
@@ -63,8 +65,11 @@ public static class DependencyInjection
         services.AddScoped<IApiKeyRepository, ApiKeyRepository>();
         services.AddScoped<IDashboardReader, DashboardReader>();
         services.AddScoped<IAccessSnapshotReader, AccessSnapshotReader>();
+        services.AddScoped<IAccessRequestRepository, AccessRequestRepository>();
         services.AddMemoryCache();
+        services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<IPermissionService, PermissionService>();
+        services.AddHostedService<AccessExpirationService>();
         services.AddSingleton<IApiKeyGenerator, ApiKeyGenerator>();
         services.AddSingleton<IFileStorage>(provider =>
         {

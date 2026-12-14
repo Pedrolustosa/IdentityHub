@@ -68,7 +68,7 @@
                 </span>
               </button>
 
-              @if (canManage() && !role.isSystem) {
+              @if (canManage() && (!role.isSystem || role.canBeRequestable)) {
                 <div class="mt-3 flex justify-end gap-2 border-t border-slate-100 dark:border-slate-800 pt-3">
                   <button
                     type="button"
@@ -77,13 +77,15 @@
                   >
                     {{ 'roles.page.edit' | translate }}
                   </button>
-                  <button
-                    type="button"
-                    (click)="openDelete(role)"
-                    class="rounded-lg border border-red-200 dark:border-red-800 px-3 py-1.5 text-xs font-medium text-red-700 dark:text-red-300 transition hover:bg-red-50 dark:hover:bg-red-950/40"
-                  >
-                    {{ 'roles.page.delete' | translate }}
-                  </button>
+                  @if (!role.isSystem) {
+                    <button
+                      type="button"
+                      (click)="openDelete(role)"
+                      class="rounded-lg border border-red-200 dark:border-red-800 px-3 py-1.5 text-xs font-medium text-red-700 dark:text-red-300 transition hover:bg-red-50 dark:hover:bg-red-950/40"
+                    >
+                      {{ 'roles.page.delete' | translate }}
+                    </button>
+                  }
                 </div>
               }
             </div>

@@ -16,7 +16,8 @@ public class IdentityService(
     UserManager<ApplicationUser> userManager,
     RoleManager<ApplicationRole> roleManager,
     AppDbContext context,
-    IOptions<TwoFactorSettings> twoFactorOptions) : IIdentityService
+    IOptions<TwoFactorSettings> twoFactorOptions,
+    IOptions<AccessRequestSettings> accessRequestOptions) : IIdentityService
 {
     private const int RecoveryCodeCount = 8;
 
@@ -334,9 +335,16 @@ public class IdentityService(
             cancellationToken);
     }
 
-    public async Task<Result<RoleDto>> CreateRoleAsync(string name, string? description, CancellationToken cancellationToken)
+    public async Task<Result<RoleDto>> CreateRoleAsync(
+        string name, string? description, bool isRequestable, int? maxGrantHours, CancellationToken cancellationToken)
     {
-        var role = new ApplicationRole(name) { Description = description, IsSystem = false };
+        var role = new ApplicationRole(name)
+        {
+            Description = description,
+            IsSystem = false,
+            IsRequestable = isRequestable,
+            MaxGrantHours = maxGrantHours
+        };
         var created = await roleManager.CreateAsync(role);
 
         return created.Succeeded
@@ -345,7 +353,8 @@ public class IdentityService(
     }
 
     public async Task<Result<RoleDto>> UpdateRoleAsync(
-        string roleId, string name, string? description, CancellationToken cancellationToken)
+        string roleId, string name, string? description, bool isRequestable, int? maxGrantHours,
+        CancellationToken cancellationToken)
     {
         var role = await roleManager.FindByIdAsync(roleId);
 
@@ -356,6 +365,8 @@ public class IdentityService(
 
         role.Name = name;
         role.Description = description;
+        role.IsRequestable = isRequestable;
+        role.MaxGrantHours = maxGrantHours;
 
         var updated = await roleManager.UpdateAsync(role);
 
@@ -444,13 +455,22 @@ public class IdentityService(
         return removed.Succeeded ? Result.Success() : Result.Failure(ErrorKind.Validation, JoinErrors(removed));
     }
 
-    private static RoleDto ToRoleDto(ApplicationRole role, int userCount, IEnumerable<string> permissions)
+    private RoleDto ToRoleDto(ApplicationRole role, int userCount, IEnumerable<string> permissions)
     {
-        var granted = string.Equals(role.Name, Roles.Admin, StringComparison.OrdinalIgnoreCase)
-            ? Permissions.All
-            : Permissions.All.Where(permissions.Contains).ToList();
+        var isAdmin = string.Equals(role.Name, Roles.Admin, StringComparison.OrdinalIgnoreCase);
+        var granted = isAdmin ? Permissions.All : Permissions.All.Where(permissions.Contains).ToList();
+        var canBeRequestable = isAdmin ? accessRequestOptions.Value.AllowAdminRole : !role.IsSystem;
 
-        return new RoleDto(role.Id, role.Name ?? string.Empty, role.Description, role.IsSystem, userCount, granted);
+        return new RoleDto(
+            role.Id,
+            role.Name ?? string.Empty,
+            role.Description,
+            role.IsSystem,
+            userCount,
+            granted,
+            role.IsRequestable,
+            role.MaxGrantHours,
+            canBeRequestable);
     }
 
     private async Task<UserDto> ToDtoAsync(ApplicationUser user)

@@ -150,6 +150,17 @@ export class UserAccessTabComponent {
       });
   }
 
+  protected expiry(value: string | null | undefined): string {
+    if (!value) {
+      return '';
+    }
+
+    return new Intl.DateTimeFormat(this.language.current() === 'pt' ? 'pt-BR' : 'en-US', {
+      dateStyle: 'short',
+      timeStyle: 'short',
+    }).format(new Date(value));
+  }
+
   private resetCheck(): void {
     this.explainRequest?.unsubscribe();
     this.checked.set(null);

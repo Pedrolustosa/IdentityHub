@@ -37,7 +37,9 @@ public class RolesController(
     public async Task<IActionResult> Create(CreateRoleRequest request, CancellationToken cancellationToken)
     {
         var result = await createRole.HandleAsync(
-            new CreateRoleCommand(request.Name, request.Description, User.GetUserId(), this.GetUserAgent(), this.GetIpAddress()),
+            new CreateRoleCommand(
+                request.Name, request.Description, User.GetUserId(), this.GetUserAgent(), this.GetIpAddress(),
+                request.IsRequestable, request.MaxGrantHours),
             cancellationToken);
 
         return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : this.ToProblem(result);
@@ -48,7 +50,9 @@ public class RolesController(
     public async Task<IActionResult> Update(string id, UpdateRoleRequest request, CancellationToken cancellationToken)
     {
         var result = await updateRole.HandleAsync(
-            new UpdateRoleCommand(id, request.Name, request.Description, User.GetUserId(), this.GetUserAgent(), this.GetIpAddress()),
+            new UpdateRoleCommand(
+                id, request.Name, request.Description, User.GetUserId(), this.GetUserAgent(), this.GetIpAddress(),
+                request.IsRequestable, request.MaxGrantHours),
             cancellationToken);
 
         return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);

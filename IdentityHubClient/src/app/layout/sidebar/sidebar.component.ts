@@ -1,7 +1,18 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  untracked,
+} from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { Permission, PermissionNames } from '../../core/models/role.models';
+import { AccessRequestService } from '../../core/services/access-request.service';
 import { PermissionService } from '../../core/services/permission.service';
 
 interface NavItem {
@@ -9,7 +20,11 @@ interface NavItem {
   route: string;
   icon: string;
   permission?: Permission;
+  exact?: boolean;
+  showPendingBadge?: boolean;
 }
+
+const PENDING_POLL_MS = 60_000;
 
 @Component({
   selector: 'app-sidebar',
@@ -23,6 +38,15 @@ export class SidebarComponent {
   readonly closed = output<void>();
 
   private readonly permissions = inject(PermissionService);
+  private readonly accessRequests = inject(AccessRequestService);
+  private readonly destroyRef = inject(DestroyRef);
+  private pendingPoll: ReturnType<typeof setInterval> | null = null;
+
+  protected readonly pendingTotal = this.accessRequests.pendingTotal;
+
+  private readonly canReview = computed(
+    () => this.permissions.loaded() && this.permissions.can(PermissionNames.AccessReview),
+  );
 
   private readonly allItems: NavItem[] = [
     {
@@ -59,6 +83,19 @@ export class SidebarComponent {
       icon: 'M15.75 5.25a3 3 0 0 1 3 3m3 0a6 6 0 0 1-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1 1 21.75 8.25Z',
     },
     {
+      labelKey: 'nav.accessRequests',
+      route: '/access-requests',
+      icon: 'M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z',
+      exact: true,
+    },
+    {
+      labelKey: 'nav.approvals',
+      route: '/access-requests/review',
+      icon: 'M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z',
+      permission: PermissionNames.AccessReview,
+      showPendingBadge: true,
+    },
+    {
       labelKey: 'nav.oidcClients',
       route: '/oidc/clients',
       icon: 'M13.19 8.688a4.5 4.5 0 0 1 1.242 7.244l-4.5 4.5a4.5 4.5 0 0 1-6.364-6.364l1.757-1.757m13.35-.622 1.757-1.757a4.5 4.5 0 0 0-6.364-6.364l-4.5 4.5a4.5 4.5 0 0 0 1.242 7.244',
@@ -89,9 +126,50 @@ export class SidebarComponent {
     return this.allItems.filter((item) => !item.permission || this.permissions.can(item.permission));
   });
 
+  constructor() {
+    const onVisibilityChange = (): void => this.updatePendingPolling();
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    effect(() => {
+      this.canReview();
+      untracked(() => this.updatePendingPolling());
+    });
+
+    this.destroyRef.onDestroy(() => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      this.stopPendingPolling();
+    });
+  }
+
   protected onNavigate(): void {
     if (window.innerWidth < 1024) {
       this.closed.emit();
+    }
+  }
+
+  private updatePendingPolling(): void {
+    if (!this.canReview()) {
+      this.stopPendingPolling();
+      this.pendingTotal.set(0);
+      return;
+    }
+
+    if (document.visibilityState !== 'visible') {
+      this.stopPendingPolling();
+      return;
+    }
+
+    if (this.pendingPoll === null) {
+      this.accessRequests.refreshPendingCount();
+      this.pendingPoll = setInterval(() => this.accessRequests.refreshPendingCount(), PENDING_POLL_MS);
+    }
+  }
+
+  private stopPendingPolling(): void {
+    if (this.pendingPoll !== null) {
+      clearInterval(this.pendingPoll);
+      this.pendingPoll = null;
     }
   }
 }

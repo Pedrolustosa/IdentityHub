@@ -31,7 +31,8 @@ public class PermissionAuthorizationHandlerTests
     [Fact]
     public async Task Succeeds_WhenRolesGrantThePermission()
     {
-        permissions.Setup(service => service.HasPermissionAsync(
+        permissions.Setup(service => service.HasUserPermissionAsync(
+                "user-1",
                 It.Is<IEnumerable<string>>(roles => roles.SequenceEqual(new[] { "Support" })),
                 Permissions.AuditRead,
                 It.IsAny<CancellationToken>()))
@@ -43,8 +44,8 @@ public class PermissionAuthorizationHandlerTests
     [Fact]
     public async Task Fails_WhenRolesDoNotGrantThePermission()
     {
-        permissions.Setup(service => service.HasPermissionAsync(
-                It.IsAny<IEnumerable<string>>(), Permissions.UsersManage, It.IsAny<CancellationToken>()))
+        permissions.Setup(service => service.HasUserPermissionAsync(
+                It.IsAny<string>(), It.IsAny<IEnumerable<string>>(), Permissions.UsersManage, It.IsAny<CancellationToken>()))
             .ReturnsAsync(false);
 
         Assert.False(await AuthorizeAsync(Principal("Support"), Permissions.UsersManage));
@@ -55,7 +56,8 @@ public class PermissionAuthorizationHandlerTests
     {
         Assert.False(await AuthorizeAsync(new ClaimsPrincipal(new ClaimsIdentity()), Permissions.UsersRead));
         permissions.Verify(
-            service => service.HasPermissionAsync(It.IsAny<IEnumerable<string>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            service => service.HasUserPermissionAsync(
+                It.IsAny<string>(), It.IsAny<IEnumerable<string>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }
 

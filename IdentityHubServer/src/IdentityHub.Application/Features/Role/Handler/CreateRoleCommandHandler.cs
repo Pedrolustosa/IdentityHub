@@ -12,7 +12,7 @@ public class CreateRoleCommandHandler(IIdentityService identity, IAuditService a
     public async Task<Result<RoleDto>> HandleAsync(CreateRoleCommand command, CancellationToken cancellationToken)
     {
         var name = command.Name.Trim();
-        var result = await ExecuteAsync(name, command.Description, cancellationToken);
+        var result = await ExecuteAsync(command, name, cancellationToken);
 
         await audit.TryRecordAsync(
             new AuditEntry(
@@ -23,13 +23,25 @@ public class CreateRoleCommandHandler(IIdentityService identity, IAuditService a
         return result;
     }
 
-    private async Task<Result<RoleDto>> ExecuteAsync(string name, string? description, CancellationToken cancellationToken)
+    private async Task<Result<RoleDto>> ExecuteAsync(CreateRoleCommand command, string name, CancellationToken cancellationToken)
     {
+        var invalid = RoleRules.ValidateRequestable(command.IsRequestable, command.MaxGrantHours, true);
+
+        if (invalid is not null)
+        {
+            return Result<RoleDto>.Failure(invalid.Kind!.Value, invalid.Error!, invalid.Code);
+        }
+
         if (await identity.RoleNameExistsAsync(name, null, cancellationToken))
         {
             return Result<RoleDto>.Failure(ErrorKind.Conflict, "A role with this name already exists.", ErrorCodes.RoleNameInUse);
         }
 
-        return await identity.CreateRoleAsync(name, RoleRules.NormalizeDescription(description), cancellationToken);
+        return await identity.CreateRoleAsync(
+            name,
+            RoleRules.NormalizeDescription(command.Description),
+            command.IsRequestable,
+            RoleRules.NormalizeMaxGrantHours(command.IsRequestable, command.MaxGrantHours),
+            cancellationToken);
     }
 }

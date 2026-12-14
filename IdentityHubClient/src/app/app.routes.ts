@@ -76,6 +76,18 @@ export const routes: Routes = [
           import('./features/api-keys/api-keys/api-keys.component').then((m) => m.ApiKeysComponent),
       },
       {
+        path: 'access-requests',
+        canActivate: [authGuard],
+        loadComponent: () =>
+          import('./features/access-requests/my-access/my-access.component').then((m) => m.MyAccessComponent),
+      },
+      {
+        path: 'access-requests/review',
+        canActivate: [authGuard, permissionGuard(PermissionNames.AccessReview)],
+        loadComponent: () =>
+          import('./features/access-requests/review/review.component').then((m) => m.AccessReviewComponent),
+      },
+      {
         path: 'oidc/clients',
         canActivate: [authGuard, permissionGuard(PermissionNames.OidcClientsRead)],
         loadComponent: () =>

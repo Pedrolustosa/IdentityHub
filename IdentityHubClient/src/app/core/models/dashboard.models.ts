@@ -12,6 +12,8 @@ export interface DashboardSummary {
   twoFactorEnabledPercent?: number;
   activeSessions?: number;
   activeApiKeys?: number;
+  pendingAccessRequests?: number;
+  activeTemporaryGrants?: number;
 }
 
 export interface RoleCount {

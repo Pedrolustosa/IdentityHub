@@ -1,9 +1,10 @@
-import { Permission } from './role.models';
+import { Permission, TemporaryGrant } from './role.models';
 
 export interface EffectivePermission {
   permission: Permission;
   sources: string[];
   implicit: boolean;
+  temporarySources?: TemporaryGrant[] | null;
 }
 
 export interface EffectiveAccess {
@@ -14,6 +15,7 @@ export interface EffectiveAccess {
   isAdmin: boolean;
   roles: string[];
   permissions: EffectivePermission[];
+  temporaryGrants?: TemporaryGrant[] | null;
 }
 
 export type AccessDecision = 'granted' | 'denied_no_role' | 'denied_account_deactivated';
@@ -26,6 +28,8 @@ export interface CheckAccessRequest {
 export interface AccessTraceStep {
   role: string;
   grants: boolean;
+  temporary?: boolean;
+  expiresAt?: string | null;
 }
 
 export interface CheckAccessResponse {

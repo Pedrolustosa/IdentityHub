@@ -1,0 +1,257 @@
+<div class="mx-auto max-w-5xl space-y-6">
+  <header>
+    <h1 class="text-2xl font-semibold text-slate-900 dark:text-slate-100">{{ 'accessRequests.review.title' | translate }}</h1>
+    <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ 'accessRequests.review.subtitle' | translate }}</p>
+  </header>
+
+  <section class="overflow-hidden rounded-2xl bg-white dark:bg-slate-900 shadow-sm ring-1 ring-slate-200 dark:ring-slate-800">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-700 px-6 py-4">
+      <div class="flex gap-1 rounded-lg bg-slate-100 dark:bg-slate-800 p-1" role="tablist">
+        @for (item of tabs; track item) {
+          <button
+            type="button"
+            role="tab"
+            [attr.aria-selected]="tab() === item"
+            (click)="selectTab(item)"
+            class="rounded-md px-3 py-1.5 text-sm font-medium transition"
+            [class]="tab() === item ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'"
+          >
+            {{ 'accessRequests.review.tabs.' + item | translate }}
+          </button>
+        }
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <label for="review-search" class="sr-only">{{ 'accessRequests.review.search' | translate }}</label>
+        <input
+          id="review-search"
+          type="search"
+          [value]="searchText()"
+          (input)="onSearch($any($event.target).value)"
+          [placeholder]="'accessRequests.review.search' | translate"
+          class="w-56 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-1.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40"
+        />
+        <label for="review-role" class="sr-only">{{ 'accessRequests.review.role' | translate }}</label>
+        <select
+          id="review-role"
+          #roleSelect
+          (change)="onRoleChange(roleSelect.value)"
+          class="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-1.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40"
+        >
+          <option value="" [selected]="roleId() === null">{{ 'accessRequests.review.allRoles' | translate }}</option>
+          @for (role of roleOptions(); track role.id) {
+            <option [value]="role.id" [selected]="roleId() === role.id">{{ role.name }}</option>
+          }
+        </select>
+      </div>
+    </div>
+
+    @if (loading() && requests().length === 0) {
+      <p class="px-6 py-10 text-center text-sm text-slate-500 dark:text-slate-400">{{ 'accessRequests.states.loading' | translate }}</p>
+    } @else if (error(); as message) {
+      <div class="px-6 py-10 text-center">
+        <p class="text-sm text-red-700 dark:text-red-300">{{ message }}</p>
+        <button
+          type="button"
+          (click)="load()"
+          class="mt-3 rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-sm font-medium text-slate-700 dark:text-slate-300 transition hover:bg-slate-50 dark:hover:bg-slate-800"
+        >
+          {{ 'accessRequests.states.retry' | translate }}
+        </button>
+      </div>
+    } @else if (items().length === 0) {
+      <p class="px-6 py-10 text-center text-sm text-slate-500 dark:text-slate-400">{{ 'accessRequests.review.empty.' + tab() | translate }}</p>
+    } @else {
+      <ul class="divide-y divide-slate-100 dark:divide-slate-800" [class.opacity-60]="loading()">
+        @for (item of items(); track item.request.id) {
+          <li class="px-6 py-4">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div class="min-w-0">
+                <p class="flex flex-wrap items-center gap-2">
+                  <span class="text-sm font-semibold text-slate-900 dark:text-slate-100">{{ item.request.requesterEmail }}</span>
+                  <span class="text-sm text-slate-500 dark:text-slate-400">→</span>
+                  <span class="text-sm font-semibold text-indigo-700 dark:text-indigo-300">{{ item.request.roleName }}</span>
+                  <span class="rounded-full px-2.5 py-0.5 text-xs font-medium" [class]="item.statusClass">
+                    {{ (item.request.isActive ? 'accessRequests.status.Active' : 'accessRequests.status.' + item.request.status) | translate }}
+                  </span>
+                  @if (item.own) {
+                    <span class="rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:text-slate-400">
+                      {{ 'accessRequests.review.own' | translate }}
+                    </span>
+                  }
+                </p>
+                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  {{ 'accessRequests.review.requested' | translate: { duration: item.requested } }}
+                  @if (item.granted) {
+                    · {{ 'accessRequests.review.granted' | translate: { duration: item.granted } }}
+                  }
+                  @if (item.waiting) {
+                    · {{ 'accessRequests.review.waiting' | translate: { elapsed: item.waiting } }}
+                  }
+                </p>
+                <p class="mt-2 whitespace-pre-line break-words text-sm text-slate-700 dark:text-slate-300">{{ item.request.reason }}</p>
+              </div>
+
+              @if (item.canDecide) {
+                <div class="flex shrink-0 gap-2">
+                  <button
+                    type="button"
+                    (click)="openDeny(item.request)"
+                    class="rounded-lg border border-red-200 dark:border-red-800 px-3 py-1.5 text-xs font-medium text-red-700 dark:text-red-300 transition hover:bg-red-50 dark:hover:bg-red-950/40"
+                  >
+                    {{ 'accessRequests.review.deny' | translate }}
+                  </button>
+                  <button
+                    type="button"
+                    (click)="openApprove(item.request)"
+                    class="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-700"
+                  >
+                    {{ 'accessRequests.review.approve' | translate }}
+                  </button>
+                </div>
+              } @else if (item.canRevoke) {
+                <button
+                  type="button"
+                  (click)="openRevoke(item.request)"
+                  class="shrink-0 rounded-lg border border-red-200 dark:border-red-800 px-3 py-1.5 text-xs font-medium text-red-700 dark:text-red-300 transition hover:bg-red-50 dark:hover:bg-red-950/40"
+                >
+                  {{ 'accessRequests.review.revoke' | translate }}
+                </button>
+              }
+            </div>
+
+            @if (item.request.permissions?.length) {
+              <ul class="mt-3 flex flex-wrap gap-1.5" [attr.aria-label]="'accessRequests.form.grants' | translate">
+                @for (permission of item.request.permissions; track permission) {
+                  <li class="rounded bg-slate-50 dark:bg-slate-800/60 px-2 py-0.5 text-xs text-slate-700 dark:text-slate-300 ring-1 ring-slate-200 dark:ring-slate-700" [title]="permission">
+                    {{ 'permissions.items.' + permission | translate }}
+                  </li>
+                }
+              </ul>
+            }
+
+            @if (item.remaining) {
+              <p class="mt-2 text-sm font-medium tabular-nums text-emerald-700 dark:text-emerald-300" role="timer">
+                {{ 'accessRequests.mine.expiresIn' | translate: { remaining: item.remaining } }}
+              </p>
+            }
+
+            <dl class="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+              <div class="flex gap-1">
+                <dt>{{ 'accessRequests.fields.createdAt' | translate }}:</dt>
+                <dd>{{ item.createdAt }}</dd>
+              </div>
+              @if (item.decidedAt) {
+                <div class="flex gap-1">
+                  <dt>{{ 'accessRequests.fields.decidedAt' | translate }}:</dt>
+                  <dd>{{ item.decidedAt }}</dd>
+                </div>
+              }
+              @if (item.request.deciderEmail) {
+                <div class="flex gap-1">
+                  <dt>{{ 'accessRequests.fields.decidedBy' | translate }}:</dt>
+                  <dd>{{ item.request.deciderEmail }}</dd>
+                </div>
+              }
+              @if (item.expiresAt) {
+                <div class="flex gap-1">
+                  <dt>{{ 'accessRequests.fields.expiresAt' | translate }}:</dt>
+                  <dd>{{ item.expiresAt }}</dd>
+                </div>
+              }
+              @if (item.endedAt) {
+                <div class="flex gap-1">
+                  <dt>{{ 'accessRequests.fields.endedAt' | translate }}:</dt>
+                  <dd>{{ item.endedAt }}</dd>
+                </div>
+              }
+            </dl>
+
+            @if (item.request.decisionNote) {
+              <p class="mt-2 whitespace-pre-line break-words text-xs text-slate-600 dark:text-slate-400">
+                <span class="font-medium">{{ 'accessRequests.fields.reviewerNote' | translate }}:</span> {{ item.request.decisionNote }}
+              </p>
+            }
+          </li>
+        }
+      </ul>
+    }
+
+    <footer class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 dark:border-slate-700 px-6 py-3 text-sm text-slate-600 dark:text-slate-400">
+      <span>{{ 'accessRequests.review.total' | translate: { count: totalCount() } }}</span>
+      <div class="flex items-center gap-3">
+        <button
+          type="button"
+          [disabled]="loading() || page() <= 1"
+          (click)="goToPage(page() - 1)"
+          class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 font-medium text-slate-700 dark:text-slate-300 transition hover:bg-slate-50 dark:hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {{ 'accessRequests.review.previous' | translate }}
+        </button>
+        <span>{{ 'accessRequests.review.page' | translate: { page: page(), total: totalPages() } }}</span>
+        <button
+          type="button"
+          [disabled]="loading() || page() >= totalPages()"
+          (click)="goToPage(page() + 1)"
+          class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 font-medium text-slate-700 dark:text-slate-300 transition hover:bg-slate-50 dark:hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {{ 'accessRequests.review.next' | translate }}
+        </button>
+      </div>
+    </footer>
+  </section>
+</div>
+
+@if (approveTarget(); as request) {
+  <app-approve-dialog [request]="request" (approved)="onApproved()" (closed)="approveTarget.set(null)" />
+}
+
+@if (denyTarget(); as request) {
+  <app-deny-dialog [request]="request" (denied)="onDenied()" (closed)="denyTarget.set(null)" />
+}
+
+@if (revokeTarget(); as request) {
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-black/60 p-4" (click)="closeRevoke()" (keydown.escape)="closeRevoke()">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="revoke-dialog-title"
+      class="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-xl ring-1 ring-slate-200 dark:ring-slate-800"
+      (click)="$event.stopPropagation()"
+    >
+      <h2 id="revoke-dialog-title" class="text-lg font-semibold text-slate-900 dark:text-slate-100">{{ 'accessRequests.revoke.title' | translate }}</h2>
+      <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">
+        {{ 'accessRequests.revoke.message' | translate: { email: request.requesterEmail, role: request.roleName } }}
+      </p>
+
+      <label for="revoke-note" class="mb-1 mt-4 block text-sm font-medium text-slate-700 dark:text-slate-300">{{ 'accessRequests.revoke.note' | translate }}</label>
+      <textarea
+        id="revoke-note"
+        rows="3"
+        [value]="revokeNote()"
+        (input)="revokeNote.set($any($event.target).value)"
+        [attr.maxlength]="noteMax"
+        class="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40"
+      ></textarea>
+
+      <div class="mt-6 flex justify-end gap-3">
+        <button
+          type="button"
+          [disabled]="revoking()"
+          (click)="closeRevoke()"
+          class="rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 transition hover:bg-slate-50 dark:hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {{ 'confirmDialog.cancel' | translate }}
+        </button>
+        <button
+          type="button"
+          [disabled]="revoking()"
+          (click)="confirmRevoke()"
+          class="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {{ (revoking() ? 'confirmDialog.processing' : 'accessRequests.review.revoke') | translate }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
