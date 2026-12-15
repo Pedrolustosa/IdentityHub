@@ -1,0 +1,129 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+        working-directory: IdentityHubServer
+    env:
+      DOTNET_CLI_UI_LANGUAGE: en
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+      DOTNET_NOLOGO: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+          cache: true
+          cache-dependency-path: |
+            IdentityHubServer/Directory.Packages.props
+            IdentityHubServer/**/*.csproj
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Build
+        run: dotnet build --no-restore -c Release
+
+      - name: Test
+        run: dotnet test --no-build -c Release --logger "trx;LogFileName=test-results.trx"
+
+      - name: Check vulnerable packages
+        run: |
+          dotnet list package --vulnerable --include-transitive | tee "$RUNNER_TEMP/vulnerable.txt"
+          if grep -qE '\b(High|Critical)\b' "$RUNNER_TEMP/vulnerable.txt"; then
+            echo "::error::Packages with High or Critical vulnerabilities were found."
+            exit 1
+          fi
+
+      - name: Check formatting (informative)
+        continue-on-error: true
+        run: dotnet format --verify-no-changes --no-restore
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-results
+          path: IdentityHubServer/tests/**/TestResults/*.trx
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Publish API
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        run: dotnet publish src/IdentityHub.Api --no-build -c Release -o publish
+
+      - name: Upload API
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        uses: actions/upload-artifact@v4
+        with:
+          name: identityhub-api
+          path: IdentityHubServer/publish
+          if-no-files-found: error
+          retention-days: 7
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+        working-directory: IdentityHubClient
+    env:
+      NG_CLI_ANALYTICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          # Supported range of Angular 22: ^22.22.3 || ^24.15.0 || >=26.0.0
+          node-version: ^24.15.0
+          cache: npm
+          cache-dependency-path: IdentityHubClient/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint (only if the script exists)
+        run: npm run lint --if-present
+
+      - name: Build
+        run: npm run build
+
+      - name: Test (only if there are spec files)
+        if: hashFiles('IdentityHubClient/src/**/*.spec.ts') != ''
+        run: npm test -- --watch=false
+
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Audit all dependencies (informative)
+        continue-on-error: true
+        run: npm audit --audit-level=high
+
+      - name: Upload build
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        uses: actions/upload-artifact@v4
+        with:
+          name: identityhub-client
+          path: IdentityHubClient/dist
+          if-no-files-found: error
+          retention-days: 7

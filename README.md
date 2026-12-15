@@ -6,7 +6,7 @@ Identity and access management platform: authentication with 2FA, granular permi
 
 ![Angular](https://img.shields.io/badge/Angular_22-DD0031?style=for-the-badge&logo=angular&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-007ACC?style=for-the-badge&logo=typescript&logoColor=white) ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white) ![Sass](https://img.shields.io/badge/Sass-CC6699?style=for-the-badge&logo=sass&logoColor=white) ![ngx-toastr](https://img.shields.io/badge/ngx--toastr-4F46E5?style=for-the-badge&logo=angular&logoColor=white)
 
-[![LinkedIn](https://img.shields.io/badge/LinkedIn-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/pedrolustosadev/) [![Buy Me a Coffee](https://img.shields.io/badge/Buy_Me_a_Coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/pedrolustosa) [![License: MIT](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
+[![CI](https://github.com/Pedrolustosa/IdentityHub/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Pedrolustosa/IdentityHub/actions/workflows/ci.yml) [![LinkedIn](https://img.shields.io/badge/LinkedIn-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/pedrolustosadev/) [![Buy Me a Coffee](https://img.shields.io/badge/Buy_Me_a_Coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/pedrolustosa) [![License: MIT](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
 
 ## Contents
 
@@ -17,6 +17,9 @@ Identity and access management platform: authentication with 2FA, granular permi
 - [Configuration and secrets](#configuration-and-secrets)
 - [Admin first access](#admin-first-access)
 - [Testing](#testing)
+- [Continuous integration](#continuous-integration)
+- [Dependency management](#dependency-management)
+- [Manual GitHub settings](#manual-github-settings)
 - Features in depth
   - [Authentication and password reset](#authentication-and-password-reset)
   - [Two-factor authentication](#two-factor-authentication)
@@ -123,7 +126,7 @@ Main libraries: ASP.NET Core Identity, EF Core with SQLite, OpenIddict, MailKit 
 ### Prerequisites
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download)
-- [Node.js](https://nodejs.org/) 22.22+ or 24.15+ (required by Angular 22), with npm
+- [Node.js](https://nodejs.org/) 22.22.3+, 24.15+ or 26+ (required by Angular 22), with npm
 
 ### Run the server
 
@@ -241,6 +244,71 @@ dotnet test
 ```
 
 The server has 480 xUnit tests covering handlers, startup validation, rate limits, authentication, authorization, the audit log, API keys, 2FA, the OIDC provider, the access simulator and the AI assistant tools. They use Moq and `Microsoft.AspNetCore.Mvc.Testing`.
+
+## Continuous integration
+
+Two GitHub Actions workflows run on every push and pull request to `master`, and can be started by hand from the **Actions** tab. Neither needs a repository secret.
+
+| Workflow | Job | What it does |
+|---|---|---|
+| `ci.yml` | `backend` | Restores, builds and tests the server in Release, fails on packages with High or Critical vulnerabilities, and checks formatting (informative only) |
+| `ci.yml` | `frontend` | Installs with `npm ci`, builds, and fails on High or Critical vulnerabilities in production dependencies (informative only for development ones) |
+| `security.yml` | `codeql` | Static analysis of the C# and TypeScript code. Also runs every Monday |
+| `security.yml` | `dependency-review` | On pull requests, refuses new dependencies with High or Critical vulnerabilities |
+| `security.yml` | `secret-scan` | Looks for secrets in the pushed or proposed commits with Gitleaks |
+
+`.gitleaks.toml` skips only the two old commits that introduced the [compromised JWT key and Admin password](#configuration-and-secrets), identified by hash.
+
+Artifacts, kept for 7 days:
+
+| Artifact | Content | When |
+|---|---|---|
+| `backend-test-results` | Test results (`.trx`) | Every run, even when tests fail |
+| `identityhub-api` | Published API | Push to `master` |
+| `identityhub-client` | Client build (`dist`) | Push to `master` |
+
+To reproduce the `backend` job, run in `IdentityHubServer`:
+
+```
+dotnet restore
+dotnet build --no-restore -c Release
+dotnet test --no-build -c Release --logger "trx;LogFileName=test-results.trx"
+dotnet list package --vulnerable --include-transitive
+dotnet format --verify-no-changes --no-restore
+dotnet publish src/IdentityHub.Api --no-build -c Release -o publish
+```
+
+To reproduce the `frontend` job, run in `IdentityHubClient`:
+
+```
+npm ci
+npm run build
+npm audit --omit=dev --audit-level=high
+npm audit --audit-level=high
+```
+
+The client has no tests yet. The `frontend` job runs `npm test -- --watch=false` as soon as a `*.spec.ts` file exists in `src`; whoever adds the first one must also configure a `test` target in `angular.json`. In the same way, a `lint` script in `package.json` is picked up automatically.
+
+## Dependency management
+
+**Server.** All NuGet versions live in `IdentityHubServer/Directory.Packages.props` (Central Package Management). The `.csproj` files list packages without a version.
+
+- `MicrosoftPackagesVersion` sets the version of the whole Microsoft family (`Microsoft.AspNetCore.*`, `Microsoft.EntityFrameworkCore.*`, `Microsoft.Extensions.*`). Always update the family together by changing this property, never a single package.
+- Transitive pinning is on, so a `PackageVersion` entry also applies to indirect dependencies. `Microsoft.Bcl.Cryptography` is there for that reason: the version that comes with the token libraries has a known vulnerability.
+- Keep `System.IdentityModel.Tokens.Jwt` on the same version as the `Microsoft.IdentityModel.*` packages brought by OpenIddict.
+
+**Client.** Versions live in `package.json` and `package-lock.json`, both versioned. Keep all `@angular/*` packages on the same minor version. The framework and the tooling (`@angular/cli`, `@angular/build`) are released separately, so their patch numbers can differ.
+
+**Dependabot** opens weekly pull requests for NuGet, npm and GitHub Actions, with the Microsoft and Angular packages grouped. Major versions of those two groups are ignored and must be updated by hand.
+
+## Manual GitHub settings
+
+These cannot be set from files in the repository. Turn them on in **Settings**:
+
+- **Branch protection for `master`**: require a pull request before merging and the status checks `backend` and `frontend`.
+- **Dependabot alerts** and **Dependabot security updates**. The `dependency-review` job also needs the dependency graph, which is on by default in public repositories.
+- **Secret scanning** with **push protection**.
+- **Code scanning**: already fed by the `codeql` job. Keep CodeQL's *default setup* off, because it conflicts with the workflow.
 
 ---
 
