@@ -99,7 +99,8 @@
         "manage": "Manage roles"
       },
       "audit": {
-        "read": "View audit log"
+        "read": "View audit log",
+        "verify": "Verify audit log"
       },
       "dashboard": {
         "read": "View dashboard"
@@ -128,7 +129,8 @@
         "manage": "Create, edit and delete roles and change their permissions."
       },
       "audit": {
-        "read": "View the audit log."
+        "read": "View the audit log.",
+        "verify": "Verify the integrity of the audit log."
       },
       "dashboard": {
         "read": "View the admin dashboard."
@@ -475,7 +477,13 @@
       "AccessRevoked": "Temporary access revoked",
       "AccessExpired": "Temporary access expired",
       "PasswordChanged": "Password changed",
-      "AdminBootstrapCreated": "Initial admin created"
+      "AdminBootstrapCreated": "Initial admin created",
+      "AvatarUpdated": "Profile photo updated",
+      "AvatarRemoved": "Profile photo removed",
+      "TokenRefreshed": "Session renewed",
+      "TwoFactorSetupStarted": "2FA setup started",
+      "OidcConsentDenied": "OIDC consent denied",
+      "AuditVerified": "Audit integrity verified"
     },
     "reasons": {
       "invalid_credentials": "Invalid credentials",
@@ -494,6 +502,36 @@
       "previous": "Previous",
       "next": "Next",
       "page": "Page {{page}} of {{total}}"
+    },
+    "status": {
+      "label": "Audit integrity",
+      "loading": "Loading audit status...",
+      "retry": "Try again",
+      "verified": "Integrity verified on {{date}}",
+      "unverified": "Integrity not verified yet",
+      "broken": "Audit integrity broken",
+      "brokenAt": "First affected record: no. {{sequence}}",
+      "brokenReason": "Reason: {{reason}}",
+      "checkedAt": "Last verification on {{date}}",
+      "writeFailures": "Audit write failures: {{count}}",
+      "lastWriteFailure": "Last failure on {{date}}"
+    },
+    "verify": {
+      "action": "Verify integrity",
+      "loading": "Verifying...",
+      "success": "Integrity confirmed for {{count}} record(s).",
+      "broken": "The verification found a changed or missing record."
+    },
+    "integrity": {
+      "sequence": "Sequence",
+      "hash": "Hash",
+      "reason": {
+        "hash_mismatch": "the record content does not match its hash",
+        "previous_hash_mismatch": "the record is not linked to the previous one",
+        "sequence_gap": "a record is missing or out of sequence",
+        "unknown_key": "the record was sealed with an unknown key",
+        "unknown": "reason not identified"
+      }
     }
   },
   "assistant": {
@@ -539,6 +577,7 @@
     "rateLimited": "Too many requests. Try again in {{seconds}} seconds.",
     "passwordChangeRequired": "Change your password to continue.",
     "roleNotAllowed": "This role cannot be chosen at registration.",
+    "auditUnavailable": "The audit entry could not be recorded, so the operation was not performed. Please try again.",
     "codes": {
       "self_deactivation": "You cannot deactivate your own account.",
       "self_role_removal": "You cannot remove your own Admin role.",

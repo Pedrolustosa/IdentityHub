@@ -10,6 +10,29 @@ export interface AuditLog {
   userAgent: string | null;
   details: string | null;
   succeeded: boolean;
+  sequence: number | null;
+  hash: string | null;
+}
+
+export interface AuditIntegrity {
+  verified: boolean | null;
+  lastVerifiedAtUtc: string | null;
+  firstBrokenSequence: number | null;
+  reason: string | null;
+}
+
+export interface AuditStatus {
+  writeFailures: number;
+  lastWriteFailureAtUtc: string | null;
+  lastWriteFailureEvent: string | null;
+  integrity: AuditIntegrity;
+}
+
+export interface AuditVerification {
+  verified: boolean;
+  checked: number;
+  firstBrokenSequence: number | null;
+  reason: string | null;
 }
 
 export interface AuditFilters {

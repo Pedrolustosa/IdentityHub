@@ -33,7 +33,8 @@ public class TwoFactorController(
     [HttpPost("setup")]
     public async Task<IActionResult> Setup(CancellationToken cancellationToken)
     {
-        var result = await setup.HandleAsync(new SetupTwoFactorCommand(User.GetUserId()), cancellationToken);
+        var result = await setup.HandleAsync(
+            new SetupTwoFactorCommand(User.GetUserId(), this.GetUserAgent(), this.GetIpAddress()), cancellationToken);
 
         return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
     }

@@ -3,6 +3,7 @@ using IdentityHub.Application.Common;
 using IdentityHub.Application.Dtos;
 using IdentityHub.Domain.Constants;
 using IdentityHub.Domain.Enums;
+using IdentityHub.Infrastructure.Audit;
 using IdentityHub.Infrastructure.Email;
 using IdentityHub.Infrastructure.Identity;
 using IdentityHub.Infrastructure.Settings;
@@ -35,6 +36,7 @@ public static class DatabaseInitializer
             await context.Database.EnsureCreatedAsync();
         }
 
+        await provider.GetRequiredService<AuditChainBackfill>().RunAsync(CancellationToken.None);
         await SeedScopesAsync(provider);
         await SeedRolesAsync(provider);
         await SeedAdminAsync(provider, context);
@@ -104,6 +106,21 @@ public static class DatabaseInitializer
                 "SeedAdmin:Email and SeedAdmin:Password are required while the database has no Admin user.");
         }
 
+        var result = await provider.GetRequiredService<IAuditedTransaction>().ExecuteAsync(
+            _ => CreateAdminAsync(provider, settings),
+            created => new AuditEntry(
+                created.Action, null, SystemActor, created.User.Id, created.User.Email, null, null, Roles.Admin, true),
+            CancellationToken.None);
+
+        if (!result.IsSuccess)
+        {
+            throw new InvalidOperationException($"Database seed failed: could not create the Admin user. {result.Error}");
+        }
+    }
+
+    private static async Task<Result<(ApplicationUser User, AuditAction Action)>> CreateAdminAsync(
+        IServiceProvider provider, SeedAdminSettings settings)
+    {
         var userManager = provider.GetRequiredService<UserManager<ApplicationUser>>();
         var admin = await userManager.FindByEmailAsync(settings.Email);
         var action = AuditAction.RoleAssigned;
@@ -131,9 +148,7 @@ public static class DatabaseInitializer
             throw new InvalidOperationException("Database seed failed: the Admin role was not assigned.");
         }
 
-        await provider.GetRequiredService<IAuditService>().TryRecordAsync(
-            new AuditEntry(action, null, SystemActor, admin.Id, admin.Email, null, null, Roles.Admin, true),
-            CancellationToken.None);
+        return Result<(ApplicationUser, AuditAction)>.Success((admin, action));
     }
 
     private static void EnsureSucceeded(IdentityResult result, string operation, SeedAdminSettings? settings = null)

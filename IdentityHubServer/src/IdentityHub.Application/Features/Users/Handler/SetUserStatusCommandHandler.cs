@@ -10,25 +10,20 @@ namespace IdentityHub.Application.Features.Users.Handler;
 public class SetUserStatusCommandHandler(
     IIdentityService identity,
     IRefreshTokenRepository refreshTokens,
-    IAuditService audit)
+    IAuditedTransaction transaction,
+    IAuditFailureRecorder failures)
     : ICommandHandler<SetUserStatusCommand, UserListItemDto>
 {
     public async Task<Result<UserListItemDto>> HandleAsync(SetUserStatusCommand command, CancellationToken cancellationToken)
     {
-        var result = await ExecuteAsync(command, cancellationToken);
+        var entry = new AuditEntry(
+            command.IsActive ? AuditAction.UserActivated : AuditAction.UserDeactivated,
+            command.CurrentUserId, null, command.UserId, null, command.IpAddress, command.UserAgent, null, true);
 
-        await audit.TryRecordAsync(
-            new AuditEntry(
-                command.IsActive ? AuditAction.UserActivated : AuditAction.UserDeactivated,
-                command.CurrentUserId,
-                null,
-                command.UserId,
-                result.Value?.Email,
-                command.IpAddress,
-                command.UserAgent,
-                result.IsSuccess ? null : result.FailureDetails(),
-                result.IsSuccess),
-            cancellationToken);
+        var result = await transaction.ExecuteAsync(
+            token => ExecuteAsync(command, token), user => entry with { TargetEmail = user.Email }, cancellationToken);
+
+        await failures.RecordAsync(result, entry, cancellationToken);
 
         return result;
     }

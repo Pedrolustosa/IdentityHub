@@ -2,7 +2,13 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { AuditAction, AuditFilters, AuditLog } from '../models/audit.models';
+import {
+  AuditAction,
+  AuditFilters,
+  AuditLog,
+  AuditStatus,
+  AuditVerification,
+} from '../models/audit.models';
 import { PagedResponse } from '../models/user-admin.models';
 
 @Injectable({ providedIn: 'root' })
@@ -42,6 +48,14 @@ export class AuditService {
 
   actions(): Observable<AuditAction[]> {
     return this.http.get<AuditAction[]>(`${this.baseUrl}/actions`);
+  }
+
+  status(): Observable<AuditStatus> {
+    return this.http.get<AuditStatus>(`${this.baseUrl}/status`);
+  }
+
+  verify(): Observable<AuditVerification> {
+    return this.http.post<AuditVerification>(`${this.baseUrl}/verify`, null);
   }
 
   private toIso(value: string | null, endOfDay: boolean): string | null {

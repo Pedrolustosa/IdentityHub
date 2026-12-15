@@ -6,26 +6,26 @@ using IdentityHub.Domain.Enums;
 
 namespace IdentityHub.Application.Features.Session.Handler;
 
-public class RevokeSessionCommandHandler(IRefreshTokenRepository refreshTokens, IAuditService audit)
+public class RevokeSessionCommandHandler(IRefreshTokenRepository refreshTokens, IAuditedTransaction transaction)
     : ICommandHandler<RevokeSessionCommand, Unit>
 {
     public async Task<Result<Unit>> HandleAsync(RevokeSessionCommand command, CancellationToken cancellationToken)
     {
-        var revoked = await refreshTokens.RevokeSessionAsync(command.UserId, command.SessionId, cancellationToken);
+        return await transaction.ExecuteAsync(
+            async token =>
+            {
+                if (!await refreshTokens.RevokeSessionAsync(command.UserId, command.SessionId, token))
+                {
+                    return Result<Unit>.Failure(ErrorKind.NotFound, "Session not found.");
+                }
 
-        if (!revoked)
-        {
-            return Result<Unit>.Failure(ErrorKind.NotFound, "Session not found.");
-        }
+                await refreshTokens.SaveChangesAsync(token);
 
-        await refreshTokens.SaveChangesAsync(cancellationToken);
-
-        await audit.TryRecordAsync(
-            new AuditEntry(
+                return Result<Unit>.Success(Unit.Value);
+            },
+            _ => new AuditEntry(
                 AuditAction.SessionRevoked, command.UserId, null, null, null,
                 command.IpAddress, command.UserAgent, $"session {command.SessionId}", true),
             cancellationToken);
-
-        return Result<Unit>.Success(Unit.Value);
     }
 }

@@ -13,7 +13,7 @@ public class OidcClientCommandHandlerTests
     private readonly Mock<IOidcClientService> clients = new();
     private readonly Mock<IAuditService> audit = new();
 
-    private CreateClientCommandHandler CreateHandler() => new(clients.Object, audit.Object);
+    private CreateClientCommandHandler CreateHandler() => new(clients.Object, new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object));
 
     private static CreateClientCommand Command(
         OidcClientType type = OidcClientType.Public,

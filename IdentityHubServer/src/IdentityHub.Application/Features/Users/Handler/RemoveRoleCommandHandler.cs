@@ -7,24 +7,19 @@ using IdentityHub.Domain.Enums;
 
 namespace IdentityHub.Application.Features.Users.Handler;
 
-public class RemoveRoleCommandHandler(IIdentityService identity, IAuditService audit) : ICommandHandler<RemoveRoleCommand, Unit>
+public class RemoveRoleCommandHandler(
+    IIdentityService identity, IAuditedTransaction transaction, IAuditFailureRecorder failures)
+    : ICommandHandler<RemoveRoleCommand, Unit>
 {
     public async Task<Result<Unit>> HandleAsync(RemoveRoleCommand command, CancellationToken cancellationToken)
     {
-        var result = await ExecuteAsync(command);
+        var entry = new AuditEntry(
+            AuditAction.RoleRemoved, command.CurrentUserId, null, command.UserId, null,
+            command.IpAddress, command.UserAgent, command.Role, true);
 
-        await audit.TryRecordAsync(
-            new AuditEntry(
-                AuditAction.RoleRemoved,
-                command.CurrentUserId,
-                null,
-                command.UserId,
-                null,
-                command.IpAddress,
-                command.UserAgent,
-                result.IsSuccess ? command.Role : result.FailureDetails(command.Role),
-                result.IsSuccess),
-            cancellationToken);
+        var result = await transaction.ExecuteAsync(_ => ExecuteAsync(command), _ => entry, cancellationToken);
+
+        await failures.RecordAsync(result, entry, cancellationToken);
 
         return result;
     }

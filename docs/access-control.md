@@ -54,6 +54,7 @@ Permission catalog:
 | `roles.read` | View roles and the permission catalog |
 | `roles.manage` | Create, edit and delete roles and change their permissions |
 | `audit.read` | View the audit log |
+| `audit.verify` | Run an integrity check of the audit log |
 | `dashboard.read` | View the admin dashboard |
 | `assistant.use` | Use the AI assistant |
 | `oidc.clients.read` | View the registered OpenID Connect client apps |

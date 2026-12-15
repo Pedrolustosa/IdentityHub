@@ -10,7 +10,8 @@ namespace IdentityHub.Application.Features.AccessRequest.Handler;
 public class DenyAccessRequestCommandHandler(
     IAccessRequestRepository requests,
     IIdentityService identity,
-    IAuditService audit,
+    IAuditedTransaction transaction,
+    IAuditFailureRecorder failures,
     TimeProvider timeProvider) : ICommandHandler<DenyAccessRequestCommand, AccessRequestDto>
 {
     public async Task<Result<AccessRequestDto>> HandleAsync(DenyAccessRequestCommand command, CancellationToken cancellationToken)
@@ -22,18 +23,13 @@ public class DenyAccessRequestCommandHandler(
             return AccessRequestRules.NotFound();
         }
 
-        var result = await ExecuteAsync(command, request, cancellationToken);
+        var entry = AccessRequestRules.ReviewEntry(
+            AuditAction.AccessDenied, command.ActorUserId, request, request.RequestedHours, command.IpAddress, command.UserAgent);
 
-        await AccessRequestRules.RecordAsync(
-            audit,
-            AuditAction.AccessDenied,
-            command.ActorUserId,
-            request,
-            AccessRequestRules.Details(request.RoleName, request.RequestedHours),
-            result,
-            command.IpAddress,
-            command.UserAgent,
-            cancellationToken);
+        var result = await transaction.ExecuteAsync(
+            token => ExecuteAsync(command, request, token), _ => entry, cancellationToken);
+
+        await failures.RecordAsync(result, entry, cancellationToken);
 
         return result;
     }

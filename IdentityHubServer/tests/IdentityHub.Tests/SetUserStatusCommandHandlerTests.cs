@@ -13,7 +13,7 @@ public class SetUserStatusCommandHandlerTests
     private readonly Mock<IAuditService> audit = new();
     private readonly Mock<IRefreshTokenRepository> refreshTokens = new();
 
-    private SetUserStatusCommandHandler CreateHandler() => new(identity.Object, refreshTokens.Object, audit.Object);
+    private SetUserStatusCommandHandler CreateHandler() => new(identity.Object, refreshTokens.Object, new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object));
 
     private static UserListItemDto Item(bool isActive) =>
         new("user-1", "Test User", "test@identityhub.dev", null, ["User"], isActive);

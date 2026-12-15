@@ -12,7 +12,7 @@ public class ResetPasswordCommandHandlerTests
     private readonly Mock<IAuditService> audit = new();
     private readonly Mock<IRefreshTokenRepository> refreshTokens = new();
 
-    private ResetPasswordCommandHandler CreateHandler() => new(identity.Object, refreshTokens.Object, audit.Object);
+    private ResetPasswordCommandHandler CreateHandler() => new(identity.Object, refreshTokens.Object, new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object));
 
     [Fact]
     public async Task ResetPassword_WithValidToken_ChangesPasswordAndRevokesRefreshTokens()

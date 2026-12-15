@@ -33,6 +33,6 @@ public record RotateClientSecretCommand(string Id, string ActorUserId, string? U
 public record GrantConsentCommand(
     string UserId, string ClientId, IReadOnlyList<string> Scopes, string? UserAgent, string? IpAddress);
 
-public record DenyConsentCommand(AuthorizeRequestDto Request);
+public record DenyConsentCommand(AuthorizeRequestDto Request, string UserId, string? UserAgent, string? IpAddress);
 
 public record RevokeAuthorizationCommand(string UserId, string AuthorizationId, string? UserAgent, string? IpAddress);

@@ -4,6 +4,7 @@ export const PermissionNames = {
   RolesRead: 'roles.read',
   RolesManage: 'roles.manage',
   AuditRead: 'audit.read',
+  AuditVerify: 'audit.verify',
   DashboardRead: 'dashboard.read',
   AssistantUse: 'assistant.use',
   OidcClientsRead: 'oidc.clients.read',

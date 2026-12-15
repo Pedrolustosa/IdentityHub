@@ -1,4 +1,5 @@
 using IdentityHub.Application.Abstractions;
+using IdentityHub.Infrastructure.Audit;
 using IdentityHub.Infrastructure.Email;
 using IdentityHub.Infrastructure.Identity;
 using IdentityHub.Infrastructure.Oidc;
@@ -51,6 +52,7 @@ public static class DependencyInjection
 
         services.Configure<JwtSettings>(configuration.GetSection("Jwt"));
         services.Configure<SeedAdminSettings>(configuration.GetSection("SeedAdmin"));
+        services.Configure<AuditSettings>(configuration.GetSection("Audit"));
         services.Configure<RegistrationSettings>(configuration.GetSection("Registration"));
         services.Configure<AppSettings>(configuration.GetSection("App"));
         services.Configure<EmailSettings>(configuration.GetSection("Email"));
@@ -65,6 +67,16 @@ public static class DependencyInjection
         services.AddScoped<ITokenService, TokenService>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddSingleton<IUserAgentParser, UserAgentParser>();
+        services.AddSingleton<AuditKeyProvider>();
+        services.AddSingleton<AuditChainLock>();
+        services.AddSingleton<AuditHealth>();
+        services.AddSingleton<IAuditHealth>(provider => provider.GetRequiredService<AuditHealth>());
+        services.AddSingleton<AuditFailureReporter>();
+        services.AddScoped<AuditChain>();
+        services.AddScoped<AuditLogWriter>();
+        services.AddScoped<AuditChainBackfill>();
+        services.AddScoped<IAuditedTransaction, AuditedTransaction>();
+        services.AddScoped<IAuditIntegrityVerifier, AuditIntegrityVerifier>();
         services.AddScoped<IAuditService, AuditService>();
         services.AddScoped<IAuditLogRepository, AuditLogRepository>();
         services.AddScoped<IApiKeyRepository, ApiKeyRepository>();
@@ -75,6 +87,7 @@ public static class DependencyInjection
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<IPermissionService, PermissionService>();
         services.AddHostedService<AccessExpirationService>();
+        services.AddHostedService<AuditIntegrityHostedService>();
         services.AddSingleton<IApiKeyGenerator, ApiKeyGenerator>();
         services.AddSingleton<IFileStorage>(provider =>
         {

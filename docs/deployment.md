@@ -58,11 +58,14 @@ Any environment other than `Development` follows these rules, besides the ones f
 | `Cors:Origins` | At least one origin, all `https`, without wildcards or `localhost` |
 | `Oidc:Issuer` | `https` URL that is not `localhost` |
 | `SeedAdmin:RequirePasswordChange` | Cannot be `false` |
+| `Audit:IntegrityKey` | Required, with the same strength rules as `Jwt:Key` ([how to set it](configuration.md#audit-integrity-key)) |
 
 The startup check does not cover these two, whose defaults point to `localhost`. Set them to the public URL of the client app:
 
 - `App:ClientBaseUrl`, used in password reset links.
 - `Oidc:LoginUiUrl`, where the OpenID Connect sign-in and consent screens live.
+
+Run a **single instance** of the API: the audit log chain is ordered inside the process. See [Retention and limitations](administration.md#retention-and-limitations).
 
 ### Trusted proxies
 

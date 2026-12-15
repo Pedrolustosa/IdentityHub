@@ -12,3 +12,5 @@ public record ListAuditLogsQuery(
     int PageSize);
 
 public record ListAuditActionsQuery;
+
+public record GetAuditStatusQuery;

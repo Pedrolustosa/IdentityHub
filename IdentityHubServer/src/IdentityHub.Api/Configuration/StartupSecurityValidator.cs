@@ -15,6 +15,9 @@ public static partial class StartupSecurityValidator
     private const int MinKeyBytes = 32;
     private const int MinKeyDistinctCharacters = 12;
     private const int MaxAccessTokenMinutes = 1440;
+    private const int MaxKeyIdLength = 50;
+    private const int MaxVerifyIntervalMinutes = 43200;
+    private const int MaxChainLockTimeoutSeconds = 300;
 
     private static readonly string[] PlaceholderFragments =
         ["changeme", "change-me", "secret", "example", "your-", "default", "password"];
@@ -63,6 +66,7 @@ public static partial class StartupSecurityValidator
         var configuration = context.Configuration;
 
         ValidateJwt(context, problems);
+        ValidateAudit(context, problems);
         ValidateSeedAdmin(context, problems);
         ValidateAi(configuration, problems);
         ValidateRegistration(configuration, problems);
@@ -91,26 +95,7 @@ public static partial class StartupSecurityValidator
         }
         else
         {
-            if (Encoding.UTF8.GetByteCount(key) < MinKeyBytes)
-            {
-                problems.Add($"Jwt:Key must have at least {MinKeyBytes} bytes.");
-            }
-
-            if (key.Distinct().Count() < MinKeyDistinctCharacters)
-            {
-                problems.Add($"Jwt:Key must have at least {MinKeyDistinctCharacters} distinct characters.");
-            }
-
-            if (PlaceholderFragments.Any(fragment => key.Contains(fragment, StringComparison.OrdinalIgnoreCase))
-                || RepeatedSequence().IsMatch(key))
-            {
-                problems.Add("Jwt:Key must not contain placeholder text or repeated sequences.");
-            }
-
-            if (context.IsForbidden(key))
-            {
-                problems.Add("Jwt:Key uses a value that was published in the repository. Generate a new one.");
-            }
+            ValidateKeyStrength(context, "Jwt:Key", key, problems);
         }
 
         Require(configuration, "Jwt:Issuer", problems);
@@ -120,6 +105,66 @@ public static partial class StartupSecurityValidator
             || minutes is < 1 or > MaxAccessTokenMinutes)
         {
             problems.Add($"Jwt:AccessTokenMinutes is required and must be between 1 and {MaxAccessTokenMinutes}.");
+        }
+    }
+
+    private static void ValidateKeyStrength(
+        StartupSecurityContext context, string name, string key, List<string> problems)
+    {
+        if (Encoding.UTF8.GetByteCount(key) < MinKeyBytes)
+        {
+            problems.Add($"{name} must have at least {MinKeyBytes} bytes.");
+        }
+
+        if (key.Distinct().Count() < MinKeyDistinctCharacters)
+        {
+            problems.Add($"{name} must have at least {MinKeyDistinctCharacters} distinct characters.");
+        }
+
+        if (PlaceholderFragments.Any(fragment => key.Contains(fragment, StringComparison.OrdinalIgnoreCase))
+            || RepeatedSequence().IsMatch(key))
+        {
+            problems.Add($"{name} must not contain placeholder text or repeated sequences.");
+        }
+
+        if (context.IsForbidden(key))
+        {
+            problems.Add($"{name} uses a value that was published in the repository. Generate a new one.");
+        }
+    }
+
+    private static void ValidateAudit(StartupSecurityContext context, List<string> problems)
+    {
+        var configuration = context.Configuration;
+        var key = configuration["Audit:IntegrityKey"];
+
+        if (!string.IsNullOrWhiteSpace(key))
+        {
+            ValidateKeyStrength(context, "Audit:IntegrityKey", key, problems);
+        }
+        else if (!context.IsDevelopment)
+        {
+            problems.Add(
+                "Audit:IntegrityKey is required outside Development. "
+                + "Set it with user-secrets or the Audit__IntegrityKey environment variable.");
+        }
+
+        if (configuration["Audit:IntegrityKeyId"] is { } keyId
+            && (string.IsNullOrWhiteSpace(keyId) || keyId.Length > MaxKeyIdLength))
+        {
+            problems.Add($"Audit:IntegrityKeyId must have between 1 and {MaxKeyIdLength} characters.");
+        }
+
+        ValidateRange(configuration, "Audit:VerifyIntervalMinutes", 0, MaxVerifyIntervalMinutes, problems);
+        ValidateRange(configuration, "Audit:ChainLockTimeoutSeconds", 1, MaxChainLockTimeoutSeconds, problems);
+    }
+
+    private static void ValidateRange(
+        IConfiguration configuration, string key, int min, int max, List<string> problems)
+    {
+        if (configuration[key] is { } value && (!int.TryParse(value, out var number) || number < min || number > max))
+        {
+            problems.Add($"{key} must be a whole number between {min} and {max}.");
         }
     }
 

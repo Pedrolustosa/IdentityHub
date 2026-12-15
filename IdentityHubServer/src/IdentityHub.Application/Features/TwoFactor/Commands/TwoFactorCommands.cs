@@ -1,6 +1,6 @@
 namespace IdentityHub.Application.Features.TwoFactor.Commands;
 
-public record SetupTwoFactorCommand(string UserId);
+public record SetupTwoFactorCommand(string UserId, string? UserAgent, string? IpAddress);
 
 public record EnableTwoFactorCommand(
     string UserId, Guid? SessionId, string Code, string? UserAgent, string? IpAddress);

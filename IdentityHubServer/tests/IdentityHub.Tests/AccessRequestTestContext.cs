@@ -133,13 +133,13 @@ public sealed class AccessRequestTestContext : IDisposable
         new(RepositoryOf(services), Audit.Object, Clock);
 
     public ApproveAccessRequestCommandHandler ApproveHandler(IServiceProvider? services = null) =>
-        new(RepositoryOf(services), IdentityOf(services), PermissionsOf(services), Audit.Object, Clock);
+        new(RepositoryOf(services), IdentityOf(services), PermissionsOf(services), new FakeAuditedTransaction(Audit.Object), new AuditFailureRecorder(Audit.Object), Clock);
 
     public DenyAccessRequestCommandHandler DenyHandler(IServiceProvider? services = null) =>
-        new(RepositoryOf(services), IdentityOf(services), Audit.Object, Clock);
+        new(RepositoryOf(services), IdentityOf(services), new FakeAuditedTransaction(Audit.Object), new AuditFailureRecorder(Audit.Object), Clock);
 
     public RevokeAccessGrantCommandHandler RevokeHandler(IServiceProvider? services = null) =>
-        new(RepositoryOf(services), PermissionsOf(services), Audit.Object, Clock);
+        new(RepositoryOf(services), PermissionsOf(services), new FakeAuditedTransaction(Audit.Object), new AuditFailureRecorder(Audit.Object), Clock);
 
     public static CreateAccessRequestCommand CreateCommand(
         string roleId, int hours = 4, string reason = "Investigating incident 42", string requester = Requester) =>

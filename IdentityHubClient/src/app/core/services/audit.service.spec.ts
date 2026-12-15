@@ -56,6 +56,26 @@ describe('AuditService', () => {
     expect(done).toHaveBeenCalledOnce();
   });
 
+  it('status_GetsTheAuditStatus', () => {
+    const done = vi.fn();
+    service.status().subscribe(done);
+
+    expectRequest('GET', '/api/audit-logs/status').flush(null);
+
+    expect(done).toHaveBeenCalledOnce();
+  });
+
+  it('verify_PostsWithoutABody', () => {
+    const done = vi.fn();
+    service.verify().subscribe(done);
+
+    const request = expectRequest('POST', '/api/audit-logs/verify');
+    expect(request.request.body).toBeNull();
+    request.flush(null);
+
+    expect(done).toHaveBeenCalledOnce();
+  });
+
   it('list_WithDateRange_CoversTheWholeLocalDays', () => {
     const done = vi.fn();
     service.list({ ...filters, from: '2030-01-01', to: '2030-01-02' }).subscribe(done);

@@ -28,8 +28,10 @@ public static class ServiceCollectionExtensions
     public const string LoginPolicy = "login";
     public const string RefreshTokenPolicy = "refresh-token";
     public const string ChangePasswordPolicy = "change-password";
+    public const string AuditVerifyPolicy = "audit-verify";
     public const int ApiKeyRequestsPerMinute = 60;
     public const int UserRequestsPerMinute = 10;
+    public const int AuditVerificationsPerMinute = 2;
 
     public static IServiceCollection AddJwtAuthentication(this IServiceCollection services, IConfiguration configuration)
     {
@@ -220,6 +222,9 @@ public static class ServiceCollectionExtensions
                 CreatePartition(settings, ClientKey(context), settings.PasswordReset));
             options.AddPolicy(TwoFactorPolicy, context =>
                 CreatePartition(settings, ClientKey(context), settings.TwoFactor));
+
+            options.AddPolicy(AuditVerifyPolicy, context =>
+                CreatePartition(settings, UserKey(context), PerMinute(AuditVerificationsPerMinute)));
 
             foreach (var policy in new[] { AssistantPolicy, AvatarPolicy, AccessRequestsPolicy })
             {

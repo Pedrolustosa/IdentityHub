@@ -10,7 +10,8 @@ namespace IdentityHub.Application.Features.AccessRequest.Handler;
 public class RevokeAccessGrantCommandHandler(
     IAccessRequestRepository requests,
     IPermissionService permissions,
-    IAuditService audit,
+    IAuditedTransaction transaction,
+    IAuditFailureRecorder failures,
     TimeProvider timeProvider) : ICommandHandler<RevokeAccessGrantCommand, AccessRequestDto>
 {
     public async Task<Result<AccessRequestDto>> HandleAsync(RevokeAccessGrantCommand command, CancellationToken cancellationToken)
@@ -22,18 +23,19 @@ public class RevokeAccessGrantCommandHandler(
             return AccessRequestRules.NotFound();
         }
 
-        var result = await ExecuteAsync(command, request, cancellationToken);
+        var entry = AccessRequestRules.ReviewEntry(
+            AuditAction.AccessRevoked, command.ActorUserId, request, request.GrantedHours ?? request.RequestedHours,
+            command.IpAddress, command.UserAgent);
 
-        await AccessRequestRules.RecordAsync(
-            audit,
-            AuditAction.AccessRevoked,
-            command.ActorUserId,
-            request,
-            AccessRequestRules.Details(request.RoleName, request.GrantedHours ?? request.RequestedHours),
-            result,
-            command.IpAddress,
-            command.UserAgent,
-            cancellationToken);
+        var result = await transaction.ExecuteAsync(
+            token => ExecuteAsync(command, request, token), _ => entry, cancellationToken);
+
+        if (result.IsSuccess)
+        {
+            permissions.InvalidateUser(request.RequesterId);
+        }
+
+        await failures.RecordAsync(result, entry, cancellationToken);
 
         return result;
     }
@@ -56,8 +58,6 @@ public class RevokeAccessGrantCommandHandler(
             return Result<AccessRequestDto>.Failure(
                 ErrorKind.Conflict, "The access grant is not active.", ErrorCodes.RequestNotPending);
         }
-
-        permissions.InvalidateUser(request.RequesterId);
 
         return Result<AccessRequestDto>.Success(AccessRequestRules.ToDto(request, now, command.PendingExpirationHours));
     }

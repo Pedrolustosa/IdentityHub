@@ -18,7 +18,7 @@ public class RevokeSessionCommandHandlerTests
         refreshTokens.Setup(repository => repository.RevokeSessionAsync("user-1", sessionId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(false);
 
-        var result = await new RevokeSessionCommandHandler(refreshTokens.Object, audit.Object).HandleAsync(
+        var result = await new RevokeSessionCommandHandler(refreshTokens.Object, new FakeAuditedTransaction(audit.Object)).HandleAsync(
             new RevokeSessionCommand("user-1", sessionId, null, null), CancellationToken.None);
 
         Assert.Equal(ErrorKind.NotFound, result.Kind);
@@ -32,7 +32,7 @@ public class RevokeSessionCommandHandlerTests
         refreshTokens.Setup(repository => repository.RevokeSessionAsync("user-1", sessionId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
 
-        var result = await new RevokeSessionCommandHandler(refreshTokens.Object, audit.Object).HandleAsync(
+        var result = await new RevokeSessionCommandHandler(refreshTokens.Object, new FakeAuditedTransaction(audit.Object)).HandleAsync(
             new RevokeSessionCommand("user-1", sessionId, null, null), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
@@ -44,7 +44,7 @@ public class RevokeSessionCommandHandlerTests
     {
         var current = Guid.NewGuid();
 
-        var result = await new RevokeOtherSessionsCommandHandler(refreshTokens.Object, audit.Object).HandleAsync(
+        var result = await new RevokeOtherSessionsCommandHandler(refreshTokens.Object, new FakeAuditedTransaction(audit.Object)).HandleAsync(
             new RevokeOtherSessionsCommand("user-1", current, null, null), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
@@ -56,7 +56,7 @@ public class RevokeSessionCommandHandlerTests
     [Fact]
     public async Task RevokeOthers_WithoutCurrentSession_ReturnsUnauthorizedAndRevokesNothing()
     {
-        var result = await new RevokeOtherSessionsCommandHandler(refreshTokens.Object, audit.Object).HandleAsync(
+        var result = await new RevokeOtherSessionsCommandHandler(refreshTokens.Object, new FakeAuditedTransaction(audit.Object)).HandleAsync(
             new RevokeOtherSessionsCommand("user-1", null, null, null), CancellationToken.None);
 
         Assert.Equal(ErrorKind.Unauthorized, result.Kind);

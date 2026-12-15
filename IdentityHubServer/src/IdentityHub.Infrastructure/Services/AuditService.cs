@@ -1,75 +1,33 @@
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Dtos;
 using IdentityHub.Domain.Entities;
+using IdentityHub.Infrastructure.Audit;
 using IdentityHub.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
 
 namespace IdentityHub.Infrastructure.Services;
 
-public class AuditService(AppDbContext context, ILogger<AuditService> logger) : IAuditService
+public class AuditService(
+    AppDbContext context, AuditChainLock chainLock, AuditLogWriter writer, AuditFailureReporter failures) : IAuditService
 {
-    public const int EmailMaxLength = 256;
-    public const int IpAddressMaxLength = 64;
-    public const int UserAgentMaxLength = 512;
-    public const int DetailsMaxLength = 1000;
-
     public async Task RecordAsync(AuditEntry entry, CancellationToken cancellationToken)
     {
-        AuditLog? log = null;
-
         try
         {
-            log = new AuditLog
+            using (await chainLock.AcquireAsync(CancellationToken.None))
             {
-                Id = Guid.NewGuid(),
-                OccurredAt = DateTime.UtcNow,
-                Action = entry.Action,
-                ActorUserId = entry.ActorUserId,
-                ActorEmail = Truncate(entry.ActorEmail ?? await FindEmailAsync(entry.ActorUserId, cancellationToken), EmailMaxLength),
-                TargetUserId = entry.TargetUserId,
-                TargetEmail = Truncate(entry.TargetEmail ?? await FindEmailAsync(entry.TargetUserId, cancellationToken), EmailMaxLength),
-                IpAddress = Truncate(entry.IpAddress, IpAddressMaxLength),
-                UserAgent = Truncate(entry.UserAgent, UserAgentMaxLength),
-                Details = Truncate(entry.Details, DetailsMaxLength),
-                Succeeded = entry.Succeeded
-            };
-
-            context.AuditLogs.Add(log);
-            await context.SaveChangesAsync(cancellationToken);
+                await writer.AppendAsync(entry, CancellationToken.None);
+                await context.SaveChangesAsync(CancellationToken.None);
+            }
         }
         catch (Exception exception)
         {
-            if (log is not null)
+            foreach (var pending in context.ChangeTracker.Entries<AuditLog>().Where(log => log.State == EntityState.Added).ToList())
             {
-                context.Entry(log).State = EntityState.Detached;
+                pending.State = EntityState.Detached;
             }
 
-            logger.LogError(exception, "Failed to record audit event {Action}.", entry.Action);
+            failures.Report(entry.Action.ToString(), exception);
         }
-    }
-
-    private async Task<string?> FindEmailAsync(string? userId, CancellationToken cancellationToken)
-    {
-        if (string.IsNullOrWhiteSpace(userId))
-        {
-            return null;
-        }
-
-        return await context.Users
-            .AsNoTracking()
-            .Where(user => user.Id == userId)
-            .Select(user => user.Email)
-            .FirstOrDefaultAsync(cancellationToken);
-    }
-
-    private static string? Truncate(string? value, int maxLength)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return null;
-        }
-
-        return value.Length <= maxLength ? value : value[..maxLength];
     }
 }

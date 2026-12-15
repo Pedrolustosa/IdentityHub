@@ -7,6 +7,7 @@ public static class Permissions
     public const string RolesRead = "roles.read";
     public const string RolesManage = "roles.manage";
     public const string AuditRead = "audit.read";
+    public const string AuditVerify = "audit.verify";
     public const string DashboardRead = "dashboard.read";
     public const string AssistantUse = "assistant.use";
     public const string OidcClientsRead = "oidc.clients.read";
@@ -21,6 +22,7 @@ public static class Permissions
         RolesRead,
         RolesManage,
         AuditRead,
+        AuditVerify,
         DashboardRead,
         AssistantUse,
         OidcClientsRead,

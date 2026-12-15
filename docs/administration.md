@@ -5,6 +5,10 @@
 Audit log, dashboard and AI assistant.
 
 - [Audit log](#audit-log)
+  - [Critical and best-effort events](#critical-and-best-effort-events)
+  - [Integrity](#integrity)
+  - [Monitoring](#monitoring)
+  - [Retention and limitations](#retention-and-limitations)
 - [Admin dashboard](#admin-dashboard)
 - [AI assistant](#ai-assistant)
 
@@ -16,25 +20,81 @@ Recorded events:
 
 | Area | Events |
 |---|---|
-| Account | `Register`, `LoginSuccess`, `LoginFailed`, `Logout`, `ProfileUpdated`, `PasswordResetRequested`, `PasswordReset`, `PasswordChanged`, `AvatarUpdated`, `AvatarRemoved` |
+| Account | `Register`, `LoginSuccess`, `LoginFailed`, `TokenRefreshed`, `Logout`, `ProfileUpdated`, `PasswordResetRequested`, `PasswordReset`, `PasswordChanged`, `AvatarUpdated`, `AvatarRemoved` |
 | User administration | `RoleAssigned`, `RoleRemoved`, `UserActivated`, `UserDeactivated`, `AdminBootstrapCreated` |
 | Roles | `RoleCreated`, `RoleUpdated`, `RoleDeleted`, `RolePermissionsChanged` |
 | Sessions | `SessionRevoked`, `OtherSessionsRevoked` |
-| Two-factor | `TwoFactorEnabled`, `TwoFactorDisabled`, `TwoFactorRecoveryCodesRegenerated`, `TwoFactorLoginFailed` |
+| Two-factor | `TwoFactorSetupStarted`, `TwoFactorEnabled`, `TwoFactorDisabled`, `TwoFactorRecoveryCodesRegenerated`, `TwoFactorLoginFailed` |
 | API keys | `ApiKeyCreated`, `ApiKeyRevoked` |
 | Temporary access | `AccessRequested`, `AccessApproved`, `AccessDenied`, `AccessCancelled`, `AccessRevoked`, `AccessExpired` |
 | AI assistant | `AssistantQuery` |
-| OpenID Connect | `OidcClientCreated`, `OidcClientUpdated`, `OidcClientDeleted`, `OidcClientSecretRotated`, `OidcConsentGranted`, `OidcConsentRevoked` |
+| OpenID Connect | `OidcClientCreated`, `OidcClientUpdated`, `OidcClientDeleted`, `OidcClientSecretRotated`, `OidcConsentGranted`, `OidcConsentDenied`, `OidcConsentRevoked` |
+| Audit log | `AuditVerified` |
 
 - Passwords, access/refresh/reset tokens, hashes and request bodies are never stored. Details hold only short text such as a role name, the names of the changed profile fields or an error code.
-- Recording is best effort: if writing the audit entry fails, the error is logged and the original operation still completes.
 
-Endpoints (permission `audit.read`):
+### Critical and best-effort events
+
+Every event has a fixed classification:
+
+| Classification | Events | If the audit entry cannot be written |
+|---|---|---|
+| **Critical** | Password, profile and 2FA changes, account activation and deactivation, roles and their permissions, API keys, session revocation, approved, denied and revoked temporary access, OIDC clients, granted and revoked consents, creation of the first Admin | The operation is undone and the API answers `503` with the code `audit_unavailable` |
+| **Best effort** | Everything else: registration, sign-in and sign-out, token refresh, password reset requests, the start of 2FA setup, denied consents, profile pictures, temporary access requests, cancellations and expirations, assistant queries, integrity checks | The operation completes, and the failure is counted and logged |
+
+A critical operation and its audit entry are saved in the same database transaction: either both exist or neither does. Failed attempts at a critical operation change nothing, so they are recorded as best effort.
+
+### Integrity
+
+Each entry has a sequence number and an HMAC-SHA256 hash that covers its content and the hash of the previous entry. Changing, removing or inserting an entry breaks the chain from that point on.
+
+- The key is `Audit:IntegrityKey`. It is required outside Development; in Development, an empty value derives a key from `Jwt:Key`. See [how to set it](configuration.md#audit-integrity-key).
+- The API checks the whole chain on startup and then every `Audit:VerifyIntervalMinutes` (default 1440; `0` turns the periodic check off). It can also be checked on demand.
+- Database triggers refuse any `UPDATE` or `DELETE` on `AuditLogs`, and the application refuses them too. The triggers are written for SQLite: another database needs its own version, and a migration that rebuilds the table must create them again.
+
+When the chain is broken, the status shows the first affected entry and the reason:
+
+| Reason | Meaning |
+|---|---|
+| `hash_mismatch` | The content of the entry does not match its hash |
+| `previous_hash_mismatch` | The entry is not linked to the one before it |
+| `sequence_gap` | An entry is missing or outside the sequence |
+| `unknown_key` | The entry was sealed with a key other than the configured one |
+
+### Monitoring
+
+Create alerts for these log messages:
+
+| Message | Level | Meaning |
+|---|---|---|
+| `AUDIT_WRITE_FAILED event=<event> exception=<type>` | Error | An audit entry could not be written. The event is `unknown` when the entry never got its turn to be written |
+| `AUDIT_INTEGRITY_BROKEN sequence=<n> reason=<reason>` | Error | The chain is broken |
+| `AUDIT_VERIFICATION_FAILED exception=<type>` | Error | The scheduled check could not run |
+
+Messages never contain the entry's details or the key. The failure count and the result of the last check are kept in memory and start again when the API restarts.
+
+### Retention and limitations
+
+- **Every entry is kept.** There is no endpoint to edit, delete or purge the audit log. Any future purge must be an explicit administrative procedure that records its cut-off point.
+- **One API instance.** Entries are ordered by a lock inside the process. Running several instances needs a lock in the database first; until then, a unique index only prevents two entries from sharing a sequence number.
+- **Entries from earlier versions** are sealed on the first start after the upgrade. Changes are detected only from that moment on. An entry without a hash inserted directly in the database is reported by the checks while the API runs, but it is sealed like an old one on the next start.
+- **Removing the most recent entries** does not break the chain, because nothing after them points to what is missing. Keep database backups in another system to cover this case.
+- **Changing the key** makes the entries sealed with the old one fail the check. There is no key rotation yet. This includes changing `Jwt:Key` in Development when `Audit:IntegrityKey` is empty.
+- Someone with the key and write access to the database can rebuild the chain. Keep the key out of the database and its backups.
+
+### Endpoints
+
+Permission `audit.read`:
 
 - `GET /api/audit-logs`: paged list, newest first. Query parameters: `search` (actor or target email), `action`, `succeeded`, `from`, `to`, `page`, `pageSize` (1–100).
 - `GET /api/audit-logs/actions`: the available action names.
+- `GET /api/audit-logs/status`: write failures since startup and the result of the last integrity check.
 
-In the client, the log is on the **Audit** page.
+Permission `audit.verify`:
+
+- `POST /api/audit-logs/verify`: checks the whole chain now. Limited to 2 requests per minute per user and recorded as `AuditVerified`.
+
+In the client, the **Audit** page shows the integrity status above the list, with a **Verify integrity** button for those who have the permission, and the sequence number and the start of the hash of each entry.
 
 ## Admin dashboard
 

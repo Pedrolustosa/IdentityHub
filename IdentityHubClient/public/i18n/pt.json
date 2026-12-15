@@ -99,7 +99,8 @@
         "manage": "Gerenciar roles"
       },
       "audit": {
-        "read": "Ver auditoria"
+        "read": "Ver auditoria",
+        "verify": "Verificar auditoria"
       },
       "dashboard": {
         "read": "Ver painel"
@@ -128,7 +129,8 @@
         "manage": "Criar, editar e excluir roles e alterar suas permissões."
       },
       "audit": {
-        "read": "Ver o log de auditoria."
+        "read": "Ver o log de auditoria.",
+        "verify": "Verificar a integridade do log de auditoria."
       },
       "dashboard": {
         "read": "Ver o painel do administrador."
@@ -475,7 +477,13 @@
       "AccessRevoked": "Acesso temporário revogado",
       "AccessExpired": "Acesso temporário expirado",
       "PasswordChanged": "Senha alterada",
-      "AdminBootstrapCreated": "Admin inicial criado"
+      "AdminBootstrapCreated": "Admin inicial criado",
+      "AvatarUpdated": "Foto de perfil atualizada",
+      "AvatarRemoved": "Foto de perfil removida",
+      "TokenRefreshed": "Sessão renovada",
+      "TwoFactorSetupStarted": "Configuração de 2FA iniciada",
+      "OidcConsentDenied": "Consentimento OIDC negado",
+      "AuditVerified": "Integridade da auditoria verificada"
     },
     "reasons": {
       "invalid_credentials": "Credenciais inválidas",
@@ -494,6 +502,36 @@
       "previous": "Anterior",
       "next": "Próxima",
       "page": "Página {{page}} de {{total}}"
+    },
+    "status": {
+      "label": "Integridade da auditoria",
+      "loading": "Carregando estado da auditoria...",
+      "retry": "Tentar novamente",
+      "verified": "Integridade verificada em {{date}}",
+      "unverified": "Integridade ainda não verificada",
+      "broken": "Integridade da auditoria quebrada",
+      "brokenAt": "Primeiro registro afetado: nº {{sequence}}",
+      "brokenReason": "Motivo: {{reason}}",
+      "checkedAt": "Última verificação em {{date}}",
+      "writeFailures": "Falhas de gravação da auditoria: {{count}}",
+      "lastWriteFailure": "Última falha em {{date}}"
+    },
+    "verify": {
+      "action": "Verificar integridade",
+      "loading": "Verificando...",
+      "success": "Integridade confirmada em {{count}} registro(s).",
+      "broken": "A verificação encontrou um registro alterado ou ausente."
+    },
+    "integrity": {
+      "sequence": "Sequência",
+      "hash": "Hash",
+      "reason": {
+        "hash_mismatch": "o conteúdo do registro não corresponde ao seu hash",
+        "previous_hash_mismatch": "o registro não está ligado ao registro anterior",
+        "sequence_gap": "há um registro ausente ou fora da sequência",
+        "unknown_key": "o registro foi selado com uma chave desconhecida",
+        "unknown": "motivo não identificado"
+      }
     }
   },
   "assistant": {
@@ -539,6 +577,7 @@
     "rateLimited": "Muitas requisições. Tente novamente em {{seconds}} segundos.",
     "passwordChangeRequired": "Altere sua senha para continuar.",
     "roleNotAllowed": "Este perfil não pode ser escolhido no cadastro.",
+    "auditUnavailable": "Não foi possível registrar a auditoria; a operação não foi realizada. Tente novamente.",
     "codes": {
       "self_deactivation": "Você não pode desativar a sua própria conta.",
       "self_role_removal": "Você não pode remover o seu próprio perfil de Administrador.",

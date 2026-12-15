@@ -163,6 +163,51 @@ public class StartupSecurityValidatorTests
         Assert.Single(StartupSecurityValidator.Validate(Context(settings)));
     }
 
+    [Theory]
+    [InlineData("k3J9xQ7mZ2pL5vB8", "32 bytes")]
+    [InlineData("abcdeabcdeabcdeabcdeabcdeabcdeabcde", "distinct")]
+    [InlineData("k3J9xQ7mZ2pL5vB8-changeme-tR4wY6nH1sD0", "placeholder")]
+    public void AuditKey_WhenWeak_IsRejectedWithoutTheValue(string key, string rule)
+    {
+        foreach (var production in new[] { false, true })
+        {
+            var settings = Valid(production);
+            settings["Audit:IntegrityKey"] = key;
+
+            var problems = StartupSecurityValidator.Validate(Context(settings, production));
+
+            Assert.Contains(problems, problem => problem.StartsWith("Audit:IntegrityKey ") && problem.Contains(rule));
+            Assert.All(problems, problem => Assert.DoesNotContain(key, problem));
+        }
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void AuditKey_WhenMissing_FailsOnlyOutsideDevelopment(string? key)
+    {
+        var settings = Valid(production: true);
+        settings["Audit:IntegrityKey"] = key;
+
+        Assert.StartsWith(
+            "Audit:IntegrityKey is required",
+            Assert.Single(StartupSecurityValidator.Validate(Context(settings, production: true))));
+        Assert.Empty(StartupSecurityValidator.Validate(Context(settings)));
+    }
+
+    [Theory]
+    [InlineData("Audit:IntegrityKeyId", "")]
+    [InlineData("Audit:VerifyIntervalMinutes", "-1")]
+    [InlineData("Audit:VerifyIntervalMinutes", "daily")]
+    [InlineData("Audit:ChainLockTimeoutSeconds", "0")]
+    public void AuditOptions_WhenInvalid_AreRejected(string key, string value)
+    {
+        var settings = Valid();
+        settings[key] = value;
+
+        Assert.StartsWith(key, Assert.Single(StartupSecurityValidator.Validate(Context(settings))));
+    }
+
     [Fact]
     public void Application_WithoutJwtKey_DoesNotStart()
     {

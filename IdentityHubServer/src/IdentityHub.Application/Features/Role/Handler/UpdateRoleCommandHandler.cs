@@ -6,19 +6,28 @@ using IdentityHub.Domain.Enums;
 
 namespace IdentityHub.Application.Features.Role.Handler;
 
-public class UpdateRoleCommandHandler(IIdentityService identity, IPermissionService permissions, IAuditService audit)
+public class UpdateRoleCommandHandler(
+    IIdentityService identity,
+    IPermissionService permissions,
+    IAuditedTransaction transaction,
+    IAuditFailureRecorder failures)
     : ICommandHandler<UpdateRoleCommand, RoleDto>
 {
     public async Task<Result<RoleDto>> HandleAsync(UpdateRoleCommand command, CancellationToken cancellationToken)
     {
         var name = command.Name.Trim();
-        var result = await ExecuteAsync(command, name, cancellationToken);
+        var entry = new AuditEntry(
+            AuditAction.RoleUpdated, command.ActorUserId, null, null, null, command.IpAddress, command.UserAgent, name, true);
 
-        await audit.TryRecordAsync(
-            new AuditEntry(
-                AuditAction.RoleUpdated, command.ActorUserId, null, null, null, command.IpAddress, command.UserAgent,
-                result.IsSuccess ? name : result.FailureDetails(name), result.IsSuccess),
-            cancellationToken);
+        var result = await transaction.ExecuteAsync(
+            token => ExecuteAsync(command, name, token), _ => entry, cancellationToken);
+
+        if (result.IsSuccess)
+        {
+            permissions.Invalidate();
+        }
+
+        await failures.RecordAsync(result, entry, cancellationToken);
 
         return result;
     }
@@ -52,20 +61,13 @@ public class UpdateRoleCommandHandler(IIdentityService identity, IPermissionServ
             return Result<RoleDto>.Failure(ErrorKind.Conflict, "A role with this name already exists.", ErrorCodes.RoleNameInUse);
         }
 
-        var result = await identity.UpdateRoleAsync(
+        return await identity.UpdateRoleAsync(
             role.Id,
             role.IsSystem ? role.Name : name,
             role.IsSystem ? role.Description : description,
             command.IsRequestable,
             RoleRules.NormalizeMaxGrantHours(command.IsRequestable, command.MaxGrantHours),
             cancellationToken);
-
-        if (result.IsSuccess)
-        {
-            permissions.Invalidate();
-        }
-
-        return result;
     }
 
     private static bool IsRequestabilityOnlyChange(RoleDto role, string name, string? description)

@@ -8,45 +8,48 @@ using IdentityHub.Domain.Enums;
 namespace IdentityHub.Application.Features.Role.Handler;
 
 public class SetRolePermissionsCommandHandler(
-    IIdentityService identity, IPermissionService permissions, IAuditService audit)
+    IIdentityService identity,
+    IPermissionService permissions,
+    IAuditedTransaction transaction,
+    IAuditFailureRecorder failures)
     : ICommandHandler<SetRolePermissionsCommand, RoleDto>
 {
     public async Task<Result<RoleDto>> HandleAsync(SetRolePermissionsCommand command, CancellationToken cancellationToken)
     {
         var role = await identity.FindRoleByIdAsync(command.RoleId, cancellationToken);
-        var requested = command.Permissions
-            .Select(permission => permission.Trim())
-            .Distinct(StringComparer.Ordinal)
-            .ToList();
 
-        var result = await ExecuteAsync(command, role, requested, cancellationToken);
-
-        if (role is not null)
-        {
-            var granted = requested.Count(permission => !role.Permissions.Contains(permission));
-            var removed = role.Permissions.Count(permission => !requested.Contains(permission));
-            var details = result.IsSuccess
-                ? $"{role.Name}: +{granted} -{removed}"
-                : result.FailureDetails(role.Name);
-
-            await audit.TryRecordAsync(
-                new AuditEntry(
-                    AuditAction.RolePermissionsChanged, command.ActorUserId, null, null, null, command.IpAddress,
-                    command.UserAgent, details, result.IsSuccess),
-                cancellationToken);
-        }
-
-        return result;
-    }
-
-    private async Task<Result<RoleDto>> ExecuteAsync(
-        SetRolePermissionsCommand command, RoleDto? role, IReadOnlyList<string> requested, CancellationToken cancellationToken)
-    {
         if (role is null)
         {
             return Result<RoleDto>.Failure(ErrorKind.NotFound, "Role not found.");
         }
 
+        var requested = command.Permissions
+            .Select(permission => permission.Trim())
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        var granted = requested.Count(permission => !role.Permissions.Contains(permission));
+        var removed = role.Permissions.Count(permission => !requested.Contains(permission));
+        var entry = new AuditEntry(
+            AuditAction.RolePermissionsChanged, command.ActorUserId, null, null, null, command.IpAddress, command.UserAgent, role.Name, true);
+
+        var result = await transaction.ExecuteAsync(
+            token => ExecuteAsync(command, role, requested, token),
+            _ => entry with { Details = $"{role.Name}: +{granted} -{removed}" },
+            cancellationToken);
+
+        if (result.IsSuccess)
+        {
+            permissions.Invalidate();
+        }
+
+        await failures.RecordAsync(result, entry, cancellationToken);
+
+        return result;
+    }
+
+    private async Task<Result<RoleDto>> ExecuteAsync(
+        SetRolePermissionsCommand command, RoleDto role, IReadOnlyList<string> requested, CancellationToken cancellationToken)
+    {
         if (RoleRules.IsAdmin(role.Name))
         {
             return Result<RoleDto>.Failure(
@@ -72,7 +75,6 @@ public class SetRolePermissionsCommandHandler(
         var ordered = Permissions.All.Where(requested.Contains).ToList();
 
         await identity.SetRolePermissionsAsync(role.Id, ordered, cancellationToken);
-        permissions.Invalidate();
 
         return Result<RoleDto>.Success(role with { Permissions = ordered });
     }

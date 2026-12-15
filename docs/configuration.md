@@ -7,6 +7,7 @@ Settings, secrets, the first Admin and request limits.
 - [Configuration and secrets](#configuration-and-secrets)
   - [Required settings](#required-settings)
   - [Generating the JWT key](#generating-the-jwt-key)
+  - [Audit integrity key](#audit-integrity-key)
   - [Settings by section](#settings-by-section)
 - [Admin first access](#admin-first-access)
 - [Request limits](#request-limits)
@@ -28,6 +29,7 @@ The API validates its configuration before accepting requests. If something is m
 | `Jwt:Issuer`, `Jwt:Audience`, `Jwt:AccessTokenMinutes` | All environments (defaults provided; minutes from 1 to 1440) | `IdentityHub`, `IdentityHub.Client`, `15` |
 | `SeedAdmin:Email`, `SeedAdmin:Password` | All environments, only while the database has no Admin | `<email>`, `<strong password>` |
 | `Oidc:Issuer` | All environments (default only suits development) | `https://id.example.com` |
+| `Audit:IntegrityKey` | Outside Development. Same strength rules as `Jwt:Key`; use a different value | `<generated key>` |
 | `Ai:ApiKey` | All environments, when `Ai:Provider` is not `Disabled` | `<api key>` |
 | `Email:Provider`, `Email:Host`, `Email:Port`, `Email:FromAddress` | Outside Development | `Smtp`, `smtp.example.com`, `587`, `no-reply@example.com` |
 | `Email:Username`, `Email:Password` | When the SMTP server requires sign-in | `<username>`, `<password>` |
@@ -58,6 +60,16 @@ openssl rand -base64 48
 
 Use a different key in each environment.
 
+### Audit integrity key
+
+`Audit:IntegrityKey` seals the [audit log](administration.md#integrity). Generate it with the same command as the JWT key, but use another value:
+
+```bash
+dotnet user-secrets set "Audit:IntegrityKey" "<key>"
+```
+
+In production, use the `Audit__IntegrityKey` environment variable. In Development it is optional: when empty, a key is derived from `Jwt:Key`. Store it safely and do not change it, because entries sealed with another key fail the integrity check.
+
 ### Settings by section
 
 | Section | Purpose | Details |
@@ -69,6 +81,7 @@ Use a different key in each environment.
 | `App` | Client app URL used in password reset links (`ClientBaseUrl`) | [Production](deployment.md#production) |
 | `Email` | Password reset delivery (`Log` or `Smtp`) | [Password reset](authentication.md#password-reset) |
 | `TwoFactor` | Issuer name shown in authenticator apps | [Two-factor authentication](authentication.md#two-factor-authentication) |
+| `Audit` | Integrity key and its identifier (`IntegrityKeyId`), interval between checks (`VerifyIntervalMinutes`) and maximum wait to write an entry (`ChainLockTimeoutSeconds`) | [Integrity](administration.md#integrity) |
 | `AccessRequests` | Temporary access limits | [Temporary access](access-control.md#temporary-access-just-in-time) |
 | `Ai` | AI assistant provider, model and limits | [AI assistant](administration.md#ai-assistant) |
 | `Oidc` | OpenID Connect issuer, keys and token lifetimes | [OIDC configuration](openid-connect.md#provider-configuration) |
@@ -104,7 +117,7 @@ Requests are limited per IP address, user or API key:
 | `TwoFactor` | `login/two-factor`, `two-factor/enable` | 5 per minute | IP |
 | `ConnectToken` | `/connect/token` | 30 per minute | IP |
 
-Each policy has `PermitLimit` and `WindowSeconds`, for example `RateLimiting__Login__PermitLimit=20`. `RateLimiting:Enabled` turns these policies on or off. These limits are fixed in code: API keys (60 per minute per key), and the assistant, temporary access and profile picture (10 per minute per user).
+Each policy has `PermitLimit` and `WindowSeconds`, for example `RateLimiting__Login__PermitLimit=20`. `RateLimiting:Enabled` turns these policies on or off. These limits are fixed in code: API keys (60 per minute per key), the assistant, temporary access and profile picture (10 per minute per user), and the audit integrity check (2 per minute per user).
 
 Above the limit, the API answers `429` with a `Retry-After` header (seconds to wait) and this body:
 

@@ -22,19 +22,9 @@ public static class TwoFactorSupport
         await refreshTokens.SaveChangesAsync(cancellationToken);
     }
 
-    public static Task RecordTwoFactorAsync(
-        this IAuditService audit,
-        AuditAction action,
-        string userId,
-        string? userAgent,
-        string? ipAddress,
-        string? details,
-        bool succeeded,
-        CancellationToken cancellationToken)
+    public static AuditEntry Entry(AuditAction action, string userId, string? userAgent, string? ipAddress)
     {
-        return audit.TryRecordAsync(
-            new AuditEntry(action, userId, null, userId, null, ipAddress, userAgent, details, succeeded),
-            cancellationToken);
+        return new AuditEntry(action, userId, null, userId, null, ipAddress, userAgent, null, true);
     }
 
     public static async Task<bool> VerifyCodeOrRecoveryAsync(this IIdentityService identity, string userId, string code)

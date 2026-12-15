@@ -21,7 +21,8 @@ internal static class TestSecrets
             ["Oidc:SigningKeyPath"] = Path.Combine(root, "keys", "signing.pem"),
             ["Oidc:EncryptionKeyPath"] = Path.Combine(root, "keys", "encryption.pem"),
             ["Storage:AvatarsPath"] = Path.Combine(root, "avatars"),
-            ["Ai:Provider"] = "Disabled"
+            ["Ai:Provider"] = "Disabled",
+            ["Audit:VerifyIntervalMinutes"] = "0"
         };
 
         foreach (var policy in new[]
@@ -38,6 +39,7 @@ internal static class TestSecrets
 
     public static Dictionary<string, string?> ProductionSettings() => new()
     {
+        ["Audit:IntegrityKey"] = NewJwtKey(),
         ["Email:Provider"] = "Smtp",
         ["Email:Host"] = "smtp.identityhub.test",
         ["Email:Port"] = "587",

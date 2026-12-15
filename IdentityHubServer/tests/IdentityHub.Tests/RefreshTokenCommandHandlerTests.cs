@@ -1,3 +1,5 @@
+using IdentityHub.Domain.Enums;
+using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Common;
 using IdentityHub.Application.Features.Auth;
@@ -12,11 +14,12 @@ public class RefreshTokenCommandHandlerTests
 {
     private readonly Mock<IIdentityService> identity = new();
     private readonly Mock<IRefreshTokenRepository> refreshTokens = new();
+    private readonly Mock<IAuditService> audit = new();
 
     private RefreshTokenCommandHandler CreateHandler()
     {
         var issuer = new AuthTokenIssuer(TestData.TokenService().Object, refreshTokens.Object);
-        return new RefreshTokenCommandHandler(identity.Object, issuer, refreshTokens.Object);
+        return new RefreshTokenCommandHandler(identity.Object, issuer, refreshTokens.Object, audit.Object);
     }
 
     private static RefreshToken StoredToken(DateTime expiresAt, DateTime? revokedAt = null) => new()
@@ -66,6 +69,9 @@ public class RefreshTokenCommandHandlerTests
         Assert.Equal("new-refresh-token", result.Value!.RefreshToken);
         Assert.NotNull(stored.RevokedAt);
         Assert.Equal("new-refresh-token", stored.ReplacedByToken);
+        audit.Verify(service => service.RecordAsync(
+            It.Is<AuditEntry>(entry => entry.Action == AuditAction.TokenRefreshed && !entry.ToString().Contains("refresh-token")),
+            It.IsAny<CancellationToken>()), Times.Once);
         refreshTokens.Verify(repository => repository.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
