@@ -1,5 +1,3 @@
-using IdentityHub.Domain.Enums;
-
 namespace IdentityHub.Application.Features.Auth.Commands;
 
 public record RegisterCommand(
@@ -7,7 +5,7 @@ public record RegisterCommand(
     string Email,
     string? PhoneNumber,
     string Password,
-    UserRole Role,
+    string Role,
     string? UserAgent,
     string? IpAddress);
 
@@ -25,5 +23,8 @@ public record RefreshTokenCommand(string RefreshToken, string? UserAgent, string
 public record LogoutCommand(string UserId, string RefreshToken, string? UserAgent, string? IpAddress);
 
 public record ForgotPasswordCommand(string Email, string Language, string? UserAgent, string? IpAddress);
+
+public record ChangePasswordCommand(
+    string UserId, string CurrentPassword, string NewPassword, string? UserAgent, string? IpAddress);
 
 public record ResetPasswordCommand(string Email, string Token, string NewPassword, string? UserAgent, string? IpAddress);

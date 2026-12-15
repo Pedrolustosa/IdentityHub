@@ -1,7 +1,9 @@
+using System.Globalization;
 using System.Net;
 using System.Threading.RateLimiting;
 using IdentityHub.Api.Authentication;
 using IdentityHub.Api.Authorization;
+using IdentityHub.Application.Common;
 using IdentityHub.Infrastructure.Services;
 using Microsoft.AspNetCore.Authentication;
 using IdentityHub.Infrastructure.Settings;
@@ -22,12 +24,16 @@ public static class ServiceCollectionExtensions
     public const string AvatarPolicy = "avatar";
     public const string TwoFactorPolicy = "two-factor";
     public const string AccessRequestsPolicy = "access-requests";
+    public const string RegisterPolicy = "register";
+    public const string LoginPolicy = "login";
+    public const string RefreshTokenPolicy = "refresh-token";
+    public const string ChangePasswordPolicy = "change-password";
     public const int ApiKeyRequestsPerMinute = 60;
-    public const int TokenRequestsPerMinute = 30;
+    public const int UserRequestsPerMinute = 10;
 
     public static IServiceCollection AddJwtAuthentication(this IServiceCollection services, IConfiguration configuration)
     {
-        var jwt = configuration.GetSection("Jwt").Get<JwtSettings>()!;
+        var jwt = configuration.GetSection("Jwt").Get<JwtSettings>() ?? new JwtSettings();
 
         services
             .AddAuthentication(ApiKeyAuthenticationDefaults.JwtOrApiKeyScheme)
@@ -151,128 +157,138 @@ public static class ServiceCollectionExtensions
 
         services.AddCors(options =>
             options.AddDefaultPolicy(policy =>
-                policy.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
+                policy.WithOrigins(origins)
+                    .AllowAnyHeader()
+                    .AllowAnyMethod()
+                    .AllowCredentials()
+                    .WithExposedHeaders(Microsoft.Net.Http.Headers.HeaderNames.RetryAfter)));
 
         return services;
     }
 
-    public static IServiceCollection AddForwardedHeadersSupport(this IServiceCollection services, IConfiguration configuration)
+    public static bool TrustsForwardedHeaders(IConfiguration configuration, IHostEnvironment environment)
     {
-        var proxies = configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>() ?? [];
+        return environment.IsDevelopment()
+            || ReadAddresses(configuration, "KnownProxies").Length > 0
+            || ReadAddresses(configuration, "KnownNetworks").Length > 0;
+    }
 
+    public static IServiceCollection AddForwardedHeadersSupport(
+        this IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
+    {
         services.Configure<ForwardedHeadersOptions>(options =>
         {
             options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
             options.ForwardLimit = 1;
 
-            foreach (var proxy in proxies)
+            if (!environment.IsDevelopment())
+            {
+                options.KnownProxies.Clear();
+                options.KnownIPNetworks.Clear();
+            }
+
+            foreach (var proxy in ReadAddresses(configuration, "KnownProxies"))
             {
                 options.KnownProxies.Add(IPAddress.Parse(proxy));
+            }
+
+            foreach (var network in ReadAddresses(configuration, "KnownNetworks"))
+            {
+                options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
             }
         });
 
         return services;
     }
 
-    public static IServiceCollection AddRateLimiting(this IServiceCollection services)
+    public static IServiceCollection AddRateLimiting(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddRateLimiter(options =>
+        services.Configure<RateLimitingSettings>(configuration.GetSection("RateLimiting"));
+        services.AddRateLimiter(_ => { });
+        services.AddOptions<RateLimiterOptions>().Configure<IOptions<RateLimitingSettings>>((options, limits) =>
         {
+            var settings = limits.Value;
+
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.OnRejected = WriteRejectionAsync;
 
             options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
             {
                 var apiKeyId = context.User.FindFirst(ApiKeyAuthenticationDefaults.ApiKeyIdClaim)?.Value;
 
                 return apiKeyId is null
-                    ? RateLimitPartition.GetNoLimiter(string.Empty)
-                    : RateLimitPartition.GetFixedWindowLimiter(
-                        apiKeyId,
-                        _ => new FixedWindowRateLimiterOptions
-                        {
-                            PermitLimit = ApiKeyRequestsPerMinute,
-                            Window = TimeSpan.FromMinutes(1),
-                            QueueLimit = 0
-                        });
+                    ? CreatePartition(settings, $"ip:{ClientKey(context)}", settings.GlobalAnonymous)
+                    : CreatePartition(settings, $"key:{apiKeyId}", PerMinute(ApiKeyRequestsPerMinute));
             });
 
+            options.AddPolicy(RegisterPolicy, context =>
+                CreatePartition(settings, $"{context.Request.Method}:{ClientKey(context)}", settings.Register));
+            options.AddPolicy(LoginPolicy, context => CreatePartition(settings, ClientKey(context), settings.Login));
+            options.AddPolicy(RefreshTokenPolicy, context =>
+                CreatePartition(settings, ClientKey(context), settings.RefreshToken));
+            options.AddPolicy(ChangePasswordPolicy, context =>
+                CreatePartition(settings, UserKey(context), settings.ChangePassword));
             options.AddPolicy(PasswordResetPolicy, context =>
-                RateLimitPartition.GetFixedWindowLimiter(
-                    context.GetClientIp() ?? "unknown",
-                    _ => new FixedWindowRateLimiterOptions
-                    {
-                        PermitLimit = 5,
-                        Window = TimeSpan.FromMinutes(1),
-                        QueueLimit = 0
-                    }));
-
+                CreatePartition(settings, ClientKey(context), settings.PasswordReset));
             options.AddPolicy(TwoFactorPolicy, context =>
-                RateLimitPartition.GetFixedWindowLimiter(
-                    context.GetClientIp() ?? "unknown",
-                    _ => new FixedWindowRateLimiterOptions
-                    {
-                        PermitLimit = 5,
-                        Window = TimeSpan.FromMinutes(1),
-                        QueueLimit = 0
-                    }));
+                CreatePartition(settings, ClientKey(context), settings.TwoFactor));
 
-            options.AddPolicy(AssistantPolicy, context =>
-                RateLimitPartition.GetFixedWindowLimiter(
-                    context.User.FindFirst("sub")?.Value ?? context.GetClientIp() ?? "unknown",
-                    _ => new FixedWindowRateLimiterOptions
-                    {
-                        PermitLimit = 10,
-                        Window = TimeSpan.FromMinutes(1),
-                        QueueLimit = 0
-                    }));
-
-            options.AddPolicy(AvatarPolicy, context =>
-                RateLimitPartition.GetFixedWindowLimiter(
-                    context.User.FindFirst("sub")?.Value ?? context.GetClientIp() ?? "unknown",
-                    _ => new FixedWindowRateLimiterOptions
-                    {
-                        PermitLimit = 10,
-                        Window = TimeSpan.FromMinutes(1),
-                        QueueLimit = 0
-                    }));
-
-            options.AddPolicy(AccessRequestsPolicy, context =>
-                RateLimitPartition.GetFixedWindowLimiter(
-                    context.User.FindFirst("sub")?.Value ?? context.GetClientIp() ?? "unknown",
-                    _ => new FixedWindowRateLimiterOptions
-                    {
-                        PermitLimit = 10,
-                        Window = TimeSpan.FromMinutes(1),
-                        QueueLimit = 0
-                    }));
-
-            options.OnRejected = WriteRejectionAsync;
+            foreach (var policy in new[] { AssistantPolicy, AvatarPolicy, AccessRequestsPolicy })
+            {
+                options.AddPolicy(policy, context =>
+                    CreatePartition(settings, UserKey(context), PerMinute(UserRequestsPerMinute)));
+            }
         });
 
         return services;
     }
 
-    public static RateLimiterOptions CreateTokenEndpointRateLimiterOptions()
+    public static RateLimiterOptions CreateTokenEndpointRateLimiterOptions(RateLimitingSettings settings)
     {
         return new RateLimiterOptions
         {
             RejectionStatusCode = StatusCodes.Status429TooManyRequests,
             GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
-                RateLimitPartition.GetFixedWindowLimiter(
-                    context.GetClientIp() ?? "unknown",
-                    _ => new FixedWindowRateLimiterOptions
-                    {
-                        PermitLimit = TokenRequestsPerMinute,
-                        Window = TimeSpan.FromMinutes(1),
-                        QueueLimit = 0
-                    })),
+                CreatePartition(settings, ClientKey(context), settings.ConnectToken)),
             OnRejected = WriteRejectionAsync
         };
     }
 
+    private static string[] ReadAddresses(IConfiguration configuration, string name) =>
+        (configuration.GetSection($"ForwardedHeaders:{name}").Get<string[]>() ?? [])
+        .Where(value => !string.IsNullOrWhiteSpace(value))
+        .ToArray();
+
+    private static string ClientKey(HttpContext context) => context.GetClientIp() ?? "unknown";
+
+    private static string UserKey(HttpContext context) => context.User.FindFirst("sub")?.Value ?? ClientKey(context);
+
+    private static RateLimitRule PerMinute(int permitLimit) => new(permitLimit, 60);
+
+    private static RateLimitPartition<string> CreatePartition(RateLimitingSettings settings, string key, RateLimitRule rule)
+    {
+        return settings.Enabled
+            ? RateLimitPartition.GetFixedWindowLimiter(
+                key,
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = rule.PermitLimit,
+                    Window = TimeSpan.FromSeconds(rule.WindowSeconds),
+                    QueueLimit = 0
+                })
+            : RateLimitPartition.GetNoLimiter(key);
+    }
+
     private static async ValueTask WriteRejectionAsync(OnRejectedContext context, CancellationToken cancellationToken)
     {
-        context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        var response = context.HttpContext.Response;
+        response.StatusCode = StatusCodes.Status429TooManyRequests;
+
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+        {
+            var seconds = Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds));
+            response.Headers.RetryAfter = seconds.ToString(CultureInfo.InvariantCulture);
+        }
 
         var problemDetails = context.HttpContext.RequestServices.GetRequiredService<IProblemDetailsService>();
 
@@ -283,7 +299,8 @@ public static class ServiceCollectionExtensions
             {
                 Status = StatusCodes.Status429TooManyRequests,
                 Title = "Too many requests",
-                Detail = "Too many requests. Please try again later."
+                Detail = "Too many requests. Please try again later.",
+                Extensions = { ["code"] = ErrorCodes.RateLimited }
             }
         });
     }

@@ -39,6 +39,8 @@ export class LoginComponent implements OnInit {
       this.notifications.warning('toast.challengeExpired');
     } else if (query.has('passwordReset')) {
       this.notifications.success('toast.passwordReset');
+    } else if (query.has('passwordChanged')) {
+      this.notifications.success('changePassword.success');
     } else if (query.has('registered')) {
       this.notifications.success('toast.registered');
     } else {
@@ -47,7 +49,7 @@ export class LoginComponent implements OnInit {
 
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { registered: null, passwordReset: null, challengeExpired: null },
+      queryParams: { registered: null, passwordReset: null, passwordChanged: null, challengeExpired: null },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });

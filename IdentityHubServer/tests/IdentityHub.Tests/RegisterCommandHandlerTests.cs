@@ -12,13 +12,17 @@ public class RegisterCommandHandlerTests
 {
     private readonly Mock<IIdentityService> identity = new();
     private readonly Mock<IAuditService> audit = new();
+    private readonly Mock<IRegistrationPolicy> policy = new();
 
-    private RegisterCommandHandler CreateHandler() => new(identity.Object, audit.Object);
+    public RegisterCommandHandlerTests() =>
+        policy.Setup(item => item.SelfAssignableRoles).Returns(["User", "Partner"]);
+
+    private RegisterCommandHandler CreateHandler() => new(identity.Object, policy.Object, audit.Object);
 
     [Theory]
-    [InlineData(UserRole.User, "User")]
-    [InlineData(UserRole.Admin, "Admin")]
-    public async Task Register_CreatesUserWithTheChosenRole(UserRole role, string roleName)
+    [InlineData("User", "User")]
+    [InlineData("partner", "Partner")]
+    public async Task Register_CreatesUserWithTheChosenRole(string role, string roleName)
     {
         var user = TestData.User();
 
@@ -36,6 +40,21 @@ public class RegisterCommandHandlerTests
             "Test User", "test@identityhub.dev", "+5581999999999", "Password1", roleName), Times.Once);
     }
 
+    [Theory]
+    [InlineData("Admin")]
+    [InlineData("Support")]
+    [InlineData("")]
+    public async Task Register_WithARoleOutsideThePolicy_IsForbiddenAndCreatesNothing(string role)
+    {
+        var result = await CreateHandler().HandleAsync(
+            new RegisterCommand("Test User", "test@identityhub.dev", null, "Password1", role, null, null),
+            CancellationToken.None);
+
+        Assert.Equal(ErrorKind.Forbidden, result.Kind);
+        Assert.Equal(ErrorCodes.RoleNotAllowed, result.Code);
+        identity.VerifyNoOtherCalls();
+    }
+
     [Fact]
     public async Task Register_WhenEmailAlreadyExists_ReturnsConflict()
     {
@@ -43,7 +62,7 @@ public class RegisterCommandHandlerTests
                 It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string>(), It.IsAny<string>()))
             .ReturnsAsync(Result<UserDto>.Failure(ErrorKind.Conflict, "Email already registered."));
 
-        var command = new RegisterCommand("Test User", "test@identityhub.dev", null, "Password1", UserRole.User, null, null);
+        var command = new RegisterCommand("Test User", "test@identityhub.dev", null, "Password1", "User", null, null);
 
         var result = await CreateHandler().HandleAsync(command, CancellationToken.None);
 
@@ -62,7 +81,7 @@ public class RegisterCommandHandlerTests
             .ThrowsAsync(new InvalidOperationException("Audit storage unavailable."));
 
         var result = await CreateHandler().HandleAsync(
-            new RegisterCommand("Test User", "test@identityhub.dev", null, "Password1", UserRole.User, null, null),
+            new RegisterCommand("Test User", "test@identityhub.dev", null, "Password1", "User", null, null),
             CancellationToken.None);
 
         Assert.True(result.IsSuccess);
@@ -72,13 +91,13 @@ public class RegisterCommandHandlerTests
     [Fact]
     public async Task Register_RecordsRegisterWithTheChosenRole()
     {
-        var created = new UserDto("user-1", "Test User", "test@identityhub.dev", null, ["Admin"]);
+        var created = new UserDto("user-1", "Test User", "test@identityhub.dev", null, ["Partner"]);
         identity.Setup(service => service.CreateUserAsync(
                 It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string>(), It.IsAny<string>()))
             .ReturnsAsync(Result<UserDto>.Success(created));
 
         await CreateHandler().HandleAsync(
-            new RegisterCommand("Test User", "test@identityhub.dev", null, "Password1", UserRole.Admin, null, null),
+            new RegisterCommand("Test User", "test@identityhub.dev", null, "Password1", "Partner", null, null),
             CancellationToken.None);
 
         audit.Verify(
@@ -86,7 +105,7 @@ public class RegisterCommandHandlerTests
                 It.Is<AuditEntry>(entry =>
                     entry.Action == AuditAction.Register
                     && entry.ActorUserId == "user-1"
-                    && entry.Details == "Admin"
+                    && entry.Details == "Partner"
                     && !entry.ToString().Contains("Password1")),
                 It.IsAny<CancellationToken>()),
             Times.Once);

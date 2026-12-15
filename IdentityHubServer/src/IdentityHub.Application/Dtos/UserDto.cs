@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace IdentityHub.Application.Dtos;
 
 public record UserDto(
@@ -8,4 +10,5 @@ public record UserDto(
     IReadOnlyList<string> Roles,
     bool TwoFactorEnabled = false,
     bool HasAvatar = false,
-    long? AvatarVersion = null);
+    long? AvatarVersion = null,
+    [property: JsonIgnore] bool MustChangePassword = false);

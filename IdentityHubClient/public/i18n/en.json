@@ -209,6 +209,20 @@
       "backToLogin": "Back to login"
     }
   },
+  "changePassword": {
+    "title": "Change password",
+    "subtitle": "After the change, every session ends and you sign in again.",
+    "required": "For your security, choose a new password before continuing.",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "confirmNewPassword": "Confirm new password",
+    "unchanged": "The new password must be different from the current one.",
+    "submit": "Change password",
+    "submitting": "Changing...",
+    "success": "Password changed. Sign in again with the new password.",
+    "backToProfile": "Back to profile",
+    "signOut": "Sign out"
+  },
   "profile": {
     "personalInfo": "Personal information",
     "fullName": "Full name",
@@ -459,11 +473,14 @@
       "AccessDenied": "Temporary access denied",
       "AccessCancelled": "Temporary access request cancelled",
       "AccessRevoked": "Temporary access revoked",
-      "AccessExpired": "Temporary access expired"
+      "AccessExpired": "Temporary access expired",
+      "PasswordChanged": "Password changed",
+      "AdminBootstrapCreated": "Initial admin created"
     },
     "reasons": {
       "invalid_credentials": "Invalid credentials",
-      "account_deactivated": "Account deactivated"
+      "account_deactivated": "Account deactivated",
+      "locked_out": "Account temporarily locked"
     },
     "states": {
       "loading": "Loading entries...",
@@ -519,6 +536,9 @@
     "conflict": "This email is already registered.",
     "validation": "Invalid data. Please check the fields.",
     "tooManyRequests": "Too many attempts. Please wait a minute and try again.",
+    "rateLimited": "Too many requests. Try again in {{seconds}} seconds.",
+    "passwordChangeRequired": "Change your password to continue.",
+    "roleNotAllowed": "This role cannot be chosen at registration.",
     "codes": {
       "self_deactivation": "You cannot deactivate your own account.",
       "self_role_removal": "You cannot remove your own Admin role.",
@@ -559,7 +579,8 @@
       "request_not_pending": "This request is no longer pending or active.",
       "self_review": "You cannot review your own request.",
       "insufficient_privileges": "You need every permission of this role to approve it.",
-      "role_not_requestable": "This role cannot be requested temporarily."
+      "role_not_requestable": "This role cannot be requested temporarily.",
+      "password_unchanged": "The new password must be different from the current one."
     }
   },
   "apiKeys": {

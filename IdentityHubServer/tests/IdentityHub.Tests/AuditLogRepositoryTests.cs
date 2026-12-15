@@ -23,7 +23,7 @@ public sealed class AuditLogRepositoryTests : IDisposable
 
         Add(AuditAction.LoginSuccess, "alice@identityhub.dev", null, true, BaseTime);
         Add(AuditAction.LoginFailed, "Alice@IdentityHub.dev", null, false, BaseTime.AddHours(1));
-        Add(AuditAction.RoleAssigned, "admin@identityhub.dev", "bob@identityhub.dev", true, BaseTime.AddDays(1));
+        Add(AuditAction.RoleAssigned, "root@identityhub.dev", "bob@identityhub.dev", true, BaseTime.AddDays(1));
         Add(AuditAction.LoginFailed, "carol@identityhub.dev", null, false, BaseTime.AddDays(2));
         Add(AuditAction.Logout, "bob@identityhub.dev", null, true, BaseTime.AddDays(3));
         context.SaveChanges();

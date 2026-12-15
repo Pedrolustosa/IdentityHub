@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/guards/auth.guard';
 import { guestGuard } from './core/guards/guest.guard';
+import { passwordChangeGuard } from './core/guards/password-change.guard';
 import { permissionGuard } from './core/guards/permission.guard';
 import { PermissionNames } from './core/models/role.models';
 
@@ -36,8 +37,15 @@ export const routes: Routes = [
       import('./features/auth/reset-password/reset-password.component').then((m) => m.ResetPasswordComponent),
   },
   {
-    path: '',
+    path: 'change-password',
     canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/auth/change-password/change-password.component').then((m) => m.ChangePasswordComponent),
+  },
+  {
+    path: '',
+    canActivate: [authGuard, passwordChangeGuard],
+    canActivateChild: [passwordChangeGuard],
     loadComponent: () =>
       import('./layout/main-layout/main-layout.component').then((m) => m.MainLayoutComponent),
     children: [
@@ -117,6 +125,7 @@ export const routes: Routes = [
   },
   {
     path: 'oidc/authorize',
+    canActivate: [passwordChangeGuard],
     loadComponent: () =>
       import('./features/oidc/authorize/authorize.component').then((m) => m.OidcAuthorizeComponent),
   },

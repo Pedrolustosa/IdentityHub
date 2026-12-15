@@ -5,7 +5,7 @@ import { environment } from '../../../environments/environment';
 import { AuthService } from '../services/auth.service';
 import { TokenStorageService } from '../services/token-storage.service';
 
-const PUBLIC_ENDPOINTS = /\/api\/auth\/(login\/two-factor|login|register|refresh-token|forgot-password|reset-password)/;
+const PUBLIC_ENDPOINTS = /\/api\/auth\/(login\/two-factor|login|register|registration-roles|refresh-token|forgot-password|reset-password)/;
 
 function withToken(request: HttpRequest<unknown>, token: string): HttpRequest<unknown> {
   return request.clone({ setHeaders: { Authorization: `Bearer ${token}` } });
@@ -22,18 +22,39 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const apiRequest = isApiRequest ? request.clone({ setHeaders: { 'ngsw-bypass': 'true' } }) : request;
   const outgoing = isProtected && accessToken ? withToken(apiRequest, accessToken) : apiRequest;
 
+  const handlePasswordChange = (error: HttpErrorResponse) => {
+    if (isApiRequest && error.status === 403 && error.error?.code === 'password_change_required') {
+      auth.requirePasswordChange();
+    }
+
+    return throwError(() => error);
+  };
+
   return next(outgoing).pipe(
     catchError((error: HttpErrorResponse) => {
       if (error.status !== 401 || !isProtected || !storage.getRefreshToken()) {
-        return throwError(() => error);
+        return handlePasswordChange(error);
       }
 
       return auth.refreshToken().pipe(
-        switchMap((response) => next(withToken(apiRequest, response.accessToken))),
         catchError((refreshError) => {
-          auth.clearSession();
+          if (!(refreshError instanceof HttpErrorResponse && refreshError.status === 429)) {
+            auth.clearSession();
+          }
+
           return throwError(() => refreshError);
         }),
+        switchMap((response) =>
+          next(withToken(apiRequest, response.accessToken)).pipe(
+            catchError((retryError: HttpErrorResponse) => {
+              if (retryError.status === 401) {
+                auth.clearSession();
+              }
+
+              return handlePasswordChange(retryError);
+            }),
+          ),
+        ),
       );
     }),
   );

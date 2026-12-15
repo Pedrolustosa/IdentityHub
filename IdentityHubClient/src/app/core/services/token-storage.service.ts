@@ -4,12 +4,16 @@ import { AuthResponse, User } from '../models/auth.models';
 const ACCESS_TOKEN_KEY = 'identityhub.accessToken';
 const REFRESH_TOKEN_KEY = 'identityhub.refreshToken';
 const USER_KEY = 'identityhub.user';
+const PASSWORD_CHANGE_CLAIM = 'pwd_change';
 
 @Injectable({ providedIn: 'root' })
 export class TokenStorageService {
   private readonly userState = signal<User | null>(this.readUser());
 
+  private readonly passwordChangeState = signal(this.readPasswordChangeClaim());
+
   readonly user = this.userState.asReadonly();
+  readonly mustChangePassword = this.passwordChangeState.asReadonly();
 
   getAccessToken(): string | null {
     return localStorage.getItem(ACCESS_TOKEN_KEY);
@@ -22,7 +26,12 @@ export class TokenStorageService {
   save(response: AuthResponse): void {
     localStorage.setItem(ACCESS_TOKEN_KEY, response.accessToken);
     localStorage.setItem(REFRESH_TOKEN_KEY, response.refreshToken);
+    this.passwordChangeState.set(response.mustChangePassword);
     this.updateUser(response.user);
+  }
+
+  requirePasswordChange(): void {
+    this.passwordChangeState.set(true);
   }
 
   updateUser(user: User): void {
@@ -35,6 +44,17 @@ export class TokenStorageService {
     localStorage.removeItem(REFRESH_TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
     this.userState.set(null);
+    this.passwordChangeState.set(false);
+  }
+
+  private readPasswordChangeClaim(): boolean {
+    try {
+      const payload = this.getAccessToken()?.split('.')[1];
+      const json = payload ? atob(payload.replace(/-/g, '+').replace(/_/g, '/')) : '{}';
+      return (JSON.parse(json) as Record<string, unknown>)[PASSWORD_CHANGE_CLAIM] === 'true';
+    } catch {
+      return false;
+    }
   }
 
   private readUser(): User | null {

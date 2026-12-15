@@ -29,12 +29,14 @@ export interface AuthResponse {
   refreshToken: string;
   expiresAt: string;
   user: User;
+  mustChangePassword: boolean;
 }
 
 export interface LoginResponse {
   requiresTwoFactor: boolean;
   challengeToken: string | null;
   auth: AuthResponse | null;
+  mustChangePassword: boolean;
 }
 
 export type TwoFactorLoginCode = { code: string } | { recoveryCode: string };
@@ -51,7 +53,7 @@ export interface RegisterRequest {
   email: string;
   phoneNumber: string | null;
   password: string;
-  role: SystemRoleName;
+  role: RoleName;
 }
 
 export interface UpdateProfileRequest {
@@ -70,6 +72,12 @@ export interface ResetPasswordRequest {
   email: string;
   token: string;
   newPassword: string;
+}
+
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+  confirmNewPassword: string;
 }
 
 export interface MessageResponse {

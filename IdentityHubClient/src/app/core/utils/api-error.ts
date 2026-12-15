@@ -1,15 +1,28 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TranslateService } from '@ngx-translate/core';
 
+const CODE_KEYS: Readonly<Record<string, string>> = {
+  password_change_required: 'errors.passwordChangeRequired',
+  role_not_allowed: 'errors.roleNotAllowed',
+};
+
 export function getErrorMessage(error: unknown, translate: TranslateService): string {
   if (!(error instanceof HttpErrorResponse)) {
     return translate.instant('errors.generic');
   }
 
+  if (error.status === 429) {
+    const seconds = getRetryAfterSeconds(error);
+
+    return seconds === null
+      ? translate.instant('errors.tooManyRequests')
+      : translate.instant('errors.rateLimited', { seconds });
+  }
+
   const code: unknown = error.error?.code;
 
   if (typeof code === 'string') {
-    const key = `errors.codes.${code}`;
+    const key = CODE_KEYS[code] ?? `errors.codes.${code}`;
     const message: string = translate.instant(key);
 
     if (message !== key) {
@@ -28,13 +41,17 @@ export function getErrorMessage(error: unknown, translate: TranslateService): st
       return translate.instant('errors.notFound');
     case 409:
       return translate.instant('errors.conflict');
-    case 429:
-      return translate.instant('errors.tooManyRequests');
     case 400:
       return getValidationDetail(error) ?? translate.instant('errors.validation');
     default:
       return translate.instant('errors.generic');
   }
+}
+
+function getRetryAfterSeconds(error: HttpErrorResponse): number | null {
+  const seconds = Number(error.headers.get('Retry-After') ?? NaN);
+
+  return Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : null;
 }
 
 function getValidationDetail(error: HttpErrorResponse): string | null {

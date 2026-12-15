@@ -150,6 +150,11 @@ public class IdentityService(
             return Result<UserDto>.Failure(ErrorKind.Conflict, "Email already registered.");
         }
 
+        if (!await roleManager.RoleExistsAsync(role))
+        {
+            return Result<UserDto>.Failure(ErrorKind.Validation, "Role not found.", ErrorCodes.RoleNotFound);
+        }
+
         var user = new ApplicationUser
         {
             UserName = email,
@@ -250,11 +255,24 @@ public class IdentityService(
             return Result.Failure(ErrorKind.NotFound, "User not found.");
         }
 
+        var mustChangePassword = user.MustChangePassword;
+        user.MustChangePassword = false;
+
         var changed = await userManager.ChangePasswordAsync(user, currentPassword, newPassword);
 
-        return changed.Succeeded
-            ? Result.Success()
-            : Result.Failure(ErrorKind.Validation, JoinErrors(changed));
+        if (changed.Succeeded)
+        {
+            return Result.Success();
+        }
+
+        user.MustChangePassword = mustChangePassword;
+
+        var mismatch = userManager.ErrorDescriber.PasswordMismatch().Code;
+
+        return Result.Failure(
+            ErrorKind.Validation,
+            JoinErrors(changed),
+            changed.Errors.Any(error => error.Code == mismatch) ? ErrorCodes.InvalidPassword : null);
     }
 
     public async Task<string?> GeneratePasswordResetTokenAsync(string userId)
@@ -272,12 +290,17 @@ public class IdentityService(
             return Result.Failure(ErrorKind.Validation, "Invalid or expired token.", ErrorCodes.InvalidResetToken);
         }
 
+        var mustChangePassword = user.MustChangePassword;
+        user.MustChangePassword = false;
+
         var reset = await userManager.ResetPasswordAsync(user, token, newPassword);
 
         if (reset.Succeeded)
         {
             return Result.Success();
         }
+
+        user.MustChangePassword = mustChangePassword;
 
         var invalidToken = userManager.ErrorDescriber.InvalidToken().Code;
 
@@ -485,7 +508,8 @@ public class IdentityService(
             roles.ToList(),
             user.TwoFactorEnabled,
             user.AvatarFileName is not null,
-            user.AvatarUpdatedAt?.Ticks);
+            user.AvatarUpdatedAt?.Ticks,
+            user.MustChangePassword);
     }
 
     public async Task<TwoFactorStatusDto> GetTwoFactorStatusAsync(string userId)
@@ -596,7 +620,7 @@ public class IdentityService(
     {
         var user = await userManager.FindByIdAsync(userId);
 
-        if (user is not null)
+        if (user is not null && IsActive(user))
         {
             await userManager.AccessFailedAsync(user);
         }

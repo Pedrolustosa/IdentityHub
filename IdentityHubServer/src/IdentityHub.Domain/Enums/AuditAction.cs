@@ -39,5 +39,7 @@ public enum AuditAction
     AccessDenied,
     AccessCancelled,
     AccessRevoked,
-    AccessExpired
+    AccessExpired,
+    PasswordChanged,
+    AdminBootstrapCreated
 }

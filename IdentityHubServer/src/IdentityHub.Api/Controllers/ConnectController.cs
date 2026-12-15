@@ -56,6 +56,13 @@ public class ConnectController(
             return RedirectToLoginUi(removeLoginPrompt: true);
         }
 
+        if (user.MustChangePassword)
+        {
+            return ForbidWith(
+                request.HasPromptValue(PromptValues.None) ? Errors.InteractionRequired : Errors.AccessDenied,
+                "Change your password in IdentityHub before signing in to this application.");
+        }
+
         var application = await applications.FindByClientIdAsync(request.ClientId!)
             ?? throw new InvalidOperationException("The client application cannot be found.");
         var applicationId = await applications.GetIdAsync(application);
@@ -108,6 +115,7 @@ public class ConnectController(
 
         if (principal is null
             || user is null
+            || user.MustChangePassword
             || !string.Equals(principal.GetClaim(OidcPrincipalFactory.SecurityStampClaim), user.SecurityStamp, StringComparison.Ordinal))
         {
             return ForbidWith(Errors.InvalidGrant, "The token is no longer valid.");

@@ -53,6 +53,7 @@ yarn-error.log*
 .env
 .env.*
 appsettings.*.local.json
+secrets.json
 *.pfx
 *.p12
 

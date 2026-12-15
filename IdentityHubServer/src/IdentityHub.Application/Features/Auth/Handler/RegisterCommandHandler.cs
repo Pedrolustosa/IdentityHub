@@ -6,12 +6,22 @@ using IdentityHub.Domain.Enums;
 
 namespace IdentityHub.Application.Features.Auth.Handler;
 
-public class RegisterCommandHandler(IIdentityService identity, IAuditService audit) : ICommandHandler<RegisterCommand, UserDto>
+public class RegisterCommandHandler(IIdentityService identity, IRegistrationPolicy policy, IAuditService audit)
+    : ICommandHandler<RegisterCommand, UserDto>
 {
     public async Task<Result<UserDto>> HandleAsync(RegisterCommand command, CancellationToken cancellationToken)
     {
+        var role = policy.SelfAssignableRoles.FirstOrDefault(
+            name => string.Equals(name, command.Role, StringComparison.OrdinalIgnoreCase));
+
+        if (role is null)
+        {
+            return Result<UserDto>.Failure(
+                ErrorKind.Forbidden, "This role cannot be chosen at registration.", ErrorCodes.RoleNotAllowed);
+        }
+
         var result = await identity.CreateUserAsync(
-            command.FullName, command.Email, command.PhoneNumber, command.Password, command.Role.ToString());
+            command.FullName, command.Email, command.PhoneNumber, command.Password, role);
 
         if (result.IsSuccess)
         {
@@ -20,7 +30,7 @@ public class RegisterCommandHandler(IIdentityService identity, IAuditService aud
             await audit.TryRecordAsync(
                 new AuditEntry(
                     AuditAction.Register, user.Id, user.Email, null, null,
-                    command.IpAddress, command.UserAgent, command.Role.ToString(), true),
+                    command.IpAddress, command.UserAgent, role, true),
                 cancellationToken);
         }
 

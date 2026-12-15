@@ -14,7 +14,8 @@ Identity and access management platform: authentication with 2FA, granular permi
 - [Screenshots](#screenshots)
 - [Architecture](#architecture)
 - [Getting started](#getting-started)
-- [Configuration](#configuration)
+- [Configuration and secrets](#configuration-and-secrets)
+- [Admin first access](#admin-first-access)
 - [Testing](#testing)
 - Features in depth
   - [Authentication and password reset](#authentication-and-password-reset)
@@ -30,7 +31,9 @@ Identity and access management platform: authentication with 2FA, granular permi
   - [Temporary access (just-in-time)](#temporary-access-just-in-time)
   - [OpenID Connect provider](#openid-connect-provider)
   - [Profile picture](#profile-picture)
+- [Request limits](#request-limits)
 - [HTTPS](#https)
+- [Production](#production)
 - [PWA](#pwa)
 - [Notifications, theme and language](#notifications-theme-and-language)
 - [Security notes](#security-notes)
@@ -41,7 +44,7 @@ Identity and access management platform: authentication with 2FA, granular permi
 
 | Area | What it does |
 |---|---|
-| **Authentication** | Register, login with JWT access tokens and rotating refresh tokens, password reset by email |
+| **Authentication** | Register, login with JWT access tokens and rotating refresh tokens, password change and reset by email, lockout after failed attempts |
 | **Two-factor authentication** | TOTP with any authenticator app, QR code setup, single-use recovery codes, lockout after failed codes |
 | **Sessions** | List active sessions per device and IP, end one session or all the others |
 | **User management** | Search and filter users, activate or deactivate accounts, assign and remove roles |
@@ -124,6 +127,17 @@ Main libraries: ASP.NET Core Identity, EF Core with SQLite, OpenIddict, MailKit 
 
 ### Run the server
 
+The repository ships without any password or key, so the API does not start until you provide them. From the repository root, the first time:
+
+```
+cd IdentityHubServer/src/IdentityHub.Api
+dotnet user-secrets set "Jwt:Key" "<generated key>"
+dotnet user-secrets set "SeedAdmin:Email" "<email>"
+dotnet user-secrets set "SeedAdmin:Password" "<strong password>"
+```
+
+See [Generating the JWT key](#generating-the-jwt-key) for the first value. Then, from the repository root:
+
 ```
 cd IdentityHubServer
 dotnet restore
@@ -131,7 +145,7 @@ dotnet dev-certs https --trust
 dotnet run --project src/IdentityHub.Api --launch-profile https
 ```
 
-The API runs at `https://localhost:5001`, with Swagger at `https://localhost:5001/swagger`; `http://localhost:5000` only redirects to HTTPS (see [HTTPS](#https)). On startup it creates the SQLite database (`app.db`), the `Admin` and `User` roles and the default admin user.
+The API runs at `https://localhost:5001`, with Swagger at `https://localhost:5001/swagger`; `http://localhost:5000` only redirects to HTTPS (see [HTTPS](#https)). On startup it creates the SQLite database (`app.db`), the `Admin` and `User` roles and the first Admin (see [Admin first access](#admin-first-access)).
 
 ### Run the client
 
@@ -143,30 +157,81 @@ npm start
 
 The app runs at `http://localhost:4200`.
 
-### Default admin
+## Configuration and secrets
 
-Created on the first run from the `SeedAdmin` section of `IdentityHubServer/src/IdentityHub.Api/appsettings.json`:
+Settings live in `IdentityHubServer/src/IdentityHub.Api/appsettings.json`, with overrides in `appsettings.Development.json` and `appsettings.Production.json`. Secrets never go in those files: use [user-secrets](https://learn.microsoft.com/aspnet/core/security/app-secrets) in development and environment variables or a secret vault elsewhere (`Section__Key`, for example `Jwt__Key`).
 
-- Email: `admin@identityhub.dev`
-- Password: `Admin@123`
+The API validates its configuration before accepting requests. If something is missing or unsafe, it stops and lists every problem at once, naming only the key and the broken rule, never the value.
 
 > [!WARNING]
-> Change these values before using IdentityHub outside development.
+> Earlier versions of this repository had a JWT key and an Admin password in `appsettings.json`. They are still in the Git history and must be considered **compromised**. Generate new values (the API refuses to start with the old ones) and rotate them in every environment that ever used them. Changing the JWT key invalidates all access tokens signed with the old one.
 
-## Configuration
+| Key | Required in | Example |
+|---|---|---|
+| `Jwt:Key` | All environments. At least 32 bytes and 12 distinct characters, without placeholder text | `<generated key>` |
+| `Jwt:Issuer`, `Jwt:Audience`, `Jwt:AccessTokenMinutes` | All environments (defaults provided; minutes from 1 to 1440) | `IdentityHub`, `IdentityHub.Client`, `15` |
+| `SeedAdmin:Email`, `SeedAdmin:Password` | All environments, only while the database has no Admin | `<email>`, `<strong password>` |
+| `Oidc:Issuer` | All environments (default only suits development) | `https://id.example.com` |
+| `Ai:ApiKey` | All environments, when `Ai:Provider` is not `Disabled` | `<api key>` |
+| `Email:Provider`, `Email:Host`, `Email:Port`, `Email:FromAddress` | Outside Development | `Smtp`, `smtp.example.com`, `587`, `no-reply@example.com` |
+| `Email:Username`, `Email:Password` | When the SMTP server requires sign-in | `<username>`, `<password>` |
+| `AllowedHosts` | Outside Development | `id.example.com` |
+| `Cors:Origins` | Outside Development | `https://app.example.com` |
 
-Settings live in `IdentityHubServer/src/IdentityHub.Api/appsettings.json`. Secrets (SMTP credentials, AI API key) must never go in that file: use [user-secrets](https://learn.microsoft.com/aspnet/core/security/app-secrets) in development or environment variables elsewhere (`Section__Key`, for example `Email__Password`).
+Secrets for development, run from `IdentityHubServer/src/IdentityHub.Api`:
+
+```
+dotnet user-secrets set "Jwt:Key" "<generated key>"
+dotnet user-secrets set "SeedAdmin:Email" "<email>"
+dotnet user-secrets set "SeedAdmin:Password" "<strong password>"
+```
+
+### Generating the JWT key
+
+PowerShell 7 or later:
+
+```
+[Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(48))
+```
+
+Or with OpenSSL (included in Git Bash):
+
+```
+openssl rand -base64 48
+```
+
+Use a different key in each environment.
+
+### Sections
 
 | Section | Purpose | Details |
 |---|---|---|
-| `SeedAdmin` | Default admin account | [Default admin](#default-admin) |
+| `Jwt` | Signing key, issuer, audience and token lifetimes | [Generating the JWT key](#generating-the-jwt-key) |
+| `SeedAdmin` | First Admin account | [Admin first access](#admin-first-access) |
+| `Registration` | Roles a person can choose when registering (`SelfAssignableRoles`) | [Authentication](#authentication-and-password-reset) |
+| `RateLimiting` | Limits per policy | [Request limits](#request-limits) |
+| `App` | Client app URL used in password reset links (`ClientBaseUrl`) | [Production](#production) |
 | `Email` | Password reset delivery (`Log` or `Smtp`) | [Password reset](#password-reset) |
 | `TwoFactor` | Issuer name shown in authenticator apps | [Two-factor authentication](#two-factor-authentication) |
+| `AccessRequests` | Temporary access limits | [Temporary access](#temporary-access-just-in-time) |
 | `Ai` | AI assistant provider, model and limits | [AI assistant](#ai-assistant) |
-| `Oidc` | OpenID Connect issuer, keys and token lifetimes | [OIDC configuration](#configuration-1) |
+| `Oidc` | OpenID Connect issuer, keys and token lifetimes | [OIDC configuration](#configuration) |
 | `Storage` | Folder for profile pictures | [Profile picture](#profile-picture) |
-| `Cors` | Origins allowed to call the API | |
+| `Cors` | Origins allowed to call the API | [Production](#production) |
 | `ForwardedHeaders` | Reverse proxies trusted to report the client IP | [Client IP address](#client-ip-address) |
+
+## Admin first access
+
+When the database has no Admin, the API creates one on startup from `SeedAdmin:Email` and `SeedAdmin:Password`. The password must have at least 8 characters, with an uppercase letter, a lowercase letter and a digit.
+
+1. Sign in with those credentials. The client app opens the **Change password** screen.
+2. Choose a new password. Until then, every other call of this account returns `403` with the code `password_change_required`; only changing the password, signing out and reading `GET /api/users/me` work.
+3. All sessions end. Sign in again with the new password.
+
+Once an Admin exists, `SeedAdmin:Email` and `SeedAdmin:Password` are no longer read and can be removed from the environment. `SeedAdmin:RequirePasswordChange` can be `false` only in Development. The creation is recorded in the audit log as `AdminBootstrapCreated`.
+
+> [!NOTE]
+> Development databases created by earlier versions keep their Admin with the old, published password. Delete `IdentityHubServer/src/IdentityHub.Api/app.db` to start over, or sign in and change that password.
 
 ## Testing
 
@@ -175,7 +240,7 @@ cd IdentityHubServer
 dotnet test
 ```
 
-The server has more than 270 xUnit tests covering handlers, authentication, authorization, the audit log, API keys, 2FA, the OIDC provider, the access simulator and the AI assistant tools. They use Moq and `Microsoft.AspNetCore.Mvc.Testing`.
+The server has 480 xUnit tests covering handlers, startup validation, rate limits, authentication, authorization, the audit log, API keys, 2FA, the OIDC provider, the access simulator and the AI assistant tools. They use Moq and `Microsoft.AspNetCore.Mvc.Testing`.
 
 ---
 
@@ -185,13 +250,19 @@ Users register with email and password and sign in to receive a short-lived JWT 
 
 | Endpoint | Purpose |
 |---|---|
-| `POST /api/auth/register` | Creates an account |
+| `GET /api/auth/registration-roles` | Roles that can be chosen when registering |
+| `POST /api/auth/register` | Creates an account. Without `role`, the account gets `User`; a role outside the allowed list returns `403` with the code `role_not_allowed` |
 | `POST /api/auth/login` | Signs in; may ask for a 2FA code (see [Two-factor authentication](#two-factor-authentication)) |
 | `POST /api/auth/login/two-factor` | Second login step with an app or recovery code |
 | `POST /api/auth/refresh-token` | Exchanges a refresh token for new tokens (the old one stops working) |
 | `POST /api/auth/logout` | Ends the current session |
+| `POST /api/auth/change-password` | Changes the password of the signed-in user (JWT only) and ends all of their sessions |
 | `POST /api/auth/forgot-password` | Sends a reset link |
 | `POST /api/auth/reset-password` | Sets a new password with the token from the link |
+
+The roles allowed at registration come from `Registration:SelfAssignableRoles` (default: only `User`). `Admin` can never be in that list; it is granted only by another Admin.
+
+After 5 wrong passwords in a row the account is locked for 15 minutes. The response is the same `401` for an unknown email, a wrong password and a locked account, so it does not reveal which one happened.
 
 ### Password reset
 
@@ -201,7 +272,7 @@ On the login screen, **Forgot password?** asks for the email and sends a link to
 - A successful reset ends every session of the user.
 - `forgot-password` and `reset-password` are limited to 5 requests per minute per IP.
 
-By default (`Email:Provider = Log`) the reset link is not emailed: it is written to the API console log.
+In Development (`Email:Provider = Log`) the reset link is not emailed: it is written to the API console log. Outside Development the link is never logged, and the API only starts with `Email:Provider = Smtp`.
 
 To send real emails, set `Email:Provider` to `Smtp` and fill in `Host`, `Port`, `UseSsl`, `FromAddress` and `FromName` in the `Email` section. Provide the SMTP username and password with user-secrets:
 
@@ -226,7 +297,7 @@ Login with 2FA has two steps:
 
 Without 2FA, `login` returns `{ "requiresTwoFactor": false, "auth": { ... } }`.
 
-Wrong codes count as failed attempts. After 5 in a row the account is temporarily locked (5 minutes, code `two_factor_locked_out`). A deactivated account stays blocked even with a valid code. `login/two-factor` and `two-factor/enable` share a limit of 5 requests per minute per IP.
+Wrong codes count as failed attempts. After 5 in a row the account is temporarily locked (15 minutes, code `two_factor_locked_out`). A deactivated account stays blocked even with a valid code. `login/two-factor` and `two-factor/enable` share a limit of 5 requests per minute per IP.
 
 Endpoints for the signed-in user (`/api/two-factor`):
 
@@ -343,8 +414,8 @@ Recorded events:
 
 | Area | Events |
 |---|---|
-| Account | `Register`, `LoginSuccess`, `LoginFailed`, `Logout`, `ProfileUpdated`, `PasswordResetRequested`, `PasswordReset`, `AvatarUpdated`, `AvatarRemoved` |
-| User administration | `RoleAssigned`, `RoleRemoved`, `UserActivated`, `UserDeactivated` |
+| Account | `Register`, `LoginSuccess`, `LoginFailed`, `Logout`, `ProfileUpdated`, `PasswordResetRequested`, `PasswordReset`, `PasswordChanged`, `AvatarUpdated`, `AvatarRemoved` |
+| User administration | `RoleAssigned`, `RoleRemoved`, `UserActivated`, `UserDeactivated`, `AdminBootstrapCreated` |
 | Roles | `RoleCreated`, `RoleUpdated`, `RoleDeleted`, `RolePermissionsChanged` |
 | Sessions | `SessionRevoked`, `OtherSessionsRevoked` |
 | Two-factor | `TwoFactorEnabled`, `TwoFactorDisabled`, `TwoFactorRecoveryCodesRegenerated`, `TwoFactorLoginFailed` |
@@ -391,7 +462,7 @@ dotnet user-secrets set "Ai:Provider" "Anthropic" --project src/IdentityHub.Api
 dotnet user-secrets set "Ai:ApiKey" "<api-key>" --project src/IdentityHub.Api
 ```
 
-or the environment variables `Ai__Provider` and `Ai__ApiKey`. Without a key the assistant stays disabled. `Ai:Model`, `Ai:MaxTokens`, `Ai:TimeoutSeconds` and `Ai:MaxToolRounds` can be changed in the `Ai` section.
+or the environment variables `Ai__Provider` and `Ai__ApiKey`. With a provider set and no key, the API does not start. `Ai:Model`, `Ai:MaxTokens`, `Ai:TimeoutSeconds` and `Ai:MaxToolRounds` can be changed in the `Ai` section.
 
 ## Access simulator
 
@@ -547,6 +618,7 @@ The `Oidc` section of `appsettings.json`:
 
 - If the key files do not exist, the API creates RSA 2048 keys on startup and reuses them on later runs, so issued tokens stay valid across restarts. The `keys/` folder is ignored by Git. In production, load the keys from a secret vault or certificate store and never commit them.
 - After signing in, the client app opens a provider session in the `IdentityHub.Idp` cookie (HttpOnly; only the user id and sign-in time). Neither API keys nor the 2FA challenge token can open it. The cookie needs the API and the client app on the same site with `SameSite=Lax`; on different sites, use `SameSite=None`, which requires HTTPS.
+- A user who still has to change their password cannot sign in to other apps: `/connect/authorize` returns `access_denied` (`interaction_required` with `prompt=none`).
 - The provider requires HTTPS in every environment, and the `IdentityHub.Idp` cookie is always `Secure`.
 - Signing out of IdentityHub also ends the provider session. `/connect/logout` returns to the client's registered `post_logout_redirect_uri`, or to a "signed out" page.
 - Tokens, codes, secrets and keys are never logged.
@@ -559,6 +631,32 @@ Users can add, change or remove their own photo on the **Profile** page. The pho
 - The browser crops the image to a centered square and resizes it to 256×256 before uploading, which also removes EXIF metadata. The server accepts at most 2 MB per photo.
 - Files are saved on disk with a name generated by the server, in the folder set by `Storage:AvatarsPath` (default `uploads/avatars`, relative to the API project). That folder is ignored by Git.
 - Photos are served only to signed-in users, via `GET /api/users/{id}/avatar`. Only the owner can change their photo: `PUT /api/users/me/avatar` (multipart field `file`) and `DELETE /api/users/me/avatar`, limited to 10 requests per minute.
+
+## Request limits
+
+| Policy (`RateLimiting:<Policy>`) | Applies to | Default | Counted by |
+|---|---|---|---|
+| `GlobalAnonymous` | Every request without an API key | 300 per minute | IP |
+| `Register` | `register` and `registration-roles` (counted separately) | 5 per 10 minutes | IP |
+| `Login` | `login` | 10 per minute | IP |
+| `RefreshToken` | `refresh-token` | 30 per minute | IP |
+| `ChangePassword` | `change-password` | 5 per 15 minutes | User |
+| `PasswordReset` | `forgot-password`, `reset-password` | 5 per minute | IP |
+| `TwoFactor` | `login/two-factor`, `two-factor/enable` | 5 per minute | IP |
+| `ConnectToken` | `/connect/token` | 30 per minute | IP |
+
+Each policy has `PermitLimit` and `WindowSeconds`, for example `RateLimiting__Login__PermitLimit=20`. `RateLimiting:Enabled` turns these policies on or off. These limits are fixed in code: API keys (60 per minute per key), and the assistant, temporary access and profile picture (10 per minute per user).
+
+Above the limit, the API answers `429` with a `Retry-After` header (seconds to wait) and this body:
+
+```json
+{
+  "status": 429,
+  "code": "rate_limited"
+}
+```
+
+Counters are kept in memory, so each API instance counts on its own.
 
 ## HTTPS
 
@@ -591,7 +689,27 @@ dotnet run --project src/IdentityHub.Api --launch-profile https
 Sessions, the audit log, API keys and rate limits record the client's IP address.
 
 - IPv4 addresses received over IPv6 (`::ffff:203.0.113.7`) are saved as plain IPv4 (`203.0.113.7`), and local requests (`::1`) as `127.0.0.1`.
-- Behind a reverse proxy, the API reads the client address from `X-Forwarded-For` only when the request comes from a trusted proxy: the same machine (loopback) or an address listed in `ForwardedHeaders:KnownProxies`, for example `ForwardedHeaders__KnownProxies__0=10.0.0.5`. From anyone else the header is ignored, so clients cannot fake their IP.
+- Behind a reverse proxy, the API reads the client address from `X-Forwarded-For` only when the request comes from a trusted proxy. From anyone else the header is ignored, so clients cannot fake their IP.
+- Trusted proxies are the addresses in `ForwardedHeaders:KnownProxies` (for example `ForwardedHeaders__KnownProxies__0=10.0.0.5`) and the networks in `ForwardedHeaders:KnownNetworks`, in CIDR notation (for example `ForwardedHeaders__KnownNetworks__0=10.0.0.0/24`). The same machine (loopback) is trusted automatically only in Development.
+
+## Production
+
+Any environment other than `Development` follows these rules, besides the ones for all environments in [Configuration and secrets](#configuration-and-secrets). The API does not start if one is broken:
+
+| Key | Rule |
+|---|---|
+| `Email` | `Provider` is `Smtp`, with `Host`, `Port` and a valid `FromAddress` |
+| `AllowedHosts` | Lists the accepted host names; empty or `*` is refused |
+| `Cors:Origins` | At least one origin, all `https`, without wildcards or `localhost` |
+| `Oidc:Issuer` | `https` URL that is not `localhost` |
+| `SeedAdmin:RequirePasswordChange` | Cannot be `false` |
+
+The startup check does not cover these two, whose defaults point to `localhost`. Set them to the public URL of the client app:
+
+- `App:ClientBaseUrl`, used in password reset links.
+- `Oidc:LoginUiUrl`, where the OpenID Connect sign-in and consent screens live.
+
+**Trusted proxies.** Forwarded headers are used only if `ForwardedHeaders:KnownProxies` or `ForwardedHeaders:KnownNetworks` is set, and only from those addresses. Otherwise they are ignored and the API logs a warning on startup. Behind a proxy that is not listed, every request appears to come from the proxy's own IP, so all users share the same per-IP limits. A proxy on the same machine must be listed too (`127.0.0.1` or `::1`).
 
 ## PWA
 
@@ -637,11 +755,12 @@ The flags come from the [flag-icons](https://github.com/lipis/flag-icons) collec
 
 ## Security notes
 
-- Secrets (SMTP credentials, AI API key, OIDC keys) are kept out of source control: use user-secrets, environment variables or a secret vault.
+- Secrets (JWT key, first Admin password, SMTP credentials, AI API key, OIDC keys) are kept out of source control: use user-secrets, environment variables or a secret vault.
 - Passwords are hashed by ASP.NET Core Identity. API keys and OIDC client secrets are stored only as hashes and shown once.
 - Tokens, codes, secrets, keys and request bodies are never written to logs or to the audit log.
-- Sensitive endpoints are rate limited (2FA, API keys, OIDC token endpoint, AI assistant, avatar upload).
-- Change the default admin credentials and serve the API over HTTPS before any non-development use.
+- Requests are rate limited, with stricter limits on sensitive endpoints (see [Request limits](#request-limits)).
+- The API refuses to start with missing, weak or previously published secrets, and the first Admin must change their password at first sign-in.
+- Serve the API over HTTPS in any non-development use (see [Production](#production)).
 
 ## Author and support
 

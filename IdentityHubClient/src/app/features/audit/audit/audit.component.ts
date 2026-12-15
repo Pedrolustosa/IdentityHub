@@ -10,7 +10,7 @@ import { getErrorMessage } from '../../../core/utils/api-error';
 
 type ResultFilter = 'all' | 'success' | 'failure';
 
-const TRANSLATED_REASONS = new Set(['invalid_credentials', 'account_deactivated']);
+const TRANSLATED_REASONS = new Set(['invalid_credentials', 'account_deactivated', 'locked_out']);
 
 @Component({
   selector: 'app-audit',

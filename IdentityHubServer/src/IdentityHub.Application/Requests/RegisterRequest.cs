@@ -1,5 +1,5 @@
 using System.ComponentModel.DataAnnotations;
-using IdentityHub.Domain.Enums;
+using IdentityHub.Domain.Constants;
 
 namespace IdentityHub.Application.Requests;
 
@@ -8,4 +8,4 @@ public record RegisterRequest(
     [Required, EmailAddress, MaxLength(256)] string Email,
     [Phone, MaxLength(30)] string? PhoneNumber,
     [Required, MinLength(8)] string Password,
-    [EnumDataType(typeof(UserRole))] UserRole Role);
+    [Required, MaxLength(256)] string Role = Roles.User);

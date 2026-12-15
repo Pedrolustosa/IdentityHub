@@ -49,6 +49,7 @@ public class UsersController(
     }
 
     [HttpGet("me")]
+    [AllowPasswordChangePending]
     public async Task<IActionResult> GetMe(CancellationToken cancellationToken)
     {
         var result = await getCurrentUser.HandleAsync(new GetCurrentUserQuery(User.GetUserId()), cancellationToken);

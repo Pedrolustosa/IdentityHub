@@ -1,9 +1,11 @@
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Dtos;
 using IdentityHub.Domain.Enums;
+using IdentityHub.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace IdentityHub.Tests;
@@ -24,16 +26,21 @@ public sealed class OidcTestFactory : WebApplicationFactory<Program>
 
     public string KeyDirectory { get; }
 
+    public string AdminPassword { get; } = TestSecrets.NewPassword();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
-        builder.UseSetting("ConnectionStrings:Default", $"Data Source={Path.Combine(root, "test.db")}");
+
+        foreach (var (key, value) in TestSecrets.Settings(root, AdminPassword))
+        {
+            builder.UseSetting(key, value);
+        }
+
         builder.UseSetting("Oidc:SigningKeyPath", Path.Combine(KeyDirectory, "signing.pem"));
         builder.UseSetting("Oidc:EncryptionKeyPath", Path.Combine(KeyDirectory, "encryption.pem"));
         builder.UseSetting("Oidc:LoginUiUrl", LoginUiUrl);
-        builder.UseSetting("Storage:AvatarsPath", Path.Combine(root, "avatars"));
         builder.UseSetting("Email:Provider", "Log");
-        builder.UseSetting("Ai:Provider", "Disabled");
     }
 
     public HttpClient CreateBrowser() => CreateClient(new WebApplicationFactoryClientOptions
@@ -74,6 +81,14 @@ public sealed class OidcTestFactory : WebApplicationFactory<Program>
         using var scope = Services.CreateScope();
         var identity = scope.ServiceProvider.GetRequiredService<IIdentityService>();
         await identity.SetActiveAsync(userId, isActive);
+    }
+
+    public async Task RequirePasswordChangeAsync(string userId)
+    {
+        using var scope = Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await context.Users.Where(user => user.Id == userId)
+            .ExecuteUpdateAsync(update => update.SetProperty(user => user.MustChangePassword, true));
     }
 
     protected override void Dispose(bool disposing)
