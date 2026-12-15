@@ -1,0 +1,74 @@
+import { EnvironmentProviders, Provider } from '@angular/core';
+import {
+  TranslateLoader,
+  TranslationObject,
+  provideTranslateLoader,
+  provideTranslateService,
+} from '@ngx-translate/core';
+import { Observable, of } from 'rxjs';
+import { AppLanguage } from '../app/core/services/language.service';
+
+export const TEST_TRANSLATIONS: Record<AppLanguage, TranslationObject> = {
+  pt: {
+    greeting: 'Olá, {{name}}',
+    toast: {
+      genericError: 'Algo falhou',
+      networkError: 'Sem conexão',
+      languageChanged: 'Idioma: {{language}}',
+    },
+    errors: {
+      generic: 'Erro genérico',
+      network: 'Servidor inacessível',
+      unauthorized: 'Não autenticado',
+      forbidden: 'Sem permissão',
+      notFound: 'Não encontrado',
+      conflict: 'Conflito',
+      validation: 'Dados inválidos',
+      tooManyRequests: 'Muitas tentativas',
+      rateLimited: 'Aguarde {{seconds}} segundos',
+      passwordChangeRequired: 'Altere sua senha',
+      roleNotAllowed: 'Perfil não permitido',
+      codes: { self_deactivation: 'Não é possível desativar a própria conta' },
+    },
+  },
+  en: {
+    greeting: 'Hello, {{name}}',
+    toast: {
+      genericError: 'Something failed',
+      networkError: 'No connection',
+      languageChanged: 'Language: {{language}}',
+    },
+    errors: {
+      generic: 'Generic error',
+      network: 'Server unreachable',
+      unauthorized: 'Not authenticated',
+      forbidden: 'No permission',
+      notFound: 'Not found',
+      conflict: 'Conflict',
+      validation: 'Invalid data',
+      tooManyRequests: 'Too many attempts',
+      rateLimited: 'Wait {{seconds}} seconds',
+      passwordChangeRequired: 'Change your password',
+      roleNotAllowed: 'Role not allowed',
+      codes: { self_deactivation: 'You cannot deactivate your own account' },
+    },
+  },
+};
+
+class FakeTranslateLoader implements TranslateLoader {
+  getTranslation(lang: string): Observable<TranslationObject> {
+    return of(TEST_TRANSLATIONS[lang as AppLanguage] ?? {});
+  }
+}
+
+export function provideTestTranslate(
+  lang: AppLanguage = 'pt',
+): (Provider | EnvironmentProviders)[] {
+  return [
+    provideTranslateService({
+      loader: provideTranslateLoader(FakeTranslateLoader),
+      lang,
+      fallbackLang: 'en',
+    }),
+  ];
+}
