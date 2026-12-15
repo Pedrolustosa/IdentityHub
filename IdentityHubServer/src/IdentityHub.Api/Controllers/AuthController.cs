@@ -1,3 +1,5 @@
+using IdentityHub.Api.Authentication;
+using IdentityHub.Api.Authorization;
 using IdentityHub.Api.Extensions;
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Common;
@@ -5,6 +7,7 @@ using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Requests;
 using IdentityHub.Application.Responses;
 using IdentityHub.Application.Features.Auth.Commands;
+using IdentityHub.Application.Features.Auth.Query;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -20,10 +23,23 @@ public class AuthController(
     ICommandHandler<RefreshTokenCommand, AuthResponse> refreshToken,
     ICommandHandler<LogoutCommand, Unit> logout,
     ICommandHandler<ForgotPasswordCommand, MessageResponse> forgotPassword,
-    ICommandHandler<ResetPasswordCommand, MessageResponse> resetPassword) : ControllerBase
+    ICommandHandler<ResetPasswordCommand, MessageResponse> resetPassword,
+    ICommandHandler<ChangePasswordCommand, Unit> changePassword,
+    IQueryHandler<GetRegistrationRolesQuery, IReadOnlyList<string>> getRegistrationRoles) : ControllerBase
 {
+    [HttpGet("registration-roles")]
+    [AllowAnonymous]
+    [EnableRateLimiting(ServiceCollectionExtensions.RegisterPolicy)]
+    public async Task<IActionResult> RegistrationRoles(CancellationToken cancellationToken)
+    {
+        var result = await getRegistrationRoles.HandleAsync(new GetRegistrationRolesQuery(), cancellationToken);
+
+        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+    }
+
     [HttpPost("register")]
     [AllowAnonymous]
+    [EnableRateLimiting(ServiceCollectionExtensions.RegisterPolicy)]
     public async Task<IActionResult> Register(RegisterRequest request, CancellationToken cancellationToken)
     {
         var result = await register.HandleAsync(
@@ -37,6 +53,7 @@ public class AuthController(
 
     [HttpPost("login")]
     [AllowAnonymous]
+    [EnableRateLimiting(ServiceCollectionExtensions.LoginPolicy)]
     public async Task<IActionResult> Login(LoginRequest request, CancellationToken cancellationToken)
     {
         var result = await login.HandleAsync(
@@ -60,6 +77,7 @@ public class AuthController(
 
     [HttpPost("refresh-token")]
     [AllowAnonymous]
+    [EnableRateLimiting(ServiceCollectionExtensions.RefreshTokenPolicy)]
     public async Task<IActionResult> RefreshToken(RefreshTokenRequest request, CancellationToken cancellationToken)
     {
         var result = await refreshToken.HandleAsync(
@@ -68,8 +86,23 @@ public class AuthController(
         return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
     }
 
+    [HttpPost("change-password")]
+    [Authorize(AuthenticationSchemes = ApiKeyAuthenticationDefaults.JwtOnly)]
+    [AllowPasswordChangePending]
+    [EnableRateLimiting(ServiceCollectionExtensions.ChangePasswordPolicy)]
+    public async Task<IActionResult> ChangePassword(ChangePasswordRequest request, CancellationToken cancellationToken)
+    {
+        var result = await changePassword.HandleAsync(
+            new ChangePasswordCommand(
+                User.GetUserId(), request.CurrentPassword, request.NewPassword, this.GetUserAgent(), this.GetIpAddress()),
+            cancellationToken);
+
+        return result.IsSuccess ? NoContent() : this.ToProblem(result);
+    }
+
     [HttpPost("logout")]
     [Authorize]
+    [AllowPasswordChangePending]
     public async Task<IActionResult> Logout(LogoutRequest request, CancellationToken cancellationToken)
     {
         var result = await logout.HandleAsync(new LogoutCommand(User.GetUserId(), request.RefreshToken, this.GetUserAgent(), this.GetIpAddress()), cancellationToken);
@@ -98,4 +131,5 @@ public class AuthController(
                 request.Email, request.Token, request.NewPassword, this.GetUserAgent(), this.GetIpAddress()), cancellationToken);
 
         return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
-    }}
+    }
+}

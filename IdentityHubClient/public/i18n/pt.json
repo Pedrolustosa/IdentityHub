@@ -209,6 +209,20 @@
       "backToLogin": "Voltar para o login"
     }
   },
+  "changePassword": {
+    "title": "Alterar senha",
+    "subtitle": "Após a alteração, todas as sessões são encerradas e você entra novamente.",
+    "required": "Por segurança, escolha uma nova senha antes de continuar.",
+    "currentPassword": "Senha atual",
+    "newPassword": "Nova senha",
+    "confirmNewPassword": "Confirmar nova senha",
+    "unchanged": "A nova senha deve ser diferente da atual.",
+    "submit": "Alterar senha",
+    "submitting": "Alterando...",
+    "success": "Senha alterada. Entre novamente com a nova senha.",
+    "backToProfile": "Voltar para o perfil",
+    "signOut": "Sair"
+  },
   "profile": {
     "personalInfo": "Informações pessoais",
     "fullName": "Nome completo",
@@ -459,11 +473,14 @@
       "AccessDenied": "Acesso temporário negado",
       "AccessCancelled": "Solicitação de acesso temporário cancelada",
       "AccessRevoked": "Acesso temporário revogado",
-      "AccessExpired": "Acesso temporário expirado"
+      "AccessExpired": "Acesso temporário expirado",
+      "PasswordChanged": "Senha alterada",
+      "AdminBootstrapCreated": "Admin inicial criado"
     },
     "reasons": {
       "invalid_credentials": "Credenciais inválidas",
-      "account_deactivated": "Conta desativada"
+      "account_deactivated": "Conta desativada",
+      "locked_out": "Conta bloqueada temporariamente"
     },
     "states": {
       "loading": "Carregando registros...",
@@ -519,6 +536,9 @@
     "conflict": "Este e-mail já está cadastrado.",
     "validation": "Dados inválidos. Verifique os campos.",
     "tooManyRequests": "Muitas tentativas. Aguarde um minuto e tente novamente.",
+    "rateLimited": "Muitas requisições. Tente novamente em {{seconds}} segundos.",
+    "passwordChangeRequired": "Altere sua senha para continuar.",
+    "roleNotAllowed": "Este perfil não pode ser escolhido no cadastro.",
     "codes": {
       "self_deactivation": "Você não pode desativar a sua própria conta.",
       "self_role_removal": "Você não pode remover o seu próprio perfil de Administrador.",
@@ -559,7 +579,8 @@
       "request_not_pending": "Esta solicitação não está mais pendente nem ativa.",
       "self_review": "Você não pode revisar sua própria solicitação.",
       "insufficient_privileges": "Você precisa ter todas as permissões desta role para aprová-la.",
-      "role_not_requestable": "Esta role não pode ser solicitada temporariamente."
+      "role_not_requestable": "Esta role não pode ser solicitada temporariamente.",
+      "password_unchanged": "A nova senha deve ser diferente da atual."
     }
   },
   "apiKeys": {

@@ -14,6 +14,41 @@ public class SeedAdminSettings
     public string FullName { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
     public string Password { get; set; } = string.Empty;
+    public bool RequirePasswordChange { get; set; } = true;
+}
+
+public class RegistrationSettings
+{
+    public List<string> SelfAssignableRoles { get; set; } = [];
+}
+
+public class RateLimitRule
+{
+    public RateLimitRule()
+    {
+    }
+
+    public RateLimitRule(int permitLimit, int windowSeconds)
+    {
+        PermitLimit = permitLimit;
+        WindowSeconds = windowSeconds;
+    }
+
+    public int PermitLimit { get; set; }
+    public int WindowSeconds { get; set; }
+}
+
+public class RateLimitingSettings
+{
+    public bool Enabled { get; set; } = true;
+    public RateLimitRule GlobalAnonymous { get; set; } = new(300, 60);
+    public RateLimitRule Register { get; set; } = new(5, 600);
+    public RateLimitRule Login { get; set; } = new(10, 60);
+    public RateLimitRule RefreshToken { get; set; } = new(30, 60);
+    public RateLimitRule ChangePassword { get; set; } = new(5, 900);
+    public RateLimitRule PasswordReset { get; set; } = new(5, 60);
+    public RateLimitRule TwoFactor { get; set; } = new(5, 60);
+    public RateLimitRule ConnectToken { get; set; } = new(30, 60);
 }
 
 public class AppSettings

@@ -16,15 +16,26 @@ public class LoginCommandHandler(
     : ICommandHandler<LoginCommand, LoginResponse>
 {
     private const string InvalidCredentials = "invalid_credentials";
+    private const string LockedOut = "locked_out";
 
     public async Task<Result<LoginResponse>> HandleAsync(LoginCommand command, CancellationToken cancellationToken)
     {
         var user = await identity.FindByEmailAsync(command.Email);
 
-        if (user is null || !await identity.CheckPasswordAsync(user.Id, command.Password))
+        if (user is null)
         {
-            await RecordAsync(command, user?.Id, user?.Email ?? command.Email, InvalidCredentials, false, cancellationToken);
-            return Result<LoginResponse>.Failure(ErrorKind.Unauthorized, "Invalid email or password.");
+            return await RejectAsync(command, null, InvalidCredentials, cancellationToken);
+        }
+
+        if (await identity.IsLockedOutAsync(user.Id))
+        {
+            return await RejectAsync(command, user, LockedOut, cancellationToken);
+        }
+
+        if (!await identity.CheckPasswordAsync(user.Id, command.Password))
+        {
+            await identity.RecordAccessFailedAsync(user.Id);
+            return await RejectAsync(command, user, InvalidCredentials, cancellationToken);
         }
 
         if (!await identity.IsActiveAsync(user.Id))
@@ -39,6 +50,8 @@ public class LoginCommandHandler(
             return Result<LoginResponse>.Success(LoginResponse.TwoFactorRequired(tokens.CreateChallengeToken(user.Id)));
         }
 
+        await identity.ResetAccessFailedCountAsync(user.Id);
+
         var response = await tokenIssuer.IssueAsync(
             user, Guid.NewGuid(), DateTime.UtcNow, command.UserAgent, command.IpAddress, cancellationToken);
         await refreshTokens.SaveChangesAsync(cancellationToken);
@@ -46,6 +59,13 @@ public class LoginCommandHandler(
         await RecordAsync(command, user.Id, user.Email, null, true, cancellationToken);
 
         return Result<LoginResponse>.Success(LoginResponse.Authenticated(response));
+    }
+
+    private async Task<Result<LoginResponse>> RejectAsync(
+        LoginCommand command, UserDto? user, string reason, CancellationToken cancellationToken)
+    {
+        await RecordAsync(command, user?.Id, user?.Email ?? command.Email, reason, false, cancellationToken);
+        return Result<LoginResponse>.Failure(ErrorKind.Unauthorized, "Invalid email or password.");
     }
 
     private Task RecordAsync(

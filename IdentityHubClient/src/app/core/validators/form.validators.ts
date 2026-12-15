@@ -21,6 +21,14 @@ export function matchFields(field: string, confirmField: string): ValidatorFn {
   };
 }
 
+export function differentFields(field: string, otherField: string): ValidatorFn {
+  return (group: AbstractControl): ValidationErrors | null => {
+    const value = group.get(field)?.value;
+
+    return value && value === group.get(otherField)?.value ? { unchanged: true } : null;
+  };
+}
+
 export function trimmedLength(min: number, max: number): ValidatorFn {
   return (control: AbstractControl): ValidationErrors | null => {
     const length = String(control.value ?? '').trim().length;

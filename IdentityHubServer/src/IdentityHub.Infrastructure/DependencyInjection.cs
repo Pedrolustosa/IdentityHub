@@ -39,6 +39,9 @@ public static class DependencyInjection
                 options.Password.RequireLowercase = true;
                 options.Password.RequireUppercase = true;
                 options.Password.RequireNonAlphanumeric = false;
+                options.Lockout.AllowedForNewUsers = true;
+                options.Lockout.MaxFailedAccessAttempts = 5;
+                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
             })
             .AddRoles<ApplicationRole>()
             .AddEntityFrameworkStores<AppDbContext>()
@@ -48,6 +51,7 @@ public static class DependencyInjection
 
         services.Configure<JwtSettings>(configuration.GetSection("Jwt"));
         services.Configure<SeedAdminSettings>(configuration.GetSection("SeedAdmin"));
+        services.Configure<RegistrationSettings>(configuration.GetSection("Registration"));
         services.Configure<AppSettings>(configuration.GetSection("App"));
         services.Configure<EmailSettings>(configuration.GetSection("Email"));
         services.Configure<AiSettings>(configuration.GetSection("Ai"));
@@ -57,6 +61,7 @@ public static class DependencyInjection
         services.Configure<AccessRequestSettings>(configuration.GetSection("AccessRequests"));
 
         services.AddScoped<IIdentityService, IdentityService>();
+        services.AddSingleton<IRegistrationPolicy, RegistrationPolicy>();
         services.AddScoped<ITokenService, TokenService>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddSingleton<IUserAgentParser, UserAgentParser>();
@@ -110,7 +115,11 @@ public static class DependencyInjection
             .AddCore(options => options.UseEntityFrameworkCore().UseDbContext<AppDbContext>())
             .AddServer(options =>
             {
-                options.SetIssuer(new Uri(oidc.Issuer));
+                if (Uri.TryCreate(oidc.Issuer, UriKind.Absolute, out var issuer))
+                {
+                    options.SetIssuer(issuer);
+                }
+
                 options
                     .SetAuthorizationEndpointUris("connect/authorize")
                     .SetTokenEndpointUris("connect/token")

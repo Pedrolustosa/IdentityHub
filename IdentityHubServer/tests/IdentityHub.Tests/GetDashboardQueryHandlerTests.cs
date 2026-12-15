@@ -43,7 +43,7 @@ public sealed class GetDashboardQueryHandlerTests : IDisposable
                 It.IsAny<DateTime>(), It.IsAny<DateTime>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([new FailedLoginDto("maria@identityhub.dev", 3), new FailedLoginDto(string.Empty, 2)]);
         reader.Setup(item => item.GetRecentActivityAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync([new RecentActivityDto(Now.AddMinutes(-5), AuditAction.LoginSuccess, "admin@identityhub.dev", true)]);
+            .ReturnsAsync([new RecentActivityDto(Now.AddMinutes(-5), AuditAction.LoginSuccess, "root@identityhub.dev", true)]);
     }
 
     public void Dispose() => cache.Dispose();

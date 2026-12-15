@@ -41,7 +41,9 @@ export class PermissionService {
     this.loaded() ? this.state()!.temporaryGrants : [],
   );
 
-  private readonly currentKey = computed(() => this.keyOf(this.auth.currentUser()));
+  private readonly currentKey = computed(() =>
+    this.auth.mustChangePassword() ? null : this.keyOf(this.auth.currentUser()),
+  );
 
   constructor() {
     effect(() => {

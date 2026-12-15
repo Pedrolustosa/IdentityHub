@@ -147,6 +147,28 @@ public class OidcProviderTests
         Assert.Contains("invalid_grant", await rejected.Content.ReadAsStringAsync());
     }
 
+    [Theory]
+    [InlineData(null, "access_denied")]
+    [InlineData("none", "interaction_required")]
+    public async Task Authorize_WithAPendingPasswordChange_IsRefused(string? prompt, string error)
+    {
+        using var factory = new OidcTestFactory();
+        await factory.CreatePublicClientAsync();
+        var userId = await factory.CreateUserAsync("pending@identityhub.dev", Password);
+        using var client = factory.CreateBrowser();
+
+        await StartSessionAndConsentAsync(client, "pending@identityhub.dev");
+        await factory.RequirePasswordChangeAsync(userId);
+
+        var url = AuthorizeUrl(Challenge(NewVerifier()));
+        var response = await client.GetAsync(prompt is null ? url : QueryHelpers.AddQueryString(url, "prompt", prompt));
+
+        var query = QueryHelpers.ParseQuery(response.Headers.Location!.Query);
+        Assert.Equal(error, query["error"].ToString());
+        Assert.Contains("Change your password in IdentityHub", query["error_description"].ToString());
+        Assert.False(query.ContainsKey("code"));
+    }
+
     [Fact]
     public async Task Refresh_ForDeactivatedUser_ReturnsInvalidGrant()
     {

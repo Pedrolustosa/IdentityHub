@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import { finalize } from 'rxjs';
-import { Roles, SystemRoleName } from '../../../core/models/auth.models';
+import { catchError, finalize, of } from 'rxjs';
+import { RoleName, Roles, isSystemRole } from '../../../core/models/auth.models';
 import { AuthService } from '../../../core/services/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { matchFields, strongPassword } from '../../../core/validators/form.validators';
@@ -23,7 +24,8 @@ export class RegisterComponent {
   private readonly router = inject(Router);
   private readonly notifications = inject(NotificationService);
 
-  protected readonly roles: SystemRoleName[] = [Roles.User, Roles.Admin];
+  protected readonly roles = signal<RoleName[]>([Roles.User]);
+  protected readonly isSystemRole = isSystemRole;
 
   protected readonly form = this.fb.group(
     {
@@ -32,12 +34,22 @@ export class RegisterComponent {
       phoneNumber: [''],
       password: ['', [Validators.required, Validators.minLength(8), strongPassword]],
       confirmPassword: ['', Validators.required],
-      role: [Roles.User as SystemRoleName, Validators.required],
+      role: [{ value: Roles.User as RoleName, disabled: true }, Validators.required],
     },
     { validators: [matchFields('password', 'confirmPassword')] },
   );
 
   protected readonly loading = signal(false);
+
+  constructor() {
+    this.auth
+      .registrationRoles()
+      .pipe(
+        catchError(() => of<RoleName[]>([])),
+        takeUntilDestroyed(),
+      )
+      .subscribe((roles) => this.applyRoles(roles));
+  }
 
   protected submit(): void {
     if (this.form.invalid) {
@@ -56,5 +68,23 @@ export class RegisterComponent {
         next: () => void this.router.navigate(['/login'], { queryParams: { registered: 1 } }),
         error: (error) => this.notifications.fromError(error),
       });
+  }
+
+  private applyRoles(roles: RoleName[]): void {
+    if (roles.length === 0) {
+      return;
+    }
+
+    const { role } = this.form.controls;
+
+    this.roles.set(roles);
+
+    if (!roles.includes(role.value)) {
+      role.setValue(roles[0]);
+    }
+
+    if (roles.length > 1) {
+      role.enable();
+    }
   }
 }

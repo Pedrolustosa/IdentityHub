@@ -32,6 +32,11 @@ public class TokenService(IOptions<JwtSettings> options) : ITokenService
 
         claims.AddRange(user.Roles.Select(role => new Claim("role", role)));
 
+        if (user.MustChangePassword)
+        {
+            claims.Add(new Claim(JwtTokenRules.PasswordChangeClaim, JwtTokenRules.PasswordChangeValue));
+        }
+
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(settings.Key));
         var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 

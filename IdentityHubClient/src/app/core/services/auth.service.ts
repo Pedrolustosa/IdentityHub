@@ -5,12 +5,14 @@ import { Observable, finalize, shareReplay, tap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   AuthResponse,
+  ChangePasswordRequest,
   ForgotPasswordRequest,
   LoginRequest,
   LoginResponse,
   MessageResponse,
   RegisterRequest,
   ResetPasswordRequest,
+  RoleName,
   TwoFactorLoginCode,
   TwoFactorLoginRequest,
   User,
@@ -31,6 +33,7 @@ export class AuthService {
 
   readonly currentUser = this.storage.user;
   readonly isAuthenticated = computed(() => this.storage.user() !== null);
+  readonly mustChangePassword = this.storage.mustChangePassword;
   readonly hasPendingChallenge = computed(() => this.challengeToken() !== null);
 
   login(request: LoginRequest): Observable<LoginResponse> {
@@ -70,6 +73,35 @@ export class AuthService {
 
   register(request: RegisterRequest): Observable<User> {
     return this.http.post<User>(`${this.baseUrl}/register`, request);
+  }
+
+  registrationRoles(): Observable<RoleName[]> {
+    return this.http.get<RoleName[]>(`${this.baseUrl}/registration-roles`);
+  }
+
+  changePassword(request: ChangePasswordRequest): Observable<void> {
+    return this.http.post<void>(`${this.baseUrl}/change-password`, request);
+  }
+
+  requirePasswordChange(): void {
+    if (!this.isAuthenticated()) {
+      return;
+    }
+
+    this.storage.requirePasswordChange();
+
+    if (!this.router.url.startsWith('/change-password')) {
+      void this.router.navigate(['/change-password']);
+    }
+  }
+
+  endSessionAfterPasswordChange(returnUrl: string | null): void {
+    if (!this.mustChangePassword()) {
+      this.oidc.deleteSession().subscribe({ error: () => undefined });
+    }
+
+    this.storage.clear();
+    void this.router.navigate(['/login'], { queryParams: { passwordChanged: 1, returnUrl } });
   }
 
   forgotPassword(email: string, language: AppLanguage): Observable<MessageResponse> {
@@ -112,7 +144,7 @@ export class AuthService {
   logout(returnUrl?: string): void {
     const refreshToken = this.storage.getRefreshToken();
 
-    if (this.storage.getAccessToken()) {
+    if (this.storage.getAccessToken() && !this.mustChangePassword()) {
       this.oidc.deleteSession().subscribe({ error: () => undefined });
     }
 
