@@ -391,7 +391,7 @@
   },
   "sessions": {
     "title": "Sessões ativas",
-    "subtitle": "Dispositivos em que a sua conta está conectada. Encerre qualquer sessão que você não reconheça.",
+    "subtitle": "Dispositivos em que a sua conta está conectada. Encerre qualquer sessão que você não reconheça: o dispositivo é desconectado imediatamente.",
     "current": "Este dispositivo",
     "ip": "Endereço IP",
     "unknownIp": "Desconhecido",
@@ -408,9 +408,9 @@
     },
     "confirm": {
       "revokeTitle": "Encerrar sessão",
-      "revokeMessage": "Encerrar a sessão em {{device}}? Esse dispositivo será desconectado.",
+      "revokeMessage": "Encerrar a sessão em {{device}}? Esse dispositivo será desconectado imediatamente.",
       "revokeOthersTitle": "Encerrar todas as outras sessões",
-      "revokeOthersMessage": "Desconectar todos os dispositivos, exceto este?"
+      "revokeOthersMessage": "Desconectar imediatamente todos os dispositivos, exceto este?"
     }
   },
   "audit": {
@@ -453,6 +453,7 @@
       "PasswordReset": "Senha redefinida",
       "SessionRevoked": "Sessão encerrada",
       "OtherSessionsRevoked": "Outras sessões encerradas",
+      "TokenRejected": "Token de acesso recusado",
       "AssistantQuery": "Consulta ao assistente",
       "TwoFactorEnabled": "2FA ativado",
       "TwoFactorDisabled": "2FA desativado",
@@ -578,6 +579,8 @@
     "passwordChangeRequired": "Altere sua senha para continuar.",
     "roleNotAllowed": "Este perfil não pode ser escolhido no cadastro.",
     "auditUnavailable": "Não foi possível registrar a auditoria; a operação não foi realizada. Tente novamente.",
+    "sessionRevoked": "Sua sessão foi encerrada. Entre novamente.",
+    "sessionValidationUnavailable": "Não foi possível validar sua sessão agora. Tente novamente em instantes.",
     "codes": {
       "self_deactivation": "Você não pode desativar a sua própria conta.",
       "self_role_removal": "Você não pode remover o seu próprio perfil de Administrador.",

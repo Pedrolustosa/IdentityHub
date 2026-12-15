@@ -23,7 +23,7 @@ Recorded events:
 | Account | `Register`, `LoginSuccess`, `LoginFailed`, `TokenRefreshed`, `Logout`, `ProfileUpdated`, `PasswordResetRequested`, `PasswordReset`, `PasswordChanged`, `AvatarUpdated`, `AvatarRemoved` |
 | User administration | `RoleAssigned`, `RoleRemoved`, `UserActivated`, `UserDeactivated`, `AdminBootstrapCreated` |
 | Roles | `RoleCreated`, `RoleUpdated`, `RoleDeleted`, `RolePermissionsChanged` |
-| Sessions | `SessionRevoked`, `OtherSessionsRevoked` |
+| Sessions | `SessionRevoked`, `OtherSessionsRevoked`, `TokenRejected` |
 | Two-factor | `TwoFactorSetupStarted`, `TwoFactorEnabled`, `TwoFactorDisabled`, `TwoFactorRecoveryCodesRegenerated`, `TwoFactorLoginFailed` |
 | API keys | `ApiKeyCreated`, `ApiKeyRevoked` |
 | Temporary access | `AccessRequested`, `AccessApproved`, `AccessDenied`, `AccessCancelled`, `AccessRevoked`, `AccessExpired` |
@@ -40,7 +40,7 @@ Every event has a fixed classification:
 | Classification | Events | If the audit entry cannot be written |
 |---|---|---|
 | **Critical** | Password, profile and 2FA changes, account activation and deactivation, roles and their permissions, API keys, session revocation, approved, denied and revoked temporary access, OIDC clients, granted and revoked consents, creation of the first Admin | The operation is undone and the API answers `503` with the code `audit_unavailable` |
-| **Best effort** | Everything else: registration, sign-in and sign-out, token refresh, password reset requests, the start of 2FA setup, denied consents, profile pictures, temporary access requests, cancellations and expirations, assistant queries, integrity checks | The operation completes, and the failure is counted and logged |
+| **Best effort** | Everything else: registration, sign-in and sign-out, token refresh, rejected access tokens, password reset requests, the start of 2FA setup, denied consents, profile pictures, temporary access requests, cancellations and expirations, assistant queries, integrity checks | The operation completes, and the failure is counted and logged |
 
 A critical operation and its audit entry are saved in the same database transaction: either both exist or neither does. Failed attempts at a critical operation change nothing, so they are recorded as best effort.
 
@@ -70,6 +70,7 @@ Create alerts for these log messages:
 | `AUDIT_WRITE_FAILED event=<event> exception=<type>` | Error | An audit entry could not be written. The event is `unknown` when the entry never got its turn to be written |
 | `AUDIT_INTEGRITY_BROKEN sequence=<n> reason=<reason>` | Error | The chain is broken |
 | `AUDIT_VERIFICATION_FAILED exception=<type>` | Error | The scheduled check could not run |
+| `SESSION_VALIDATION_FAILED exception=<type>` | Error | The state of a [session](authentication.md#session-revocation) could not be read and the request got `503` |
 
 Messages never contain the entry's details or the key. The failure count and the result of the last check are kept in memory and start again when the API restarts.
 

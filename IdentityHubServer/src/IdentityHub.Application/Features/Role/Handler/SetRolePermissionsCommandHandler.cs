@@ -10,6 +10,8 @@ namespace IdentityHub.Application.Features.Role.Handler;
 public class SetRolePermissionsCommandHandler(
     IIdentityService identity,
     IPermissionService permissions,
+    ITokenVersionService versions,
+    ISessionInvalidator sessions,
     IAuditedTransaction transaction,
     IAuditFailureRecorder failures)
     : ICommandHandler<SetRolePermissionsCommand, RoleDto>
@@ -32,14 +34,31 @@ public class SetRolePermissionsCommandHandler(
         var entry = new AuditEntry(
             AuditAction.RolePermissionsChanged, command.ActorUserId, null, null, null, command.IpAddress, command.UserAgent, role.Name, true);
 
+        IReadOnlyList<string> affected = [];
+
         var result = await transaction.ExecuteAsync(
-            token => ExecuteAsync(command, role, requested, token),
+            async token =>
+            {
+                var changed = await ExecuteAsync(command, role, requested, token);
+
+                if (changed.IsSuccess)
+                {
+                    affected = await versions.IncrementForRoleAsync(role.Id, token);
+                }
+
+                return changed;
+            },
             _ => entry with { Details = $"{role.Name}: +{granted} -{removed}" },
             cancellationToken);
 
         if (result.IsSuccess)
         {
             permissions.Invalidate();
+
+            foreach (var userId in affected)
+            {
+                sessions.InvalidateUser(userId);
+            }
         }
 
         await failures.RecordAsync(result, entry, cancellationToken);

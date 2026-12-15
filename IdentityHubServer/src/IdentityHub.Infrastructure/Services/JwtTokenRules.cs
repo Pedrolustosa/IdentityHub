@@ -9,6 +9,7 @@ public static class JwtTokenRules
 {
     public const string PurposeClaim = "purpose";
     public const string TwoFactorPurpose = "two_factor";
+    public const string TokenVersionClaim = "tv";
     public const string PasswordChangeClaim = "pwd_change";
     public const string PasswordChangeValue = "true";
 

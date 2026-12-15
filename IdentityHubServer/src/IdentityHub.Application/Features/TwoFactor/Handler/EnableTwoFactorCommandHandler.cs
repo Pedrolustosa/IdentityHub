@@ -9,6 +9,7 @@ namespace IdentityHub.Application.Features.TwoFactor.Handler;
 public class EnableTwoFactorCommandHandler(
     IIdentityService identity,
     IRefreshTokenRepository refreshTokens,
+    ISessionInvalidator sessions,
     IAuditedTransaction transaction,
     IAuditFailureRecorder failures)
     : ICommandHandler<EnableTwoFactorCommand, RecoveryCodesResponse>
@@ -37,7 +38,7 @@ public class EnableTwoFactorCommandHandler(
             return invalid;
         }
 
-        return await transaction.ExecuteAsync(
+        var result = await transaction.ExecuteAsync(
             async token =>
             {
                 var codes = await identity.EnableTwoFactorAsync(command.UserId);
@@ -53,5 +54,12 @@ public class EnableTwoFactorCommandHandler(
             },
             _ => entry,
             cancellationToken);
+
+        if (result.IsSuccess)
+        {
+            sessions.InvalidateUser(command.UserId);
+        }
+
+        return result;
     }
 }

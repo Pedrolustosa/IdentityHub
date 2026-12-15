@@ -200,12 +200,29 @@ public class StartupSecurityValidatorTests
     [InlineData("Audit:VerifyIntervalMinutes", "-1")]
     [InlineData("Audit:VerifyIntervalMinutes", "daily")]
     [InlineData("Audit:ChainLockTimeoutSeconds", "0")]
-    public void AuditOptions_WhenInvalid_AreRejected(string key, string value)
+    [InlineData("SessionValidation:CacheSeconds", "-1")]
+    [InlineData("SessionValidation:CacheSeconds", "61")]
+    [InlineData("SessionValidation:CacheSeconds", "soon")]
+    [InlineData("SessionValidation:Enabled", "maybe")]
+    public void NumericAndSwitchOptions_WhenInvalid_AreRejected(string key, string value)
     {
         var settings = Valid();
         settings[key] = value;
 
-        Assert.StartsWith(key, Assert.Single(StartupSecurityValidator.Validate(Context(settings))));
+        var problem = Assert.Single(StartupSecurityValidator.Validate(Context(settings)));
+
+        Assert.StartsWith(key, problem);
+        Assert.True(value.Length < 3 || !problem.Contains(value));
+    }
+
+    [Theory]
+    [InlineData("SessionValidation:Enabled", "false")]
+    [InlineData("SessionValidation:CacheSeconds", "61")]
+    public void Application_OutsideDevelopmentWithUnsafeSessionValidation_DoesNotStart(string key, string value)
+    {
+        using var factory = new ApiTestFactory("Production", new() { [key] = value });
+
+        Assert.Contains(key, Assert.ThrowsAny<Exception>(() => factory.CreateHttpsClient()).ToString());
     }
 
     [Fact]

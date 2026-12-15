@@ -6,17 +6,22 @@ using IdentityHub.Domain.Enums;
 
 namespace IdentityHub.Application.Features.Auth.Handler;
 
-public class LogoutCommandHandler(IRefreshTokenRepository refreshTokens, IAuditService audit)
+public class LogoutCommandHandler(
+    IRefreshTokenRepository refreshTokens, ISessionInvalidator sessions, IAuditService audit)
     : ICommandHandler<LogoutCommand, Unit>
 {
     public async Task<Result<Unit>> HandleAsync(LogoutCommand command, CancellationToken cancellationToken)
     {
         var stored = await refreshTokens.GetByTokenAsync(command.RefreshToken, cancellationToken);
 
-        if (stored is not null && stored.UserId == command.UserId && stored.IsActive)
+        var sessionId = stored is not null && stored.UserId == command.UserId ? stored.SessionId : command.SessionId;
+
+        if (sessionId is { } current)
         {
-            await refreshTokens.RevokeSessionAsync(command.UserId, stored.SessionId, cancellationToken);
+            await refreshTokens.RevokeSessionAsync(command.UserId, current, cancellationToken);
             await refreshTokens.SaveChangesAsync(cancellationToken);
+
+            sessions.InvalidateSession(current);
         }
 
         await audit.TryRecordAsync(

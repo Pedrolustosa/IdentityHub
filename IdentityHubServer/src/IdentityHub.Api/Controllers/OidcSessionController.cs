@@ -51,6 +51,7 @@ public class OidcSessionController(
     }
 
     [HttpDelete]
+    [AllowAnonymous]
     public async Task<IActionResult> Delete()
     {
         await HttpContext.SignOutAsync(OidcSessionDefaults.Scheme);

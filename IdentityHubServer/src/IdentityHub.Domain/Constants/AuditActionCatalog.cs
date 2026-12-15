@@ -50,7 +50,8 @@ public static class AuditActionCatalog
             [AuditAction.AccessCancelled] = AuditCriticality.BestEffort,
             [AuditAction.AccessExpired] = AuditCriticality.BestEffort,
             [AuditAction.OidcConsentDenied] = AuditCriticality.BestEffort,
-            [AuditAction.AuditVerified] = AuditCriticality.BestEffort
+            [AuditAction.AuditVerified] = AuditCriticality.BestEffort,
+            [AuditAction.TokenRejected] = AuditCriticality.BestEffort
         };
 
     public static AuditCriticality GetCriticality(this AuditAction action) => Criticality[action];

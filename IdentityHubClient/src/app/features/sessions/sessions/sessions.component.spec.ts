@@ -1,3 +1,5 @@
+import { TestBed } from '@angular/core/testing';
+import { AuthService } from '../../../core/services/auth.service';
 import { Session } from '../../../core/models/session.models';
 import { useTestEnvironment } from '../../../../testing/test-base';
 import {
@@ -10,6 +12,8 @@ import {
   render,
   respond,
   setupComponentTest,
+  signIn,
+  spyOnNavigation,
 } from '../../../../testing/test-utils';
 import { SessionsComponent } from './sessions.component';
 
@@ -42,6 +46,24 @@ describe('SessionsComponent', () => {
     expect(buttons(fixture, 'sessions.revoke')).toHaveLength(0);
     expect(buttons(fixture, 'sessions.revokeOthers')).toHaveLength(0);
     expect(buttons(fixture, 'sessions.logout')).toHaveLength(1);
+  });
+
+  it.each([204, 401])('logout_WhenTheApiAnswers %i_EndsTheLocalSession', (status) => {
+    const { fixture } = setup([session('current', true)]);
+    signIn();
+    const navigation = spyOnNavigation();
+
+    clickButton(fixture, 'sessions.logout');
+    expectRequest('DELETE', '/api/oidc/session').flush(null);
+    const request = expectRequest('POST', '/api/auth/logout');
+    if (status === 204) {
+      request.flush(null);
+    } else {
+      failWith(request, status, { code: 'session_revoked' });
+    }
+
+    expect(TestBed.inject(AuthService).isAuthenticated()).toBe(false);
+    expect(navigation.navigate).toHaveBeenCalledWith(['/login'], {});
   });
 
   it('revoke_HappensOnlyAfterConfirmation', () => {

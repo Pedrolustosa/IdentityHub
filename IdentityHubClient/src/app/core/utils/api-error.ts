@@ -5,7 +5,13 @@ const CODE_KEYS: Readonly<Record<string, string>> = {
   audit_unavailable: 'errors.auditUnavailable',
   password_change_required: 'errors.passwordChangeRequired',
   role_not_allowed: 'errors.roleNotAllowed',
+  session_revoked: 'errors.sessionRevoked',
+  session_validation_unavailable: 'errors.sessionValidationUnavailable',
 };
+
+export function hasErrorCode(error: unknown, code: string): boolean {
+  return error instanceof HttpErrorResponse && error.error?.code === code;
+}
 
 export function getErrorMessage(error: unknown, translate: TranslateService): string {
   if (!(error instanceof HttpErrorResponse)) {

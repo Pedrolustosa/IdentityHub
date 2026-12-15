@@ -56,6 +56,10 @@ public sealed class AccessExpirationServiceTests
 
         Assert.Contains(Permissions.DashboardRead, (await test.PermissionsOfAsync(WeakReviewer)).Permissions);
 
+        Assert.Equal([$"invalidate {WeakReviewer}"], test.SessionEvents);
+        Assert.Equal(1, await test.TokenVersionAsync(WeakReviewer));
+        Assert.Equal(0, await test.TokenVersionAsync(Requester));
+
         test.Audit.Verify(
             audit => audit.RecordAsync(
                 It.Is<AuditEntry>(entry => entry.Action == AuditAction.AccessExpired

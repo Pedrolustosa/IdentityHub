@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { IndividualConfig, ToastrService } from 'ngx-toastr';
 import { take } from 'rxjs';
-import { getErrorMessage } from '../utils/api-error';
+import { getErrorMessage, hasErrorCode } from '../utils/api-error';
 
 type ToastType = 'success' | 'info' | 'warning' | 'error';
 type TranslationParams = Record<string, unknown>;
@@ -39,6 +39,10 @@ export class NotificationService {
   fromError(err: unknown, fallbackKey = 'toast.genericError'): void {
     if (!(err instanceof HttpErrorResponse)) {
       this.show('error', fallbackKey);
+      return;
+    }
+
+    if (hasErrorCode(err, 'session_revoked')) {
       return;
     }
 

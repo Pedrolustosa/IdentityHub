@@ -6,24 +6,34 @@ using IdentityHub.Domain.Enums;
 
 namespace IdentityHub.Application.Features.Users.Handler;
 
-public class UpdateProfileCommandHandler(IIdentityService identity, IAuditedTransaction transaction)
+public class UpdateProfileCommandHandler(
+    IIdentityService identity,
+    ITokenVersionService versions,
+    ISessionInvalidator sessions,
+    IAuditedTransaction transaction)
     : ICommandHandler<UpdateProfileCommand, UserDto>
 {
     public async Task<Result<UserDto>> HandleAsync(UpdateProfileCommand command, CancellationToken cancellationToken)
     {
         var result = await transaction.ExecuteAsync(
-            _ => ExecuteAsync(command),
+            token => ExecuteAsync(command, token),
             updated => new AuditEntry(
                 AuditAction.ProfileUpdated, updated.User.Id, updated.User.Email, null, null,
                 command.IpAddress, command.UserAgent, updated.ChangedFields, true),
             cancellationToken);
+
+        if (result.IsSuccess && !string.IsNullOrWhiteSpace(command.NewPassword))
+        {
+            sessions.InvalidateUser(command.UserId);
+        }
 
         return result.IsSuccess
             ? Result<UserDto>.Success(result.Value.User)
             : Result<UserDto>.Failure(result.Kind!.Value, result.Error!, result.Code);
     }
 
-    private async Task<Result<(UserDto User, string? ChangedFields)>> ExecuteAsync(UpdateProfileCommand command)
+    private async Task<Result<(UserDto User, string? ChangedFields)>> ExecuteAsync(
+        UpdateProfileCommand command, CancellationToken cancellationToken)
     {
         var passwordChanged = false;
 
@@ -42,6 +52,7 @@ public class UpdateProfileCommandHandler(IIdentityService identity, IAuditedTran
                 return Result<(UserDto, string?)>.Failure(changed.Kind!.Value, changed.Error!);
             }
 
+            await versions.IncrementForUserAsync(command.UserId, cancellationToken);
             passwordChanged = true;
         }
 

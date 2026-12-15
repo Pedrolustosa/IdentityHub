@@ -6,12 +6,13 @@ using IdentityHub.Domain.Enums;
 
 namespace IdentityHub.Application.Features.Session.Handler;
 
-public class RevokeSessionCommandHandler(IRefreshTokenRepository refreshTokens, IAuditedTransaction transaction)
+public class RevokeSessionCommandHandler(
+    IRefreshTokenRepository refreshTokens, ISessionInvalidator sessions, IAuditedTransaction transaction)
     : ICommandHandler<RevokeSessionCommand, Unit>
 {
     public async Task<Result<Unit>> HandleAsync(RevokeSessionCommand command, CancellationToken cancellationToken)
     {
-        return await transaction.ExecuteAsync(
+        var result = await transaction.ExecuteAsync(
             async token =>
             {
                 if (!await refreshTokens.RevokeSessionAsync(command.UserId, command.SessionId, token))
@@ -25,7 +26,14 @@ public class RevokeSessionCommandHandler(IRefreshTokenRepository refreshTokens, 
             },
             _ => new AuditEntry(
                 AuditAction.SessionRevoked, command.UserId, null, null, null,
-                command.IpAddress, command.UserAgent, $"session {command.SessionId}", true),
+                command.IpAddress, command.UserAgent, $"session {command.SessionId.ToShortId()}", true),
             cancellationToken);
+
+        if (result.IsSuccess)
+        {
+            sessions.InvalidateSession(command.SessionId);
+        }
+
+        return result;
     }
 }

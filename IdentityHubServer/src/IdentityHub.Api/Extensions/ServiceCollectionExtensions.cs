@@ -53,15 +53,8 @@ public static class ServiceCollectionExtensions
                 options.TokenValidationParameters = JwtTokenRules.CreateValidationParameters(jwt);
                 options.Events = new JwtBearerEvents
                 {
-                    OnTokenValidated = context =>
-                    {
-                        if (context.Principal is null || !JwtTokenRules.IsAccessToken(context.Principal))
-                        {
-                            context.Fail("This token cannot be used to access the API.");
-                        }
-
-                        return Task.CompletedTask;
-                    }
+                    OnTokenValidated = SessionTokenEvents.ValidateAsync,
+                    OnChallenge = SessionTokenEvents.ChallengeAsync
                 };
             })
             .AddCookie(OidcSessionDefaults.Scheme);
@@ -90,6 +83,7 @@ public static class ServiceCollectionExtensions
                 };
             });
 
+        services.AddSingleton<TokenRejectionThrottle>();
         services.AddAuthorization();
         services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
         services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();

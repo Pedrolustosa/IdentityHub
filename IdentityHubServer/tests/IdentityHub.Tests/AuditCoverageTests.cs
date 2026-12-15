@@ -83,7 +83,7 @@ public class AuditCoverageTests
     };
 
     private static readonly AuditAction[] WrittenOutsideControllers =
-        [AuditAction.AdminBootstrapCreated, AuditAction.AccessExpired];
+        [AuditAction.AdminBootstrapCreated, AuditAction.AccessExpired, AuditAction.TokenRejected];
 
     private static IEnumerable<string> WriteActions() => typeof(AuditLogsController).Assembly.GetTypes()
         .Where(type => typeof(ControllerBase).IsAssignableFrom(type) && !type.IsAbstract)

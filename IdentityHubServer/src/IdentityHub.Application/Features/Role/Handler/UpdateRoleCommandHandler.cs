@@ -9,6 +9,8 @@ namespace IdentityHub.Application.Features.Role.Handler;
 public class UpdateRoleCommandHandler(
     IIdentityService identity,
     IPermissionService permissions,
+    ITokenVersionService versions,
+    ISessionInvalidator sessions,
     IAuditedTransaction transaction,
     IAuditFailureRecorder failures)
     : ICommandHandler<UpdateRoleCommand, RoleDto>
@@ -19,12 +21,32 @@ public class UpdateRoleCommandHandler(
         var entry = new AuditEntry(
             AuditAction.RoleUpdated, command.ActorUserId, null, null, null, command.IpAddress, command.UserAgent, name, true);
 
+        IReadOnlyList<string> affected = [];
+
         var result = await transaction.ExecuteAsync(
-            token => ExecuteAsync(command, name, token), _ => entry, cancellationToken);
+            async token =>
+            {
+                var before = await identity.FindRoleByIdAsync(command.RoleId, token);
+                var updated = await ExecuteAsync(command, before, name, token);
+
+                if (updated.IsSuccess && before!.Name != updated.Value!.Name)
+                {
+                    affected = await versions.IncrementForRoleAsync(command.RoleId, token);
+                }
+
+                return updated;
+            },
+            _ => entry,
+            cancellationToken);
 
         if (result.IsSuccess)
         {
             permissions.Invalidate();
+
+            foreach (var userId in affected)
+            {
+                sessions.InvalidateUser(userId);
+            }
         }
 
         await failures.RecordAsync(result, entry, cancellationToken);
@@ -32,10 +54,9 @@ public class UpdateRoleCommandHandler(
         return result;
     }
 
-    private async Task<Result<RoleDto>> ExecuteAsync(UpdateRoleCommand command, string name, CancellationToken cancellationToken)
+    private async Task<Result<RoleDto>> ExecuteAsync(
+        UpdateRoleCommand command, RoleDto? role, string name, CancellationToken cancellationToken)
     {
-        var role = await identity.FindRoleByIdAsync(command.RoleId, cancellationToken);
-
         if (role is null)
         {
             return Result<RoleDto>.Failure(ErrorKind.NotFound, "Role not found.");

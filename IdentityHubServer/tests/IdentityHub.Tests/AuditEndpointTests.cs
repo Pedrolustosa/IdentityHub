@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Collections.Concurrent;
+using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -55,6 +56,17 @@ public sealed class AuditEndpointTests : IDisposable
 
     private async Task<string> AdminTokenAsync() =>
         (await LoginAsync(TestSecrets.AdminEmail, factory.AdminPassword)).GetProperty("accessToken").GetString()!;
+
+    private async Task<string> RenewAsync(string token)
+    {
+        var claims = new JwtSecurityTokenHandler().ReadJwtToken(token).Claims.ToList();
+        using var scope = factory.Services.CreateScope();
+        var user = await scope.ServiceProvider.GetRequiredService<IIdentityService>()
+            .FindByIdAsync(claims.Single(claim => claim.Type == "sub").Value);
+
+        return scope.ServiceProvider.GetRequiredService<ITokenService>()
+            .CreateAccessToken(user!, Guid.Parse(claims.Single(claim => claim.Type == "sid").Value)).Token;
+    }
 
     private async Task<string> CreateUserAsync(string email = UserEmail)
     {
@@ -200,6 +212,7 @@ public sealed class AuditEndpointTests : IDisposable
         var (user, password) = await RunPasswordFlowsAsync(userId, secrets);
         await RunSessionFlowsAsync(user, password);
         await RunTwoFactorFlowsAsync(user, password, secrets);
+        user = await RenewAsync(user);
         await RunOidcFlowsAsync(user, admin, secrets);
 
         var logs = await QueryAsync(context => context.AuditLogs.AsNoTracking().ToListAsync());
@@ -243,6 +256,7 @@ public sealed class AuditEndpointTests : IDisposable
         await SendAsync(HttpMethod.Put, $"/api/roles/{role}", admin, new { name = "Support team" });
         await SendAsync(HttpMethod.Delete, $"/api/roles/{role}", admin);
 
+        user = await RenewAsync(user);
         var apiKey = await SendAsync(HttpMethod.Post, "/api/api-keys", user, new { name = "CI pipeline" });
         secrets.Add(apiKey.GetProperty("key").GetString()!);
         await SendAsync(HttpMethod.Delete, $"/api/api-keys/{apiKey.GetProperty("apiKey").GetProperty("id").GetString()}", user);
@@ -258,6 +272,7 @@ public sealed class AuditEndpointTests : IDisposable
         await SendAsync(
             HttpMethod.Post, "/api/auth/change-password", user,
             new { currentPassword = userPassword, newPassword = changed, confirmNewPassword = changed });
+        user = (await LoginAsync(UserEmail, changed)).GetProperty("accessToken").GetString()!;
         await SendAsync(
             HttpMethod.Put, "/api/users/me", user,
             new { fullName = "Renamed", currentPassword = changed, newPassword = profile });
@@ -291,6 +306,7 @@ public sealed class AuditEndpointTests : IDisposable
         var sharedKey = (await SendAsync(HttpMethod.Post, "/api/two-factor/setup", user)).GetProperty("sharedKey").GetString()!;
         var first = await SendAsync(HttpMethod.Post, "/api/two-factor/enable", user, new { code = Totp(sharedKey) });
         var second = await SendAsync(HttpMethod.Post, "/api/two-factor/recovery-codes", user, new { code = Totp(sharedKey) });
+        user = await RenewAsync(user);
         secrets.AddRange([sharedKey, .. Codes(first), .. Codes(second)]);
 
         await SendAsync(HttpMethod.Post, "/api/two-factor/disable", user, new { password, code = Codes(second).First() });

@@ -391,7 +391,7 @@
   },
   "sessions": {
     "title": "Active sessions",
-    "subtitle": "Devices where your account is signed in. End any session you do not recognize.",
+    "subtitle": "Devices where your account is signed in. End any session you do not recognize: the device is signed out immediately.",
     "current": "This device",
     "ip": "IP address",
     "unknownIp": "Unknown",
@@ -408,9 +408,9 @@
     },
     "confirm": {
       "revokeTitle": "End session",
-      "revokeMessage": "End the session on {{device}}? That device will be signed out.",
+      "revokeMessage": "End the session on {{device}}? That device will be signed out immediately.",
       "revokeOthersTitle": "End all other sessions",
-      "revokeOthersMessage": "Sign out of every device except this one?"
+      "revokeOthersMessage": "Sign out every device except this one immediately?"
     }
   },
   "audit": {
@@ -453,6 +453,7 @@
       "PasswordReset": "Password reset",
       "SessionRevoked": "Session revoked",
       "OtherSessionsRevoked": "Other sessions revoked",
+      "TokenRejected": "Access token rejected",
       "AssistantQuery": "Assistant query",
       "TwoFactorEnabled": "2FA enabled",
       "TwoFactorDisabled": "2FA disabled",
@@ -578,6 +579,8 @@
     "passwordChangeRequired": "Change your password to continue.",
     "roleNotAllowed": "This role cannot be chosen at registration.",
     "auditUnavailable": "The audit entry could not be recorded, so the operation was not performed. Please try again.",
+    "sessionRevoked": "Your session has ended. Sign in again.",
+    "sessionValidationUnavailable": "Your session could not be validated right now. Please try again shortly.",
     "codes": {
       "self_deactivation": "You cannot deactivate your own account.",
       "self_role_removal": "You cannot remove your own Admin role.",

@@ -8,6 +8,7 @@ Sign-in, password reset, two-factor authentication, sessions and API keys.
   - [Password reset](#password-reset)
 - [Two-factor authentication](#two-factor-authentication)
 - [Sessions](#sessions)
+  - [Session revocation](#session-revocation)
 - [API keys](#api-keys)
 
 ## Authentication and password reset
@@ -89,7 +90,50 @@ Each login starts a session, so users can see where they are signed in and sign 
 | `DELETE /api/sessions/{sessionId}` | Ends one of your sessions (404 if it is not yours or does not exist) |
 | `DELETE /api/sessions/others` | Ends every session except the current one |
 
-Ending a session revokes its refresh tokens, but its current access token stays valid until it expires (15 minutes by default), because the API does not check the database on every request.
+Ending a session revokes its refresh tokens and makes the API refuse its access token from the next request on.
+
+### Session revocation
+
+A JWT is valid until it expires unless something checks it. IdentityHub checks every request signed in with a JWT, so access ends as soon as one of these happens:
+
+| What happens | Effect |
+|---|---|
+| Logout, or ending a session on the **Sessions** page | That session ends |
+| Ending all other sessions, or enabling 2FA | The other sessions end |
+| Disabling 2FA or regenerating the recovery codes | The other sessions end and the current one renews its token |
+| Changing the password on the change password page, or resetting it | Every session ends |
+| Changing the password in the profile | The existing access tokens are refused and the sessions renew them |
+| Deactivating the user | Every session ends |
+| Assigning or removing a role | The user's sessions renew their tokens, with the new roles |
+| Renaming or deleting a role, or changing its permissions | The same, for every member of the role |
+| Temporary access approved, revoked or expired | The same, for the user who requested it |
+
+**How it works**
+
+- Each user has a version number, stored in the database and copied to the `tv` claim of the access token. The changes above that affect the password, the account status, 2FA or the roles increase it in the same transaction, so every older token becomes outdated.
+- On each request the API compares the token with the current state: the user is active, `tv` is the current version and the session in `sid` still has a valid refresh token.
+- That state is kept in memory for `SessionValidation:CacheSeconds` (15 by default) and discarded as soon as one of the events above happens. The usual cost is one memory lookup per request and at most one query per session every `CacheSeconds`.
+
+| Response | Code | What the client does |
+|---|---|---|
+| `401` | `token_outdated` | Renews the token once and repeats the request. If the session has also ended, the renewal fails and the user signs in again |
+| `401` | `session_revoked` | Goes to the sign-in page, without trying to renew |
+| `503` | `session_validation_unavailable` | Keeps the session and shows a temporary error. The state could not be read, so the request is refused |
+
+The client app already handles the three. Both `401` responses carry `WWW-Authenticate: Bearer error="invalid_token"`. Rejections are [audited](administration.md#audit-log) as `TokenRejected`, at most once per session every 5 minutes.
+
+| Setting (`SessionValidation`) | Default | Meaning |
+|---|---|---|
+| `Enabled` | `true` | Turns the check on. Can be `false` only in Development |
+| `CacheSeconds` | `15` | Seconds the state stays in memory, from 0 to 60. `0` queries the database on every request |
+
+**Guarantees and limits**
+
+- With **one API instance**, which is the supported setup, revocation applies from the next request on.
+- With **several instances**, each one has its own memory. The instance that handles the change applies it immediately and the others within `CacheSeconds`.
+- The check covers the tokens of the IdentityHub API. Tokens issued to other apps through [OpenID Connect](openid-connect.md#token-lifetimes) are not affected and follow their own lifetimes.
+- [API keys](#api-keys) do not use this cache: the key and its owner are read from the database on every request, so revoking a key or deactivating its owner is also immediate.
+- Access tokens issued before this check existed have no `tv` claim. They are refused as `token_outdated` and renewed once, without a new sign-in.
 
 ## API keys
 

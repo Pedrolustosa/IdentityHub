@@ -24,7 +24,7 @@
 
 - **Authentication**: JWT access tokens, rotating refresh tokens, password reset by email and lockout after failed attempts. [Details](docs/authentication.md#authentication-and-password-reset)
 - **Two-factor authentication**: any TOTP authenticator app, with QR code setup and single-use recovery codes. [Details](docs/authentication.md#two-factor-authentication)
-- **Sessions**: see every signed-in device and end any session remotely. [Details](docs/authentication.md#sessions)
+- **Sessions**: see every signed-in device and end any session remotely, with immediate effect. [Details](docs/authentication.md#sessions)
 - **API keys**: personal keys for scripts, read-only or full access, stored only as hashes. [Details](docs/authentication.md#api-keys)
 
 **Access control**
@@ -194,6 +194,7 @@ IdentityHub/
 - **Only hashes are stored.** Passwords are hashed by ASP.NET Core Identity. API keys and OIDC client secrets are stored as hashes and shown once.
 - **Nothing sensitive in the audit log or in production logs.** Passwords, tokens, codes and keys are left out. In Development only, the password reset link is written to the console.
 - **Tamper-evident audit log.** Critical operations and their audit entry are saved in the same transaction, and each entry is linked to the previous one by an HMAC. [See how it works](docs/administration.md#integrity)
+- **Immediate session revocation.** Ending a session, deactivating a user or changing their password or roles invalidates the access tokens already issued, not only the refresh tokens. [See what is covered](docs/authentication.md#session-revocation)
 - **Request limits** on every route, stricter on sign-in and other sensitive ones. [See the limits](docs/configuration.md#request-limits)
 - **Automated checks** on every pull request: tests, CodeQL, vulnerable dependencies and secret scanning. [See the pipelines](docs/development.md#continuous-integration)
 

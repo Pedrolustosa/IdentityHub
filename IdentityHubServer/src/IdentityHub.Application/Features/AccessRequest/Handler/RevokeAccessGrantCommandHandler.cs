@@ -10,6 +10,8 @@ namespace IdentityHub.Application.Features.AccessRequest.Handler;
 public class RevokeAccessGrantCommandHandler(
     IAccessRequestRepository requests,
     IPermissionService permissions,
+    ITokenVersionService versions,
+    ISessionInvalidator sessions,
     IAuditedTransaction transaction,
     IAuditFailureRecorder failures,
     TimeProvider timeProvider) : ICommandHandler<RevokeAccessGrantCommand, AccessRequestDto>
@@ -33,6 +35,7 @@ public class RevokeAccessGrantCommandHandler(
         if (result.IsSuccess)
         {
             permissions.InvalidateUser(request.RequesterId);
+            sessions.InvalidateUser(request.RequesterId);
         }
 
         await failures.RecordAsync(result, entry, cancellationToken);
@@ -58,6 +61,8 @@ public class RevokeAccessGrantCommandHandler(
             return Result<AccessRequestDto>.Failure(
                 ErrorKind.Conflict, "The access grant is not active.", ErrorCodes.RequestNotPending);
         }
+
+        await versions.IncrementForUserAsync(request.RequesterId, cancellationToken);
 
         return Result<AccessRequestDto>.Success(AccessRequestRules.ToDto(request, now, command.PendingExpirationHours));
     }

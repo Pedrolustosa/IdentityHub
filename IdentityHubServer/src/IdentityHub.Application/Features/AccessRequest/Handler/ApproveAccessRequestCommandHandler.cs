@@ -11,6 +11,8 @@ public class ApproveAccessRequestCommandHandler(
     IAccessRequestRepository requests,
     IIdentityService identity,
     IPermissionService permissions,
+    ITokenVersionService versions,
+    ISessionInvalidator sessions,
     IAuditedTransaction transaction,
     IAuditFailureRecorder failures,
     TimeProvider timeProvider) : ICommandHandler<ApproveAccessRequestCommand, AccessRequestDto>
@@ -33,6 +35,7 @@ public class ApproveAccessRequestCommandHandler(
         if (result.IsSuccess)
         {
             permissions.InvalidateUser(request.RequesterId);
+            sessions.InvalidateUser(request.RequesterId);
         }
 
         await failures.RecordAsync(result, entry, cancellationToken);
@@ -93,6 +96,8 @@ public class ApproveAccessRequestCommandHandler(
         {
             return AccessRequestRules.NotPending();
         }
+
+        await versions.IncrementForUserAsync(request.RequesterId, cancellationToken);
 
         return Result<AccessRequestDto>.Success(
             AccessRequestRules.ToDto(request, now, command.PendingExpirationHours, role.Permissions));

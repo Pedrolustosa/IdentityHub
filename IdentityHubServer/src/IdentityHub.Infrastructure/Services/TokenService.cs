@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
@@ -27,6 +28,10 @@ public class TokenService(IOptions<JwtSettings> options) : ITokenService
             new("email", user.Email),
             new("name", user.FullName),
             new("sid", sessionId.ToString()),
+            new(
+                JwtTokenRules.TokenVersionClaim,
+                user.TokenVersion.ToString(CultureInfo.InvariantCulture),
+                ClaimValueTypes.Integer32),
             new("jti", Guid.NewGuid().ToString())
         };
 

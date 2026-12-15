@@ -10,6 +10,8 @@ namespace IdentityHub.Application.Features.Auth.Handler;
 public class ResetPasswordCommandHandler(
     IIdentityService identity,
     IRefreshTokenRepository refreshTokens,
+    ITokenVersionService versions,
+    ISessionInvalidator sessions,
     IAuditedTransaction transaction,
     IAuditFailureRecorder failures)
     : ICommandHandler<ResetPasswordCommand, MessageResponse>
@@ -23,6 +25,11 @@ public class ResetPasswordCommandHandler(
 
         var result = await transaction.ExecuteAsync(
             token => ExecuteAsync(command, user?.Id, token), _ => entry, cancellationToken);
+
+        if (result.IsSuccess && user is not null)
+        {
+            sessions.InvalidateUser(user.Id);
+        }
 
         await failures.RecordAsync(
             result, entry with { Details = result.Code is null ? ErrorCodes.InvalidPassword : null }, cancellationToken);
@@ -47,6 +54,7 @@ public class ResetPasswordCommandHandler(
         }
 
         await refreshTokens.RevokeAllForUserAsync(userId, cancellationToken);
+        await versions.IncrementForUserAsync(userId, cancellationToken);
         await refreshTokens.SaveChangesAsync(cancellationToken);
 
         return Result<MessageResponse>.Success(new MessageResponse("Password reset successfully."));

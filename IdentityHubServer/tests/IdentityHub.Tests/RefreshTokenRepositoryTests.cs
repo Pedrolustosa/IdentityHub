@@ -43,6 +43,9 @@ public sealed class RefreshTokenRepositoryTests : IDisposable
         return token;
     }
 
+    private async Task<DateTime?> RevokedAtAsync(RefreshToken token) =>
+        (await context.RefreshTokens.AsNoTracking().SingleAsync(item => item.Id == token.Id)).RevokedAt;
+
     [Fact]
     public async Task GetActiveByUser_ReturnsOnlyActiveTokensOfTheUser()
     {
@@ -68,7 +71,7 @@ public sealed class RefreshTokenRepositoryTests : IDisposable
         await repository.SaveChangesAsync(CancellationToken.None);
 
         Assert.False(revoked);
-        Assert.Null((await context.RefreshTokens.SingleAsync(item => item.Id == token.Id)).RevokedAt);
+        Assert.Null(await RevokedAtAsync(token));
     }
 
     [Fact]
@@ -85,9 +88,9 @@ public sealed class RefreshTokenRepositoryTests : IDisposable
 
         Assert.True(revoked);
         Assert.All(
-            await context.RefreshTokens.Where(item => item.SessionId == sessionId).ToListAsync(),
+            await context.RefreshTokens.AsNoTracking().Where(item => item.SessionId == sessionId).ToListAsync(),
             item => Assert.NotNull(item.RevokedAt));
-        Assert.Null(other.RevokedAt);
+        Assert.Null(await RevokedAtAsync(other));
     }
 
     [Fact]
@@ -103,9 +106,9 @@ public sealed class RefreshTokenRepositoryTests : IDisposable
         await repository.RevokeOtherSessionsAsync("user-1", current, CancellationToken.None);
         await repository.SaveChangesAsync(CancellationToken.None);
 
-        Assert.Null(currentToken.RevokedAt);
-        Assert.NotNull(otherA.RevokedAt);
-        Assert.NotNull(otherB.RevokedAt);
-        Assert.Null(foreign.RevokedAt);
+        Assert.Null(await RevokedAtAsync(currentToken));
+        Assert.NotNull(await RevokedAtAsync(otherA));
+        Assert.NotNull(await RevokedAtAsync(otherB));
+        Assert.Null(await RevokedAtAsync(foreign));
     }
 }

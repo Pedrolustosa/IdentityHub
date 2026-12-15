@@ -47,7 +47,7 @@ public class TokenServiceTests
     {
         var token = new JwtSecurityTokenHandler().ReadJwtToken(service.CreateChallengeToken("user-1"));
 
-        Assert.DoesNotContain(token.Claims, claim => claim.Type is "role" or "email" or "sid");
+        Assert.DoesNotContain(token.Claims, claim => claim.Type is "role" or "email" or "sid" or "tv");
         Assert.Equal("two_factor", token.Claims.Single(claim => claim.Type == "purpose").Value);
         Assert.InRange(token.ValidTo - DateTime.UtcNow, TimeSpan.FromMinutes(4), TimeSpan.FromMinutes(5));
     }
@@ -67,6 +67,17 @@ public class TokenServiceTests
 
         Assert.True(JwtTokenRules.IsAccessToken(Validate(access)));
         Assert.Null(service.ValidateChallengeToken(access));
+    }
+
+    [Fact]
+    public void AccessToken_CarriesTheSessionAndTheTokenVersion()
+    {
+        var sessionId = Guid.NewGuid();
+        var access = service.CreateAccessToken(TestData.User() with { TokenVersion = 7 }, sessionId).Token;
+        var claims = new JwtSecurityTokenHandler().ReadJwtToken(access).Claims.ToList();
+
+        Assert.Equal("7", claims.Single(claim => claim.Type == "tv").Value);
+        Assert.Equal(sessionId.ToString(), claims.Single(claim => claim.Type == "sid").Value);
     }
 
     [Fact]

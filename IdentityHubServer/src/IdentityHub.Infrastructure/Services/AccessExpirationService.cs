@@ -24,6 +24,7 @@ public class AccessExpirationService(
 
         var requests = scope.ServiceProvider.GetRequiredService<IAccessRequestRepository>();
         var permissions = scope.ServiceProvider.GetRequiredService<IPermissionService>();
+        var sessions = scope.ServiceProvider.GetRequiredService<ISessionInvalidator>();
         var audit = scope.ServiceProvider.GetRequiredService<IAuditService>();
 
         var now = timeProvider.GetUtcNow().UtcDateTime;
@@ -48,6 +49,7 @@ public class AccessExpirationService(
                 if (wasGrant)
                 {
                     permissions.InvalidateUser(request.RequesterId);
+                    sessions.InvalidateUser(request.RequesterId);
                 }
 
                 await audit.TryRecordAsync(

@@ -8,7 +8,11 @@ using IdentityHub.Domain.Enums;
 namespace IdentityHub.Application.Features.Users.Handler;
 
 public class RemoveRoleCommandHandler(
-    IIdentityService identity, IAuditedTransaction transaction, IAuditFailureRecorder failures)
+    IIdentityService identity,
+    ITokenVersionService versions,
+    ISessionInvalidator sessions,
+    IAuditedTransaction transaction,
+    IAuditFailureRecorder failures)
     : ICommandHandler<RemoveRoleCommand, Unit>
 {
     public async Task<Result<Unit>> HandleAsync(RemoveRoleCommand command, CancellationToken cancellationToken)
@@ -17,14 +21,20 @@ public class RemoveRoleCommandHandler(
             AuditAction.RoleRemoved, command.CurrentUserId, null, command.UserId, null,
             command.IpAddress, command.UserAgent, command.Role, true);
 
-        var result = await transaction.ExecuteAsync(_ => ExecuteAsync(command), _ => entry, cancellationToken);
+        var result = await transaction.ExecuteAsync(
+            token => ExecuteAsync(command, token), _ => entry, cancellationToken);
+
+        if (result.IsSuccess)
+        {
+            sessions.InvalidateUser(command.UserId);
+        }
 
         await failures.RecordAsync(result, entry, cancellationToken);
 
         return result;
     }
 
-    private async Task<Result<Unit>> ExecuteAsync(RemoveRoleCommand command)
+    private async Task<Result<Unit>> ExecuteAsync(RemoveRoleCommand command, CancellationToken cancellationToken)
     {
         var role = command.Role.Trim();
 
@@ -55,8 +65,13 @@ public class RemoveRoleCommandHandler(
 
         var result = await identity.RemoveFromRoleAsync(command.UserId, role);
 
-        return result.IsSuccess
-            ? Result<Unit>.Success(Unit.Value)
-            : Result<Unit>.Failure(result.Kind!.Value, result.Error!, result.Code);
+        if (!result.IsSuccess)
+        {
+            return Result<Unit>.Failure(result.Kind!.Value, result.Error!, result.Code);
+        }
+
+        await versions.IncrementForUserAsync(command.UserId, cancellationToken);
+
+        return Result<Unit>.Success(Unit.Value);
     }
 }

@@ -8,6 +8,8 @@ namespace IdentityHub.Application.Features.TwoFactor.Handler;
 public class DisableTwoFactorCommandHandler(
     IIdentityService identity,
     IRefreshTokenRepository refreshTokens,
+    ITokenVersionService versions,
+    ISessionInvalidator sessions,
     IAuditedTransaction transaction,
     IAuditFailureRecorder failures)
     : ICommandHandler<DisableTwoFactorCommand, Unit>
@@ -26,6 +28,11 @@ public class DisableTwoFactorCommandHandler(
 
         var result = await transaction.ExecuteAsync(
             token => ExecuteAsync(command, token), _ => entry, cancellationToken);
+
+        if (result.IsSuccess)
+        {
+            sessions.InvalidateUser(command.UserId);
+        }
 
         await failures.RecordAsync(result, entry, cancellationToken);
 
@@ -50,6 +57,7 @@ public class DisableTwoFactorCommandHandler(
             return Result<Unit>.Failure(ErrorKind.NotFound, "User not found.");
         }
 
+        await versions.IncrementForUserAsync(command.UserId, cancellationToken);
         await refreshTokens.RevokeOtherSessionsAsync(command.UserId, command.SessionId, cancellationToken);
 
         return Result<Unit>.Success(Unit.Value);

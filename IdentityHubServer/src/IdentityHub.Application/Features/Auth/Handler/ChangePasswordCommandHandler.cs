@@ -9,6 +9,8 @@ namespace IdentityHub.Application.Features.Auth.Handler;
 public class ChangePasswordCommandHandler(
     IIdentityService identity,
     IRefreshTokenRepository refreshTokens,
+    ITokenVersionService versions,
+    ISessionInvalidator sessions,
     IAuditedTransaction transaction,
     IAuditFailureRecorder failures)
     : ICommandHandler<ChangePasswordCommand, Unit>
@@ -20,6 +22,11 @@ public class ChangePasswordCommandHandler(
 
         var result = await transaction.ExecuteAsync(
             token => ExecuteAsync(command, token), _ => entry, cancellationToken);
+
+        if (result.IsSuccess)
+        {
+            sessions.InvalidateUser(command.UserId);
+        }
 
         await failures.RecordAsync(result, entry, cancellationToken);
 
@@ -44,6 +51,7 @@ public class ChangePasswordCommandHandler(
         }
 
         await refreshTokens.RevokeAllForUserAsync(command.UserId, cancellationToken);
+        await versions.IncrementForUserAsync(command.UserId, cancellationToken);
         await refreshTokens.SaveChangesAsync(cancellationToken);
 
         return Result<Unit>.Success(Unit.Value);
