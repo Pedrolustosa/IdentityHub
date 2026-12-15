@@ -22,7 +22,7 @@
     "@ngx-translate/http-loader": "^18.1.0",
     "@tailwindcss/postcss": "^4.3.5",
     "ngx-toastr": "^20.0.5",
-    "postcss": "^8.5.34",
+    "postcss": "^8.5.35",
     "qrcode": "^1.5.4",
     "rxjs": "~7.8.0",
     "tailwindcss": "^4.3.5",
