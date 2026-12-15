@@ -60,7 +60,7 @@ jobs:
 
       - name: Upload test results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: backend-test-results
           path: IdentityHubServer/tests/**/TestResults/*.trx
@@ -73,7 +73,7 @@ jobs:
 
       - name: Upload API
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: identityhub-api
           path: IdentityHubServer/publish
@@ -121,7 +121,7 @@ jobs:
 
       - name: Upload build
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: identityhub-client
           path: IdentityHubClient/dist
