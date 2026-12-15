@@ -1,0 +1,11 @@
+title = "IdentityHub"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Commits that introduced the old JWT key and Admin password, now refused by the API on startup"
+commits = [
+  "cf8afd11d6905067cc54e7696d4b16d0fe203563",
+  "0349e552c6e68e28644f410eee94533ff871cc16",
+]
