@@ -509,7 +509,8 @@ public class IdentityService(
             user.TwoFactorEnabled,
             user.AvatarFileName is not null,
             user.AvatarUpdatedAt?.Ticks,
-            user.MustChangePassword);
+            user.MustChangePassword,
+            user.TokenVersion);
     }
 
     public async Task<TwoFactorStatusDto> GetTwoFactorStatusAsync(string userId)

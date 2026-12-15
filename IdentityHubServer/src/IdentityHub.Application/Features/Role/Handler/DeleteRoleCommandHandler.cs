@@ -9,6 +9,8 @@ namespace IdentityHub.Application.Features.Role.Handler;
 public class DeleteRoleCommandHandler(
     IIdentityService identity,
     IPermissionService permissions,
+    ITokenVersionService versions,
+    ISessionInvalidator sessions,
     IAuditedTransaction transaction,
     IAuditFailureRecorder failures)
     : ICommandHandler<DeleteRoleCommand, Unit>
@@ -24,11 +26,26 @@ public class DeleteRoleCommandHandler(
         var entry = new AuditEntry(
             AuditAction.RoleDeleted, command.ActorUserId, null, null, null, command.IpAddress, command.UserAgent, role.Name, true);
 
-        var result = await transaction.ExecuteAsync(token => ExecuteAsync(role, token), _ => entry, cancellationToken);
+        IReadOnlyList<string> affected = [];
+
+        var result = await transaction.ExecuteAsync(
+            async token =>
+            {
+                affected = await versions.IncrementForRoleAsync(role.Id, token);
+
+                return await ExecuteAsync(role, token);
+            },
+            _ => entry,
+            cancellationToken);
 
         if (result.IsSuccess)
         {
             permissions.Invalidate();
+
+            foreach (var userId in affected)
+            {
+                sessions.InvalidateUser(userId);
+            }
         }
 
         await failures.RecordAsync(result, entry, cancellationToken);

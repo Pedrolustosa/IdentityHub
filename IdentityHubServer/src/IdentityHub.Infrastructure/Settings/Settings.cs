@@ -51,6 +51,12 @@ public class RateLimitingSettings
     public RateLimitRule ConnectToken { get; set; } = new(30, 60);
 }
 
+public class SessionValidationSettings
+{
+    public bool Enabled { get; set; } = true;
+    public int CacheSeconds { get; set; } = 15;
+}
+
 public class AuditSettings
 {
     public string IntegrityKey { get; set; } = string.Empty;

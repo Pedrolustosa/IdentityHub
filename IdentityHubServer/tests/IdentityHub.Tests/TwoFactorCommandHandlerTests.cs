@@ -84,7 +84,7 @@ public class TwoFactorCommandHandlerTests
             It.IsAny<CancellationToken>()), Times.Once);
     }
 
-    private EnableTwoFactorCommandHandler EnableHandler() => new(identity.Object, refreshTokens.Object, new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object));
+    private EnableTwoFactorCommandHandler EnableHandler() => new(identity.Object, refreshTokens.Object, new SessionFakes(), new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object));
 
     [Fact]
     public async Task Enable_WithWrongCode_DoesNotEnable()
@@ -140,7 +140,7 @@ public class TwoFactorCommandHandlerTests
         Assert.Equal(ErrorCodes.TwoFactorAlreadyEnabled, result.Code);
     }
 
-    private DisableTwoFactorCommandHandler DisableHandler() => new(identity.Object, refreshTokens.Object, new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object));
+    private DisableTwoFactorCommandHandler DisableHandler() => new(identity.Object, refreshTokens.Object, new SessionFakes(), new SessionFakes(), new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object));
 
     [Fact]
     public async Task Disable_WithWrongPassword_DoesNotDisable()
@@ -202,7 +202,7 @@ public class TwoFactorCommandHandlerTests
         SetEnabled(true);
         var sessionId = Guid.NewGuid();
 
-        var result = await new RegenerateRecoveryCodesCommandHandler(identity.Object, refreshTokens.Object, new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object))
+        var result = await new RegenerateRecoveryCodesCommandHandler(identity.Object, refreshTokens.Object, new SessionFakes(), new SessionFakes(), new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object))
             .HandleAsync(new RegenerateRecoveryCodesCommand(UserId, sessionId, ValidCode, null, null), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
@@ -217,7 +217,7 @@ public class TwoFactorCommandHandlerTests
     {
         SetEnabled(true);
 
-        var result = await new RegenerateRecoveryCodesCommandHandler(identity.Object, refreshTokens.Object, new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object))
+        var result = await new RegenerateRecoveryCodesCommandHandler(identity.Object, refreshTokens.Object, new SessionFakes(), new SessionFakes(), new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object))
             .HandleAsync(new RegenerateRecoveryCodesCommand(UserId, null, "000000", null, null), CancellationToken.None);
 
         Assert.Equal(ErrorCodes.InvalidTwoFactorCode, result.Code);

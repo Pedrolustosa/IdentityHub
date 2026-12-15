@@ -80,6 +80,7 @@ In production, use the `Audit__IntegrityKey` environment variable. In Developmen
 | `RateLimiting` | Limits per policy | [Request limits](#request-limits) |
 | `App` | Client app URL used in password reset links (`ClientBaseUrl`) | [Production](deployment.md#production) |
 | `Email` | Password reset delivery (`Log` or `Smtp`) | [Password reset](authentication.md#password-reset) |
+| `SessionValidation` | Check of the session on each request (`Enabled`, `CacheSeconds`) | [Session revocation](authentication.md#session-revocation) |
 | `TwoFactor` | Issuer name shown in authenticator apps | [Two-factor authentication](authentication.md#two-factor-authentication) |
 | `Audit` | Integrity key and its identifier (`IntegrityKeyId`), interval between checks (`VerifyIntervalMinutes`) and maximum wait to write an entry (`ChainLockTimeoutSeconds`) | [Integrity](administration.md#integrity) |
 | `AccessRequests` | Temporary access limits | [Temporary access](access-control.md#temporary-access-just-in-time) |

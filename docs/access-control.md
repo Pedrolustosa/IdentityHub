@@ -13,8 +13,8 @@ Users, roles, permissions, the access simulator and temporary access.
 
 The **Users** page lists every account with its photo, name, email, phone, roles and status. It can be searched by name or email and filtered by role and status, page by page. Viewing it requires `users.read`; changing anything requires `users.manage`.
 
-- **Activate / Deactivate**: a deactivated user cannot sign in, and all of their sessions end immediately. API keys of a deactivated user stop working too.
-- **Manage roles**: assign or remove roles, including custom ones.
+- **Activate / Deactivate**: a deactivated user cannot sign in, and all of their sessions [end immediately](authentication.md#session-revocation), including access tokens already issued. API keys of a deactivated user stop working too.
+- **Manage roles**: assign or remove roles, including custom ones. The change applies from the user's next request on, without signing in again.
 
 Safety rules:
 

@@ -21,7 +21,7 @@ cd IdentityHubServer
 dotnet test
 ```
 
-The server has more than 550 xUnit tests covering handlers, startup validation, rate limits, authentication, authorization, the audit log, API keys, 2FA, the OIDC provider, the access simulator and the AI assistant tools. They use Moq and `Microsoft.AspNetCore.Mvc.Testing`.
+The server has more than 600 xUnit tests covering handlers, startup validation, rate limits, authentication, session revocation, authorization, the audit log, API keys, 2FA, the OIDC provider, the access simulator and the AI assistant tools. They use Moq and `Microsoft.AspNetCore.Mvc.Testing`.
 
 ### Frontend tests
 

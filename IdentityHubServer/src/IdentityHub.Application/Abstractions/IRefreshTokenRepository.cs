@@ -11,4 +11,5 @@ public interface IRefreshTokenRepository
     Task<bool> RevokeSessionAsync(string userId, Guid sessionId, CancellationToken cancellationToken);
     Task RevokeOtherSessionsAsync(string userId, Guid currentSessionId, CancellationToken cancellationToken);
     Task SaveChangesAsync(CancellationToken cancellationToken);
+    Task<bool> TrySaveChangesAsync(CancellationToken cancellationToken);
 }

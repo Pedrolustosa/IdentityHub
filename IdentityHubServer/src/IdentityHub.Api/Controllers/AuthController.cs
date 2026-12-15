@@ -105,7 +105,10 @@ public class AuthController(
     [AllowPasswordChangePending]
     public async Task<IActionResult> Logout(LogoutRequest request, CancellationToken cancellationToken)
     {
-        var result = await logout.HandleAsync(new LogoutCommand(User.GetUserId(), request.RefreshToken, this.GetUserAgent(), this.GetIpAddress()), cancellationToken);
+        var result = await logout.HandleAsync(
+            new LogoutCommand(
+                User.GetUserId(), request.RefreshToken, this.GetUserAgent(), this.GetIpAddress(), User.GetSessionId()),
+            cancellationToken);
 
         return result.IsSuccess ? NoContent() : this.ToProblem(result);
     }

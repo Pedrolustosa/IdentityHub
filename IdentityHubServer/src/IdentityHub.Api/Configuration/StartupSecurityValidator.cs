@@ -18,6 +18,7 @@ public static partial class StartupSecurityValidator
     private const int MaxKeyIdLength = 50;
     private const int MaxVerifyIntervalMinutes = 43200;
     private const int MaxChainLockTimeoutSeconds = 300;
+    private const int MaxSessionCacheSeconds = 60;
 
     private static readonly string[] PlaceholderFragments =
         ["changeme", "change-me", "secret", "example", "your-", "default", "password"];
@@ -67,6 +68,7 @@ public static partial class StartupSecurityValidator
 
         ValidateJwt(context, problems);
         ValidateAudit(context, problems);
+        ValidateSessionValidation(context, problems);
         ValidateSeedAdmin(context, problems);
         ValidateAi(configuration, problems);
         ValidateRegistration(configuration, problems);
@@ -157,6 +159,25 @@ public static partial class StartupSecurityValidator
 
         ValidateRange(configuration, "Audit:VerifyIntervalMinutes", 0, MaxVerifyIntervalMinutes, problems);
         ValidateRange(configuration, "Audit:ChainLockTimeoutSeconds", 1, MaxChainLockTimeoutSeconds, problems);
+    }
+
+    private static void ValidateSessionValidation(StartupSecurityContext context, List<string> problems)
+    {
+        ValidateRange(context.Configuration, "SessionValidation:CacheSeconds", 0, MaxSessionCacheSeconds, problems);
+
+        if (context.Configuration["SessionValidation:Enabled"] is not { } value)
+        {
+            return;
+        }
+
+        if (!bool.TryParse(value, out var enabled))
+        {
+            problems.Add("SessionValidation:Enabled must be true or false.");
+        }
+        else if (!enabled && !context.IsDevelopment)
+        {
+            problems.Add("SessionValidation:Enabled can be false only in Development.");
+        }
     }
 
     private static void ValidateRange(

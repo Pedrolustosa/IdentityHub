@@ -12,7 +12,7 @@ public class RemoveRoleCommandHandlerTests
     private readonly Mock<IIdentityService> identity = new();
     private readonly Mock<IAuditService> audit = new();
 
-    private RemoveRoleCommandHandler CreateHandler() => new(identity.Object, new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object));
+    private RemoveRoleCommandHandler CreateHandler() => new(identity.Object, new SessionFakes(), new SessionFakes(), new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object));
 
     [Fact]
     public async Task RemoveOwnAdminRole_ReturnsSelfRoleRemoval()

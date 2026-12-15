@@ -25,7 +25,7 @@ public class RefreshTokenCommandHandler(
 
         var user = await identity.FindByIdAsync(stored.UserId);
 
-        if (user is null)
+        if (user is null || !await identity.IsActiveAsync(user.Id))
         {
             return Result<AuthResponse>.Failure(ErrorKind.Unauthorized, "Invalid refresh token.");
         }
@@ -38,7 +38,11 @@ public class RefreshTokenCommandHandler(
             string.IsNullOrWhiteSpace(command.IpAddress) ? stored.IpAddress : command.IpAddress,
             cancellationToken);
         stored.Revoke(response.RefreshToken);
-        await refreshTokens.SaveChangesAsync(cancellationToken);
+
+        if (!await refreshTokens.TrySaveChangesAsync(cancellationToken))
+        {
+            return Result<AuthResponse>.Failure(ErrorKind.Unauthorized, "Invalid refresh token.");
+        }
 
         await audit.TryRecordAsync(
             new AuditEntry(

@@ -50,7 +50,7 @@ public class AuditSecretsTests
         identity.Setup(service => service.UpdateProfileAsync(user.Id, "New Name", user.PhoneNumber))
             .ReturnsAsync(Result<UserDto>.Success(user with { FullName = "New Name" }));
 
-        await new UpdateProfileCommandHandler(identity.Object, new FakeAuditedTransaction(audit.Object)).HandleAsync(
+        await new UpdateProfileCommandHandler(identity.Object, new SessionFakes(), new SessionFakes(), new FakeAuditedTransaction(audit.Object)).HandleAsync(
             new UpdateProfileCommand(user.Id, "New Name", user.PhoneNumber, CurrentPassword, NewPassword, null, null),
             CancellationToken.None);
 
@@ -72,7 +72,7 @@ public class AuditSecretsTests
                 ? Result.Success()
                 : Result.Failure(ErrorKind.Validation, "Invalid or expired token.", ErrorCodes.InvalidResetToken));
 
-        await new ResetPasswordCommandHandler(identity.Object, refreshTokens.Object, new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object)).HandleAsync(
+        await new ResetPasswordCommandHandler(identity.Object, refreshTokens.Object, new SessionFakes(), new SessionFakes(), new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object)).HandleAsync(
             new ResetPasswordCommand(user.Email, ResetToken, NewPassword, null, null), CancellationToken.None);
 
         AssertNoSecrets();

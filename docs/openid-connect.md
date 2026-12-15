@@ -39,7 +39,7 @@ Only the **Authorization Code flow with PKCE (`S256`)** is supported. Implicit, 
 
 ## Token lifetimes
 
-Authorization code 5 minutes, access and ID tokens 15 minutes, refresh tokens 14 days. Access tokens are signed JWTs. When a refresh token is used, the user's claims are reloaded from the database, and the refresh fails with `invalid_grant` if the user was deactivated, locked out or changed their password.
+Authorization code 5 minutes, access and ID tokens 15 minutes, refresh tokens 14 days. Access tokens are signed JWTs. When a refresh token is used, the user's claims are reloaded from the database, and the refresh fails with `invalid_grant` if the user was deactivated, locked out or changed their password. The immediate [session revocation](authentication.md#session-revocation) of the IdentityHub API does not cover these tokens: one already issued stays valid until it expires.
 
 ## Registering a client
 

@@ -16,6 +16,12 @@ public class RefreshTokenCommandHandlerTests
     private readonly Mock<IRefreshTokenRepository> refreshTokens = new();
     private readonly Mock<IAuditService> audit = new();
 
+    public RefreshTokenCommandHandlerTests()
+    {
+        identity.Setup(service => service.IsActiveAsync(It.IsAny<string>())).ReturnsAsync(true);
+        refreshTokens.Setup(repository => repository.TrySaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(true);
+    }
+
     private RefreshTokenCommandHandler CreateHandler()
     {
         var issuer = new AuthTokenIssuer(TestData.TokenService().Object, refreshTokens.Object);
@@ -72,7 +78,25 @@ public class RefreshTokenCommandHandlerTests
         audit.Verify(service => service.RecordAsync(
             It.Is<AuditEntry>(entry => entry.Action == AuditAction.TokenRefreshed && !entry.ToString().Contains("refresh-token")),
             It.IsAny<CancellationToken>()), Times.Once);
-        refreshTokens.Verify(repository => repository.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        refreshTokens.Verify(repository => repository.TrySaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task Refresh_OfAnInactiveUserOrAlreadyRevokedToken_ReturnsUnauthorized(bool active, bool saved)
+    {
+        var stored = StoredToken(DateTime.UtcNow.AddDays(1));
+        refreshTokens.Setup(repository => repository.GetByTokenAsync(stored.Token, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(stored);
+        refreshTokens.Setup(repository => repository.TrySaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(saved);
+        identity.Setup(service => service.FindByIdAsync(stored.UserId)).ReturnsAsync(TestData.User());
+        identity.Setup(service => service.IsActiveAsync(stored.UserId)).ReturnsAsync(active);
+
+        var result = await CreateHandler().HandleAsync(new RefreshTokenCommand(stored.Token, null, null), CancellationToken.None);
+
+        Assert.Equal(ErrorKind.Unauthorized, result.Kind);
+        audit.VerifyNoOtherCalls();
     }
 
     [Fact]

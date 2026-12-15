@@ -6,7 +6,8 @@ using IdentityHub.Domain.Enums;
 
 namespace IdentityHub.Application.Features.Session.Handler;
 
-public class RevokeOtherSessionsCommandHandler(IRefreshTokenRepository refreshTokens, IAuditedTransaction transaction)
+public class RevokeOtherSessionsCommandHandler(
+    IRefreshTokenRepository refreshTokens, ISessionInvalidator sessions, IAuditedTransaction transaction)
     : ICommandHandler<RevokeOtherSessionsCommand, Unit>
 {
     public async Task<Result<Unit>> HandleAsync(RevokeOtherSessionsCommand command, CancellationToken cancellationToken)
@@ -16,7 +17,7 @@ public class RevokeOtherSessionsCommandHandler(IRefreshTokenRepository refreshTo
             return Result<Unit>.Failure(ErrorKind.Unauthorized, "Current session could not be identified.");
         }
 
-        return await transaction.ExecuteAsync(
+        var result = await transaction.ExecuteAsync(
             async token =>
             {
                 await refreshTokens.RevokeOtherSessionsAsync(command.UserId, currentSessionId, token);
@@ -28,5 +29,12 @@ public class RevokeOtherSessionsCommandHandler(IRefreshTokenRepository refreshTo
                 AuditAction.OtherSessionsRevoked, command.UserId, null, null, null,
                 command.IpAddress, command.UserAgent, null, true),
             cancellationToken);
+
+        if (result.IsSuccess)
+        {
+            sessions.InvalidateUser(command.UserId);
+        }
+
+        return result;
     }
 }

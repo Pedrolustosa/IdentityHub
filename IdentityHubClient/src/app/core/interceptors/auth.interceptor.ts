@@ -1,9 +1,11 @@
 import { HttpErrorResponse, HttpInterceptorFn, HttpRequest } from '@angular/common/http';
-import { inject } from '@angular/core';
+import { Injector, inject } from '@angular/core';
 import { catchError, switchMap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../services/auth.service';
+import { NotificationService } from '../services/notification.service';
 import { TokenStorageService } from '../services/token-storage.service';
+import { hasErrorCode } from '../utils/api-error';
 
 const PUBLIC_ENDPOINTS = /\/api\/auth\/(login\/two-factor|login|register|registration-roles|refresh-token|forgot-password|reset-password)/;
 
@@ -14,6 +16,7 @@ function withToken(request: HttpRequest<unknown>, token: string): HttpRequest<un
 export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const auth = inject(AuthService);
   const storage = inject(TokenStorageService);
+  const injector = inject(Injector);
 
   const isApiRequest = request.url.startsWith(environment.apiUrl);
   const isProtected = isApiRequest && !PUBLIC_ENDPOINTS.test(request.url);
@@ -30,8 +33,20 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
     return throwError(() => error);
   };
 
+  const endRevokedSession = (rejectedToken: string | null) => {
+    if (rejectedToken && storage.getAccessToken() === rejectedToken) {
+      auth.clearSession();
+      injector.get(NotificationService).error('errors.sessionRevoked');
+    }
+  };
+
   return next(outgoing).pipe(
     catchError((error: HttpErrorResponse) => {
+      if (isProtected && error.status === 401 && hasErrorCode(error, 'session_revoked')) {
+        endRevokedSession(accessToken);
+        return throwError(() => error);
+      }
+
       if (error.status !== 401 || !isProtected || !storage.getRefreshToken()) {
         return handlePasswordChange(error);
       }
@@ -47,7 +62,9 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
         switchMap((response) =>
           next(withToken(apiRequest, response.accessToken)).pipe(
             catchError((retryError: HttpErrorResponse) => {
-              if (retryError.status === 401) {
+              if (retryError.status === 401 && hasErrorCode(retryError, 'session_revoked')) {
+                endRevokedSession(response.accessToken);
+              } else if (retryError.status === 401) {
                 auth.clearSession();
               }
 

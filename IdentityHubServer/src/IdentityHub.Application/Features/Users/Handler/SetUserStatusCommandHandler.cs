@@ -10,6 +10,8 @@ namespace IdentityHub.Application.Features.Users.Handler;
 public class SetUserStatusCommandHandler(
     IIdentityService identity,
     IRefreshTokenRepository refreshTokens,
+    ITokenVersionService versions,
+    ISessionInvalidator sessions,
     IAuditedTransaction transaction,
     IAuditFailureRecorder failures)
     : ICommandHandler<SetUserStatusCommand, UserListItemDto>
@@ -22,6 +24,11 @@ public class SetUserStatusCommandHandler(
 
         var result = await transaction.ExecuteAsync(
             token => ExecuteAsync(command, token), user => entry with { TargetEmail = user.Email }, cancellationToken);
+
+        if (result.IsSuccess)
+        {
+            sessions.InvalidateUser(command.UserId);
+        }
 
         await failures.RecordAsync(result, entry, cancellationToken);
 
@@ -54,7 +61,14 @@ public class SetUserStatusCommandHandler(
 
         var result = await identity.SetActiveAsync(command.UserId, command.IsActive);
 
-        if (result.IsSuccess && !command.IsActive)
+        if (!result.IsSuccess)
+        {
+            return result;
+        }
+
+        await versions.IncrementForUserAsync(command.UserId, cancellationToken);
+
+        if (!command.IsActive)
         {
             await refreshTokens.RevokeAllForUserAsync(command.UserId, cancellationToken);
             await refreshTokens.SaveChangesAsync(cancellationToken);

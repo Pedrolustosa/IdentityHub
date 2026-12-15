@@ -8,4 +8,5 @@ public class ApplicationUser : IdentityUser
     public string? AvatarFileName { get; set; }
     public DateTime? AvatarUpdatedAt { get; set; }
     public bool MustChangePassword { get; set; }
+    public int TokenVersion { get; set; }
 }

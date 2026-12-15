@@ -108,6 +108,8 @@ public class AccessRequestRepository(AppDbContext context) : IAccessRequestRepos
     {
         var expected = request.Status;
 
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+
         var updated = await context.AccessRequests
             .Where(item => item.Id == request.Id && item.Status == expected)
             .ExecuteUpdateAsync(setters => setters
@@ -115,7 +117,19 @@ public class AccessRequestRepository(AppDbContext context) : IAccessRequestRepos
                 .SetProperty(item => item.EndedAt, endedAt),
                 cancellationToken);
 
-        return updated == 1;
+        if (updated != 1)
+        {
+            return false;
+        }
+
+        if (expected == AccessRequestStatus.Approved)
+        {
+            await TokenVersionService.IncrementAsync(context, user => user.Id == request.RequesterId, cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return true;
     }
 
     public async Task<bool> TrySaveChangesAsync(CancellationToken cancellationToken)

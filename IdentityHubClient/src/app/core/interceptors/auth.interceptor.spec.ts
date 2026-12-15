@@ -183,6 +183,97 @@ describe('authInterceptor', () => {
     expectNoRequest('/api/auth/refresh-token');
   });
 
+  it('tokenOutdated_RefreshesOnceAndRepeatsEveryPendingRequest', () => {
+    signIn();
+    const first = getProtected('/api/sessions');
+    const second = getProtected('/api/api-keys');
+
+    failWith(expectRequest('GET', '/api/sessions'), 401, { code: 'token_outdated' });
+    failWith(expectRequest('GET', '/api/api-keys'), 401, { code: 'token_outdated' });
+    expectRequest('POST', '/api/auth/refresh-token').flush(RENEWED);
+    expectRequest('GET', '/api/sessions').flush('first');
+    expectRequest('GET', '/api/api-keys').flush('second');
+
+    expect(first.next).toHaveBeenCalledExactlyOnceWith('first');
+    expect(second.next).toHaveBeenCalledExactlyOnceWith('second');
+    expect(auth.isAuthenticated()).toBe(true);
+    expect(toastr.error).not.toHaveBeenCalled();
+  });
+
+  it('tokenOutdated_WhenTheRenewedTokenIsAlsoOutdated_EndsSessionWithoutLooping', () => {
+    signIn();
+    const { error } = getProtected();
+
+    failWith(expectRequest('GET', '/api/sessions'), 401, { code: 'token_outdated' });
+    expectRequest('POST', '/api/auth/refresh-token').flush(RENEWED);
+    failWith(expectRequest('GET', '/api/sessions'), 401, { code: 'token_outdated' });
+
+    expect(error).toHaveBeenCalledOnce();
+    expect(auth.isAuthenticated()).toBe(false);
+    expectNoRequest('/api/auth/refresh-token');
+    expectNoRequest('/api/sessions');
+  });
+
+  it('sessionRevoked_EndsSessionWithoutRefreshingAndWarnsOnce', () => {
+    signIn();
+    const notifications = TestBed.inject(NotificationService);
+    const first = getProtected('/api/sessions');
+    first.error.mockImplementation((error) => notifications.fromError(error));
+    const second = getProtected('/api/api-keys');
+
+    failWith(expectRequest('GET', '/api/sessions'), 401, { code: 'session_revoked' });
+    failWith(expectRequest('GET', '/api/api-keys'), 401, { code: 'session_revoked' });
+
+    expectNoRequest('/api/auth/refresh-token');
+    expect(first.error).toHaveBeenCalledOnce();
+    expect(second.error).toHaveBeenCalledOnce();
+    expect(auth.isAuthenticated()).toBe(false);
+    expect(localStorage.length).toBe(0);
+    expect(navigation.navigate).toHaveBeenCalledExactlyOnceWith(['/login'], {});
+    expect(toastr.error).toHaveBeenCalledOnce();
+    expect(toastr.error.mock.calls[0][0]).toBe('Sessão encerrada');
+  });
+
+  it('sessionRevoked_AfterTheRefresh_EndsSessionAndWarns', () => {
+    signIn();
+    getProtected();
+
+    failWith(expectRequest('GET', '/api/sessions'), 401, { code: 'token_outdated' });
+    expectRequest('POST', '/api/auth/refresh-token').flush(RENEWED);
+    failWith(expectRequest('GET', '/api/sessions'), 401, { code: 'session_revoked' });
+
+    expectNoRequest('/api/auth/refresh-token');
+    expect(auth.isAuthenticated()).toBe(false);
+    expect(toastr.error).toHaveBeenCalledOnce();
+  });
+
+  it('sessionRevoked_ForATokenAlreadyReplaced_KeepsTheNewSession', () => {
+    signIn();
+    getProtected();
+    signIn({ accessToken: 'another-session' });
+
+    failWith(expectRequest('GET', '/api/sessions'), 401, { code: 'session_revoked' });
+
+    expect(auth.isAuthenticated()).toBe(true);
+    expect(navigation.navigate).not.toHaveBeenCalled();
+  });
+
+  it('sessionValidationUnavailable_KeepsTheSessionAndShowsTheTemporaryMessage', () => {
+    signIn();
+    const { error } = getProtected();
+    const notifications = TestBed.inject(NotificationService);
+    error.mockImplementation((failure) => notifications.fromError(failure));
+
+    failWith(expectRequest('GET', '/api/sessions'), 503, {
+      code: 'session_validation_unavailable',
+    });
+
+    expectNoRequest('/api/auth/refresh-token');
+    expect(auth.isAuthenticated()).toBe(true);
+    expect(navigation.navigate).not.toHaveBeenCalled();
+    expect(toastr.error.mock.calls[0][0]).toBe('Validação indisponível');
+  });
+
   it('unauthorized_WhenRefreshIsRateLimited_KeepsTheSession', () => {
     signIn();
     const { error } = getProtected();

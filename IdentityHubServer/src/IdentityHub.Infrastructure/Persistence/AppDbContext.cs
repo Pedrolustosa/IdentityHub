@@ -2,6 +2,7 @@ using IdentityHub.Domain.Entities;
 using IdentityHub.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 
 namespace IdentityHub.Infrastructure.Persistence;
 
@@ -27,6 +28,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         {
             entity.Property(user => user.FullName).IsRequired().HasMaxLength(150);
             entity.Property(user => user.AvatarFileName).HasMaxLength(100);
+            entity.Property(user => user.TokenVersion)
+                .HasDefaultValue(0)
+                .Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
         });
 
         builder.Entity<ApplicationRole>(entity =>
@@ -69,7 +73,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.Property(token => token.UserAgent).HasMaxLength(512);
             entity.Property(token => token.IpAddress).HasMaxLength(64);
             entity.HasIndex(token => token.Token).IsUnique();
+            entity.Property(token => token.RevokedAt).IsConcurrencyToken();
             entity.HasIndex(token => new { token.UserId, token.SessionId });
+            entity.HasIndex(token => token.SessionId);
         });
 
         builder.Entity<AuditLog>(entity =>

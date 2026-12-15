@@ -29,6 +29,8 @@ export const TEST_TRANSLATIONS: Record<AppLanguage, TranslationObject> = {
       passwordChangeRequired: 'Altere sua senha',
       roleNotAllowed: 'Perfil não permitido',
       auditUnavailable: 'Auditoria indisponível',
+      sessionRevoked: 'Sessão encerrada',
+      sessionValidationUnavailable: 'Validação indisponível',
       codes: { self_deactivation: 'Não é possível desativar a própria conta' },
     },
     audit: {
@@ -61,6 +63,8 @@ export const TEST_TRANSLATIONS: Record<AppLanguage, TranslationObject> = {
       passwordChangeRequired: 'Change your password',
       roleNotAllowed: 'Role not allowed',
       auditUnavailable: 'Audit unavailable',
+      sessionRevoked: 'Session ended',
+      sessionValidationUnavailable: 'Validation unavailable',
       codes: { self_deactivation: 'You cannot deactivate your own account' },
     },
     audit: {

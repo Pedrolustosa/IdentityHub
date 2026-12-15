@@ -11,4 +11,5 @@ public record UserDto(
     bool TwoFactorEnabled = false,
     bool HasAvatar = false,
     long? AvatarVersion = null,
-    [property: JsonIgnore] bool MustChangePassword = false);
+    [property: JsonIgnore] bool MustChangePassword = false,
+    [property: JsonIgnore] int TokenVersion = 0);

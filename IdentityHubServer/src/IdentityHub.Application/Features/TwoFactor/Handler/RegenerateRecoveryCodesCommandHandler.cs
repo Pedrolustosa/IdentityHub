@@ -9,6 +9,8 @@ namespace IdentityHub.Application.Features.TwoFactor.Handler;
 public class RegenerateRecoveryCodesCommandHandler(
     IIdentityService identity,
     IRefreshTokenRepository refreshTokens,
+    ITokenVersionService versions,
+    ISessionInvalidator sessions,
     IAuditedTransaction transaction,
     IAuditFailureRecorder failures)
     : ICommandHandler<RegenerateRecoveryCodesCommand, RecoveryCodesResponse>
@@ -36,7 +38,7 @@ public class RegenerateRecoveryCodesCommandHandler(
             return invalid;
         }
 
-        return await transaction.ExecuteAsync(
+        var result = await transaction.ExecuteAsync(
             async token =>
             {
                 var codes = await identity.GenerateRecoveryCodesAsync(command.UserId);
@@ -46,11 +48,19 @@ public class RegenerateRecoveryCodesCommandHandler(
                     return Result<RecoveryCodesResponse>.Failure(ErrorKind.NotFound, "User not found.");
                 }
 
+                await versions.IncrementForUserAsync(command.UserId, token);
                 await refreshTokens.RevokeOtherSessionsAsync(command.UserId, command.SessionId, token);
 
                 return Result<RecoveryCodesResponse>.Success(new RecoveryCodesResponse(codes));
             },
             _ => entry,
             cancellationToken);
+
+        if (result.IsSuccess)
+        {
+            sessions.InvalidateUser(command.UserId);
+        }
+
+        return result;
     }
 }

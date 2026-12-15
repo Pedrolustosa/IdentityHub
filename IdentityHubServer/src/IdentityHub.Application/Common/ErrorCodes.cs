@@ -47,4 +47,7 @@ public static class ErrorCodes
     public const string RoleNotAllowed = "role_not_allowed";
     public const string RateLimited = "rate_limited";
     public const string AuditUnavailable = "audit_unavailable";
+    public const string SessionRevoked = "session_revoked";
+    public const string TokenOutdated = "token_outdated";
+    public const string SessionValidationUnavailable = "session_validation_unavailable";
 }

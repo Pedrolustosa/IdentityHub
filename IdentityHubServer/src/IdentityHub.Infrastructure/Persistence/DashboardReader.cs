@@ -112,7 +112,7 @@ public class DashboardReader(
     public async Task<IReadOnlyList<RecentActivityDto>?> GetRecentActivityAsync(int take, CancellationToken cancellationToken)
     {
         var rows = await context.AuditLogs
-            .Where(log => log.Action != AuditAction.TokenRefreshed)
+            .Where(log => log.Action != AuditAction.TokenRefreshed && log.Action != AuditAction.TokenRejected)
             .OrderByDescending(log => log.OccurredAt)
             .Take(take)
             .Select(log => new { log.OccurredAt, log.Action, log.ActorEmail, log.Succeeded })

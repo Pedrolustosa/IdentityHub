@@ -5,6 +5,7 @@ using IdentityHub.Infrastructure.Identity;
 using IdentityHub.Infrastructure.Oidc;
 using IdentityHub.Infrastructure.Persistence;
 using IdentityHub.Infrastructure.Services;
+using IdentityHub.Infrastructure.Sessions;
 using IdentityHub.Infrastructure.Settings;
 using IdentityHub.Infrastructure.Storage;
 using Microsoft.AspNetCore.Identity;
@@ -52,6 +53,7 @@ public static class DependencyInjection
 
         services.Configure<JwtSettings>(configuration.GetSection("Jwt"));
         services.Configure<SeedAdminSettings>(configuration.GetSection("SeedAdmin"));
+        services.Configure<SessionValidationSettings>(configuration.GetSection("SessionValidation"));
         services.Configure<AuditSettings>(configuration.GetSection("Audit"));
         services.Configure<RegistrationSettings>(configuration.GetSection("Registration"));
         services.Configure<AppSettings>(configuration.GetSection("App"));
@@ -66,6 +68,11 @@ public static class DependencyInjection
         services.AddSingleton<IRegistrationPolicy, RegistrationPolicy>();
         services.AddScoped<ITokenService, TokenService>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+        services.AddScoped<ITokenVersionService, TokenVersionService>();
+        services.AddSingleton<SessionStateCache>();
+        services.AddSingleton<ISessionInvalidator>(provider => provider.GetRequiredService<SessionStateCache>());
+        services.AddScoped<ISessionStateReader, SessionStateReader>();
+        services.AddScoped<ISessionValidator, SessionValidator>();
         services.AddSingleton<IUserAgentParser, UserAgentParser>();
         services.AddSingleton<AuditKeyProvider>();
         services.AddSingleton<AuditChainLock>();
