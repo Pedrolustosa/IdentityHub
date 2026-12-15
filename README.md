@@ -306,7 +306,8 @@ The client has no tests yet. The `frontend` job runs `npm test -- --watch=false`
 These cannot be set from files in the repository. Turn them on in **Settings**:
 
 - **Branch protection for `master`**: require a pull request before merging and the status checks `backend` and `frontend`.
-- **Dependabot alerts** and **Dependabot security updates**. The `dependency-review` job also needs the dependency graph, which is on by default in public repositories.
+- **Dependency graph**, required by the `dependency-review` job, which fails while it is off.
+- **Dependabot alerts** and **Dependabot security updates**, which also depend on the graph.
 - **Secret scanning** with **push protection**.
 - **Code scanning**: already fed by the `codeql` job. Keep CodeQL's *default setup* off, because it conflicts with the workflow.
 
