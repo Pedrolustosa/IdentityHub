@@ -3,13 +3,15 @@ using IdentityHub.Application.Common;
 using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Responses;
 using IdentityHub.Application.Features.Auth.Commands;
+using IdentityHub.Domain.Enums;
 
 namespace IdentityHub.Application.Features.Auth.Handler;
 
 public class RefreshTokenCommandHandler(
     IIdentityService identity,
     AuthTokenIssuer tokenIssuer,
-    IRefreshTokenRepository refreshTokens)
+    IRefreshTokenRepository refreshTokens,
+    IAuditService audit)
     : ICommandHandler<RefreshTokenCommand, AuthResponse>
 {
     public async Task<Result<AuthResponse>> HandleAsync(RefreshTokenCommand command, CancellationToken cancellationToken)
@@ -37,6 +39,12 @@ public class RefreshTokenCommandHandler(
             cancellationToken);
         stored.Revoke(response.RefreshToken);
         await refreshTokens.SaveChangesAsync(cancellationToken);
+
+        await audit.TryRecordAsync(
+            new AuditEntry(
+                AuditAction.TokenRefreshed, user.Id, user.Email, null, null,
+                command.IpAddress, command.UserAgent, null, true),
+            cancellationToken);
 
         return Result<AuthResponse>.Success(response);
     }

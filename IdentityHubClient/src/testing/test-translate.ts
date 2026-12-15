@@ -28,7 +28,17 @@ export const TEST_TRANSLATIONS: Record<AppLanguage, TranslationObject> = {
       rateLimited: 'Aguarde {{seconds}} segundos',
       passwordChangeRequired: 'Altere sua senha',
       roleNotAllowed: 'Perfil não permitido',
+      auditUnavailable: 'Auditoria indisponível',
       codes: { self_deactivation: 'Não é possível desativar a própria conta' },
+    },
+    audit: {
+      status: {
+        verified: 'Íntegra em {{date}}',
+        brokenAt: 'Registro {{sequence}}',
+        brokenReason: 'Motivo: {{reason}}',
+        writeFailures: 'Falhas: {{count}}',
+        lastWriteFailure: 'Última falha: {{date}}',
+      },
     },
   },
   en: {
@@ -50,7 +60,17 @@ export const TEST_TRANSLATIONS: Record<AppLanguage, TranslationObject> = {
       rateLimited: 'Wait {{seconds}} seconds',
       passwordChangeRequired: 'Change your password',
       roleNotAllowed: 'Role not allowed',
+      auditUnavailable: 'Audit unavailable',
       codes: { self_deactivation: 'You cannot deactivate your own account' },
+    },
+    audit: {
+      status: {
+        verified: 'Intact on {{date}}',
+        brokenAt: 'Record {{sequence}}',
+        brokenReason: 'Reason: {{reason}}',
+        writeFailures: 'Failures: {{count}}',
+        lastWriteFailure: 'Last failure: {{date}}',
+      },
     },
   },
 };

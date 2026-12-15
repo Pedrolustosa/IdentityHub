@@ -14,6 +14,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
     public DbSet<AccessRequest> AccessRequests => Set<AccessRequest>();
 
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+    {
+        optionsBuilder.AddInterceptors(AuditImmutabilityInterceptor.Instance);
+    }
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -78,6 +83,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.Property(log => log.IpAddress).HasMaxLength(64);
             entity.Property(log => log.UserAgent).HasMaxLength(512);
             entity.Property(log => log.Details).HasMaxLength(1000);
+            entity.Property(log => log.PreviousHash).HasMaxLength(64);
+            entity.Property(log => log.Hash).HasMaxLength(64);
+            entity.Property(log => log.HashKeyId).HasMaxLength(50);
+            entity.HasIndex(log => log.Sequence).IsUnique();
             entity.HasIndex(log => log.OccurredAt);
             entity.HasIndex(log => log.Action);
             entity.HasIndex(log => log.ActorEmail);

@@ -7,31 +7,22 @@ using IdentityHub.Domain.Enums;
 
 namespace IdentityHub.Application.Features.Oidc.Handler;
 
-public class RevokeAuthorizationCommandHandler(IOidcConsentService consents, IAuditService audit)
+public class RevokeAuthorizationCommandHandler(IOidcConsentService consents, IAuditedTransaction transaction)
     : ICommandHandler<RevokeAuthorizationCommand, Unit>
 {
     public async Task<Result<Unit>> HandleAsync(RevokeAuthorizationCommand command, CancellationToken cancellationToken)
     {
-        var revoked = await consents.RevokeAsync(command.UserId, command.AuthorizationId, cancellationToken);
-
-        if (revoked is null)
-        {
-            return Result<Unit>.Failure(ErrorKind.NotFound, "Authorization not found.");
-        }
-
-        await audit.TryRecordAsync(
-            new AuditEntry(
-                AuditAction.OidcConsentRevoked,
-                command.UserId,
-                null,
-                command.UserId,
-                null,
-                command.IpAddress,
-                command.UserAgent,
-                revoked.ClientId,
-                true),
+        var result = await transaction.ExecuteAsync(
+            async token => await consents.RevokeAsync(command.UserId, command.AuthorizationId, token) is { } revoked
+                ? Result<OidcAuthorizationDto>.Success(revoked)
+                : Result<OidcAuthorizationDto>.Failure(ErrorKind.NotFound, "Authorization not found."),
+            revoked => new AuditEntry(
+                AuditAction.OidcConsentRevoked, command.UserId, null, command.UserId, null,
+                command.IpAddress, command.UserAgent, revoked.ClientId, true),
             cancellationToken);
 
-        return Result<Unit>.Success(Unit.Value);
+        return result.IsSuccess
+            ? Result<Unit>.Success(Unit.Value)
+            : Result<Unit>.Failure(result.Kind!.Value, result.Error!, result.Code);
     }
 }

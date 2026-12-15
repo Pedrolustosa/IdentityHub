@@ -41,5 +41,9 @@ public enum AuditAction
     AccessRevoked,
     AccessExpired,
     PasswordChanged,
-    AdminBootstrapCreated
+    AdminBootstrapCreated,
+    TokenRefreshed,
+    TwoFactorSetupStarted,
+    OidcConsentDenied,
+    AuditVerified
 }

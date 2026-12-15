@@ -11,4 +11,6 @@ public record AuditLogDto(
     string? IpAddress,
     string? UserAgent,
     string? Details,
-    bool Succeeded);
+    bool Succeeded,
+    long? Sequence = null,
+    string? Hash = null);

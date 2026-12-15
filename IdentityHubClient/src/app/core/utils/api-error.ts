@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { TranslateService } from '@ngx-translate/core';
 
 const CODE_KEYS: Readonly<Record<string, string>> = {
+  audit_unavailable: 'errors.auditUnavailable',
   password_change_required: 'errors.passwordChangeRequired',
   role_not_allowed: 'errors.roleNotAllowed',
 };

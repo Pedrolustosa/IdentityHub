@@ -44,7 +44,10 @@ public class OidcConsentController(
     [HttpPost("consents/deny")]
     public async Task<IActionResult> Deny(CancellationToken cancellationToken)
     {
-        var result = await denyConsent.HandleAsync(new DenyConsentCommand(ReadAuthorizeRequest()), cancellationToken);
+        var result = await denyConsent.HandleAsync(
+            new DenyConsentCommand(
+                ReadAuthorizeRequest(), User.GetUserId(), this.GetUserAgent(), this.GetIpAddress()),
+            cancellationToken);
 
         return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
     }

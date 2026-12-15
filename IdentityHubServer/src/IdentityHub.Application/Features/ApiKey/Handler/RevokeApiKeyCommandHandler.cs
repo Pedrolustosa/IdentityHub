@@ -6,7 +6,7 @@ using IdentityHub.Domain.Enums;
 
 namespace IdentityHub.Application.Features.ApiKey.Handler;
 
-public class RevokeApiKeyCommandHandler(IApiKeyRepository apiKeys, IAuditService audit)
+public class RevokeApiKeyCommandHandler(IApiKeyRepository apiKeys, IAuditedTransaction transaction)
     : ICommandHandler<RevokeApiKeyCommand, Unit>
 {
     public async Task<Result<Unit>> HandleAsync(RevokeApiKeyCommand command, CancellationToken cancellationToken)
@@ -23,15 +23,17 @@ public class RevokeApiKeyCommandHandler(IApiKeyRepository apiKeys, IAuditService
             return Result<Unit>.Success(Unit.Value);
         }
 
-        apiKey.Revoke(DateTime.UtcNow);
-        await apiKeys.SaveChangesAsync(cancellationToken);
+        return await transaction.ExecuteAsync(
+            async token =>
+            {
+                apiKey.Revoke(DateTime.UtcNow);
+                await apiKeys.SaveChangesAsync(token);
 
-        await audit.TryRecordAsync(
-            new AuditEntry(
+                return Result<Unit>.Success(Unit.Value);
+            },
+            _ => new AuditEntry(
                 AuditAction.ApiKeyRevoked, command.UserId, null, null, null,
                 command.IpAddress, command.UserAgent, $"{apiKey.Prefix} {apiKey.Name}", true),
             cancellationToken);
-
-        return Result<Unit>.Success(Unit.Value);
     }
 }

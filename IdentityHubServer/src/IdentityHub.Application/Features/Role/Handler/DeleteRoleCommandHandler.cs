@@ -6,33 +6,38 @@ using IdentityHub.Domain.Enums;
 
 namespace IdentityHub.Application.Features.Role.Handler;
 
-public class DeleteRoleCommandHandler(IIdentityService identity, IPermissionService permissions, IAuditService audit)
+public class DeleteRoleCommandHandler(
+    IIdentityService identity,
+    IPermissionService permissions,
+    IAuditedTransaction transaction,
+    IAuditFailureRecorder failures)
     : ICommandHandler<DeleteRoleCommand, Unit>
 {
     public async Task<Result<Unit>> HandleAsync(DeleteRoleCommand command, CancellationToken cancellationToken)
     {
         var role = await identity.FindRoleByIdAsync(command.RoleId, cancellationToken);
-        var result = await ExecuteAsync(role, cancellationToken);
-
-        if (role is not null)
-        {
-            await audit.TryRecordAsync(
-                new AuditEntry(
-                    AuditAction.RoleDeleted, command.ActorUserId, null, null, null, command.IpAddress, command.UserAgent,
-                    result.IsSuccess ? role.Name : result.FailureDetails(role.Name), result.IsSuccess),
-                cancellationToken);
-        }
-
-        return result;
-    }
-
-    private async Task<Result<Unit>> ExecuteAsync(RoleDto? role, CancellationToken cancellationToken)
-    {
         if (role is null)
         {
             return Result<Unit>.Failure(ErrorKind.NotFound, "Role not found.");
         }
 
+        var entry = new AuditEntry(
+            AuditAction.RoleDeleted, command.ActorUserId, null, null, null, command.IpAddress, command.UserAgent, role.Name, true);
+
+        var result = await transaction.ExecuteAsync(token => ExecuteAsync(role, token), _ => entry, cancellationToken);
+
+        if (result.IsSuccess)
+        {
+            permissions.Invalidate();
+        }
+
+        await failures.RecordAsync(result, entry, cancellationToken);
+
+        return result;
+    }
+
+    private async Task<Result<Unit>> ExecuteAsync(RoleDto role, CancellationToken cancellationToken)
+    {
         if (role.IsSystem)
         {
             return Result<Unit>.Failure(ErrorKind.Conflict, "System roles cannot be deleted.", ErrorCodes.SystemRoleProtected);
@@ -52,8 +57,6 @@ public class DeleteRoleCommandHandler(IIdentityService identity, IPermissionServ
         {
             return Result<Unit>.Failure(deleted.Kind!.Value, deleted.Error!, deleted.Code);
         }
-
-        permissions.Invalidate();
 
         return Result<Unit>.Success(Unit.Value);
     }

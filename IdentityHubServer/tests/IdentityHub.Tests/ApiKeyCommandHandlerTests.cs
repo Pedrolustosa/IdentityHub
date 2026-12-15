@@ -27,7 +27,7 @@ public class ApiKeyCommandHandlerTests
             .Returns(Task.CompletedTask);
     }
 
-    private CreateApiKeyCommandHandler CreateHandler() => new(apiKeys.Object, generator, audit.Object);
+    private CreateApiKeyCommandHandler CreateHandler() => new(apiKeys.Object, generator, new FakeAuditedTransaction(audit.Object));
 
     private static CreateApiKeyCommand Create(string name = "CI pipeline", int? days = 90) =>
         new("user-1", name, ApiKeyScope.ReadOnly, days, "agent", "127.0.0.1");
@@ -156,7 +156,7 @@ public class ApiKeyCommandHandlerTests
         apiKeys.Setup(repository => repository.GetForUserAsync(It.IsAny<Guid>(), "user-1", It.IsAny<CancellationToken>()))
             .ReturnsAsync((ApiKey?)null);
 
-        var result = await new RevokeApiKeyCommandHandler(apiKeys.Object, audit.Object)
+        var result = await new RevokeApiKeyCommandHandler(apiKeys.Object, new FakeAuditedTransaction(audit.Object))
             .HandleAsync(new RevokeApiKeyCommand("user-1", Guid.NewGuid(), null, null), CancellationToken.None);
 
         Assert.Equal(ErrorKind.NotFound, result.Kind);
@@ -168,7 +168,7 @@ public class ApiKeyCommandHandlerTests
     {
         var apiKey = new ApiKey { Id = Guid.NewGuid(), UserId = "user-1", Name = "CI", Prefix = "ihk_abcd", KeyHash = "secret-hash", CreatedAt = DateTime.UtcNow };
         apiKeys.Setup(repository => repository.GetForUserAsync(apiKey.Id, "user-1", It.IsAny<CancellationToken>())).ReturnsAsync(apiKey);
-        var handler = new RevokeApiKeyCommandHandler(apiKeys.Object, audit.Object);
+        var handler = new RevokeApiKeyCommandHandler(apiKeys.Object, new FakeAuditedTransaction(audit.Object));
         var command = new RevokeApiKeyCommand("user-1", apiKey.Id, null, null);
 
         var first = await handler.HandleAsync(command, CancellationToken.None);

@@ -46,4 +46,5 @@ public static class ErrorCodes
     public const string PasswordUnchanged = "password_unchanged";
     public const string RoleNotAllowed = "role_not_allowed";
     public const string RateLimited = "rate_limited";
+    public const string AuditUnavailable = "audit_unavailable";
 }

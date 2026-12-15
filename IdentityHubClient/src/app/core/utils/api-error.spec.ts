@@ -34,6 +34,7 @@ describe.each(['pt', 'en'] as const)('getErrorMessage in %s', (language) => {
 
   it.each([
     ['password_change_required', errors['passwordChangeRequired']],
+    ['audit_unavailable', errors['auditUnavailable']],
     ['role_not_allowed', errors['roleNotAllowed']],
     ['self_deactivation', codes['self_deactivation']],
   ])('knownCode %s_IsTranslated', (code, expected) => {

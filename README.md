@@ -36,7 +36,7 @@
 
 **Administration**
 
-- **Audit log**: who did what, to whom, when and from where, including failed attempts. [Details](docs/administration.md#audit-log)
+- **Audit log**: who did what, to whom, when and from where, including failed attempts. Critical operations only complete if they are recorded, and a hash chain reveals changed records. [Details](docs/administration.md#audit-log)
 - **Dashboard**: users, logins, 2FA adoption, sessions and API keys at a glance. [Details](docs/administration.md#admin-dashboard)
 - **AI assistant** (optional): answers admin questions in natural language through read-only tools. [Details](docs/administration.md#ai-assistant)
 
@@ -193,6 +193,7 @@ IdentityHub/
 - **No secrets in the repository.** The API refuses to start with missing, weak or previously published values, and the first Admin must change their password at first sign-in.
 - **Only hashes are stored.** Passwords are hashed by ASP.NET Core Identity. API keys and OIDC client secrets are stored as hashes and shown once.
 - **Nothing sensitive in the audit log or in production logs.** Passwords, tokens, codes and keys are left out. In Development only, the password reset link is written to the console.
+- **Tamper-evident audit log.** Critical operations and their audit entry are saved in the same transaction, and each entry is linked to the previous one by an HMAC. [See how it works](docs/administration.md#integrity)
 - **Request limits** on every route, stricter on sign-in and other sensitive ones. [See the limits](docs/configuration.md#request-limits)
 - **Automated checks** on every pull request: tests, CodeQL, vulnerable dependencies and secret scanning. [See the pipelines](docs/development.md#continuous-integration)
 

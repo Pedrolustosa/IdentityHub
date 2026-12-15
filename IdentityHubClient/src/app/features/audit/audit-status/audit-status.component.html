@@ -1,0 +1,78 @@
+<section
+  [attr.aria-label]="'audit.status.label' | translate"
+  [attr.data-state]="status() ? state() : null"
+  class="flex flex-col gap-3 rounded-2xl px-4 py-3 text-sm shadow-sm ring-1 sm:flex-row sm:items-center sm:justify-between"
+  [class]="stateClass()"
+>
+  <div role="status" class="space-y-0.5">
+    @if (status(); as current) {
+      @let integrity = current.integrity;
+      @switch (state()) {
+        @case ('broken') {
+          <p class="font-semibold">{{ 'audit.status.broken' | translate }}</p>
+          @if (integrity.firstBrokenSequence !== null) {
+            <p>
+              {{ 'audit.status.brokenAt' | translate: { sequence: integrity.firstBrokenSequence } }}
+            </p>
+          }
+          <p>{{ 'audit.status.brokenReason' | translate: { reason: reasonKey() | translate } }}</p>
+          @if (integrity.lastVerifiedAtUtc; as date) {
+            <p class="text-xs">
+              {{ 'audit.status.checkedAt' | translate: { date: formatDate(date) } }}
+            </p>
+          }
+        }
+        @default {
+          @if (integrity.verified && integrity.lastVerifiedAtUtc) {
+            <p class="font-medium">
+              {{
+                'audit.status.verified'
+                  | translate: { date: formatDate(integrity.lastVerifiedAtUtc) }
+              }}
+            </p>
+          } @else {
+            <p class="font-medium">{{ 'audit.status.unverified' | translate }}</p>
+          }
+        }
+      }
+      @if (current.writeFailures > 0) {
+        <p class="font-medium">
+          {{ 'audit.status.writeFailures' | translate: { count: current.writeFailures } }}
+        </p>
+        @if (current.lastWriteFailureAtUtc; as date) {
+          <p class="text-xs">
+            {{ 'audit.status.lastWriteFailure' | translate: { date: formatDate(date) } }}
+          </p>
+        }
+      }
+    } @else if (error(); as message) {
+      <p class="text-red-700 dark:text-red-300">{{ message }}</p>
+    } @else {
+      <p>{{ 'audit.status.loading' | translate }}</p>
+    }
+  </div>
+
+  <div class="flex shrink-0 flex-wrap gap-2">
+    @if (error()) {
+      <button
+        type="button"
+        [disabled]="loading()"
+        (click)="load()"
+        class="rounded-lg border border-current px-3 py-1.5 font-medium transition hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        {{ 'audit.status.retry' | translate }}
+      </button>
+    }
+    @if (canVerify()) {
+      <button
+        type="button"
+        [disabled]="verifying()"
+        [attr.aria-busy]="verifying()"
+        (click)="verify()"
+        class="rounded-lg border border-current px-3 py-1.5 font-medium transition hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        {{ (verifying() ? 'audit.verify.loading' : 'audit.verify.action') | translate }}
+      </button>
+    }
+  </div>
+</section>

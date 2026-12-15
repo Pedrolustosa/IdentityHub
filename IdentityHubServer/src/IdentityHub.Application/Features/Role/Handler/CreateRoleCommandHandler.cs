@@ -6,19 +6,20 @@ using IdentityHub.Domain.Enums;
 
 namespace IdentityHub.Application.Features.Role.Handler;
 
-public class CreateRoleCommandHandler(IIdentityService identity, IAuditService audit)
+public class CreateRoleCommandHandler(
+    IIdentityService identity, IAuditedTransaction transaction, IAuditFailureRecorder failures)
     : ICommandHandler<CreateRoleCommand, RoleDto>
 {
     public async Task<Result<RoleDto>> HandleAsync(CreateRoleCommand command, CancellationToken cancellationToken)
     {
         var name = command.Name.Trim();
-        var result = await ExecuteAsync(command, name, cancellationToken);
+        var entry = new AuditEntry(
+            AuditAction.RoleCreated, command.ActorUserId, null, null, null, command.IpAddress, command.UserAgent, name, true);
 
-        await audit.TryRecordAsync(
-            new AuditEntry(
-                AuditAction.RoleCreated, command.ActorUserId, null, null, null, command.IpAddress, command.UserAgent,
-                result.IsSuccess ? name : result.FailureDetails(name), result.IsSuccess),
-            cancellationToken);
+        var result = await transaction.ExecuteAsync(
+            token => ExecuteAsync(command, name, token), _ => entry, cancellationToken);
+
+        await failures.RecordAsync(result, entry, cancellationToken);
 
         return result;
     }

@@ -15,4 +15,9 @@ public class AuditLog
     public string? UserAgent { get; set; }
     public string? Details { get; set; }
     public bool Succeeded { get; set; }
+    public long? Sequence { get; set; }
+    public string? PreviousHash { get; set; }
+    public string? Hash { get; set; }
+    public string? HashKeyId { get; set; }
+    public int HashVersion { get; set; }
 }

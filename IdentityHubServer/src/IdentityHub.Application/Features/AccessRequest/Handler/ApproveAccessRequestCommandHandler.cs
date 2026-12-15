@@ -11,7 +11,8 @@ public class ApproveAccessRequestCommandHandler(
     IAccessRequestRepository requests,
     IIdentityService identity,
     IPermissionService permissions,
-    IAuditService audit,
+    IAuditedTransaction transaction,
+    IAuditFailureRecorder failures,
     TimeProvider timeProvider) : ICommandHandler<ApproveAccessRequestCommand, AccessRequestDto>
 {
     public async Task<Result<AccessRequestDto>> HandleAsync(ApproveAccessRequestCommand command, CancellationToken cancellationToken)
@@ -23,18 +24,18 @@ public class ApproveAccessRequestCommandHandler(
             return AccessRequestRules.NotFound();
         }
 
-        var result = await ExecuteAsync(command, request, cancellationToken);
+        var entry = AccessRequestRules.ReviewEntry(
+            AuditAction.AccessApproved, command.ActorUserId, request, command.Hours, command.IpAddress, command.UserAgent);
 
-        await AccessRequestRules.RecordAsync(
-            audit,
-            AuditAction.AccessApproved,
-            command.ActorUserId,
-            request,
-            AccessRequestRules.Details(request.RoleName, command.Hours),
-            result,
-            command.IpAddress,
-            command.UserAgent,
-            cancellationToken);
+        var result = await transaction.ExecuteAsync(
+            token => ExecuteAsync(command, request, token), _ => entry, cancellationToken);
+
+        if (result.IsSuccess)
+        {
+            permissions.InvalidateUser(request.RequesterId);
+        }
+
+        await failures.RecordAsync(result, entry, cancellationToken);
 
         return result;
     }
@@ -92,8 +93,6 @@ public class ApproveAccessRequestCommandHandler(
         {
             return AccessRequestRules.NotPending();
         }
-
-        permissions.InvalidateUser(request.RequesterId);
 
         return Result<AccessRequestDto>.Success(
             AccessRequestRules.ToDto(request, now, command.PendingExpirationHours, role.Permissions));

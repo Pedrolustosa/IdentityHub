@@ -73,7 +73,9 @@ public class AuditLogRepository(AppDbContext context) : IAuditLogRepository
                 log.IpAddress,
                 log.UserAgent,
                 log.Details,
-                log.Succeeded))
+                log.Succeeded,
+                log.Sequence,
+                log.Hash))
             .ToList();
 
         var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);

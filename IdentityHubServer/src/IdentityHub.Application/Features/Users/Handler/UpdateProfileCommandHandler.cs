@@ -6,10 +6,24 @@ using IdentityHub.Domain.Enums;
 
 namespace IdentityHub.Application.Features.Users.Handler;
 
-public class UpdateProfileCommandHandler(IIdentityService identity, IAuditService audit)
+public class UpdateProfileCommandHandler(IIdentityService identity, IAuditedTransaction transaction)
     : ICommandHandler<UpdateProfileCommand, UserDto>
 {
     public async Task<Result<UserDto>> HandleAsync(UpdateProfileCommand command, CancellationToken cancellationToken)
+    {
+        var result = await transaction.ExecuteAsync(
+            _ => ExecuteAsync(command),
+            updated => new AuditEntry(
+                AuditAction.ProfileUpdated, updated.User.Id, updated.User.Email, null, null,
+                command.IpAddress, command.UserAgent, updated.ChangedFields, true),
+            cancellationToken);
+
+        return result.IsSuccess
+            ? Result<UserDto>.Success(result.Value.User)
+            : Result<UserDto>.Failure(result.Kind!.Value, result.Error!, result.Code);
+    }
+
+    private async Task<Result<(UserDto User, string? ChangedFields)>> ExecuteAsync(UpdateProfileCommand command)
     {
         var passwordChanged = false;
 
@@ -17,14 +31,15 @@ public class UpdateProfileCommandHandler(IIdentityService identity, IAuditServic
         {
             if (string.IsNullOrWhiteSpace(command.CurrentPassword))
             {
-                return Result<UserDto>.Failure(ErrorKind.Validation, "Current password is required to change the password.");
+                return Result<(UserDto, string?)>.Failure(
+                    ErrorKind.Validation, "Current password is required to change the password.");
             }
 
             var changed = await identity.ChangePasswordAsync(command.UserId, command.CurrentPassword, command.NewPassword);
 
             if (!changed.IsSuccess)
             {
-                return Result<UserDto>.Failure(changed.Kind!.Value, changed.Error!);
+                return Result<(UserDto, string?)>.Failure(changed.Kind!.Value, changed.Error!);
             }
 
             passwordChanged = true;
@@ -33,18 +48,9 @@ public class UpdateProfileCommandHandler(IIdentityService identity, IAuditServic
         var before = await identity.FindByIdAsync(command.UserId);
         var result = await identity.UpdateProfileAsync(command.UserId, command.FullName, command.PhoneNumber);
 
-        if (result.IsSuccess)
-        {
-            var user = result.Value!;
-
-            await audit.TryRecordAsync(
-                new AuditEntry(
-                    AuditAction.ProfileUpdated, user.Id, user.Email, null, null,
-                    command.IpAddress, command.UserAgent, ChangedFields(before, user, passwordChanged), true),
-                cancellationToken);
-        }
-
-        return result;
+        return result.IsSuccess
+            ? Result<(UserDto, string?)>.Success((result.Value!, ChangedFields(before, result.Value!, passwordChanged)))
+            : Result<(UserDto, string?)>.Failure(result.Kind!.Value, result.Error!, result.Code);
     }
 
     private static string? ChangedFields(UserDto? before, UserDto after, bool passwordChanged)

@@ -51,6 +51,14 @@ public class RateLimitingSettings
     public RateLimitRule ConnectToken { get; set; } = new(30, 60);
 }
 
+public class AuditSettings
+{
+    public string IntegrityKey { get; set; } = string.Empty;
+    public string IntegrityKeyId { get; set; } = "k1";
+    public int VerifyIntervalMinutes { get; set; } = 1440;
+    public int ChainLockTimeoutSeconds { get; set; } = 10;
+}
+
 public class AppSettings
 {
     public string ClientBaseUrl { get; set; } = string.Empty;

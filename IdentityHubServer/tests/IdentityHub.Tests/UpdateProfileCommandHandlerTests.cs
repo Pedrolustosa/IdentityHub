@@ -12,7 +12,7 @@ public class UpdateProfileCommandHandlerTests
     private readonly Mock<IIdentityService> identity = new();
     private readonly Mock<IAuditService> audit = new();
 
-    private UpdateProfileCommandHandler CreateHandler() => new(identity.Object, audit.Object);
+    private UpdateProfileCommandHandler CreateHandler() => new(identity.Object, new FakeAuditedTransaction(audit.Object));
 
     [Fact]
     public async Task UpdateProfile_WithoutNewPassword_OnlyUpdatesProfile()

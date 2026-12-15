@@ -25,7 +25,7 @@ public class ChangePasswordCommandHandlerTests
     }
 
     private Task<Result<Unit>> HandleAsync(string current, string next) =>
-        new ChangePasswordCommandHandler(identity.Object, refreshTokens.Object, audit.Object).HandleAsync(
+        new ChangePasswordCommandHandler(identity.Object, refreshTokens.Object, new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object)).HandleAsync(
             new ChangePasswordCommand("user-1", current, next, null, null), CancellationToken.None);
 
     private void AssertAudited(bool succeeded)

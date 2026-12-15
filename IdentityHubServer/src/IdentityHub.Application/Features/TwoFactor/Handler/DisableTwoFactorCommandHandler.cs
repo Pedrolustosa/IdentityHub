@@ -8,7 +8,8 @@ namespace IdentityHub.Application.Features.TwoFactor.Handler;
 public class DisableTwoFactorCommandHandler(
     IIdentityService identity,
     IRefreshTokenRepository refreshTokens,
-    IAuditService audit)
+    IAuditedTransaction transaction,
+    IAuditFailureRecorder failures)
     : ICommandHandler<DisableTwoFactorCommand, Unit>
 {
     public async Task<Result<Unit>> HandleAsync(DisableTwoFactorCommand command, CancellationToken cancellationToken)
@@ -20,15 +21,26 @@ public class DisableTwoFactorCommandHandler(
             return Result<Unit>.Failure(ErrorKind.Conflict, "Two-factor authentication is not enabled.");
         }
 
+        var entry = TwoFactorSupport.Entry(
+            AuditAction.TwoFactorDisabled, command.UserId, command.UserAgent, command.IpAddress);
+
+        var result = await transaction.ExecuteAsync(
+            token => ExecuteAsync(command, token), _ => entry, cancellationToken);
+
+        await failures.RecordAsync(result, entry, cancellationToken);
+
+        return result;
+    }
+
+    private async Task<Result<Unit>> ExecuteAsync(DisableTwoFactorCommand command, CancellationToken cancellationToken)
+    {
         if (!await identity.CheckPasswordAsync(command.UserId, command.Password))
         {
-            await RecordAsync(command, ErrorCodes.InvalidPassword, false, cancellationToken);
             return Result<Unit>.Failure(ErrorKind.Validation, "Invalid password.", ErrorCodes.InvalidPassword);
         }
 
         if (!await identity.VerifyCodeOrRecoveryAsync(command.UserId, command.Code))
         {
-            await RecordAsync(command, ErrorCodes.InvalidTwoFactorCode, false, cancellationToken);
             return Result<Unit>.Failure(
                 ErrorKind.Validation, "Invalid verification code.", ErrorCodes.InvalidTwoFactorCode);
         }
@@ -39,14 +51,7 @@ public class DisableTwoFactorCommandHandler(
         }
 
         await refreshTokens.RevokeOtherSessionsAsync(command.UserId, command.SessionId, cancellationToken);
-        await RecordAsync(command, null, true, cancellationToken);
 
         return Result<Unit>.Success(Unit.Value);
-    }
-
-    private Task RecordAsync(DisableTwoFactorCommand command, string? details, bool succeeded, CancellationToken cancellationToken)
-    {
-        return audit.RecordTwoFactorAsync(
-            AuditAction.TwoFactorDisabled, command.UserId, command.UserAgent, command.IpAddress, details, succeeded, cancellationToken);
     }
 }

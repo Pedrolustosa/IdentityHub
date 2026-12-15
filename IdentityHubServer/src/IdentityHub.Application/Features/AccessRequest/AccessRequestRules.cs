@@ -46,6 +46,14 @@ internal static class AccessRequestRules
 
     public static DateTime? AsUtc(DateTime? value) => value is null ? null : AsUtc(value.Value);
 
+    public static AuditEntry ReviewEntry(
+        AuditAction action, string actorUserId, Entity request, int hours, string? ipAddress, string? userAgent)
+    {
+        return new AuditEntry(
+            action, actorUserId, null, request.RequesterId, request.RequesterEmail, ipAddress, userAgent,
+            Details(request.RoleName, hours), true);
+    }
+
     public static async Task RecordAsync(
         IAuditService audit,
         AuditAction action,

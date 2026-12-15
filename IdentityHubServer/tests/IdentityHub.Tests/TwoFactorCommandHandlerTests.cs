@@ -60,8 +60,8 @@ public class TwoFactorCommandHandlerTests
     {
         SetEnabled(true);
 
-        var result = await new SetupTwoFactorCommandHandler(identity.Object)
-            .HandleAsync(new SetupTwoFactorCommand(UserId), CancellationToken.None);
+        var result = await new SetupTwoFactorCommandHandler(identity.Object, audit.Object)
+            .HandleAsync(new SetupTwoFactorCommand(UserId, null, null), CancellationToken.None);
 
         Assert.Equal(ErrorKind.Conflict, result.Kind);
         Assert.Equal(ErrorCodes.TwoFactorAlreadyEnabled, result.Code);
@@ -73,15 +73,18 @@ public class TwoFactorCommandHandlerTests
     {
         SetEnabled(false);
 
-        var result = await new SetupTwoFactorCommandHandler(identity.Object)
-            .HandleAsync(new SetupTwoFactorCommand(UserId), CancellationToken.None);
+        var result = await new SetupTwoFactorCommandHandler(identity.Object, audit.Object)
+            .HandleAsync(new SetupTwoFactorCommand(UserId, null, null), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         Assert.Equal(SharedKey, result.Value!.SharedKey);
         Assert.StartsWith("otpauth://totp/", result.Value.OtpAuthUri);
+        audit.Verify(service => service.RecordAsync(
+            It.Is<AuditEntry>(entry => entry.Action == AuditAction.TwoFactorSetupStarted && !entry.ToString().Contains(SharedKey)),
+            It.IsAny<CancellationToken>()), Times.Once);
     }
 
-    private EnableTwoFactorCommandHandler EnableHandler() => new(identity.Object, refreshTokens.Object, audit.Object);
+    private EnableTwoFactorCommandHandler EnableHandler() => new(identity.Object, refreshTokens.Object, new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object));
 
     [Fact]
     public async Task Enable_WithWrongCode_DoesNotEnable()
@@ -137,7 +140,7 @@ public class TwoFactorCommandHandlerTests
         Assert.Equal(ErrorCodes.TwoFactorAlreadyEnabled, result.Code);
     }
 
-    private DisableTwoFactorCommandHandler DisableHandler() => new(identity.Object, refreshTokens.Object, audit.Object);
+    private DisableTwoFactorCommandHandler DisableHandler() => new(identity.Object, refreshTokens.Object, new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object));
 
     [Fact]
     public async Task Disable_WithWrongPassword_DoesNotDisable()
@@ -199,7 +202,7 @@ public class TwoFactorCommandHandlerTests
         SetEnabled(true);
         var sessionId = Guid.NewGuid();
 
-        var result = await new RegenerateRecoveryCodesCommandHandler(identity.Object, refreshTokens.Object, audit.Object)
+        var result = await new RegenerateRecoveryCodesCommandHandler(identity.Object, refreshTokens.Object, new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object))
             .HandleAsync(new RegenerateRecoveryCodesCommand(UserId, sessionId, ValidCode, null, null), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
@@ -214,7 +217,7 @@ public class TwoFactorCommandHandlerTests
     {
         SetEnabled(true);
 
-        var result = await new RegenerateRecoveryCodesCommandHandler(identity.Object, refreshTokens.Object, audit.Object)
+        var result = await new RegenerateRecoveryCodesCommandHandler(identity.Object, refreshTokens.Object, new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object))
             .HandleAsync(new RegenerateRecoveryCodesCommand(UserId, null, "000000", null, null), CancellationToken.None);
 
         Assert.Equal(ErrorCodes.InvalidTwoFactorCode, result.Code);

@@ -7,14 +7,17 @@ import { PagedResponse } from '../../../core/models/user-admin.models';
 import { AuditService } from '../../../core/services/audit.service';
 import { LanguageService } from '../../../core/services/language.service';
 import { getErrorMessage } from '../../../core/utils/api-error';
+import { AuditStatusComponent } from '../audit-status/audit-status.component';
 
 type ResultFilter = 'all' | 'success' | 'failure';
+
+const SHORT_HASH_LENGTH = 12;
 
 const TRANSLATED_REASONS = new Set(['invalid_credentials', 'account_deactivated', 'locked_out']);
 
 @Component({
   selector: 'app-audit',
-  imports: [TranslatePipe],
+  imports: [TranslatePipe, AuditStatusComponent],
   templateUrl: './audit.component.html',
   styleUrl: './audit.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -121,6 +124,10 @@ export class AuditComponent {
 
   protected formatDate(value: string): string {
     return this.dateFormat().format(new Date(value));
+  }
+
+  protected shortHash(hash: string): string {
+    return hash.slice(0, SHORT_HASH_LENGTH);
   }
 
   protected reasonKey(details: string | null): string | null {

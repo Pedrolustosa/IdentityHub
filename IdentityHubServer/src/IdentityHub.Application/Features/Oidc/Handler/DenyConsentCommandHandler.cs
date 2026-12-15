@@ -7,7 +7,8 @@ using IdentityHub.Domain.Enums;
 
 namespace IdentityHub.Application.Features.Oidc.Handler;
 
-public class DenyConsentCommandHandler(IOidcClientService clients) : ICommandHandler<DenyConsentCommand, DenyConsentResponse>
+public class DenyConsentCommandHandler(IOidcClientService clients, IAuditService audit)
+    : ICommandHandler<DenyConsentCommand, DenyConsentResponse>
 {
     public async Task<Result<DenyConsentResponse>> HandleAsync(DenyConsentCommand command, CancellationToken cancellationToken)
     {
@@ -26,6 +27,12 @@ public class DenyConsentCommandHandler(IOidcClientService clients) : ICommandHan
         {
             url += $"&state={Uri.EscapeDataString(command.Request.State)}";
         }
+
+        await audit.TryRecordAsync(
+            new AuditEntry(
+                AuditAction.OidcConsentDenied, command.UserId, null, command.UserId, null,
+                command.IpAddress, command.UserAgent, command.Request.ClientId, true),
+            cancellationToken);
 
         return Result<DenyConsentResponse>.Success(new DenyConsentResponse(url));
     }

@@ -9,7 +9,8 @@ namespace IdentityHub.Application.Features.TwoFactor.Handler;
 public class EnableTwoFactorCommandHandler(
     IIdentityService identity,
     IRefreshTokenRepository refreshTokens,
-    IAuditService audit)
+    IAuditedTransaction transaction,
+    IAuditFailureRecorder failures)
     : ICommandHandler<EnableTwoFactorCommand, RecoveryCodesResponse>
 {
     public async Task<Result<RecoveryCodesResponse>> HandleAsync(
@@ -23,29 +24,34 @@ public class EnableTwoFactorCommandHandler(
                 ErrorKind.Conflict, "Two-factor authentication is already enabled.", ErrorCodes.TwoFactorAlreadyEnabled);
         }
 
+        var entry = TwoFactorSupport.Entry(
+            AuditAction.TwoFactorEnabled, command.UserId, command.UserAgent, command.IpAddress);
+
         if (!await identity.VerifyAuthenticatorCodeAsync(command.UserId, command.Code))
         {
-            await RecordAsync(command, ErrorCodes.InvalidTwoFactorCode, false, cancellationToken);
-            return Result<RecoveryCodesResponse>.Failure(
+            var invalid = Result<RecoveryCodesResponse>.Failure(
                 ErrorKind.Validation, "Invalid verification code.", ErrorCodes.InvalidTwoFactorCode);
+
+            await failures.RecordAsync(invalid, entry, cancellationToken);
+
+            return invalid;
         }
 
-        var codes = await identity.EnableTwoFactorAsync(command.UserId);
+        return await transaction.ExecuteAsync(
+            async token =>
+            {
+                var codes = await identity.EnableTwoFactorAsync(command.UserId);
 
-        if (codes is null)
-        {
-            return Result<RecoveryCodesResponse>.Failure(ErrorKind.NotFound, "User not found.");
-        }
+                if (codes is null)
+                {
+                    return Result<RecoveryCodesResponse>.Failure(ErrorKind.NotFound, "User not found.");
+                }
 
-        await refreshTokens.RevokeOtherSessionsAsync(command.UserId, command.SessionId, cancellationToken);
-        await RecordAsync(command, null, true, cancellationToken);
+                await refreshTokens.RevokeOtherSessionsAsync(command.UserId, command.SessionId, token);
 
-        return Result<RecoveryCodesResponse>.Success(new RecoveryCodesResponse(codes));
-    }
-
-    private Task RecordAsync(EnableTwoFactorCommand command, string? details, bool succeeded, CancellationToken cancellationToken)
-    {
-        return audit.RecordTwoFactorAsync(
-            AuditAction.TwoFactorEnabled, command.UserId, command.UserAgent, command.IpAddress, details, succeeded, cancellationToken);
+                return Result<RecoveryCodesResponse>.Success(new RecoveryCodesResponse(codes));
+            },
+            _ => entry,
+            cancellationToken);
     }
 }

@@ -9,32 +9,43 @@ namespace IdentityHub.Application.Features.Auth.Handler;
 public class ChangePasswordCommandHandler(
     IIdentityService identity,
     IRefreshTokenRepository refreshTokens,
-    IAuditService audit)
+    IAuditedTransaction transaction,
+    IAuditFailureRecorder failures)
     : ICommandHandler<ChangePasswordCommand, Unit>
 {
     public async Task<Result<Unit>> HandleAsync(ChangePasswordCommand command, CancellationToken cancellationToken)
     {
-        var result = string.Equals(command.CurrentPassword, command.NewPassword, StringComparison.Ordinal)
-            ? Result.Failure(
+        var entry = new AuditEntry(
+            AuditAction.PasswordChanged, command.UserId, null, null, null, command.IpAddress, command.UserAgent, null, true);
+
+        var result = await transaction.ExecuteAsync(
+            token => ExecuteAsync(command, token), _ => entry, cancellationToken);
+
+        await failures.RecordAsync(result, entry, cancellationToken);
+
+        return result;
+    }
+
+    private async Task<Result<Unit>> ExecuteAsync(ChangePasswordCommand command, CancellationToken cancellationToken)
+    {
+        if (string.Equals(command.CurrentPassword, command.NewPassword, StringComparison.Ordinal))
+        {
+            return Result<Unit>.Failure(
                 ErrorKind.Validation,
                 "The new password must be different from the current one.",
-                ErrorCodes.PasswordUnchanged)
-            : await identity.ChangePasswordAsync(command.UserId, command.CurrentPassword, command.NewPassword);
-
-        if (result.IsSuccess)
-        {
-            await refreshTokens.RevokeAllForUserAsync(command.UserId, cancellationToken);
-            await refreshTokens.SaveChangesAsync(cancellationToken);
+                ErrorCodes.PasswordUnchanged);
         }
 
-        await audit.TryRecordAsync(
-            new AuditEntry(
-                AuditAction.PasswordChanged, command.UserId, null, null, null, command.IpAddress, command.UserAgent,
-                result.IsSuccess ? null : result.FailureDetails(), result.IsSuccess),
-            cancellationToken);
+        var changed = await identity.ChangePasswordAsync(command.UserId, command.CurrentPassword, command.NewPassword);
 
-        return result.IsSuccess
-            ? Result<Unit>.Success(Unit.Value)
-            : Result<Unit>.Failure(result.Kind!.Value, result.Error!, result.Code);
+        if (!changed.IsSuccess)
+        {
+            return Result<Unit>.Failure(changed.Kind!.Value, changed.Error!, changed.Code);
+        }
+
+        await refreshTokens.RevokeAllForUserAsync(command.UserId, cancellationToken);
+        await refreshTokens.SaveChangesAsync(cancellationToken);
+
+        return Result<Unit>.Success(Unit.Value);
     }
 }

@@ -7,28 +7,22 @@ using IdentityHub.Domain.Enums;
 
 namespace IdentityHub.Application.Features.Oidc.Handler;
 
-public class RotateClientSecretCommandHandler(IOidcClientService clients, IAuditService audit)
+public class RotateClientSecretCommandHandler(
+    IOidcClientService clients, IAuditedTransaction transaction, IAuditFailureRecorder failures)
     : ICommandHandler<RotateClientSecretCommand, OidcClientSecretResponse>
 {
     public async Task<Result<OidcClientSecretResponse>> HandleAsync(
         RotateClientSecretCommand command, CancellationToken cancellationToken)
     {
         var existing = await clients.GetAsync(command.Id, cancellationToken);
-        var result = await ExecuteAsync(existing, command, cancellationToken);
-        var clientId = existing?.ClientId ?? command.Id;
+        var entry = new AuditEntry(
+            AuditAction.OidcClientSecretRotated, command.ActorUserId, null, null, null, command.IpAddress, command.UserAgent,
+            existing?.ClientId ?? command.Id, true);
 
-        await audit.TryRecordAsync(
-            new AuditEntry(
-                AuditAction.OidcClientSecretRotated,
-                command.ActorUserId,
-                null,
-                null,
-                null,
-                command.IpAddress,
-                command.UserAgent,
-                result.IsSuccess ? clientId : result.FailureDetails(clientId),
-                result.IsSuccess),
-            cancellationToken);
+        var result = await transaction.ExecuteAsync(
+            token => ExecuteAsync(existing, command, token), _ => entry, cancellationToken);
+
+        await failures.RecordAsync(result, entry, cancellationToken);
 
         return result;
     }

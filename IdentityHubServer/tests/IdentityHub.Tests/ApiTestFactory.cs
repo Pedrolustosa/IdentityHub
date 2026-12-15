@@ -18,11 +18,14 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
     private readonly string root = Path.Combine(Path.GetTempPath(), $"identityhub-api-{Guid.NewGuid():N}");
     private readonly string environment;
     private readonly Dictionary<string, string?> settings;
+    private readonly Action<IServiceCollection>? configure;
 
-    public ApiTestFactory(string environment = "Development", Dictionary<string, string?>? overrides = null)
+    public ApiTestFactory(string environment = "Development", Dictionary<string, string?>? overrides = null,
+        Action<IServiceCollection>? configure = null)
     {
         Directory.CreateDirectory(root);
         this.environment = environment;
+        this.configure = configure;
         settings = TestSecrets.Settings(root, AdminPassword);
 
         if (environment != "Development")
@@ -44,7 +47,11 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
             builder.UseSetting(key, value);
         }
 
-        builder.ConfigureTestServices(services => services.AddSingleton<IStartupFilter, RemoteIpStartupFilter>());
+        builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton<IStartupFilter, RemoteIpStartupFilter>();
+            configure?.Invoke(services);
+        });
     }
 
     public HttpClient CreateHttpsClient() => CreateClient(new WebApplicationFactoryClientOptions

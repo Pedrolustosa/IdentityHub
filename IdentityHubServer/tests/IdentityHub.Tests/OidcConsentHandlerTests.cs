@@ -29,7 +29,7 @@ public class OidcConsentHandlerTests
     [Fact]
     public async Task Grant_ScopeOutsideAllowed_ReturnsInvalidScope()
     {
-        var handler = new GrantConsentCommandHandler(clients.Object, consents.Object, audit.Object);
+        var handler = new GrantConsentCommandHandler(clients.Object, consents.Object, new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object));
 
         var result = await handler.HandleAsync(
             new GrantConsentCommand("user-1", "my-app", ["openid", "email"], null, null), CancellationToken.None);
@@ -43,7 +43,7 @@ public class OidcConsentHandlerTests
     [Fact]
     public async Task Grant_AllowedScopes_StoresAuthorization()
     {
-        var handler = new GrantConsentCommandHandler(clients.Object, consents.Object, audit.Object);
+        var handler = new GrantConsentCommandHandler(clients.Object, consents.Object, new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object));
 
         var result = await handler.HandleAsync(
             new GrantConsentCommand("user-1", "my-app", ["profile", "openid"], null, null), CancellationToken.None);
@@ -57,18 +57,21 @@ public class OidcConsentHandlerTests
     [Fact]
     public async Task Deny_WithState_ReturnsAccessDeniedAndState()
     {
-        var result = await new DenyConsentCommandHandler(clients.Object)
-            .HandleAsync(new DenyConsentCommand(Request(state: "abc 123")), CancellationToken.None);
+        var result = await new DenyConsentCommandHandler(clients.Object, audit.Object)
+            .HandleAsync(new DenyConsentCommand(Request(state: "abc 123"), "user-1", null, null), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         Assert.Equal("https://app.exemplo.com/cb?error=access_denied&state=abc%20123", result.Value!.RedirectUrl);
+        audit.Verify(service => service.RecordAsync(
+            It.Is<AuditEntry>(entry => entry.Action == AuditAction.OidcConsentDenied && entry.Details == "my-app"),
+            It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
     public async Task Deny_WithoutState_OmitsState()
     {
-        var result = await new DenyConsentCommandHandler(clients.Object)
-            .HandleAsync(new DenyConsentCommand(Request()), CancellationToken.None);
+        var result = await new DenyConsentCommandHandler(clients.Object, audit.Object)
+            .HandleAsync(new DenyConsentCommand(Request(), "user-1", null, null), CancellationToken.None);
 
         Assert.Equal("https://app.exemplo.com/cb?error=access_denied", result.Value!.RedirectUrl);
     }
@@ -76,8 +79,8 @@ public class OidcConsentHandlerTests
     [Fact]
     public async Task Deny_UnregisteredRedirectUri_ReturnsInvalidRequest()
     {
-        var result = await new DenyConsentCommandHandler(clients.Object)
-            .HandleAsync(new DenyConsentCommand(Request("https://evil.exemplo.com/cb")), CancellationToken.None);
+        var result = await new DenyConsentCommandHandler(clients.Object, audit.Object)
+            .HandleAsync(new DenyConsentCommand(Request("https://evil.exemplo.com/cb"), "user-1", null, null), CancellationToken.None);
 
         Assert.Equal(ErrorCodes.OidcInvalidRequest, result.Code);
     }
@@ -88,7 +91,7 @@ public class OidcConsentHandlerTests
         consents.Setup(service => service.RevokeAsync("user-1", "auth-of-user-2", It.IsAny<CancellationToken>()))
             .ReturnsAsync((OidcAuthorizationDto?)null);
 
-        var result = await new RevokeAuthorizationCommandHandler(consents.Object, audit.Object)
+        var result = await new RevokeAuthorizationCommandHandler(consents.Object, new FakeAuditedTransaction(audit.Object))
             .HandleAsync(new RevokeAuthorizationCommand("user-1", "auth-of-user-2", null, null), CancellationToken.None);
 
         Assert.Equal(ErrorKind.NotFound, result.Kind);

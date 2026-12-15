@@ -7,27 +7,25 @@ using IdentityHub.Domain.Enums;
 
 namespace IdentityHub.Application.Features.Oidc.Handler;
 
-public class GrantConsentCommandHandler(IOidcClientService clients, IOidcConsentService consents, IAuditService audit)
+public class GrantConsentCommandHandler(
+    IOidcClientService clients,
+    IOidcConsentService consents,
+    IAuditedTransaction transaction,
+    IAuditFailureRecorder failures)
     : ICommandHandler<GrantConsentCommand, Unit>
 {
     public async Task<Result<Unit>> HandleAsync(GrantConsentCommand command, CancellationToken cancellationToken)
     {
         var scopes = OidcScopeCatalog.Normalize(command.Scopes, includeOpenId: false);
-        var result = await ExecuteAsync(command, scopes, cancellationToken);
-        var details = $"{command.ClientId}: {string.Join(' ', scopes)}";
+        var entry = new AuditEntry(
+            AuditAction.OidcConsentGranted, command.UserId, null, command.UserId, null, command.IpAddress, command.UserAgent, command.ClientId, true);
 
-        await audit.TryRecordAsync(
-            new AuditEntry(
-                AuditAction.OidcConsentGranted,
-                command.UserId,
-                null,
-                command.UserId,
-                null,
-                command.IpAddress,
-                command.UserAgent,
-                result.IsSuccess ? details : result.FailureDetails(command.ClientId),
-                result.IsSuccess),
+        var result = await transaction.ExecuteAsync(
+            token => ExecuteAsync(command, scopes, token),
+            _ => entry with { Details = $"{command.ClientId}: {string.Join(' ', scopes)}" },
             cancellationToken);
+
+        await failures.RecordAsync(result, entry, cancellationToken);
 
         return result;
     }

@@ -2,10 +2,11 @@ using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Common;
 using IdentityHub.Application.Features.TwoFactor.Commands;
 using IdentityHub.Application.Responses;
+using IdentityHub.Domain.Enums;
 
 namespace IdentityHub.Application.Features.TwoFactor.Handler;
 
-public class SetupTwoFactorCommandHandler(IIdentityService identity)
+public class SetupTwoFactorCommandHandler(IIdentityService identity, IAuditService audit)
     : ICommandHandler<SetupTwoFactorCommand, TwoFactorSetupResponse>
 {
     public async Task<Result<TwoFactorSetupResponse>> HandleAsync(
@@ -21,8 +22,16 @@ public class SetupTwoFactorCommandHandler(IIdentityService identity)
 
         var setup = await identity.ResetAuthenticatorAsync(command.UserId);
 
-        return setup is null
-            ? Result<TwoFactorSetupResponse>.Failure(ErrorKind.NotFound, "User not found.")
-            : Result<TwoFactorSetupResponse>.Success(new TwoFactorSetupResponse(setup.SharedKey, setup.OtpAuthUri));
+        if (setup is null)
+        {
+            return Result<TwoFactorSetupResponse>.Failure(ErrorKind.NotFound, "User not found.");
+        }
+
+        await audit.TryRecordAsync(
+            TwoFactorSupport.Entry(
+                AuditAction.TwoFactorSetupStarted, command.UserId, command.UserAgent, command.IpAddress),
+            cancellationToken);
+
+        return Result<TwoFactorSetupResponse>.Success(new TwoFactorSetupResponse(setup.SharedKey, setup.OtpAuthUri));
     }
 }

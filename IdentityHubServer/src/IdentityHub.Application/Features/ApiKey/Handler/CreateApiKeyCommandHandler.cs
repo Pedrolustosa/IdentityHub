@@ -8,10 +8,21 @@ using ApiKeyEntity = IdentityHub.Domain.Entities.ApiKey;
 
 namespace IdentityHub.Application.Features.ApiKey.Handler;
 
-public class CreateApiKeyCommandHandler(IApiKeyRepository apiKeys, IApiKeyGenerator generator, IAuditService audit)
+public class CreateApiKeyCommandHandler(
+    IApiKeyRepository apiKeys, IApiKeyGenerator generator, IAuditedTransaction transaction)
     : ICommandHandler<CreateApiKeyCommand, CreateApiKeyResponse>
 {
-    public async Task<Result<CreateApiKeyResponse>> HandleAsync(CreateApiKeyCommand command, CancellationToken cancellationToken)
+    public Task<Result<CreateApiKeyResponse>> HandleAsync(CreateApiKeyCommand command, CancellationToken cancellationToken)
+    {
+        return transaction.ExecuteAsync(
+            token => ExecuteAsync(command, token),
+            created => new AuditEntry(
+                AuditAction.ApiKeyCreated, command.UserId, null, null, null,
+                command.IpAddress, command.UserAgent, $"{created.ApiKey.Prefix} {created.ApiKey.Name}", true),
+            cancellationToken);
+    }
+
+    private async Task<Result<CreateApiKeyResponse>> ExecuteAsync(CreateApiKeyCommand command, CancellationToken cancellationToken)
     {
         var name = command.Name?.Trim() ?? string.Empty;
 
@@ -60,12 +71,6 @@ public class CreateApiKeyCommandHandler(IApiKeyRepository apiKeys, IApiKeyGenera
 
         await apiKeys.AddAsync(apiKey, cancellationToken);
         await apiKeys.SaveChangesAsync(cancellationToken);
-
-        await audit.TryRecordAsync(
-            new AuditEntry(
-                AuditAction.ApiKeyCreated, command.UserId, null, null, null,
-                command.IpAddress, command.UserAgent, $"{apiKey.Prefix} {apiKey.Name}", true),
-            cancellationToken);
 
         return Result<CreateApiKeyResponse>.Success(new CreateApiKeyResponse(apiKey.ToDto(now), generated.Key));
     }

@@ -25,6 +25,7 @@ public sealed class DatabaseInitializerTests : IDisposable
         bool? requireChange = null)
     {
         var settings = TestSecrets.Settings(root, seedPassword ?? password);
+        settings["Audit:IntegrityKey"] = TestSecrets.NewJwtKey();
 
         if (requireChange is not null)
         {
@@ -120,6 +121,30 @@ public sealed class DatabaseInitializerTests : IDisposable
             () => DatabaseInitializer.InitializeAsync(provider));
 
         Assert.Contains("StoreDown: Store unavailable.", exception.Message);
+    }
+
+    [Fact]
+    public async Task AuditFailure_LeavesNoAdminBehind()
+    {
+        await using var provider = CreateProvider();
+
+        using (var scope = provider.CreateScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<AppDbContext>().Database;
+            await database.MigrateAsync();
+            await database.ExecuteSqlRawAsync(AuditTestHost.BlockInserts);
+        }
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => DatabaseInitializer.InitializeAsync(provider));
+
+        Assert.DoesNotContain(password, exception.ToString());
+        Assert.DoesNotContain(TestSecrets.AdminEmail, exception.Message);
+
+        using (var scope = provider.CreateScope())
+        {
+            Assert.False(await scope.ServiceProvider.GetRequiredService<AppDbContext>().Users.AnyAsync());
+        }
     }
 
     [Fact]

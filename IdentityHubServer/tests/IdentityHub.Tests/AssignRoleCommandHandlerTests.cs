@@ -13,7 +13,7 @@ public class AssignRoleCommandHandlerTests
     private readonly Mock<IIdentityService> identity = new();
     private readonly Mock<IAuditService> audit = new();
 
-    private AssignRoleCommandHandler CreateHandler() => new(identity.Object, audit.Object);
+    private AssignRoleCommandHandler CreateHandler() => new(identity.Object, new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object));
 
     [Fact]
     public async Task AssignRole_RecordsRoleAssignedWithAdminAsActorAndUserAsTarget()
