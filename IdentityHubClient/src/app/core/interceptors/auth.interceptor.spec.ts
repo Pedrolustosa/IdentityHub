@@ -1,0 +1,261 @@
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpTestingController } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { TranslateService } from '@ngx-translate/core';
+import { createFakeJwt } from '../../../testing/fake-jwt';
+import { buildAuthResponse } from '../../../testing/fixtures';
+import {
+  createToastrSpy,
+  provideTestBase,
+  provideToastrSpy,
+  useTestEnvironment,
+} from '../../../testing/test-base';
+import { provideTestTranslate } from '../../../testing/test-translate';
+import {
+  api,
+  expectNoRequest,
+  expectRequest,
+  failWith,
+  signIn,
+  spyOnNavigation,
+} from '../../../testing/test-utils';
+import { AuthService } from '../services/auth.service';
+import { NotificationService } from '../services/notification.service';
+import { TokenStorageService } from '../services/token-storage.service';
+import { authInterceptor } from './auth.interceptor';
+
+const RENEWED = buildAuthResponse({
+  accessToken: 'renewed-access',
+  refreshToken: 'renewed-refresh',
+});
+
+describe('authInterceptor', () => {
+  useTestEnvironment();
+
+  let http: HttpClient;
+  let auth: AuthService;
+  let toastr: ReturnType<typeof createToastrSpy>;
+  let navigation: ReturnType<typeof spyOnNavigation>;
+
+  beforeEach(() => {
+    toastr = createToastrSpy();
+    TestBed.configureTestingModule({
+      providers: [
+        provideTestBase(authInterceptor),
+        provideTestTranslate(),
+        provideToastrSpy(toastr),
+      ],
+    });
+    http = TestBed.inject(HttpClient);
+    auth = TestBed.inject(AuthService);
+    navigation = spyOnNavigation();
+  });
+
+  function getProtected(path = '/api/sessions') {
+    const next = vi.fn();
+    const error = vi.fn<(error: HttpErrorResponse) => void>();
+    http.get(api(path)).subscribe({ next, error });
+    return { next, error };
+  }
+
+  it('apiRequest_WithSession_SendsBearerToken', () => {
+    const { accessToken } = signIn();
+    getProtected();
+
+    const { headers } = expectRequest('GET', '/api/sessions').request;
+
+    expect(headers.get('Authorization')).toBe(`Bearer ${accessToken}`);
+    expect(headers.get('ngsw-bypass')).toBe('true');
+  });
+
+  it('apiRequest_WithoutSession_HasNoAuthorizationHeader', () => {
+    getProtected();
+
+    expect(expectRequest('GET', '/api/sessions').request.headers.has('Authorization')).toBe(false);
+  });
+
+  it('externalRequest_WithSession_DoesNotLeakTheToken', () => {
+    signIn();
+    http.get('https://external.example.test/data').subscribe();
+
+    const { headers } = TestBed.inject(HttpTestingController).expectOne(
+      'https://external.example.test/data',
+    ).request;
+
+    expect(headers.has('Authorization')).toBe(false);
+    expect(headers.has('ngsw-bypass')).toBe(false);
+  });
+
+  it.each([
+    'login',
+    'login/two-factor',
+    'register',
+    'registration-roles',
+    'forgot-password',
+    'reset-password',
+    'refresh-token',
+  ])('publicEndpoint %s_WithSession_HasNoAuthorizationHeader', (endpoint) => {
+    signIn();
+    http.post(api(`/api/auth/${endpoint}`), {}).subscribe();
+
+    expect(
+      expectRequest('POST', `/api/auth/${endpoint}`).request.headers.has('Authorization'),
+    ).toBe(false);
+  });
+
+  it.each(['change-password', 'logout'])(
+    'authenticatedAuthEndpoint %s_SendsBearerToken',
+    (endpoint) => {
+      signIn();
+      http.post(api(`/api/auth/${endpoint}`), {}).subscribe();
+
+      expect(
+        expectRequest('POST', `/api/auth/${endpoint}`).request.headers.has('Authorization'),
+      ).toBe(true);
+    },
+  );
+
+  it('unauthorized_RefreshesTokenAndRepeatsTheRequestOnce', () => {
+    signIn();
+    const { next, error } = getProtected();
+
+    failWith(expectRequest('GET', '/api/sessions'), 401);
+    expectRequest('POST', '/api/auth/refresh-token').flush(RENEWED);
+    const retry = expectRequest('GET', '/api/sessions');
+    expect(retry.request.headers.get('Authorization')).toBe('Bearer renewed-access');
+    retry.flush(['ok']);
+
+    expect(next).toHaveBeenCalledExactlyOnceWith(['ok']);
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it('unauthorized_SimultaneousRequests_ShareOneRefresh', () => {
+    signIn();
+    const first = getProtected('/api/sessions');
+    const second = getProtected('/api/api-keys');
+
+    failWith(expectRequest('GET', '/api/sessions'), 401);
+    failWith(expectRequest('GET', '/api/api-keys'), 401);
+    expectRequest('POST', '/api/auth/refresh-token').flush(RENEWED);
+    expectRequest('GET', '/api/sessions').flush('first');
+    expectRequest('GET', '/api/api-keys').flush('second');
+
+    expect(first.next).toHaveBeenCalledWith('first');
+    expect(second.next).toHaveBeenCalledWith('second');
+  });
+
+  it('unauthorized_WhenRefreshFails_EndsSessionAndGoesToLogin', () => {
+    signIn();
+    const { error } = getProtected();
+
+    failWith(expectRequest('GET', '/api/sessions'), 401);
+    failWith(expectRequest('POST', '/api/auth/refresh-token'), 401);
+
+    expect(error).toHaveBeenCalledOnce();
+    expect(auth.isAuthenticated()).toBe(false);
+    expect(localStorage.length).toBe(0);
+    expect(navigation.navigate).toHaveBeenCalledExactlyOnceWith(['/login'], {});
+    expectNoRequest('/api/auth/refresh-token');
+    expectNoRequest('/api/sessions');
+  });
+
+  it('expiredToken_WithRejectedRefresh_IsTreatedAsInvalidSession', () => {
+    signIn({ accessToken: createFakeJwt({ sub: 'user-1', exp: 1 }) });
+    getProtected();
+
+    failWith(expectRequest('GET', '/api/sessions'), 401);
+    failWith(expectRequest('POST', '/api/auth/refresh-token'), 401);
+
+    expect(TestBed.inject(TokenStorageService).getAccessToken()).toBeNull();
+    expect(auth.isAuthenticated()).toBe(false);
+  });
+
+  it('unauthorized_WhenRepeatedRequestIsAlsoRejected_EndsSessionWithoutLooping', () => {
+    signIn();
+    const { error } = getProtected();
+
+    failWith(expectRequest('GET', '/api/sessions'), 401);
+    expectRequest('POST', '/api/auth/refresh-token').flush(RENEWED);
+    failWith(expectRequest('GET', '/api/sessions'), 401);
+
+    expect(error).toHaveBeenCalledOnce();
+    expect(auth.isAuthenticated()).toBe(false);
+    expectNoRequest('/api/auth/refresh-token');
+  });
+
+  it('unauthorized_WhenRefreshIsRateLimited_KeepsTheSession', () => {
+    signIn();
+    const { error } = getProtected();
+
+    failWith(expectRequest('GET', '/api/sessions'), 401);
+    failWith(expectRequest('POST', '/api/auth/refresh-token'), 429, null, { 'Retry-After': '10' });
+
+    expect(error.mock.calls[0][0].status).toBe(429);
+    expect(auth.isAuthenticated()).toBe(true);
+    expect(navigation.navigate).not.toHaveBeenCalled();
+  });
+
+  it('unauthorized_WithoutRefreshToken_DoesNotTryToRefresh', () => {
+    const { error } = getProtected();
+
+    failWith(expectRequest('GET', '/api/sessions'), 401);
+
+    expect(error).toHaveBeenCalledOnce();
+    expectNoRequest('/api/auth/refresh-token');
+  });
+
+  it('unauthorized_OnLogin_DoesNotTryToRefresh', () => {
+    signIn();
+    const error = vi.fn();
+    http.post(api('/api/auth/login'), {}).subscribe({ error });
+
+    failWith(expectRequest('POST', '/api/auth/login'), 401);
+
+    expect(error).toHaveBeenCalledOnce();
+    expectNoRequest('/api/auth/refresh-token');
+  });
+
+  it.each([403, 429, 500])('status %i_DoesNotTriggerRefreshNorEndTheSession', (status) => {
+    signIn();
+    const { error } = getProtected();
+
+    failWith(expectRequest('GET', '/api/sessions'), status);
+
+    expect(error.mock.calls[0][0].status).toBe(status);
+    expectNoRequest('/api/auth/refresh-token');
+    expect(auth.isAuthenticated()).toBe(true);
+    expect(navigation.navigate).not.toHaveBeenCalled();
+  });
+
+  it('forbidden_WithPasswordChangeRequired_GoesToChangePassword', () => {
+    signIn();
+    getProtected();
+
+    failWith(expectRequest('GET', '/api/sessions'), 403, { code: 'password_change_required' });
+
+    expect(auth.mustChangePassword()).toBe(true);
+    expect(navigation.navigate).toHaveBeenCalledExactlyOnceWith(['/change-password']);
+  });
+
+  it('forbidden_WithPasswordChangeRequiredAfterRefresh_GoesToChangePassword', () => {
+    signIn();
+    getProtected();
+
+    failWith(expectRequest('GET', '/api/sessions'), 401);
+    expectRequest('POST', '/api/auth/refresh-token').flush(RENEWED);
+    failWith(expectRequest('GET', '/api/sessions'), 403, { code: 'password_change_required' });
+
+    expect(navigation.navigate).toHaveBeenCalledExactlyOnceWith(['/change-password']);
+  });
+
+  it('rateLimited_ErrorReachesTheToastWithTheRetryAfterSeconds', () => {
+    signIn();
+    TestBed.inject(TranslateService).use('pt');
+    const notifications = TestBed.inject(NotificationService);
+    http.get(api('/api/sessions')).subscribe({ error: (error) => notifications.fromError(error) });
+
+    failWith(expectRequest('GET', '/api/sessions'), 429, null, { 'Retry-After': '42' });
+
+    expect(toastr.error.mock.calls[0][0]).toBe('Aguarde 42 segundos');
+  });
+});

@@ -1,0 +1,122 @@
+import { OTHER_PASSWORD, VALID_PASSWORD, buildUser } from '../../../../testing/fixtures';
+import { useTestEnvironment } from '../../../../testing/test-base';
+import {
+  expectNoRequest,
+  expectRequest,
+  failWith,
+  fill,
+  get,
+  render,
+  respond,
+  setupComponentTest,
+  submit,
+  textOf,
+} from '../../../../testing/test-utils';
+import { RegisterComponent } from './register.component';
+
+const FORM = {
+  fullName: 'Ana Teste',
+  email: 'ana@example.test',
+  phoneNumber: '',
+  password: VALID_PASSWORD,
+  confirmPassword: VALID_PASSWORD,
+};
+
+describe('RegisterComponent', () => {
+  useTestEnvironment();
+
+  function setup(roles: string[] = ['User']) {
+    const context = setupComponentTest();
+    const fixture = render(RegisterComponent);
+    respond(fixture, 'GET', '/api/auth/registration-roles', roles);
+    return { ...context, fixture };
+  }
+
+  function roleOptions(fixture: ReturnType<typeof setup>['fixture']): string[] {
+    const select = get<HTMLSelectElement>(fixture, '[formControlName="role"]');
+    return [...select.options].map((option) => option.value);
+  }
+
+  it('submit_WithEmptyForm_ShowsTheErrorsAndDoesNotCallTheApi', () => {
+    const { fixture } = setup();
+
+    submit(fixture);
+
+    ['validation.fullNameRequired', 'validation.emailInvalid', 'validation.passwordWeak'].forEach(
+      (key) => expect(textOf(fixture)).toContain(key),
+    );
+    expectNoRequest('/api/auth/register');
+  });
+
+  it.each([
+    [
+      'weak',
+      { password: 'weakpassword', confirmPassword: 'weakpassword' },
+      'validation.passwordWeak',
+    ],
+    ['mismatched', { confirmPassword: OTHER_PASSWORD }, 'validation.passwordMismatch'],
+  ])('submit_With %s password_IsRejected', (_case, override, message) => {
+    const { fixture } = setup();
+    fill(fixture, { ...FORM, ...override });
+
+    submit(fixture);
+
+    expect(textOf(fixture)).toContain(message);
+    expectNoRequest('/api/auth/register');
+  });
+
+  it('roles_WithSeveralAllowed_CanBeChosen', () => {
+    const { fixture } = setup(['User', 'Guest']);
+
+    expect(roleOptions(fixture)).toEqual(['User', 'Guest']);
+    expect(get<HTMLSelectElement>(fixture, '[formControlName="role"]').disabled).toBe(false);
+  });
+
+  it('roles_WithOneAllowed_AreLocked', () => {
+    const { fixture } = setup(['Guest']);
+
+    expect(roleOptions(fixture)).toEqual(['Guest']);
+    expect(get<HTMLSelectElement>(fixture, '[formControlName="role"]').disabled).toBe(true);
+  });
+
+  it('roles_WhenTheApiFails_KeepTheDefaultRole', () => {
+    setupComponentTest();
+    const fixture = render(RegisterComponent);
+
+    failWith(expectRequest('GET', '/api/auth/registration-roles'), 500);
+    fixture.detectChanges();
+
+    expect(roleOptions(fixture)).toEqual(['User']);
+  });
+
+  it('submit_WithValidForm_SendsTheChosenRoleAndGoesToLogin', () => {
+    const { fixture, navigation } = setup(['User', 'Guest']);
+    fill(fixture, { ...FORM, role: 'Guest' });
+    submit(fixture);
+
+    const request = expectRequest('POST', '/api/auth/register');
+    expect(request.request.body).toEqual({
+      fullName: 'Ana Teste',
+      email: 'ana@example.test',
+      phoneNumber: null,
+      password: VALID_PASSWORD,
+      role: 'Guest',
+    });
+    request.flush(buildUser());
+
+    expect(navigation.navigate).toHaveBeenCalledExactlyOnceWith(['/login'], {
+      queryParams: { registered: 1 },
+    });
+  });
+
+  it('submit_WithRoleNotAllowed_ShowsTheError', () => {
+    const { fixture, toastr, navigation } = setup();
+    fill(fixture, FORM);
+    submit(fixture);
+
+    failWith(expectRequest('POST', '/api/auth/register'), 400, { code: 'role_not_allowed' });
+
+    expect(toastr.error.mock.calls[0][0]).toBe('Perfil não permitido');
+    expect(navigation.navigate).not.toHaveBeenCalled();
+  });
+});

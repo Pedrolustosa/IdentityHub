@@ -5,12 +5,16 @@
 Tests, continuous integration, dependencies and GitHub settings.
 
 - [Testing](#testing)
+  - [Server](#server)
+  - [Frontend tests](#frontend-tests)
 - [Continuous integration](#continuous-integration)
   - [Running the checks locally](#running-the-checks-locally)
 - [Dependency management](#dependency-management)
 - [Manual GitHub settings](#manual-github-settings)
 
 ## Testing
+
+### Server
 
 ```bash
 cd IdentityHubServer
@@ -19,6 +23,37 @@ dotnet test
 
 The server has more than 450 xUnit tests covering handlers, startup validation, rate limits, authentication, authorization, the audit log, API keys, 2FA, the OIDC provider, the access simulator and the AI assistant tools. They use Moq and `Microsoft.AspNetCore.Mvc.Testing`.
 
+### Frontend tests
+
+The client uses [Vitest](https://vitest.dev) with jsdom, through the Angular CLI. No browser, API or database is needed. Run in `IdentityHubClient`:
+
+```bash
+npm test                     # watches the files and runs again on every change
+npm test -- --watch=false    # runs once and exits, as in CI
+```
+
+To run a single file, add `--include`, for example `npm test -- --watch=false --include=src/app/core/guards/auth.guard.spec.ts`.
+
+**Where things live**
+
+- Each `*.spec.ts` sits next to the file it tests.
+- Shared helpers are in `src/testing`. They are left out of the production build.
+
+| File | Content |
+|---|---|
+| `test-base.ts` | `useTestEnvironment()` isolates each test (clean storage, no pending requests), and `provideTestBase()` supplies the router and the fake HTTP backend |
+| `test-translate.ts` | `provideTestTranslate()`, with a small dictionary. Other keys are shown as they are, so tests can look for them |
+| `test-utils.ts` | Rendering a component, filling in forms, clicking, answering requests and signing in |
+| `fixtures.ts`, `fake-jwt.ts`, `fake-storage.ts` | Made-up data, tokens and storage |
+
+**Conventions**
+
+- Test names follow the server's pattern, in English: `action_Condition_ExpectedResult`, for example `logout_WhenTheApiFails_StillClearsTheSession`.
+- One behaviour per test. Look elements up by `formControlName`, `role`, `type` or translation key, never by CSS class.
+- No real HTTP, no real waiting (use Vitest's fake timers) and no real passwords, keys or tokens.
+- `i18n-keys.spec.ts` fails when a key used in the code is missing from `pt.json` or `en.json`, or when the two files differ.
+- **Every frontend bug fix must include a test that fails without the fix.**
+
 ## Continuous integration
 
 Two GitHub Actions workflows run on every push and pull request to `master`, and can be started by hand from the **Actions** tab. Neither needs a repository secret.
@@ -26,7 +61,7 @@ Two GitHub Actions workflows run on every push and pull request to `master`, and
 | Workflow | Job | What it does |
 |---|---|---|
 | `ci.yml` | `backend` | Restores, builds and tests the server in Release, fails on packages with High or Critical vulnerabilities, and checks formatting (informative only) |
-| `ci.yml` | `frontend` | Installs with `npm ci`, builds, and fails on High or Critical vulnerabilities in production dependencies (informative only for development ones) |
+| `ci.yml` | `frontend` | Installs with `npm ci`, builds, runs the tests, and fails on High or Critical vulnerabilities in production dependencies (informative only for development ones) |
 | `security.yml` | `codeql` | Static analysis of the C# and TypeScript code. Also runs every Monday |
 | `security.yml` | `dependency-review` | On pull requests, refuses new dependencies with High or Critical vulnerabilities |
 | `security.yml` | `secret-scan` | Looks for secrets in the pushed or proposed commits with Gitleaks |
@@ -59,11 +94,12 @@ To reproduce the `frontend` job, run in `IdentityHubClient`:
 ```bash
 npm ci
 npm run build
+npm test -- --watch=false
 npm audit --omit=dev --audit-level=high
 npm audit --audit-level=high
 ```
 
-The client has no tests yet. The `frontend` job runs `npm test -- --watch=false` as soon as a `*.spec.ts` file exists in `src`; whoever adds the first one must also configure a `test` target in `angular.json`. In the same way, a `lint` script in `package.json` is picked up automatically.
+A `lint` script in `package.json` is picked up automatically if one is added.
 
 ## Dependency management
 

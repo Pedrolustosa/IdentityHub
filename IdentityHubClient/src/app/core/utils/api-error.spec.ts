@@ -1,0 +1,78 @@
+import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
+import { TranslateService } from '@ngx-translate/core';
+import { useTestEnvironment } from '../../../testing/test-base';
+import { TEST_TRANSLATIONS, provideTestTranslate } from '../../../testing/test-translate';
+import { getErrorMessage } from './api-error';
+
+function httpError(status: number, error: unknown = null, retryAfter?: string): HttpErrorResponse {
+  const headers = new HttpHeaders(retryAfter === undefined ? {} : { 'Retry-After': retryAfter });
+  return new HttpErrorResponse({ status, error, headers });
+}
+
+describe.each(['pt', 'en'] as const)('getErrorMessage in %s', (language) => {
+  useTestEnvironment();
+
+  const { errors } = TEST_TRANSLATIONS[language] as unknown as { errors: Record<string, string> };
+  const { codes } = errors as unknown as { codes: Record<string, string> };
+
+  beforeEach(() => TestBed.configureTestingModule({ providers: [provideTestTranslate(language)] }));
+
+  function message(error: unknown): string {
+    return getErrorMessage(error, TestBed.inject(TranslateService));
+  }
+
+  it('validationErrors_AreJoined', () => {
+    const body = { errors: { Email: ['Invalid email'], Password: ['Too short', 'Needs a digit'] } };
+
+    expect(message(httpError(400, body))).toBe('Invalid email Too short Needs a digit');
+  });
+
+  it('badRequest_WithOnlyDetail_UsesTheDetail', () => {
+    expect(message(httpError(400, { detail: 'Fictitious detail' }))).toBe('Fictitious detail');
+  });
+
+  it.each([
+    ['password_change_required', errors['passwordChangeRequired']],
+    ['role_not_allowed', errors['roleNotAllowed']],
+    ['self_deactivation', codes['self_deactivation']],
+  ])('knownCode %s_IsTranslated', (code, expected) => {
+    expect(message(httpError(403, { code }))).toBe(expected);
+  });
+
+  it('unknownCode_FallsBackToTheStatus', () => {
+    expect(message(httpError(409, { code: 'never_seen' }))).toBe(errors['conflict']);
+  });
+
+  it.each([
+    [0, 'network'],
+    [400, 'validation'],
+    [401, 'unauthorized'],
+    [403, 'forbidden'],
+    [404, 'notFound'],
+    [409, 'conflict'],
+    [500, 'generic'],
+  ])('status %i_WithEmptyBody_Uses %s', (status, key) => {
+    expect(message(httpError(status))).toBe(errors[key]);
+  });
+
+  it.each([
+    ['30', '30'],
+    ['1.2', '2'],
+  ])('tooManyRequests_WithRetryAfter %s_ShowsTheSeconds', (header, seconds) => {
+    expect(message(httpError(429, null, header))).toBe(
+      errors['rateLimited'].replace('{{seconds}}', seconds),
+    );
+  });
+
+  it.each([undefined, '0', '-5', 'Wed, 01 Jan 2030 00:00:00 GMT'])(
+    'tooManyRequests_WithUnusableRetryAfter %s_UsesTheGenericText',
+    (header) => {
+      expect(message(httpError(429, null, header))).toBe(errors['tooManyRequests']);
+    },
+  );
+
+  it('nonHttpError_UsesTheGenericText', () => {
+    expect(message(new Error('internal detail'))).toBe(errors['generic']);
+  });
+});

@@ -13,6 +13,7 @@
 - [Quick start](#quick-start)
 - [Architecture](#architecture)
 - [Security](#security)
+- [Frontend tests](#frontend-tests)
 - [Documentation](#documentation)
 - [Author and support](#author-and-support)
 - [License](#license)
@@ -199,6 +200,18 @@ IdentityHub/
 > Early versions of this repository had a JWT key and an Admin password in `appsettings.json`. They remain in the Git history and are **compromised**. If you ever used them, [replace them](docs/configuration.md#configuration-and-secrets).
 
 Before going to production, read [Deployment](docs/deployment.md).
+
+## Frontend tests
+
+The client has Vitest unit and component tests. They need no browser and no running API. In `IdentityHubClient`:
+
+```bash
+npm ci                       # first time only
+npm test                     # runs again on every change
+npm test -- --watch=false    # runs once, as in CI
+```
+
+Each `*.spec.ts` sits next to the file it tests, shared helpers live in `src/testing`, and names follow `action_Condition_ExpectedResult`. Every frontend bug fix must include a test. [See the conventions](docs/development.md#frontend-tests)
 
 ## Documentation
 
