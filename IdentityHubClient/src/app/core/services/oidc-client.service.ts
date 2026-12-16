@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
+import { AppConfigService } from './app-config.service';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { environment } from '../../../environments/environment';
 import {
   CreateOidcClientRequest,
   OidcClient,
@@ -13,7 +13,10 @@ import {
 @Injectable({ providedIn: 'root' })
 export class OidcClientService {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = `${environment.apiUrl}/api/oidc/clients`;
+  private readonly config = inject(AppConfigService);
+  private get baseUrl() {
+    return this.config.apiUrl('/api/oidc/clients');
+  }
 
   list(): Observable<OidcClient[]> {
     return this.http.get<OidcClient[]>(this.baseUrl);

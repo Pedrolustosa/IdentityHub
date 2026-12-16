@@ -7,7 +7,7 @@
       "installMode": "prefetch",
       "updateMode": "prefetch",
       "resources": {
-        "files": ["/index.html", "/manifest.webmanifest", "/*.css", "/*.js"]
+        "files": ["/index.html", "/manifest.webmanifest", "/*.css", "/*.js", "!/config.json"]
       }
     },
     {
@@ -20,7 +20,8 @@
           "/i18n/**",
           "/flags/**",
           "/favicon.ico",
-          "/**/*.(svg|cur|jpg|jpeg|png|apng|webp|avif|gif|otf|ttf|woff|woff2)"
+          "/**/*.(svg|cur|jpg|jpeg|png|apng|webp|avif|gif|otf|ttf|woff|woff2)",
+          "!/config.json"
         ]
       }
     }
@@ -32,7 +33,8 @@
     "!/**/*__*/**",
     "!/api/**",
     "!/connect/**",
-    "!/.well-known/**"
+    "!/.well-known/**",
+    "!/config.json"
   ],
   "navigationRequestStrategy": "performance"
 }

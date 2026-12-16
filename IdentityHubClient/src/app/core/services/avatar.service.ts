@@ -1,13 +1,16 @@
 import { HttpClient } from '@angular/common/http';
+import { AppConfigService } from './app-config.service';
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, map, shareReplay, throwError } from 'rxjs';
-import { environment } from '../../../environments/environment';
 import { User } from '../models/auth.models';
 
 @Injectable({ providedIn: 'root' })
 export class AvatarService {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = `${environment.apiUrl}/api/users`;
+  private readonly config = inject(AppConfigService);
+  private get baseUrl() {
+    return this.config.apiUrl('/api/users');
+  }
   private readonly cache = new Map<string, Observable<Blob>>();
 
   get(userId: string, version: number | null): Observable<string> {

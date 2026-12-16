@@ -7,7 +7,9 @@ HTTPS, production rules, reverse proxies and probes. For the steps of a deploy, 
 - [HTTPS](#https)
   - [In development](#in-development)
   - [In production](#in-production)
-  - [Client IP address](#client-ip-address)
+    - [Client IP address](#client-ip-address)
+- [Client runtime configuration](#client-runtime-configuration)
+- [Cabeçalhos de segurança do cliente](#cabeçalhos-de-segurança-do-cliente)
 - [Production](#production)
   - [Trusted proxies](#trusted-proxies)
   - [Health checks](#health-checks)
@@ -32,7 +34,7 @@ dotnet run --project src/IdentityHub.Api --launch-profile https
 
 - The API answers at `https://localhost:5001`, and Swagger, available only in Development, at `https://localhost:5001/swagger`.
 - `http://localhost:5000` exists only to redirect (307) to `https://localhost:5001`.
-- The client app stays at `http://localhost:4200` and calls the API at `https://localhost:5001` (`environment.apiUrl`).
+- The client app stays at `http://localhost:4200`. In development (`ng serve` / development build) it loads `config.json` with `apiUrl` pointing at `https://localhost:5001`.
 
 ### In production
 
@@ -47,6 +49,186 @@ Sessions, the audit log, API keys and rate limits record the client's IP address
 - IPv4 addresses received over IPv6 (`::ffff:203.0.113.7`) are saved as plain IPv4 (`203.0.113.7`), and local requests (`::1`) as `127.0.0.1`.
 - Behind a reverse proxy, the API reads the client address from `X-Forwarded-For` only when the request comes from a trusted proxy. From anyone else the header is ignored, so clients cannot fake their IP.
 - Trusted proxies are the addresses in `ForwardedHeaders:KnownProxies` (for example `ForwardedHeaders__KnownProxies__0=10.0.0.5`) and the networks in `ForwardedHeaders:KnownNetworks`, in CIDR notation (for example `ForwardedHeaders__KnownNetworks__0=10.0.0.0/24`). The same machine (loopback) is trusted automatically only in Development.
+
+## Client runtime configuration
+
+The production client build ships one artifact that can be promoted between environments without rebuilding. The API base URL is not compiled in: it comes from `config.json` at the site root, loaded at startup with `cache: 'no-store'` and `?ngsw-bypass=true` so the service worker never serves a stale copy.
+
+Format:
+
+```json
+{ "apiUrl": "" }
+```
+
+| `apiUrl` | Meaning |
+|---|---|
+| `""` (empty) | Same origin. The client calls relative paths such as `/api/...`, `/connect/...` and `/.well-known/...`. Use a reverse proxy in front of the static site. |
+| `https://api.example.test` | Absolute API origin. Requires CORS on the API with the exact `https` origin of the client. Trailing slashes are stripped at load time. |
+
+Development builds copy `src/config/development/config.json` (`apiUrl` = local API). Production builds copy `src/config/production/config.json` (`apiUrl` empty) via the `assets` lists in `angular.json`. After deploy, edit only the artifact's `config.json`.
+
+Hosting must send `Cache-Control: no-store` for `config.json` (and preferably for `index.html`).
+
+### Same origin with reverse proxy
+
+Example nginx fragment when the API (including the OIDC provider) is reached through the same host as the SPA:
+
+```nginx
+location /api/ { proxy_pass https://identityhub-api; }
+location /connect/ { proxy_pass https://identityhub-api; }
+location /.well-known/ { proxy_pass https://identityhub-api; }
+```
+
+Keep `apiUrl` empty in that environment.
+
+### Different origin
+
+Set `apiUrl` to the public `https` base of the API and configure `Cors:Origins` on the API with the exact client origin (no wildcards).
+
+## Cabeçalhos de segurança do cliente
+
+The client is static files. Security headers are set by the host that serves them; they are not put in `<meta>` tags (`frame-ancestors` does not work in `<meta>`, and `connect-src` depends on the deployed `apiUrl`).
+
+### Required headers
+
+| Header | Guidance |
+|---|---|
+| `Content-Security-Policy` | See policy below; replace `<API_ORIGIN>` with the API origin, or omit that token when `apiUrl` is empty (same origin). |
+| `X-Content-Type-Options` | `nosniff` |
+| `Referrer-Policy` | `no-referrer` |
+| `Permissions-Policy` | Restrictive, no powerful features |
+| `Strict-Transport-Security` | e.g. `max-age=15552000` on HTTPS only |
+| `Cache-Control` | `no-store` for `config.json` and `index.html`; long cache only for hashed assets |
+
+### CSP baseline
+
+```
+default-src 'self';
+script-src 'self';
+style-src 'self' 'unsafe-inline';
+connect-src 'self' <API_ORIGIN>;
+img-src 'self' data: <API_ORIGIN>;
+font-src 'self';
+frame-ancestors 'none';
+base-uri 'self';
+object-src 'none';
+form-action 'self'
+```
+
+`style-src 'unsafe-inline'` is required because Angular injects component styles at runtime. The production build sets `optimization.styles.inlineCritical` to `false` so the critical-CSS inliner does not add an inline event handler on `<link>`; `ngCspNonce` was not adopted because static hosting would need a dynamic nonce per response. Validate this policy in a real browser before production; it was not browser-validated in the automation environment that applied this change.
+
+### nginx
+
+```nginx
+server {
+  listen 443 ssl;
+  server_name app.example.test;
+  root /var/www/identityhub-client;
+  # add_header Strict-Transport-Security "max-age=15552000" always;
+  add_header X-Content-Type-Options nosniff always;
+  add_header Referrer-Policy no-referrer always;
+  add_header Permissions-Policy "accelerometer=(),camera=(),geolocation=(),microphone=(),payment=(),usb=()" always;
+  add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.example.test; img-src 'self' data: https://api.example.test; font-src 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'" always;
+
+  location = /config.json {
+    add_header Cache-Control "no-store" always;
+    try_files $uri =404;
+  }
+
+  location = /index.html {
+    add_header Cache-Control "no-store" always;
+    try_files $uri =404;
+  }
+
+  location / {
+    try_files $uri $uri/ /index.html;
+  }
+
+  location ~* \.[0-9a-f]{8,}\.(js|css|woff2?)$ {
+    expires 1y;
+    add_header Cache-Control "public, immutable";
+  }
+}
+```
+
+### Caddy
+
+```caddy
+app.example.test {
+  root * /var/www/identityhub-client
+  encode gzip
+  header {
+    X-Content-Type-Options nosniff
+    Referrer-Policy no-referrer
+    Permissions-Policy "accelerometer=(),camera=(),geolocation=(),microphone=(),payment=(),usb=()"
+    Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.example.test; img-src 'self' data: https://api.example.test; font-src 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'"
+  }
+  @noStore path /config.json /index.html
+  header @noStore Cache-Control "no-store"
+  @hashed path_regexp hashed \.[0-9a-f]{8,}\.(js|css|woff2?)$
+  header @hashed Cache-Control "public, max-age=31536000, immutable"
+  try_files {path} /index.html
+  file_server
+}
+```
+
+### IIS (`web.config`)
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <system.webServer>
+    <httpProtocol>
+      <customHeaders>
+        <add name="X-Content-Type-Options" value="nosniff" />
+        <add name="Referrer-Policy" value="no-referrer" />
+        <add name="Permissions-Policy" value="accelerometer=(),camera=(),geolocation=(),microphone=(),payment=(),usb=()" />
+        <add name="Content-Security-Policy" value="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.example.test; img-src 'self' data: https://api.example.test; font-src 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'" />
+      </customHeaders>
+    </httpProtocol>
+    <rewrite>
+      <rules>
+        <rule name="SpaFallback" stopProcessing="true">
+          <match url=".*" />
+          <conditions logicalGrouping="MatchAll">
+            <add input="{REQUEST_FILENAME}" matchType="IsFile" negate="true" />
+            <add input="{REQUEST_FILENAME}" matchType="IsDirectory" negate="true" />
+          </conditions>
+          <action type="Rewrite" url="/index.html" />
+        </rule>
+      </rules>
+    </rewrite>
+    <staticContent>
+      <clientCache cacheControlMode="UseMaxAge" cacheControlMaxAge="365.00:00:00" />
+    </staticContent>
+    <location path="config.json">
+      <system.webServer>
+        <httpProtocol>
+          <customHeaders>
+            <add name="Cache-Control" value="no-store" />
+          </customHeaders>
+        </httpProtocol>
+      </system.webServer>
+    </location>
+    <location path="index.html">
+      <system.webServer>
+        <httpProtocol>
+          <customHeaders>
+            <add name="Cache-Control" value="no-store" />
+          </customHeaders>
+        </httpProtocol>
+      </system.webServer>
+    </location>
+  </system.webServer>
+</configuration>
+```
+
+### How to validate
+
+1. Serve the client with the headers above.
+2. Open the app in a real browser with the DevTools console open.
+3. Confirm there are no CSP violations while signing in, loading avatars and navigating the SPA.
+4. Do not promote a policy that has not been checked in a real browser.
 
 ## Production
 

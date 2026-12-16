@@ -4,6 +4,7 @@ using IdentityHub.Api.Authorization;
 using IdentityHub.Api.Configuration;
 using IdentityHub.Api.Extensions;
 using IdentityHub.Api.Observability;
+using IdentityHub.Api.Security;
 using IdentityHub.Application;
 using IdentityHub.Infrastructure;
 using IdentityHub.Infrastructure.Oidc;
@@ -54,6 +55,7 @@ else
 }
 
 app.UseMiddleware<CorrelationIdMiddleware>();
+app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseMiddleware<RequestLoggingMiddleware>();
 
 app.UseExceptionHandler(new ExceptionHandlerOptions

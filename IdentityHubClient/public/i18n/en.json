@@ -583,6 +583,7 @@
     "auditUnavailable": "The audit entry could not be recorded, so the operation was not performed. Please try again.",
     "sessionRevoked": "Your session has ended. Sign in again.",
     "sessionValidationUnavailable": "Your session could not be validated right now. Please try again shortly.",
+    "sessionRefreshUnavailable": "Unstable connection. Your session was kept; please try again in a moment.",
     "privilegeEscalation": "You cannot grant permissions you do not have.",
     "adminAccountRestricted": "Only administrators can change administrator accounts.",
     "codes": {

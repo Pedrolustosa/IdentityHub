@@ -583,6 +583,7 @@
     "auditUnavailable": "Não foi possível registrar a auditoria; a operação não foi realizada. Tente novamente.",
     "sessionRevoked": "Sua sessão foi encerrada. Entre novamente.",
     "sessionValidationUnavailable": "Não foi possível validar sua sessão agora. Tente novamente em instantes.",
+    "sessionRefreshUnavailable": "Conexão instável. Sua sessão foi mantida; tente novamente em instantes.",
     "privilegeEscalation": "Você não pode conceder permissões que não possui.",
     "adminAccountRestricted": "Somente administradores podem alterar contas de administrador.",
     "codes": {

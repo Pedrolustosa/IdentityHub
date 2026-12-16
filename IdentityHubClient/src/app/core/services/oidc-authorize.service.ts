@@ -1,13 +1,16 @@
 import { HttpClient } from '@angular/common/http';
+import { AppConfigService } from './app-config.service';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { environment } from '../../../environments/environment';
 import { AuthorizeInfo } from '../models/oidc.models';
 
 @Injectable({ providedIn: 'root' })
 export class OidcAuthorizeService {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = `${environment.apiUrl}/api/oidc`;
+  private readonly config = inject(AppConfigService);
+  private get baseUrl() {
+    return this.config.apiUrl('/api/oidc');
+  }
 
   createSession(): Observable<void> {
     return this.http.post<void>(`${this.baseUrl}/session`, {}, { withCredentials: true });
@@ -30,6 +33,6 @@ export class OidcAuthorizeService {
   }
 
   connectUrl(query: string): string {
-    return `${environment.apiUrl}/connect/authorize${query}`;
+    return `${this.config.apiUrl('/connect/authorize')}${query}`;
   }
 }

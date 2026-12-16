@@ -1,13 +1,16 @@
 import { HttpClient } from '@angular/common/http';
+import { AppConfigService } from './app-config.service';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { environment } from '../../../environments/environment';
 import { ApiKey, CreateApiKeyRequest, CreateApiKeyResponse } from '../models/api-key.models';
 
 @Injectable({ providedIn: 'root' })
 export class ApiKeyService {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = `${environment.apiUrl}/api/api-keys`;
+  private readonly config = inject(AppConfigService);
+  private get baseUrl() {
+    return this.config.apiUrl('/api/api-keys');
+  }
 
   list(): Observable<ApiKey[]> {
     return this.http.get<ApiKey[]>(this.baseUrl);

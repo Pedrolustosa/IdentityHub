@@ -1,7 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
+import { AppConfigService } from './app-config.service';
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, map, tap } from 'rxjs';
-import { environment } from '../../../environments/environment';
 import {
   AccessRequest,
   AccessRequestFilters,
@@ -14,7 +14,10 @@ import { PagedResponse } from '../models/user-admin.models';
 @Injectable({ providedIn: 'root' })
 export class AccessRequestService {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = `${environment.apiUrl}/api/access-requests`;
+  private readonly config = inject(AppConfigService);
+  private get baseUrl() {
+    return this.config.apiUrl('/api/access-requests');
+  }
 
   readonly pendingTotal = signal(0);
 

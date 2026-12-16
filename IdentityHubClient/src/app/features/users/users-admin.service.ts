@@ -1,13 +1,16 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
+import { AppConfigService } from '../../core/services/app-config.service';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { environment } from '../../../environments/environment';
 import { PagedResponse, UserListFilter, UserListItem } from '../../core/models/user-admin.models';
 
 @Injectable({ providedIn: 'root' })
 export class UsersAdminService {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = `${environment.apiUrl}/api`;
+  private readonly config = inject(AppConfigService);
+  private get baseUrl() {
+    return this.config.apiUrl('/api');
+  }
 
   list(filter: UserListFilter): Observable<PagedResponse<UserListItem>> {
     let params = new HttpParams().set('page', filter.page).set('pageSize', filter.pageSize);

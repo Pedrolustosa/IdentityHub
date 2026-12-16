@@ -2,17 +2,22 @@ import { HttpTestingController, TestRequest } from '@angular/common/http/testing
 import { ApplicationRef, EnvironmentProviders, Provider, Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { environment } from '../environments/environment';
+import { vi } from 'vitest';
 import { AuthResponse } from '../app/core/models/auth.models';
 import { Permission, TemporaryGrant } from '../app/core/models/role.models';
+import { AppConfigService } from '../app/core/services/app-config.service';
 import { PermissionService } from '../app/core/services/permission.service';
 import { TokenStorageService } from '../app/core/services/token-storage.service';
 import { buildAuthResponse } from './fixtures';
-import { createToastrSpy, provideTestBase, provideToastrSpy } from './test-base';
+import { TEST_API_URL, createToastrSpy, provideTestBase, provideToastrSpy } from './test-base';
 import { provideTestTranslate } from './test-translate';
 
 export function api(path: string): string {
-  return `${environment.apiUrl}${path}`;
+  try {
+    return TestBed.inject(AppConfigService).apiUrl(path);
+  } catch {
+    return `${TEST_API_URL}${path.startsWith('/') ? path : `/${path}`}`;
+  }
 }
 
 export async function flushAll(): Promise<void> {

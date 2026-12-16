@@ -1,13 +1,16 @@
 import { HttpClient } from '@angular/common/http';
+import { AppConfigService } from './app-config.service';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { environment } from '../../../environments/environment';
 import { RecoveryCodes, TwoFactorSetup, TwoFactorStatus } from '../models/two-factor.models';
 
 @Injectable({ providedIn: 'root' })
 export class TwoFactorService {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = `${environment.apiUrl}/api/two-factor`;
+  private readonly config = inject(AppConfigService);
+  private get baseUrl() {
+    return this.config.apiUrl('/api/two-factor');
+  }
 
   status(): Observable<TwoFactorStatus> {
     return this.http.get<TwoFactorStatus>(`${this.baseUrl}/status`);

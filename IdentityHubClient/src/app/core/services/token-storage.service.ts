@@ -1,9 +1,9 @@
 import { Injectable, signal } from '@angular/core';
 import { AuthResponse, User } from '../models/auth.models';
 
-const ACCESS_TOKEN_KEY = 'identityhub.accessToken';
-const REFRESH_TOKEN_KEY = 'identityhub.refreshToken';
-const USER_KEY = 'identityhub.user';
+export const ACCESS_TOKEN_KEY = 'identityhub.accessToken';
+export const REFRESH_TOKEN_KEY = 'identityhub.refreshToken';
+export const USER_KEY = 'identityhub.user';
 const PASSWORD_CHANGE_CLAIM = 'pwd_change';
 
 @Injectable({ providedIn: 'root' })
@@ -45,6 +45,20 @@ export class TokenStorageService {
     localStorage.removeItem(USER_KEY);
     this.userState.set(null);
     this.passwordChangeState.set(false);
+  }
+
+  syncFromStorage(): void {
+    this.userState.set(this.readUser());
+    this.passwordChangeState.set(this.readPasswordChangeClaim());
+  }
+
+  isOurStorageKey(key: string | null): boolean {
+    return (
+      key === null ||
+      key === ACCESS_TOKEN_KEY ||
+      key === REFRESH_TOKEN_KEY ||
+      key === USER_KEY
+    );
   }
 
   private readPasswordChangeClaim(): boolean {
