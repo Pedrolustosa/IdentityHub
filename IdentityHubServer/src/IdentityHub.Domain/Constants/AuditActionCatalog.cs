@@ -54,7 +54,12 @@ public static class AuditActionCatalog
             [AuditAction.OidcConsentDenied] = AuditCriticality.BestEffort,
             [AuditAction.AuditVerified] = AuditCriticality.BestEffort,
             [AuditAction.TokenRejected] = AuditCriticality.BestEffort,
-            [AuditAction.BackupStarted] = AuditCriticality.BestEffort
+            [AuditAction.BackupStarted] = AuditCriticality.BestEffort,
+            [AuditAction.PrivilegeEscalationBlocked] = AuditCriticality.BestEffort,
+            [AuditAction.AdminAccountProtected] = AuditCriticality.BestEffort,
+            [AuditAction.PasswordVerificationFailed] = AuditCriticality.BestEffort,
+            [AuditAction.TwoFactorVerificationFailed] = AuditCriticality.BestEffort,
+            [AuditAction.AccountLocked] = AuditCriticality.BestEffort
         };
 
     public static AuditCriticality GetCriticality(this AuditAction action) => Criticality[action];

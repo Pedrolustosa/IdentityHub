@@ -305,17 +305,21 @@ public sealed class SessionRevocationTests : IDisposable
     }
 
     [Fact]
-    public async Task ChangingThePasswordInTheProfile_KeepsTheSessionAfterARefresh()
+    public async Task ProfileUpdate_WithPasswordFields_DoesNotChangeThePasswordOrSessions()
     {
         await CreateUserAsync();
-        var tokens = await LoginAsync();
+        var first = await LoginAsync();
+        var second = await LoginAsync();
+        await AcceptedAsync(second);
 
         await SucceedAsync(
-            HttpMethod.Put, Me, tokens.Access,
+            HttpMethod.Put, Me, first.Access,
             new { fullName = "Member", currentPassword = password, newPassword = TestSecrets.NewPassword() });
 
-        await RejectedAsync(tokens.Access, "token_outdated");
-        await AcceptedAsync(await RenewAsync(tokens));
+        await AcceptedAsync(first);
+        await AcceptedAsync(second);
+        Assert.Equal(HttpStatusCode.OK, (await RefreshAsync(second)).StatusCode);
+        await AcceptedAsync(await LoginAsync());
     }
 
     [Fact]

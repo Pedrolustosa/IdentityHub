@@ -24,8 +24,27 @@ public class TwoFactorCommandHandlerTests
 
     public TwoFactorCommandHandlerTests()
     {
-        identity.Setup(service => service.VerifyAuthenticatorCodeAsync(UserId, ValidCode)).ReturnsAsync(true);
-        identity.Setup(service => service.CheckPasswordAsync(UserId, "Password1")).ReturnsAsync(true);
+        identity.Setup(service => service.VerifyTwoFactorCodeAsync(
+                UserId, ValidCode, It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success());
+        identity.Setup(service => service.VerifyTwoFactorCodeAsync(
+                UserId, "000000", It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Failure(ErrorKind.Validation, "Invalid verification code.", ErrorCodes.InvalidTwoFactorCode));
+        identity.Setup(service => service.VerifyCurrentPasswordAsync(
+                UserId, "Password1", It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success());
+        identity.Setup(service => service.VerifyCurrentPasswordAsync(
+                UserId, "wrong", It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Failure(ErrorKind.Validation, "Invalid password.", ErrorCodes.InvalidPassword));
+        identity.Setup(service => service.VerifyAuthenticatorOrRecoveryAsync(
+                UserId, ValidCode, It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success());
+        identity.Setup(service => service.VerifyAuthenticatorOrRecoveryAsync(
+                UserId, "999999", It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Failure(ErrorKind.Validation, "Invalid verification code.", ErrorCodes.InvalidTwoFactorCode));
+        identity.Setup(service => service.VerifyAuthenticatorOrRecoveryAsync(
+                UserId, Codes[0], It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success());
         identity.Setup(service => service.EnableTwoFactorAsync(UserId)).ReturnsAsync(Codes);
         identity.Setup(service => service.GenerateRecoveryCodesAsync(UserId)).ReturnsAsync(Codes);
         identity.Setup(service => service.DisableTwoFactorAsync(UserId)).ReturnsAsync(true);
@@ -172,7 +191,6 @@ public class TwoFactorCommandHandlerTests
     public async Task Disable_WithRecoveryCode_DisablesAndRevokesOtherSessions()
     {
         SetEnabled(true);
-        identity.Setup(service => service.RedeemRecoveryCodeAsync(UserId, Codes[0])).ReturnsAsync(true);
         var sessionId = Guid.NewGuid();
 
         var result = await DisableHandler().HandleAsync(

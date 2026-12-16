@@ -38,6 +38,8 @@ describe.each(['pt', 'en'] as const)('getErrorMessage in %s', (language) => {
     ['session_revoked', errors['sessionRevoked']],
     ['session_validation_unavailable', errors['sessionValidationUnavailable']],
     ['role_not_allowed', errors['roleNotAllowed']],
+    ['privilege_escalation', errors['privilegeEscalation']],
+    ['admin_account_restricted', errors['adminAccountRestricted']],
     ['self_deactivation', codes['self_deactivation']],
   ])('knownCode %s_IsTranslated', (code, expected) => {
     expect(message(httpError(403, { code }))).toBe(expected);

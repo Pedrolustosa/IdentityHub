@@ -31,6 +31,8 @@ export const TEST_TRANSLATIONS: Record<AppLanguage, TranslationObject> = {
       auditUnavailable: 'Auditoria indisponível',
       sessionRevoked: 'Sessão encerrada',
       sessionValidationUnavailable: 'Validação indisponível',
+      privilegeEscalation: 'Escalada de privilégio bloqueada',
+      adminAccountRestricted: 'Conta Admin restrita',
       codes: { self_deactivation: 'Não é possível desativar a própria conta' },
     },
     audit: {
@@ -67,6 +69,8 @@ export const TEST_TRANSLATIONS: Record<AppLanguage, TranslationObject> = {
       auditUnavailable: 'Audit unavailable',
       sessionRevoked: 'Session ended',
       sessionValidationUnavailable: 'Validation unavailable',
+      privilegeEscalation: 'Privilege escalation blocked',
+      adminAccountRestricted: 'Admin account restricted',
       codes: { self_deactivation: 'You cannot deactivate your own account' },
     },
     audit: {

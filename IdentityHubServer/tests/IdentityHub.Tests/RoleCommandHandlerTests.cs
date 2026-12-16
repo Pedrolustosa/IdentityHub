@@ -17,7 +17,17 @@ public class RoleCommandHandlerTests
 {
     private readonly Mock<IIdentityService> identity = new();
     private readonly Mock<IPermissionService> permissions = new();
+    private readonly Mock<IPrivilegePolicy> privilege = new();
     private readonly Mock<IAuditService> audit = new();
+
+    public RoleCommandHandlerTests()
+    {
+        privilege.Setup(policy => policy.EnsureCanGrantPermanentlyAsync(
+                It.IsAny<string>(), It.IsAny<IEnumerable<string>>(), It.IsAny<IEnumerable<string>>(),
+                It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success());
+    }
 
     private static RoleDto Role(string id, string name, bool isSystem = false, int userCount = 0, params string[] granted) =>
         new(id, name, null, isSystem, userCount, granted);
@@ -142,7 +152,7 @@ public class RoleCommandHandlerTests
     }
 
     private SetRolePermissionsCommandHandler SetPermissionsHandler() =>
-        new(identity.Object, permissions.Object, new SessionFakes(), new SessionFakes(), new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object));
+        new(identity.Object, permissions.Object, privilege.Object, new SessionFakes(), new SessionFakes(), new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object));
 
     [Fact]
     public async Task SetPermissions_WithUnknownPermission_ReturnsUnknownPermission()

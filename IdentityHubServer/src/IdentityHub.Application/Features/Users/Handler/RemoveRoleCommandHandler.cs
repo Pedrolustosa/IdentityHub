@@ -9,6 +9,7 @@ namespace IdentityHub.Application.Features.Users.Handler;
 
 public class RemoveRoleCommandHandler(
     IIdentityService identity,
+    IPrivilegePolicy privilege,
     ITokenVersionService versions,
     ISessionInvalidator sessions,
     IAuditedTransaction transaction,
@@ -17,12 +18,27 @@ public class RemoveRoleCommandHandler(
 {
     public async Task<Result<Unit>> HandleAsync(RemoveRoleCommand command, CancellationToken cancellationToken)
     {
+        var role = command.Role.Trim();
         var entry = new AuditEntry(
             AuditAction.RoleRemoved, command.CurrentUserId, null, command.UserId, null,
-            command.IpAddress, command.UserAgent, command.Role, true);
+            command.IpAddress, command.UserAgent, role, true);
+
+        var modify = await privilege.EnsureCanModifyUserAsync(
+            command.CurrentUserId,
+            command.ActorRoles,
+            command.UserId,
+            command.IpAddress,
+            command.UserAgent,
+            role,
+            cancellationToken);
+
+        if (!modify.IsSuccess)
+        {
+            return Result<Unit>.Failure(modify.Kind!.Value, modify.Error!, modify.Code);
+        }
 
         var result = await transaction.ExecuteAsync(
-            token => ExecuteAsync(command, token), _ => entry, cancellationToken);
+            token => ExecuteAsync(command, role, token), _ => entry, cancellationToken);
 
         if (result.IsSuccess)
         {
@@ -34,10 +50,9 @@ public class RemoveRoleCommandHandler(
         return result;
     }
 
-    private async Task<Result<Unit>> ExecuteAsync(RemoveRoleCommand command, CancellationToken cancellationToken)
+    private async Task<Result<Unit>> ExecuteAsync(
+        RemoveRoleCommand command, string role, CancellationToken cancellationToken)
     {
-        var role = command.Role.Trim();
-
         if (string.Equals(role, Roles.Admin, StringComparison.OrdinalIgnoreCase))
         {
             if (!command.ActorIsAdmin)

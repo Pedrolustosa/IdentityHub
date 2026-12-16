@@ -31,6 +31,8 @@ The roles allowed at registration come from `Registration:SelfAssignableRoles` (
 
 After 5 wrong passwords in a row the account is locked for 15 minutes. The response is the same `401` for an unknown email, a wrong password and a locked account, so it does not reveal which one happened.
 
+Wrong current passwords and 2FA codes on signed-in routes (`change-password`, `two-factor/disable`, `two-factor/enable`, `two-factor/recovery-codes`) use the same failure counter as login. A stolen session can therefore lock the owner out of password login for those 15 minutes; that is accepted, and it already applied to failed login attempts.
+
 ### Password reset
 
 On the login screen, **Forgot password?** asks for the email and sends a link to the **Reset password** screen, where the user chooses a new password.
@@ -64,7 +66,7 @@ Login with 2FA has two steps:
 
 Without 2FA, `login` returns `{ "requiresTwoFactor": false, "auth": { ... } }`.
 
-Wrong codes count as failed attempts. After 5 in a row the account is temporarily locked (15 minutes, code `two_factor_locked_out`). A deactivated account stays blocked even with a valid code. `login/two-factor` and `two-factor/enable` share a limit of 5 requests per minute per IP.
+Wrong codes count as failed attempts. After 5 in a row the account is temporarily locked (15 minutes, code `two_factor_locked_out`). A deactivated account stays blocked even with a valid code. `login/two-factor`, `two-factor/enable` and `two-factor/recovery-codes` share a limit of 5 requests per minute per IP. Routes that check the current password (`change-password`, `two-factor/disable`) use the change-password limit (5 per 15 minutes per user).
 
 Endpoints for the signed-in user (`/api/two-factor`):
 
@@ -101,8 +103,7 @@ A JWT is valid until it expires unless something checks it. IdentityHub checks e
 | Logout, or ending a session on the **Sessions** page | That session ends |
 | Ending all other sessions, or enabling 2FA | The other sessions end |
 | Disabling 2FA or regenerating the recovery codes | The other sessions end and the current one renews its token |
-| Changing the password on the change password page, or resetting it | Every session ends |
-| Changing the password in the profile | The existing access tokens are refused and the sessions renew them |
+| Changing the password (`POST /api/auth/change-password`) or resetting it | Every session ends |
 | Deactivating the user | Every session ends |
 | Assigning or removing a role | The user's sessions renew their tokens, with the new roles |
 | Renaming or deleting a role, or changing its permissions | The same, for every member of the role |
@@ -159,4 +160,4 @@ curl -H "X-Api-Key: ihk_xxxxxxxx" https://localhost:5001/api/users/me
 | `POST /api/api-keys` | Creates a key and returns it once |
 | `DELETE /api/api-keys/{id}` | Revokes a key (calling it again has no effect) |
 
-Some routes require signing in with a JWT and reject API keys: managing API keys, two-factor authentication, changing your password (`PUT /api/users/me`), administering users and roles, and the access simulator. In Swagger, use **Authorize** with either the bearer token or the `X-Api-Key` value.
+Some routes require signing in with a JWT and reject API keys: managing API keys, two-factor authentication, changing your password (`POST /api/auth/change-password`), administering users and roles, and the access simulator. In Swagger, use **Authorize** with either the bearer token or the `X-Api-Key` value.

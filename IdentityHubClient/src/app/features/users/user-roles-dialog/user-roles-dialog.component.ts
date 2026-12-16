@@ -54,7 +54,23 @@ export class UserRolesDialogComponent implements OnInit {
   }
 
   protected isLocked(role: Role): boolean {
-    return role.name === Roles.Admin && !this.permissions.isAdmin();
+    if (role.name === Roles.Admin && !this.permissions.isAdmin()) {
+      return true;
+    }
+
+    if (this.permissions.isAdmin() || this.user().roles.includes(role.name)) {
+      return false;
+    }
+
+    return role.permissions.some((permission) => !this.permissions.can(permission));
+  }
+
+  protected lockReason(role: Role): string {
+    if (role.name === Roles.Admin && !this.permissions.isAdmin()) {
+      return 'users.rolesDialog.adminOnly';
+    }
+
+    return 'users.rolesDialog.notOwned';
   }
 
   protected toggle(role: string, checked: boolean): void {

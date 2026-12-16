@@ -196,7 +196,7 @@ IdentityHub/
 - **Only hashes are stored.** Passwords are hashed by ASP.NET Core Identity. API keys and OIDC client secrets are stored as hashes and shown once.
 - **Nothing sensitive in the audit log or in production logs.** Passwords, tokens, codes and keys are left out. In Development only, the password reset link is written to the console.
 - **Tamper-evident audit log.** Critical operations and their audit entry are saved in the same transaction, and each entry is linked to the previous one by an HMAC. [See how it works](docs/administration.md#integrity)
-- **Immediate session revocation.** Ending a session, deactivating a user or changing their password or roles invalidates the access tokens already issued, not only the refresh tokens. [See what is covered](docs/authentication.md#session-revocation)
+- **Immediate session revocation.** Ending a session, deactivating a user, changing roles, or changing the password through `POST /api/auth/change-password` (the only password-change path) invalidates the access tokens already issued and revokes every refresh token of that user. [See what is covered](docs/authentication.md#session-revocation)
 - **Request limits** on every route, stricter on sign-in and other sensitive ones. [See the limits](docs/configuration.md#request-limits)
 - **Automated checks** on every pull request: tests, CodeQL, vulnerable dependencies and secret scanning. [See the pipelines](docs/development.md#continuous-integration)
 

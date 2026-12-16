@@ -271,22 +271,19 @@ public sealed class AuditEndpointTests : IDisposable
     {
         var user = (await LoginAsync(UserEmail, userPassword)).GetProperty("accessToken").GetString()!;
         var changed = TestSecrets.NewPassword();
-        var profile = TestSecrets.NewPassword();
         var reset = TestSecrets.NewPassword();
 
         await SendAsync(
             HttpMethod.Post, "/api/auth/change-password", user,
             new { currentPassword = userPassword, newPassword = changed, confirmNewPassword = changed });
         user = (await LoginAsync(UserEmail, changed)).GetProperty("accessToken").GetString()!;
-        await SendAsync(
-            HttpMethod.Put, "/api/users/me", user,
-            new { fullName = "Renamed", currentPassword = changed, newPassword = profile });
+        await SendAsync(HttpMethod.Put, "/api/users/me", user, new { fullName = "Renamed" });
 
         using var scope = factory.Services.CreateScope();
         var token = (await scope.ServiceProvider.GetRequiredService<IIdentityService>().GeneratePasswordResetTokenAsync(userId))!;
         await SendAsync(
             HttpMethod.Post, "/api/auth/reset-password", null, new { email = UserEmail, token, newPassword = reset });
-        secrets.AddRange([changed, profile, reset, token]);
+        secrets.AddRange([changed, reset, token]);
 
         return ((await LoginAsync(UserEmail, reset)).GetProperty("accessToken").GetString()!, reset);
     }

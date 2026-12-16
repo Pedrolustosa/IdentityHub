@@ -88,7 +88,16 @@ public class AuditCoverageTests
     };
 
     private static readonly AuditAction[] WrittenOutsideControllers =
-        [AuditAction.AdminBootstrapCreated, AuditAction.AccessExpired, AuditAction.TokenRejected];
+    [
+        AuditAction.AdminBootstrapCreated,
+        AuditAction.AccessExpired,
+        AuditAction.TokenRejected,
+        AuditAction.PrivilegeEscalationBlocked,
+        AuditAction.AdminAccountProtected,
+        AuditAction.PasswordVerificationFailed,
+        AuditAction.TwoFactorVerificationFailed,
+        AuditAction.AccountLocked
+    ];
 
     private static IEnumerable<string> WriteActions() => typeof(AuditLogsController).Assembly.GetTypes()
         .Where(type => typeof(ControllerBase).IsAssignableFrom(type) && !type.IsAbstract)
@@ -137,7 +146,9 @@ public class AuditCoverageTests
     {
         var bestEffort = Table.Values.Select(coverage => coverage.Handler).OfType<Type>()
             .Where(type => !DependsOn<IAuditedTransaction>(type))
-            .Append(typeof(AuditFailureRecorder));
+            .Append(typeof(AuditFailureRecorder))
+            .Append(typeof(PrivilegePolicy))
+            .Append(typeof(IdentityService));
 
         var actual = new[] { typeof(IAuditService), typeof(AuditService), typeof(AuditLogsController) }
             .SelectMany(type => type.Assembly.GetTypes())

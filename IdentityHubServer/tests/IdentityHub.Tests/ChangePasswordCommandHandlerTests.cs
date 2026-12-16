@@ -22,6 +22,9 @@ public class ChangePasswordCommandHandlerTests
     {
         audit.Setup(service => service.RecordAsync(It.IsAny<AuditEntry>(), It.IsAny<CancellationToken>()))
             .Callback((AuditEntry entry, CancellationToken _) => recorded.Add(entry));
+        identity.Setup(service => service.VerifyCurrentPasswordAsync(
+                "user-1", Current, It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success());
     }
 
     private Task<Result<Unit>> HandleAsync(string current, string next) =>
@@ -56,7 +59,11 @@ public class ChangePasswordCommandHandlerTests
 
         Assert.Equal(ErrorKind.Validation, result.Kind);
         Assert.Equal(ErrorCodes.PasswordUnchanged, result.Code);
-        identity.VerifyNoOtherCalls();
+        identity.Verify(
+            service => service.VerifyCurrentPasswordAsync(
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
         refreshTokens.VerifyNoOtherCalls();
         AssertAudited(false);
     }
@@ -64,7 +71,8 @@ public class ChangePasswordCommandHandlerTests
     [Fact]
     public async Task WrongCurrentPassword_KeepsTheSessions()
     {
-        identity.Setup(service => service.ChangePasswordAsync("user-1", Current, Next))
+        identity.Setup(service => service.VerifyCurrentPasswordAsync(
+                "user-1", Current, It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure(ErrorKind.Validation, "Incorrect password.", ErrorCodes.InvalidPassword));
 
         Assert.Equal(ErrorCodes.InvalidPassword, (await HandleAsync(Current, Next)).Code);
