@@ -42,6 +42,8 @@ export const TEST_TRANSLATIONS: Record<AppLanguage, TranslationObject> = {
         lastWriteFailure: 'Última falha: {{date}}',
       },
     },
+    support: { correlationId: 'Código de suporte: {{id}}' },
+    security: { revokeAll: { word: 'REVOGAR' } },
   },
   en: {
     greeting: 'Hello, {{name}}',
@@ -76,6 +78,8 @@ export const TEST_TRANSLATIONS: Record<AppLanguage, TranslationObject> = {
         lastWriteFailure: 'Last failure: {{date}}',
       },
     },
+    support: { correlationId: 'Support code: {{id}}' },
+    security: { revokeAll: { word: 'REVOKE' } },
   },
 };
 

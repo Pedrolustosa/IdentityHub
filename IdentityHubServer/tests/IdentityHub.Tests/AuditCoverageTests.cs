@@ -8,6 +8,7 @@ using IdentityHub.Application.Features.Assistant.Handler;
 using IdentityHub.Application.Features.Audit.Handler;
 using IdentityHub.Application.Features.Auth.Handler;
 using IdentityHub.Application.Features.Oidc.Handler;
+using IdentityHub.Application.Features.Operations.Handler;
 using IdentityHub.Application.Features.Role.Handler;
 using IdentityHub.Application.Features.Session.Handler;
 using IdentityHub.Application.Features.TwoFactor.Handler;
@@ -34,6 +35,9 @@ public class AuditCoverageTests
         ["AccessRequestsController.Approve"] = Coverage.By<ApproveAccessRequestCommandHandler>(AuditAction.AccessApproved),
         ["AccessRequestsController.Deny"] = Coverage.By<DenyAccessRequestCommandHandler>(AuditAction.AccessDenied),
         ["AccessRequestsController.Revoke"] = Coverage.By<RevokeAccessGrantCommandHandler>(AuditAction.AccessRevoked),
+        ["AdminOperationsController.StartBackup"] = Coverage.By<StartBackupCommandHandler>(AuditAction.BackupStarted),
+        ["AdminOperationsController.RevokeAllSessions"] =
+            Coverage.By<RevokeAllSessionsCommandHandler>(AuditAction.AllSessionsRevoked),
         ["ApiKeysController.Create"] = Coverage.By<CreateApiKeyCommandHandler>(AuditAction.ApiKeyCreated),
         ["ApiKeysController.Revoke"] = Coverage.By<RevokeApiKeyCommandHandler>(AuditAction.ApiKeyRevoked),
         ["AssistantController.Chat"] = Coverage.By<AssistantChatCommandHandler>(AuditAction.AssistantQuery),
@@ -59,6 +63,7 @@ public class AuditCoverageTests
         ["OidcConsentController.Grant"] = Coverage.By<GrantConsentCommandHandler>(AuditAction.OidcConsentGranted),
         ["OidcConsentController.Deny"] = Coverage.By<DenyConsentCommandHandler>(AuditAction.OidcConsentDenied),
         ["OidcConsentController.Revoke"] = Coverage.By<RevokeAuthorizationCommandHandler>(AuditAction.OidcConsentRevoked),
+        ["OidcKeysController.Rotate"] = Coverage.By<RotateOidcKeysCommandHandler>(AuditAction.OidcKeysRotated),
         ["OidcSessionController.Create"] = Coverage.Exempt("Copies the already audited sign-in to the provider cookie."),
         ["OidcSessionController.Delete"] = Coverage.Exempt("Only clears the provider cookie."),
         ["RolesController.Create"] = Coverage.By<CreateRoleCommandHandler>(AuditAction.RoleCreated),

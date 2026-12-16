@@ -3,6 +3,7 @@ using System.Net;
 using System.Threading.RateLimiting;
 using IdentityHub.Api.Authentication;
 using IdentityHub.Api.Authorization;
+using IdentityHub.Api.Observability;
 using IdentityHub.Application.Common;
 using IdentityHub.Infrastructure.Services;
 using Microsoft.AspNetCore.Authentication;
@@ -29,6 +30,9 @@ public static class ServiceCollectionExtensions
     public const string RefreshTokenPolicy = "refresh-token";
     public const string ChangePasswordPolicy = "change-password";
     public const string AuditVerifyPolicy = "audit-verify";
+    public const string OidcKeyRotationPolicy = "oidc-key-rotation";
+    public const string BackupPolicy = "backup";
+    public const string RevokeAllSessionsPolicy = "revoke-all-sessions";
     public const int ApiKeyRequestsPerMinute = 60;
     public const int UserRequestsPerMinute = 10;
     public const int AuditVerificationsPerMinute = 2;
@@ -145,7 +149,8 @@ public static class ServiceCollectionExtensions
                     .AllowAnyHeader()
                     .AllowAnyMethod()
                     .AllowCredentials()
-                    .WithExposedHeaders(Microsoft.Net.Http.Headers.HeaderNames.RetryAfter)));
+                    .WithExposedHeaders(
+                        Microsoft.Net.Http.Headers.HeaderNames.RetryAfter, CorrelationIdMiddleware.HeaderName)));
 
         return services;
     }
@@ -219,6 +224,13 @@ public static class ServiceCollectionExtensions
 
             options.AddPolicy(AuditVerifyPolicy, context =>
                 CreatePartition(settings, UserKey(context), PerMinute(AuditVerificationsPerMinute)));
+
+            options.AddPolicy(OidcKeyRotationPolicy, context =>
+                CreatePartition(settings, UserKey(context), PerMinute(1)));
+            options.AddPolicy(BackupPolicy, context =>
+                CreatePartition(settings, UserKey(context), new RateLimitRule(1, 300)));
+            options.AddPolicy(RevokeAllSessionsPolicy, context =>
+                CreatePartition(settings, UserKey(context), new RateLimitRule(1, 600)));
 
             foreach (var policy in new[] { AssistantPolicy, AvatarPolicy, AccessRequestsPolicy })
             {

@@ -35,6 +35,8 @@ public static class AuditActionCatalog
             [AuditAction.OidcClientSecretRotated] = AuditCriticality.Critical,
             [AuditAction.OidcConsentGranted] = AuditCriticality.Critical,
             [AuditAction.OidcConsentRevoked] = AuditCriticality.Critical,
+            [AuditAction.OidcKeysRotated] = AuditCriticality.Critical,
+            [AuditAction.AllSessionsRevoked] = AuditCriticality.Critical,
             [AuditAction.Register] = AuditCriticality.BestEffort,
             [AuditAction.LoginSuccess] = AuditCriticality.BestEffort,
             [AuditAction.LoginFailed] = AuditCriticality.BestEffort,
@@ -51,7 +53,8 @@ public static class AuditActionCatalog
             [AuditAction.AccessExpired] = AuditCriticality.BestEffort,
             [AuditAction.OidcConsentDenied] = AuditCriticality.BestEffort,
             [AuditAction.AuditVerified] = AuditCriticality.BestEffort,
-            [AuditAction.TokenRejected] = AuditCriticality.BestEffort
+            [AuditAction.TokenRejected] = AuditCriticality.BestEffort,
+            [AuditAction.BackupStarted] = AuditCriticality.BestEffort
         };
 
     public static AuditCriticality GetCriticality(this AuditAction action) => Criticality[action];

@@ -3,13 +3,17 @@ using IdentityHub.Api.Authentication;
 using IdentityHub.Api.Authorization;
 using IdentityHub.Api.Configuration;
 using IdentityHub.Api.Extensions;
+using IdentityHub.Api.Observability;
 using IdentityHub.Application;
 using IdentityHub.Infrastructure;
+using IdentityHub.Infrastructure.Oidc;
 using IdentityHub.Infrastructure.Persistence;
 using IdentityHub.Infrastructure.Settings;
 using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.AddStructuredLogging();
 
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
@@ -18,7 +22,7 @@ builder.Services.AddCorsPolicy(builder.Configuration);
 builder.Services.AddForwardedHeadersSupport(builder.Configuration, builder.Environment);
 builder.Services.AddSwagger();
 builder.Services.AddRateLimiting(builder.Configuration);
-builder.Services.AddProblemDetails();
+builder.Services.AddCorrelatedProblemDetails();
 builder.Services.AddControllers(options => options.Filters.Add<PasswordChangeRequiredFilter>())
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddHsts(options =>
@@ -31,7 +35,13 @@ builder.Services.AddHsts(options =>
 var app = builder.Build();
 
 await StartupSecurityValidator.ValidateAsync(app.Services);
+_ = app.Services.GetRequiredService<OidcKeyStore>().Keys;
 await DatabaseInitializer.InitializeAsync(app.Services);
+
+if (!app.Environment.IsDevelopment() && !app.Services.GetRequiredService<IOptions<BackupSettings>>().Value.Enabled)
+{
+    app.Logger.LogWarning("BACKUP_DISABLED");
+}
 
 if (ServiceCollectionExtensions.TrustsForwardedHeaders(app.Configuration, app.Environment))
 {
@@ -42,6 +52,9 @@ else
     app.Logger.LogWarning(
         "Forwarded headers are ignored because ForwardedHeaders:KnownProxies and ForwardedHeaders:KnownNetworks are empty.");
 }
+
+app.UseMiddleware<CorrelationIdMiddleware>();
+app.UseMiddleware<RequestLoggingMiddleware>();
 
 app.UseExceptionHandler(new ExceptionHandlerOptions
 {
@@ -69,10 +82,12 @@ app.UseWhen(
     branch => branch.UseRateLimiter(ServiceCollectionExtensions.CreateTokenEndpointRateLimiterOptions(
         app.Services.GetRequiredService<IOptions<RateLimitingSettings>>().Value)));
 app.UseAuthentication();
+app.UseMiddleware<UserLogScopeMiddleware>();
 app.UseRateLimiter();
 app.UseMiddleware<ApiKeyReadOnlyMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
+app.MapHealthEndpoints();
 
 app.Run();
 

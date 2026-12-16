@@ -29,6 +29,7 @@ The API validates its configuration before accepting requests. If something is m
 | `Jwt:Issuer`, `Jwt:Audience`, `Jwt:AccessTokenMinutes` | All environments (defaults provided; minutes from 1 to 1440) | `IdentityHub`, `IdentityHub.Client`, `15` |
 | `SeedAdmin:Email`, `SeedAdmin:Password` | All environments, only while the database has no Admin | `<email>`, `<strong password>` |
 | `Oidc:Issuer` | All environments (default only suits development) | `https://id.example.com` |
+| `Backup:Path` | All environments, when `Backup:Enabled` is `true`. Must be a writable folder | `/var/backups/identityhub` |
 | `Audit:IntegrityKey` | Outside Development. Same strength rules as `Jwt:Key`; use a different value | `<generated key>` |
 | `Ai:ApiKey` | All environments, when `Ai:Provider` is not `Disabled` | `<api key>` |
 | `Email:Provider`, `Email:Host`, `Email:Port`, `Email:FromAddress` | Outside Development | `Smtp`, `smtp.example.com`, `587`, `no-reply@example.com` |
@@ -58,7 +59,7 @@ Or with OpenSSL (included in Git Bash):
 openssl rand -base64 48
 ```
 
-Use a different key in each environment.
+Use a different key in each environment. To replace a key without signing anyone out, keep the old one in `Jwt:PreviousKeys` for a while: see [key rotation](operacao.md#chave-jwt) (in Portuguese).
 
 ### Audit integrity key
 
@@ -68,13 +69,13 @@ Use a different key in each environment.
 dotnet user-secrets set "Audit:IntegrityKey" "<key>"
 ```
 
-In production, use the `Audit__IntegrityKey` environment variable. In Development it is optional: when empty, a key is derived from `Jwt:Key`. Store it safely and do not change it, because entries sealed with another key fail the integrity check.
+In production, use the `Audit__IntegrityKey` environment variable. In Development it is optional: when empty, a key is derived from `Jwt:Key`. Store it safely. To change it, give the new key another `Audit:IntegrityKeyId` and keep the old one in `Audit:PreviousIntegrityKeys`, or the entries sealed with it fail the integrity check. See [the steps](operacao.md#chave-de-integridade-da-auditoria) (in Portuguese).
 
 ### Settings by section
 
 | Section | Purpose | Details |
 |---|---|---|
-| `Jwt` | Signing key, issuer, audience and token lifetimes | [Generating the JWT key](#generating-the-jwt-key) |
+| `Jwt` | Signing key and its identifier (`KeyId`, up to 32 letters, digits, `-` or `_`), keys that only validate (`PreviousKeys`, each with `KeyId` and `Key`), issuer, audience and token lifetimes | [Generating the JWT key](#generating-the-jwt-key) |
 | `SeedAdmin` | First Admin account | [Admin first access](#admin-first-access) |
 | `Registration` | Roles a person can choose when registering (`SelfAssignableRoles`) | [Authentication](authentication.md#authentication-and-password-reset) |
 | `RateLimiting` | Limits per policy | [Request limits](#request-limits) |
@@ -82,10 +83,11 @@ In production, use the `Audit__IntegrityKey` environment variable. In Developmen
 | `Email` | Password reset delivery (`Log` or `Smtp`) | [Password reset](authentication.md#password-reset) |
 | `SessionValidation` | Check of the session on each request (`Enabled`, `CacheSeconds`) | [Session revocation](authentication.md#session-revocation) |
 | `TwoFactor` | Issuer name shown in authenticator apps | [Two-factor authentication](authentication.md#two-factor-authentication) |
-| `Audit` | Integrity key and its identifier (`IntegrityKeyId`), interval between checks (`VerifyIntervalMinutes`) and maximum wait to write an entry (`ChainLockTimeoutSeconds`) | [Integrity](administration.md#integrity) |
+| `Audit` | Integrity key and its identifier (`IntegrityKeyId`), old keys (`PreviousIntegrityKeys`), interval between checks (`VerifyIntervalMinutes`) and maximum wait to write an entry (`ChainLockTimeoutSeconds`) | [Integrity](administration.md#integrity) |
 | `AccessRequests` | Temporary access limits | [Temporary access](access-control.md#temporary-access-just-in-time) |
 | `Ai` | AI assistant provider, model and limits | [AI assistant](administration.md#ai-assistant) |
 | `Oidc` | OpenID Connect issuer, keys and token lifetimes | [OIDC configuration](openid-connect.md#provider-configuration) |
+| `Backup` | Automatic database backups (`Enabled`, `Path`, `IntervalHours`, `Retain`) | [Backup and restore](operacao.md#backup-e-restore) (in Portuguese) |
 | `Storage` | Folder for profile pictures | [Profile picture](client-app.md#profile-picture) |
 | `Cors` | Origins allowed to call the API | [Production](deployment.md#production) |
 | `ForwardedHeaders` | Reverse proxies trusted to report the client IP | [Client IP address](deployment.md#client-ip-address) |
@@ -118,7 +120,7 @@ Requests are limited per IP address, user or API key:
 | `TwoFactor` | `login/two-factor`, `two-factor/enable` | 5 per minute | IP |
 | `ConnectToken` | `/connect/token` | 30 per minute | IP |
 
-Each policy has `PermitLimit` and `WindowSeconds`, for example `RateLimiting__Login__PermitLimit=20`. `RateLimiting:Enabled` turns these policies on or off. These limits are fixed in code: API keys (60 per minute per key), the assistant, temporary access and profile picture (10 per minute per user), and the audit integrity check (2 per minute per user).
+Each policy has `PermitLimit` and `WindowSeconds`, for example `RateLimiting__Login__PermitLimit=20`. `RateLimiting:Enabled` turns these policies on or off. These limits are fixed in code: API keys (60 per minute per key), the assistant, temporary access and profile picture (10 per minute per user), the audit integrity check (2 per minute per user), OIDC key rotation (1 per minute per user), manual backups (1 per 5 minutes per user) and the revocation of all sessions (1 per 10 minutes per user). Health checks are not limited.
 
 Above the limit, the API answers `429` with a `Retry-After` header (seconds to wait) and this body:
 

@@ -8,16 +8,19 @@ import {
   expectNoRequest,
   expectRequest,
   failWith,
+  get,
   query,
   render,
   respond,
   setupComponentTest,
-  signIn,
+  signInWith,
   spyOnNavigation,
+  submit,
 } from '../../../../testing/test-utils';
 import { SessionsComponent } from './sessions.component';
 
 const DIALOG = '[role="dialog"]';
+const REVOKE_ALL = '/api/admin/security/revoke-all-sessions';
 
 function session(sessionId: string, isCurrent = false): Session {
   return {
@@ -50,7 +53,7 @@ describe('SessionsComponent', () => {
 
   it.each([204, 401])('logout_WhenTheApiAnswers %i_EndsTheLocalSession', (status) => {
     const { fixture } = setup([session('current', true)]);
-    signIn();
+    signInWith([]);
     const navigation = spyOnNavigation();
 
     clickButton(fixture, 'sessions.logout');
@@ -99,6 +102,50 @@ describe('SessionsComponent', () => {
 
     expect(query(fixture, DIALOG)).toBeNull();
     expectNoRequest('/api/sessions/other');
+  });
+
+  function setupAs(isAdmin: boolean) {
+    const context = setupComponentTest();
+    signInWith([], {}, { isAdmin });
+    const fixture = render(SessionsComponent);
+    respond(fixture, 'GET', '/api/sessions', [session('current', true)]);
+    return { ...context, fixture };
+  }
+
+  it('revokeAll_IsOnlyForAdmins', () => {
+    const { fixture } = setupAs(false);
+
+    expect(buttons(fixture, 'security.revokeAll.open')).toHaveLength(0);
+  });
+
+  it.each([true, false])('revokeAll_KeepingTheCurrentSession %s', (keepCurrentSession) => {
+    const { fixture, toastr } = setupAs(true);
+    clickButton(fixture, 'security.revokeAll.open');
+
+    if (!keepCurrentSession) {
+      get<HTMLInputElement>(fixture, '[name="keepCurrent"]').click();
+    }
+
+    submit(fixture);
+    expectNoRequest(REVOKE_ALL);
+    const word = get<HTMLInputElement>(fixture, '#revoke-all-word');
+    word.value = 'REVOGAR';
+    word.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    submit(fixture);
+
+    const request = expectRequest('POST', REVOKE_ALL);
+    expect(request.request.body).toEqual({ keepCurrentSession });
+    request.flush(null);
+    fixture.detectChanges();
+
+    expect(toastr.success.mock.calls[0][0]).toBe('toast.allSessionsRevoked');
+    expect(query(fixture, DIALOG)).toBeNull();
+    expect(TestBed.inject(AuthService).isAuthenticated()).toBe(keepCurrentSession);
+
+    if (keepCurrentSession) {
+      respond(fixture, 'GET', '/api/sessions', [session('current', true)]);
+    }
   });
 
   it('revoke_WhenItFails_ShowsTheErrorAndReloadsTheList', () => {

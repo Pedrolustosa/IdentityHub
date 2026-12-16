@@ -9,6 +9,8 @@ public sealed record StartupSecurityContext(
     PasswordOptions PasswordPolicy,
     IReadOnlySet<string>? ForbiddenHashes = null)
 {
+    public string ContentRootPath { get; init; } = string.Empty;
+
     public bool IsForbidden(string value) =>
         ForbiddenSecrets.Contains(value, ForbiddenHashes ?? ForbiddenSecrets.Sha256Hashes);
 }

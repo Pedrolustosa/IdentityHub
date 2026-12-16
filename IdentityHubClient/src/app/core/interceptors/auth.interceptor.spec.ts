@@ -74,6 +74,42 @@ describe('authInterceptor', () => {
     expect(expectRequest('GET', '/api/sessions').request.headers.has('Authorization')).toBe(false);
   });
 
+  it('apiRequest_SendsADifferentCorrelationIdEachTime', () => {
+    const ids = [1, 2].map(() => {
+      getProtected();
+      return expectRequest('GET', '/api/sessions').request.headers.get('X-Correlation-Id');
+    });
+
+    ids.forEach((id) => expect(id).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/));
+    expect(ids[0]).not.toBe(ids[1]);
+  });
+
+  it('apiRequest_WithoutRandomUuid_StillSendsAValidId', () => {
+    const getRandomValues = crypto.getRandomValues.bind(crypto);
+    vi.stubGlobal('crypto', { getRandomValues });
+    getProtected();
+
+    expect(expectRequest('GET', '/api/sessions').request.headers.get('X-Correlation-Id')).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
+  });
+
+  it.each([
+    [500, true],
+    [404, false],
+  ])('status %i_ShowsTheSupportCode %s', (status, isShown) => {
+    const { error } = getProtected();
+    failWith(expectRequest('GET', '/api/sessions'), status, null, {
+      'X-Correlation-Id': 'fake-correlation',
+    });
+
+    TestBed.inject(NotificationService).fromError(error.mock.calls[0][0]);
+
+    expect(toastr.error.mock.calls[0][0].includes('Código de suporte: fake-correlation')).toBe(
+      isShown,
+    );
+  });
+
   it('externalRequest_WithSession_DoesNotLeakTheToken', () => {
     signIn();
     http.get('https://external.example.test/data').subscribe();
@@ -84,6 +120,7 @@ describe('authInterceptor', () => {
 
     expect(headers.has('Authorization')).toBe(false);
     expect(headers.has('ngsw-bypass')).toBe(false);
+    expect(headers.has('X-Correlation-Id')).toBe(false);
   });
 
   it.each([

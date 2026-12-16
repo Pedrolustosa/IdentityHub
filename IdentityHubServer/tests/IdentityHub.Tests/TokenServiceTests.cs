@@ -100,6 +100,89 @@ public class TokenServiceTests
         Assert.Null(service.ValidateChallengeToken(token));
     }
 
+    private static JwtSettings Rotated(string keyId, string key, params (string KeyId, string Key)[] previous) => new()
+    {
+        Issuer = Settings.Issuer,
+        Audience = Settings.Audience,
+        Key = key,
+        KeyId = keyId,
+        PreviousKeys = previous.Select(item => new KeySettings { KeyId = item.KeyId, Key = item.Key }).ToList()
+    };
+
+    private static bool IsValid(string token, JwtSettings settings)
+    {
+        try
+        {
+            new JwtSecurityTokenHandler().ValidateToken(token, JwtTokenRules.CreateValidationParameters(settings), out _);
+            return true;
+        }
+        catch (SecurityTokenException)
+        {
+            return false;
+        }
+    }
+
+    private static string SignedWith(string key, string? keyId)
+    {
+        var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key)) { KeyId = keyId };
+
+        return new JwtSecurityTokenHandler().WriteToken(new JwtSecurityToken(
+            Settings.Issuer, Settings.Audience, [new Claim("sub", "user-1")], DateTime.UtcNow, DateTime.UtcNow.AddMinutes(5),
+            new SigningCredentials(signingKey, SecurityAlgorithms.HmacSha256)));
+    }
+
+    [Fact]
+    public void NewTokens_CarryTheActiveKeyId()
+    {
+        var rotated = new TokenService(Options.Create(Rotated("k2", TestSecrets.NewJwtKey(), ("k1", Settings.Key))));
+
+        foreach (var token in new[]
+                 {
+                     rotated.CreateAccessToken(TestData.User(), Guid.NewGuid()).Token, rotated.CreateChallengeToken("user-1")
+                 })
+        {
+            Assert.Equal("k2", new JwtSecurityTokenHandler().ReadJwtToken(token).Header.Kid);
+        }
+    }
+
+    [Fact]
+    public void PreviousKey_ValidatesUntilItIsRemoved()
+    {
+        var newKey = TestSecrets.NewJwtKey();
+        var during = Rotated("k2", newKey, ("k1", Settings.Key));
+        var after = Rotated("k2", newKey);
+        var access = service.CreateAccessToken(TestData.User(), Guid.NewGuid()).Token;
+        var challenge = service.CreateChallengeToken("user-1");
+
+        Assert.True(IsValid(access, during));
+        Assert.Equal("user-1", new TokenService(Options.Create(during)).ValidateChallengeToken(challenge));
+        Assert.False(IsValid(access, after));
+        Assert.Null(new TokenService(Options.Create(after)).ValidateChallengeToken(challenge));
+    }
+
+    [Fact]
+    public void KeyId_SelectsTheOnlyKeyThatMayValidate()
+    {
+        var newKey = TestSecrets.NewJwtKey();
+        var settings = Rotated("k2", newKey, ("k1", Settings.Key));
+
+        Assert.True(IsValid(SignedWith(newKey, "k2"), settings));
+        Assert.False(IsValid(SignedWith(newKey, "k9"), settings));
+        Assert.False(IsValid(SignedWith(newKey, "k1"), settings));
+        Assert.False(IsValid(SignedWith(TestSecrets.NewJwtKey(), "k2"), settings));
+    }
+
+    [Fact]
+    public void TokenWithoutKeyId_IsCheckedAgainstTheActiveAndThePreviousKeys()
+    {
+        var newKey = TestSecrets.NewJwtKey();
+        var settings = Rotated("k2", newKey, ("k1", Settings.Key));
+
+        Assert.True(IsValid(SignedWith(newKey, null), settings));
+        Assert.True(IsValid(SignedWith(Settings.Key, null), settings));
+        Assert.False(IsValid(SignedWith(TestSecrets.NewJwtKey(), null), settings));
+    }
+
     [Fact]
     public void ExpiredChallenge_IsRejected()
     {

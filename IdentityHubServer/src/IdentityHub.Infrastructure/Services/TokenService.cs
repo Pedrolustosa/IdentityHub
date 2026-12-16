@@ -2,7 +2,6 @@ using System.Globalization;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
-using System.Text;
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Dtos;
 using IdentityHub.Domain.Entities;
@@ -42,15 +41,12 @@ public class TokenService(IOptions<JwtSettings> options) : ITokenService
             claims.Add(new Claim(JwtTokenRules.PasswordChangeClaim, JwtTokenRules.PasswordChangeValue));
         }
 
-        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(settings.Key));
-        var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
-
         var token = new JwtSecurityToken(
             issuer: settings.Issuer,
             audience: settings.Audience,
             claims: claims,
             expires: expiresAt,
-            signingCredentials: credentials);
+            signingCredentials: JwtTokenRules.CreateSigningCredentials(settings));
 
         return new AccessTokenResult(new JwtSecurityTokenHandler().WriteToken(token), expiresAt);
     }
@@ -64,14 +60,12 @@ public class TokenService(IOptions<JwtSettings> options) : ITokenService
             new("jti", Guid.NewGuid().ToString())
         };
 
-        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(settings.Key));
-
         var token = new JwtSecurityToken(
             issuer: settings.Issuer,
             audience: settings.Audience,
             claims: claims,
             expires: DateTime.UtcNow.Add(ChallengeLifetime),
-            signingCredentials: new SigningCredentials(key, SecurityAlgorithms.HmacSha256));
+            signingCredentials: JwtTokenRules.CreateSigningCredentials(settings));
 
         return new JwtSecurityTokenHandler().WriteToken(token);
     }

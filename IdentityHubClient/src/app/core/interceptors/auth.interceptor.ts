@@ -6,6 +6,7 @@ import { AuthService } from '../services/auth.service';
 import { NotificationService } from '../services/notification.service';
 import { TokenStorageService } from '../services/token-storage.service';
 import { hasErrorCode } from '../utils/api-error';
+import { CORRELATION_HEADER, createCorrelationId } from '../utils/correlation-id';
 
 const PUBLIC_ENDPOINTS = /\/api\/auth\/(login\/two-factor|login|register|registration-roles|refresh-token|forgot-password|reset-password)/;
 
@@ -22,7 +23,9 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const isProtected = isApiRequest && !PUBLIC_ENDPOINTS.test(request.url);
   const accessToken = storage.getAccessToken();
 
-  const apiRequest = isApiRequest ? request.clone({ setHeaders: { 'ngsw-bypass': 'true' } }) : request;
+  const apiRequest = isApiRequest
+    ? request.clone({ setHeaders: { 'ngsw-bypass': 'true', [CORRELATION_HEADER]: createCorrelationId() } })
+    : request;
   const outgoing = isProtected && accessToken ? withToken(apiRequest, accessToken) : apiRequest;
 
   const handlePasswordChange = (error: HttpErrorResponse) => {

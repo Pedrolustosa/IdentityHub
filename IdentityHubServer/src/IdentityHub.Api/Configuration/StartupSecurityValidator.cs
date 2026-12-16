@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using IdentityHub.Domain.Constants;
 using IdentityHub.Infrastructure.Persistence;
 using IdentityHub.Infrastructure.Settings;
+using IdentityHub.Infrastructure.Storage;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 
@@ -15,10 +16,13 @@ public static partial class StartupSecurityValidator
     private const int MinKeyBytes = 32;
     private const int MinKeyDistinctCharacters = 12;
     private const int MaxAccessTokenMinutes = 1440;
-    private const int MaxKeyIdLength = 50;
     private const int MaxVerifyIntervalMinutes = 43200;
     private const int MaxChainLockTimeoutSeconds = 300;
     private const int MaxSessionCacheSeconds = 60;
+    private const int MaxKeyRetentionDays = 3650;
+    private const int KeyRetentionMarginDays = 1;
+    private const int MaxBackupIntervalHours = 720;
+    private const int MaxBackups = 1000;
 
     private static readonly string[] PlaceholderFragments =
         ["changeme", "change-me", "secret", "example", "your-", "default", "password"];
@@ -46,7 +50,10 @@ public static partial class StartupSecurityValidator
             provider.GetRequiredService<IConfiguration>(),
             provider.GetRequiredService<IHostEnvironment>().IsDevelopment(),
             await DatabaseInitializer.HasAdminAsync(provider.GetRequiredService<AppDbContext>()),
-            provider.GetRequiredService<IOptions<IdentityOptions>>().Value.Password));
+            provider.GetRequiredService<IOptions<IdentityOptions>>().Value.Password)
+        {
+            ContentRootPath = provider.GetRequiredService<IHostEnvironment>().ContentRootPath
+        });
     }
 
     public static void EnsureValid(StartupSecurityContext context)
@@ -75,6 +82,8 @@ public static partial class StartupSecurityValidator
         ValidateRateLimiting(configuration, problems);
         ValidateForwardedHeaders(configuration, problems);
         ValidateIssuer(configuration, context.IsDevelopment, problems);
+        ValidateOidcKeys(configuration, problems);
+        ValidateBackup(context, problems);
 
         if (!context.IsDevelopment)
         {
@@ -99,6 +108,10 @@ public static partial class StartupSecurityValidator
         {
             ValidateKeyStrength(context, "Jwt:Key", key, problems);
         }
+
+        ValidateKeyId(configuration, "Jwt:KeyId", JwtKeyId(), problems);
+        ValidatePreviousKeys(
+            context, "Jwt:PreviousKeys", key, configuration["Jwt:KeyId"] ?? new JwtSettings().KeyId, JwtKeyId(), problems);
 
         Require(configuration, "Jwt:Issuer", problems);
         Require(configuration, "Jwt:Audience", problems);
@@ -135,6 +148,106 @@ public static partial class StartupSecurityValidator
         }
     }
 
+    private static void ValidateKeyId(
+        IConfiguration configuration, string name, Regex format, List<string> problems)
+    {
+        if (configuration[name] is { } keyId && !format.IsMatch(keyId))
+        {
+            problems.Add($"{name} has an invalid format or length.");
+        }
+    }
+
+    private static void ValidatePreviousKeys(
+        StartupSecurityContext context, string section, string? activeKey, string activeKeyId, Regex format,
+        List<string> problems)
+    {
+        var keys = new HashSet<string>(StringComparer.Ordinal) { activeKey ?? string.Empty };
+        var keyIds = new HashSet<string>(StringComparer.Ordinal) { activeKeyId };
+
+        foreach (var item in context.Configuration.GetSection(section).GetChildren())
+        {
+            var name = $"{section}:{item.Key}";
+            var key = item["Key"];
+            var keyId = item["KeyId"];
+
+            if (string.IsNullOrWhiteSpace(key))
+            {
+                problems.Add($"{name}:Key is required.");
+            }
+            else
+            {
+                ValidateKeyStrength(context, $"{name}:Key", key, problems);
+
+                if (!keys.Add(key))
+                {
+                    problems.Add($"{name}:Key must be different from the active key and from the other previous keys.");
+                }
+            }
+
+            if (keyId is null || !format.IsMatch(keyId))
+            {
+                problems.Add($"{name}:KeyId is required and must have a valid format and length.");
+            }
+            else if (!keyIds.Add(keyId))
+            {
+                problems.Add($"{name}:KeyId must be unique.");
+            }
+        }
+    }
+
+    private static void ValidateOidcKeys(IConfiguration configuration, List<string> problems)
+    {
+        var defaults = new OidcSettings();
+        var longestMinutes = new[]
+        {
+            configuration.GetValue("Oidc:AuthorizationCodeLifetimeMinutes", defaults.AuthorizationCodeLifetimeMinutes),
+            configuration.GetValue("Oidc:AccessTokenLifetimeMinutes", defaults.AccessTokenLifetimeMinutes),
+            configuration.GetValue("Oidc:IdTokenLifetimeMinutes", defaults.IdTokenLifetimeMinutes)
+        }.Max();
+        var longestDays = Math.Max(
+            TimeSpan.FromMinutes(longestMinutes).TotalDays,
+            configuration.GetValue("Oidc:RefreshTokenLifetimeDays", defaults.RefreshTokenLifetimeDays));
+        var minimum = (int)Math.Ceiling(longestDays) + KeyRetentionMarginDays;
+
+        if (!int.TryParse(configuration["Oidc:RetiredKeyRetentionDays"] ?? $"{defaults.RetiredKeyRetentionDays}", out var days)
+            || days < minimum
+            || days > MaxKeyRetentionDays)
+        {
+            problems.Add(
+                $"Oidc:RetiredKeyRetentionDays must be between {minimum} (the longest token lifetime plus "
+                + $"{KeyRetentionMarginDays} day) and {MaxKeyRetentionDays}.");
+        }
+
+        ValidateRange(configuration, "Oidc:KeyRotationDays", 0, MaxKeyRetentionDays, problems);
+    }
+
+    private static void ValidateBackup(StartupSecurityContext context, List<string> problems)
+    {
+        var configuration = context.Configuration;
+
+        ValidateRange(configuration, "Backup:IntervalHours", 1, MaxBackupIntervalHours, problems);
+        ValidateRange(configuration, "Backup:Retain", 1, MaxBackups, problems);
+
+        if (configuration["Backup:Enabled"] is not { } value)
+        {
+            return;
+        }
+
+        if (!bool.TryParse(value, out var enabled))
+        {
+            problems.Add("Backup:Enabled must be true or false.");
+        }
+        else if (enabled && string.IsNullOrWhiteSpace(configuration["Backup:Path"]))
+        {
+            problems.Add("Backup:Path is required when Backup:Enabled is true.");
+        }
+        else if (enabled
+            && !DirectoryProbe.IsWritable(Path.Combine(context.ContentRootPath, configuration["Backup:Path"]!)))
+        {
+            problems.Add("Backup:Path must be a writable directory when Backup:Enabled is true.");
+        }
+    }
+
     private static void ValidateAudit(StartupSecurityContext context, List<string> problems)
     {
         var configuration = context.Configuration;
@@ -151,11 +264,10 @@ public static partial class StartupSecurityValidator
                 + "Set it with user-secrets or the Audit__IntegrityKey environment variable.");
         }
 
-        if (configuration["Audit:IntegrityKeyId"] is { } keyId
-            && (string.IsNullOrWhiteSpace(keyId) || keyId.Length > MaxKeyIdLength))
-        {
-            problems.Add($"Audit:IntegrityKeyId must have between 1 and {MaxKeyIdLength} characters.");
-        }
+        ValidateKeyId(configuration, "Audit:IntegrityKeyId", AuditKeyId(), problems);
+        ValidatePreviousKeys(
+            context, "Audit:PreviousIntegrityKeys", key,
+            configuration["Audit:IntegrityKeyId"] ?? new AuditSettings().IntegrityKeyId, AuditKeyId(), problems);
 
         ValidateRange(configuration, "Audit:VerifyIntervalMinutes", 0, MaxVerifyIntervalMinutes, problems);
         ValidateRange(configuration, "Audit:ChainLockTimeoutSeconds", 1, MaxChainLockTimeoutSeconds, problems);
@@ -411,4 +523,10 @@ public static partial class StartupSecurityValidator
 
     [GeneratedRegex(@"(.)\1{4,}|(.{2,})\2{2,}", RegexOptions.Singleline)]
     private static partial Regex RepeatedSequence();
+
+    [GeneratedRegex(@"^[A-Za-z0-9_-]{1,32}\z")]
+    private static partial Regex JwtKeyId();
+
+    [GeneratedRegex(@"^(?=.*\S)[^\r\n]{1,50}\z")]
+    private static partial Regex AuditKeyId();
 }

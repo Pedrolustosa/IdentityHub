@@ -11,6 +11,7 @@ import { NotificationService } from '../../../core/services/notification.service
 import { ConfirmDialogComponent } from '../../../shared/confirm-dialog/confirm-dialog.component';
 import { ClientFormDialogComponent } from '../client-form-dialog/client-form-dialog.component';
 import { ClientSecretDialogComponent } from '../client-secret-dialog/client-secret-dialog.component';
+import { OidcKeysPanelComponent } from '../keys-panel/keys-panel.component';
 
 type FormTarget = { mode: 'create' } | { mode: 'edit'; client: OidcClient };
 
@@ -21,7 +22,13 @@ interface RevealedSecret {
 
 @Component({
   selector: 'app-oidc-clients',
-  imports: [TranslatePipe, ConfirmDialogComponent, ClientFormDialogComponent, ClientSecretDialogComponent],
+  imports: [
+    TranslatePipe,
+    ConfirmDialogComponent,
+    ClientFormDialogComponent,
+    ClientSecretDialogComponent,
+    OidcKeysPanelComponent,
+  ],
   templateUrl: './clients.component.html',
   styleUrl: './clients.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

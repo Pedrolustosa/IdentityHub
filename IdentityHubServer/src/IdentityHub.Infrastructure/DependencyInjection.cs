@@ -1,6 +1,8 @@
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Infrastructure.Audit;
+using IdentityHub.Infrastructure.Backup;
 using IdentityHub.Infrastructure.Email;
+using IdentityHub.Infrastructure.Health;
 using IdentityHub.Infrastructure.Identity;
 using IdentityHub.Infrastructure.Oidc;
 using IdentityHub.Infrastructure.Persistence;
@@ -13,11 +15,14 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using OpenIddict.Server;
+using OpenIddict.Validation;
 using IdentityHub.Domain.Constants;
+using IdentityHub.Domain.Enums;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
 namespace IdentityHub.Infrastructure;
@@ -104,6 +109,7 @@ public static class DependencyInjection
         });
 
         services.AddOidcProvider(configuration);
+        services.AddOperations(configuration);
 
         services.AddHttpClient<IAiClient, AnthropicAiClient>(client =>
         {
@@ -123,6 +129,25 @@ public static class DependencyInjection
         return services;
     }
 
+    private static void AddOperations(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.Configure<BackupSettings>(configuration.GetSection("Backup"));
+        services.AddSingleton<BackupState>();
+        services.AddSingleton<SqliteBackupService>();
+        services.AddSingleton<IBackupService>(provider => provider.GetRequiredService<SqliteBackupService>());
+        services.AddHostedService<BackupHostedService>();
+
+        services.AddSingleton<IReadinessReporter, ReadinessReporter>();
+        services.AddHealthChecks()
+            .AddCheck<DatabaseHealthCheck>("database", HealthStatus.Unhealthy)
+            .AddCheck<MigrationsHealthCheck>("migrations", HealthStatus.Unhealthy)
+            .AddCheck<KeysHealthCheck>("keys", HealthStatus.Unhealthy)
+            .AddCheck<StorageHealthCheck>("storage", HealthStatus.Unhealthy)
+            .AddCheck<EmailHealthCheck>("email", HealthStatus.Degraded)
+            .AddCheck<BackupHealthCheck>("backup", HealthStatus.Degraded)
+            .AddCheck<AuditHealthCheck>("audit", HealthStatus.Degraded);
+    }
+
     private static void AddOidcProvider(this IServiceCollection services, IConfiguration configuration)
     {
         var oidc = configuration.GetSection("Oidc").Get<OidcSettings>() ?? new OidcSettings();
@@ -130,6 +155,14 @@ public static class DependencyInjection
         services.AddScoped<IOidcClientService, OidcClientService>();
         services.AddScoped<IOidcConsentService, OidcConsentService>();
         services.AddScoped<OidcPrincipalFactory>();
+        services.AddSingleton<OidcKeyChangeNotifier>();
+        services.AddSingleton<IOptionsChangeTokenSource<OpenIddictServerOptions>>(
+            provider => provider.GetRequiredService<OidcKeyChangeNotifier>());
+        services.AddSingleton<IOptionsChangeTokenSource<OpenIddictValidationOptions>>(
+            provider => provider.GetRequiredService<OidcKeyChangeNotifier>());
+        services.AddSingleton<OidcKeyStore>();
+        services.AddSingleton<IOidcKeyManager>(provider => provider.GetRequiredService<OidcKeyStore>());
+        services.AddHostedService<OidcKeyMaintenanceService>();
 
         services.AddOpenIddict()
             .AddCore(options => options.UseEntityFrameworkCore().UseDbContext<AppDbContext>())
@@ -179,16 +212,18 @@ public static class DependencyInjection
             });
 
         services.AddOptions<OpenIddictServerOptions>()
-            .Configure<IHostEnvironment, IOptions<OidcSettings>>((options, environment, settings) =>
-            {
-                var signingKey = OidcKeyLoader.LoadOrCreate(
-                    Path.Combine(environment.ContentRootPath, settings.Value.SigningKeyPath));
-                var encryptionKey = OidcKeyLoader.LoadOrCreate(
-                    Path.Combine(environment.ContentRootPath, settings.Value.EncryptionKeyPath));
+            .Configure<OidcKeyStore>(SetCredentials)
+            .PostConfigure<OidcKeyStore>(SetCredentials);
+    }
 
-                options.SigningCredentials.Add(new SigningCredentials(signingKey, SecurityAlgorithms.RsaSha256));
-                options.EncryptionCredentials.Add(new EncryptingCredentials(
-                    encryptionKey, SecurityAlgorithms.RsaOAEP, SecurityAlgorithms.Aes256CbcHmacSha512));
-            });
+    private static void SetCredentials(OpenIddictServerOptions options, OidcKeyStore keys)
+    {
+        options.SigningCredentials.Clear();
+        options.SigningCredentials.AddRange(keys.Select(OidcKeyType.Signing)
+            .Select(item => new SigningCredentials(item.Key, SecurityAlgorithms.RsaSha256)));
+        options.EncryptionCredentials.Clear();
+        options.EncryptionCredentials.AddRange(keys.Select(OidcKeyType.Encryption)
+            .Select(item => new EncryptingCredentials(
+                item.Key, SecurityAlgorithms.RsaOAEP, SecurityAlgorithms.Aes256CbcHmacSha512)));
     }
 }

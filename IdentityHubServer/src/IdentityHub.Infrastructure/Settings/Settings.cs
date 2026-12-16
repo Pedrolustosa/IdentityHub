@@ -1,10 +1,18 @@
 namespace IdentityHub.Infrastructure.Settings;
 
+public class KeySettings
+{
+    public string KeyId { get; set; } = string.Empty;
+    public string Key { get; set; } = string.Empty;
+}
+
 public class JwtSettings
 {
     public string Issuer { get; set; } = string.Empty;
     public string Audience { get; set; } = string.Empty;
     public string Key { get; set; } = string.Empty;
+    public string KeyId { get; set; } = "k1";
+    public List<KeySettings> PreviousKeys { get; set; } = [];
     public int AccessTokenMinutes { get; set; } = 15;
     public int RefreshTokenDays { get; set; } = 7;
 }
@@ -61,6 +69,7 @@ public class AuditSettings
 {
     public string IntegrityKey { get; set; } = string.Empty;
     public string IntegrityKeyId { get; set; } = "k1";
+    public List<KeySettings> PreviousIntegrityKeys { get; set; } = [];
     public int VerifyIntervalMinutes { get; set; } = 1440;
     public int ChainLockTimeoutSeconds { get; set; } = 10;
 }
@@ -117,6 +126,7 @@ public class OidcSettings
 {
     public string Issuer { get; set; } = "https://localhost:5001";
     public string LoginUiUrl { get; set; } = "http://localhost:4200";
+    public string KeysPath { get; set; } = string.Empty;
     public string SigningKeyPath { get; set; } = "keys/oidc-signing.pem";
     public string EncryptionKeyPath { get; set; } = "keys/oidc-encryption.pem";
     public int AuthorizationCodeLifetimeMinutes { get; set; } = 5;
@@ -125,4 +135,14 @@ public class OidcSettings
     public int RefreshTokenLifetimeDays { get; set; } = 14;
     public string IdpCookieSameSite { get; set; } = "Lax";
     public int IdpSessionHours { get; set; } = 8;
+    public int RetiredKeyRetentionDays { get; set; } = 35;
+    public int KeyRotationDays { get; set; }
+}
+
+public class BackupSettings
+{
+    public bool Enabled { get; set; }
+    public string Path { get; set; } = string.Empty;
+    public int IntervalHours { get; set; } = 24;
+    public int Retain { get; set; } = 7;
 }

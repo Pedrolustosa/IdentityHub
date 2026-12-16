@@ -13,6 +13,7 @@
 - [Quick start](#quick-start)
 - [Architecture](#architecture)
 - [Security](#security)
+- [Operations](#operations)
 - [Frontend tests](#frontend-tests)
 - [Documentation](#documentation)
 - [Author and support](#author-and-support)
@@ -38,6 +39,7 @@
 
 - **Audit log**: who did what, to whom, when and from where, including failed attempts. Critical operations only complete if they are recorded, and a hash chain reveals changed records. [Details](docs/administration.md#audit-log)
 - **Dashboard**: users, logins, 2FA adoption, sessions and API keys at a glance. [Details](docs/administration.md#admin-dashboard)
+- **Operations**: key rotation without signing anyone out, health checks, correlated logs, verified backups and system-wide session revocation. [Runbook (in Portuguese)](docs/operacao.md)
 - **AI assistant** (optional): answers admin questions in natural language through read-only tools. [Details](docs/administration.md#ai-assistant)
 
 **Interface**
@@ -203,6 +205,15 @@ IdentityHub/
 
 Before going to production, read [Deployment](docs/deployment.md).
 
+## Operations
+
+- **Health checks**: `/health/live` and `/health/ready` for probes, with details for Admins at `/api/admin/health`.
+- **Key rotation**: JWT and audit keys accept previous keys during a rotation. OIDC keys are rotated from the admin interface, without a restart.
+- **Logs**: JSON outside Development, with a correlation id that users see as a support code when the server fails.
+- **Backups**: online SQLite backups on a schedule, checked before they are kept. Off by default.
+
+The [operations runbook](docs/operacao.md) (in Portuguese) has the steps for deploy, rollback, rotation, incidents, monitoring and restore.
+
 ## Frontend tests
 
 The client has Vitest unit and component tests. They need no browser and no running API. In `IdentityHubClient`:
@@ -221,6 +232,7 @@ Each `*.spec.ts` sits next to the file it tests, shared helpers live in `src/tes
 |---|---|
 | [Configuration](docs/configuration.md) | Settings, secrets, first Admin, request limits |
 | [Deployment](docs/deployment.md) | HTTPS, production rules, reverse proxies |
+| [Operations](docs/operacao.md) (in Portuguese) | Deploy, rollback, key rotation, incidents, monitoring, backup and restore |
 | [Authentication](docs/authentication.md) | Sign-in, password reset, 2FA, sessions, API keys |
 | [Access control](docs/access-control.md) | Users, roles, permissions, access simulator, temporary access |
 | [Administration](docs/administration.md) | Audit log, dashboard, AI assistant |

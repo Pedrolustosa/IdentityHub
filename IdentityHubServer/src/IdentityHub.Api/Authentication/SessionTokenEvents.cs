@@ -8,12 +8,14 @@ using IdentityHub.Domain.Enums;
 using IdentityHub.Infrastructure.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.IdentityModel.Tokens;
 
 namespace IdentityHub.Api.Authentication;
 
 public static class SessionTokenEvents
 {
     private const string InvalidToken = "Bearer error=\"invalid_token\"";
+    private const string InvalidSignature = "The signature is invalid";
 
     public static async Task ValidateAsync(TokenValidatedContext context)
     {
@@ -66,6 +68,11 @@ public static class SessionTokenEvents
 
         if (status == 0)
         {
+            if (context.AuthenticateFailure is SecurityTokenInvalidSignatureException)
+            {
+                context.ErrorDescription = InvalidSignature;
+            }
+
             return;
         }
 

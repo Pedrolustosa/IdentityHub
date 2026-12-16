@@ -484,7 +484,10 @@
       "TokenRefreshed": "Sessão renovada",
       "TwoFactorSetupStarted": "Configuração de 2FA iniciada",
       "OidcConsentDenied": "Consentimento OIDC negado",
-      "AuditVerified": "Integridade da auditoria verificada"
+      "AuditVerified": "Integridade da auditoria verificada",
+      "OidcKeysRotated": "Chaves OIDC rotacionadas",
+      "BackupStarted": "Backup iniciado",
+      "AllSessionsRevoked": "Todas as sessões revogadas"
     },
     "reasons": {
       "invalid_credentials": "Credenciais inválidas",
@@ -1166,6 +1169,68 @@
       "message": "Esta versão não pode mais ser carregada. Recarregue para continuar."
     }
   },
+  "support": {
+    "correlationId": "Código de suporte: {{id}}"
+  },
+  "oidcKeys": {
+    "title": "Chaves de assinatura",
+    "subtitle": "Chaves que assinam e cifram os tokens emitidos para os aplicativos OIDC.",
+    "rotate": "Rotacionar chaves",
+    "retry": "Tentar novamente",
+    "loading": "Carregando chaves…",
+    "retention": "Chaves retidas continuam validando tokens já emitidos e são removidas após {{days}} dias.",
+    "columns": {
+      "id": "ID da chave",
+      "type": "Tipo",
+      "status": "Status",
+      "createdAt": "Criada em",
+      "retiredAt": "Aposentada em"
+    },
+    "types": {
+      "Signing": "Assinatura",
+      "Encryption": "Cifragem"
+    },
+    "status": {
+      "Active": "Ativa",
+      "Retained": "Retida"
+    },
+    "confirm": {
+      "title": "Rotacionar chaves?",
+      "message": "Um novo par de chaves passa a assinar os tokens imediatamente. As chaves atuais ficam retidas por {{days}} dias, então os tokens já emitidos continuam válidos."
+    }
+  },
+  "security": {
+    "revokeAll": {
+      "title": "Revogar todas as sessões",
+      "description": "Desconecta todos os usuários do sistema. Use em caso de incidente de segurança.",
+      "open": "Revogar todas",
+      "message": "Todos os usuários serão desconectados imediatamente e precisarão entrar de novo. Chaves de API e tokens de aplicativos OIDC não são afetados.",
+      "keepCurrent": "Manter a minha sessão atual",
+      "continue": "Continuar",
+      "typeWord": "Para confirmar, digite {{word}}.",
+      "word": "REVOGAR",
+      "confirm": "Revogar todas as sessões"
+    }
+  },
+  "adminHealth": {
+    "title": "Saúde do sistema",
+    "refresh": "Verificar agora",
+    "loading": "Verificando…",
+    "status": {
+      "Healthy": "Saudável",
+      "Degraded": "Com alertas",
+      "Unhealthy": "Indisponível"
+    },
+    "checks": {
+      "database": "Banco de dados",
+      "migrations": "Migrations",
+      "keys": "Chaves",
+      "storage": "Disco",
+      "email": "E-mail",
+      "backup": "Backup",
+      "audit": "Auditoria"
+    }
+  },
   "toast": {
     "profileUpdated": "Perfil atualizado com sucesso.",
     "registered": "Conta criada com sucesso. Entre para continuar.",
@@ -1202,6 +1267,8 @@
     "accessRequestCancelled": "Solicitação cancelada.",
     "accessApproved": "Acesso aprovado.",
     "accessDenied": "Solicitação negada.",
-    "accessRevoked": "Acesso revogado."
+    "accessRevoked": "Acesso revogado.",
+    "oidcKeysRotated": "Chaves rotacionadas.",
+    "allSessionsRevoked": "Todas as sessões foram revogadas."
   }
 }
