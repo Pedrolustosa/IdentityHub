@@ -28,6 +28,13 @@ public class RequestLoggingMiddleware(RequestDelegate next, ILogger<RequestLoggi
         }
     }
 
+    private static string SanitizeForLog(string? value)
+    {
+        return string.IsNullOrEmpty(value)
+            ? string.Empty
+            : value.Replace("\r", string.Empty).Replace("\n", string.Empty);
+    }
+
     private void Write(HttpContext context, TimeSpan elapsed)
     {
         var status = context.Response.StatusCode;
@@ -45,10 +52,12 @@ public class RequestLoggingMiddleware(RequestDelegate next, ILogger<RequestLoggi
             _ => LogLevel.Information
         };
 
+        var method = SanitizeForLog(context.Request.Method);
+
         logger.Log(
             level,
             "HTTP_REQUEST method={Method} route={Route} status={StatusCode} durationMs={DurationMs} correlationId={CorrelationId}",
-            context.Request.Method,
+            method,
             (endpoint as RouteEndpoint)?.RoutePattern.RawText ?? UnmatchedRoute,
             status,
             Math.Round(elapsed.TotalMilliseconds, 1),
