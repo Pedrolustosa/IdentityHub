@@ -11,6 +11,7 @@ public class ChangePasswordCommandHandler(
     IRefreshTokenRepository refreshTokens,
     ITokenVersionService versions,
     ISessionInvalidator sessions,
+    IOidcSessionRevoker oidcSessions,
     IAuditedTransaction transaction,
     IAuditFailureRecorder failures)
     : ICommandHandler<ChangePasswordCommand, Unit>
@@ -53,6 +54,7 @@ public class ChangePasswordCommandHandler(
         if (result.IsSuccess)
         {
             sessions.InvalidateUser(command.UserId);
+            await oidcSessions.RevokeUserAsync(command.UserId, cancellationToken);
         }
 
         await failures.RecordAsync(result, entry, cancellationToken);

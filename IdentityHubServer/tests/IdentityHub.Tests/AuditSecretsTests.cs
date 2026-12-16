@@ -73,7 +73,9 @@ public class AuditSecretsTests
                 ? Result.Success()
                 : Result.Failure(ErrorKind.Validation, "Invalid or expired token.", ErrorCodes.InvalidResetToken));
 
-        await new ResetPasswordCommandHandler(identity.Object, refreshTokens.Object, new SessionFakes(), new SessionFakes(), new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object)).HandleAsync(
+        await new ResetPasswordCommandHandler(
+            identity.Object, refreshTokens.Object, new SessionFakes(), new SessionFakes(), new SessionFakes(),
+            new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object)).HandleAsync(
             new ResetPasswordCommand(user.Email, ResetToken, NewPassword, null, null), CancellationToken.None);
 
         AssertNoSecrets();

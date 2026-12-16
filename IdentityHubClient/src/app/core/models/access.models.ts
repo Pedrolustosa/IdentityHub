@@ -39,12 +39,22 @@ export interface CheckAccessResponse {
   grantableBy: string[];
 }
 
+export type PermissionAccessSourceType = 'Role' | 'Temporary';
+
+export interface PermissionAccessSource {
+  type: PermissionAccessSourceType;
+  roleName: string | null;
+  requestId: string | null;
+  expiresAt: string | null;
+}
+
 export interface PermissionHolder {
   userId: string;
   fullName: string;
   email: string;
   viaRoles: string[];
   isActive: boolean;
+  sources: PermissionAccessSource[];
 }
 
 export const ScenarioChangeTypes = [

@@ -587,6 +587,7 @@
     "sessionRefreshUnavailable": "Conexão instável. Sua sessão foi mantida; tente novamente em instantes.",
     "privilegeEscalation": "Você não pode conceder permissões que não possui.",
     "adminAccountRestricted": "Somente administradores podem alterar contas de administrador.",
+    "invalidRole": "Este perfil não existe.",
     "codes": {
       "self_deactivation": "Você não pode desativar a sua própria conta.",
       "self_role_removal": "Você não pode remover o seu próprio perfil de Administrador.",
@@ -951,14 +952,14 @@
     },
     "holders": {
       "title": "Quem tem esta permissão",
-      "subtitle": "Usuários que têm uma permissão e as roles que a concedem.",
+      "subtitle": "Usuários que têm uma permissão por perfis permanentes ou concessões temporárias, e a origem de cada acesso.",
       "permission": "Permissão",
       "choose": "Escolha uma permissão para listar quem a tem.",
       "empty": "Ninguém tem esta permissão.",
       "columns": {
         "user": "Usuário",
         "email": "E-mail",
-        "via": "Pelas roles",
+        "via": "Origens",
         "status": "Status"
       },
       "pagination": "Paginação",
@@ -966,6 +967,7 @@
       "previous": "Anterior",
       "next": "Próxima"
     },
+
     "changes": {
       "AssignRole": "Atribuir role",
       "RemoveRole": "Remover role",
@@ -1234,6 +1236,12 @@
       "email": "E-mail",
       "backup": "Backup",
       "audit": "Auditoria"
+    }
+  },
+  "holders": {
+    "source": {
+      "role": "Perfil: {{role}}",
+      "temporary": "Temporário até {{until}}"
     }
   },
   "toast": {

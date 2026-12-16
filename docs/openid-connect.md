@@ -120,7 +120,7 @@ The `Oidc` section of `appsettings.json`:
 
 - If there are no keys, the API creates RSA 3072 keys on startup and reuses them on later runs, so issued tokens stay valid across restarts. If `keys.json` or a listed file is missing, the API does not start. The `keys/` folder is ignored by Git.
 - On Linux and macOS the key files are created with mode `0600`. On Windows, [restrict the folder with `icacls`](operacao.md#ambientes-e-configuração).
-- After signing in, the client app opens a provider session in the `IdentityHub.Idp` cookie (HttpOnly; only the user id and sign-in time). Neither API keys nor the 2FA challenge token can open it. The cookie needs the API and the client app on the same site with `SameSite=Lax`; on different sites, use `SameSite=None`, which requires HTTPS.
+- After signing in, the client app opens a provider session in the `IdentityHub.Idp` cookie (HttpOnly; user id, sign-in time and token version `tv`). The cookie is validated centrally against the current `TokenVersion` and account status. Neither API keys nor the 2FA challenge token can open it. The cookie needs the API and the client app on the same site with `SameSite=Lax`; on different sites, use `SameSite=None`, which requires HTTPS. Cookies issued before the `tv` claim was added are rejected once after deploy.
 - A user who still has to change their password cannot sign in to other apps: `/connect/authorize` returns `access_denied` (`interaction_required` with `prompt=none`).
 - The provider requires HTTPS in every environment, and the `IdentityHub.Idp` cookie is always `Secure`.
 - Signing out of IdentityHub also ends the provider session. `/connect/logout` returns to the client's registered `post_logout_redirect_uri`, or to a "signed out" page.

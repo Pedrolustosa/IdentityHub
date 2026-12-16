@@ -34,6 +34,7 @@ IdentityHubServer/src/IdentityHub.Api/uploads/
 
 # OIDC signing and encryption keys
 IdentityHubServer/src/IdentityHub.Api/keys/
+IdentityHubServer/src/IdentityHub.Api/keys/dataprotection/
 
 # Database backups
 IdentityHubServer/src/IdentityHub.Api/backups/

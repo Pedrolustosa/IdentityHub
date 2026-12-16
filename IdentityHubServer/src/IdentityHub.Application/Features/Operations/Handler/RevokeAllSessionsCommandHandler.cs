@@ -10,6 +10,7 @@ public class RevokeAllSessionsCommandHandler(
     IRefreshTokenRepository refreshTokens,
     ITokenVersionService versions,
     ISessionInvalidator sessions,
+    IOidcSessionRevoker oidcSessions,
     IAuditedTransaction transaction)
     : ICommandHandler<RevokeAllSessionsCommand, Unit>
 {
@@ -36,6 +37,7 @@ public class RevokeAllSessionsCommandHandler(
         if (result.IsSuccess)
         {
             sessions.InvalidateAll();
+            await oidcSessions.RevokeAllUsersAsync(cancellationToken);
         }
 
         return result;

@@ -147,28 +147,28 @@ public class AccessHandlerTests
     }
 
     [Fact]
-    public async Task Holders_PassesGrantingRolesAndKeepsPagingAndOrder()
+    public async Task Holders_UsesEvaluatorAndKeepsPagingAndOrder()
     {
         IReadOnlyCollection<string>? requested = null;
-        var page = new PagedResponse<AccessUser>(
-            [User("a", Roles.Admin) with { FullName = "Ana" }, Inactive("b", Support, Roles.User) with { FullName = "Bruno" }],
-            2, 2, 5, 3);
+        Add(User("a", Roles.Admin) with { FullName = "Ana" });
+        Add(User("b", Support) with { FullName = "Bruno" });
+        Add(User("c", Roles.User) with { FullName = "Carla" });
+        Add(Inactive("d", Support) with { FullName = "Diego" });
 
-        reader.Setup(item => item.ListUsersInRolesAsync(
-                It.IsAny<IReadOnlyCollection<string>>(), 2, 2, It.IsAny<CancellationToken>()))
-            .Callback((IReadOnlyCollection<string> roles, int _, int _, CancellationToken _) => requested = roles)
-            .ReturnsAsync(page);
+        reader.Setup(item => item.ListPermissionCandidateIdsAsync(
+                It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()))
+            .Callback((IReadOnlyCollection<string> roles, CancellationToken _) => requested = roles)
+            .ReturnsAsync((IReadOnlyCollection<string> _, CancellationToken _) => users.Keys.ToList());
 
         var handler = new ListPermissionHoldersQueryHandler(reader.Object);
         var result = await handler.HandleAsync(new ListPermissionHoldersQuery(Permissions.UsersRead, 2, 2), CancellationToken.None);
 
         Assert.Equal([Roles.Admin, Support], requested!.Order(StringComparer.Ordinal));
         var response = result.Value!;
-        Assert.Equal((2, 2, 5, 3), (response.Page, response.PageSize, response.TotalCount, response.TotalPages));
-        Assert.Equal(["Ana", "Bruno"], response.Items.Select(item => item.FullName));
-        Assert.Equal([Roles.Admin], response.Items[0].ViaRoles);
-        Assert.Equal([Support], response.Items[1].ViaRoles);
-        Assert.False(response.Items[1].IsActive);
+        Assert.Equal((2, 2, 3, 2), (response.Page, response.PageSize, response.TotalCount, response.TotalPages));
+        Assert.Equal(["Bruno"], response.Items.Select(item => item.FullName));
+        Assert.Equal([Support], response.Items[0].ViaRoles);
+        Assert.Contains(response.Items[0].Sources, source => source.Type == ListPermissionHoldersQueryHandler.RoleSource);
     }
 
     [Theory]

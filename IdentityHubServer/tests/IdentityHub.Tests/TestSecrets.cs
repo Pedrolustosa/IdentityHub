@@ -20,6 +20,9 @@ internal static class TestSecrets
             ["SeedAdmin:Password"] = adminPassword,
             ["Oidc:SigningKeyPath"] = Path.Combine(root, "keys", "signing.pem"),
             ["Oidc:EncryptionKeyPath"] = Path.Combine(root, "keys", "encryption.pem"),
+            ["DataProtection:KeysPath"] = Path.Combine(root, "keys", "dataprotection"),
+            ["DataProtection:ApplicationName"] = "IdentityHub.Tests",
+            ["DataProtection:ProtectionMode"] = "None",
             ["Storage:AvatarsPath"] = Path.Combine(root, "avatars"),
             ["Ai:Provider"] = "Disabled",
             ["Audit:VerifyIntervalMinutes"] = "0"
@@ -46,6 +49,7 @@ internal static class TestSecrets
         ["Email:FromAddress"] = "noreply@identityhub.test",
         ["AllowedHosts"] = "localhost",
         ["Cors:Origins:0"] = "https://app.identityhub.test",
-        ["Oidc:Issuer"] = "https://id.identityhub.test"
+        ["Oidc:Issuer"] = "https://id.identityhub.test",
+        ["DataProtection:AllowUnprotectedKeys"] = "true"
     };
 }

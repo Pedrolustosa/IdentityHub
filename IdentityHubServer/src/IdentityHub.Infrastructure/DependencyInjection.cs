@@ -8,6 +8,7 @@ using IdentityHub.Infrastructure.Health;
 using IdentityHub.Infrastructure.Identity;
 using IdentityHub.Infrastructure.Oidc;
 using IdentityHub.Infrastructure.Persistence;
+using IdentityHub.Infrastructure.Security;
 using IdentityHub.Infrastructure.Services;
 using IdentityHub.Infrastructure.Sessions;
 using IdentityHub.Infrastructure.Settings;
@@ -31,8 +32,11 @@ namespace IdentityHub.Infrastructure;
 
 public static class DependencyInjection
 {
-    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddInfrastructure(
+        this IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
     {
+        services.AddPersistedDataProtection(configuration, environment);
+
         services.AddDbContext<AppDbContext>(options =>
         {
             options.UseSqlite(configuration.GetConnectionString("Default"));
@@ -81,7 +85,10 @@ public static class DependencyInjection
         services.AddSingleton<SessionStateCache>();
         services.AddSingleton<ISessionInvalidator>(provider => provider.GetRequiredService<SessionStateCache>());
         services.AddScoped<ISessionStateReader, SessionStateReader>();
+        services.AddScoped<IUserSecurityStateReader, UserSecurityStateReader>();
         services.AddScoped<ISessionValidator, SessionValidator>();
+        services.AddScoped<IOidcCookieValidator, OidcCookieValidator>();
+        services.AddScoped<IOidcSessionRevoker, OpenIddictSessionRevoker>();
         services.AddSingleton<IUserAgentParser, UserAgentParser>();
         services.AddSingleton<AuditKeyProvider>();
         services.AddSingleton<AuditChainLock>();

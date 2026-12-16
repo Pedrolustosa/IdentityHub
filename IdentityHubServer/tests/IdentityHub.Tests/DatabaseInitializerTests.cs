@@ -40,7 +40,7 @@ public sealed class DatabaseInitializerTests : IDisposable
             .AddLogging()
             .AddSingleton<IConfiguration>(configuration)
             .AddSingleton(environment)
-            .AddInfrastructure(configuration);
+            .AddInfrastructure(configuration, environment);
         configure?.Invoke(services);
 
         return services.BuildServiceProvider();

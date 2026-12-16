@@ -25,9 +25,22 @@ public sealed class SessionStateCache(
             ReadEpoch(new SessionEpochKey(sessionId)));
     }
 
+    public object CreateUserKey(string userId)
+    {
+        return new UserSecurityKey(
+            userId,
+            Interlocked.Read(ref globalEpoch),
+            ReadEpoch(new UserEpochKey(userId)));
+    }
+
     public SessionState? Find(object key)
     {
         return IsEnabled && cache.TryGetValue(key, out SessionState? state) ? state : null;
+    }
+
+    public UserSecurityState? FindUser(object key)
+    {
+        return IsEnabled && cache.TryGetValue(key, out UserSecurityState? state) ? state : null;
     }
 
     public void Store(object key, SessionState state)
@@ -35,6 +48,14 @@ public sealed class SessionStateCache(
         if (IsEnabled)
         {
             cache.Set(key, state, state is { IsActive: true, HasActiveSession: true } ? activeLifetime : revokedLifetime);
+        }
+    }
+
+    public void StoreUser(object key, UserSecurityState state)
+    {
+        if (IsEnabled)
+        {
+            cache.Set(key, state, state.IsActive ? activeLifetime : revokedLifetime);
         }
     }
 
@@ -69,6 +90,8 @@ public sealed class SessionStateCache(
 
     private sealed record StateKey(
         string UserId, Guid SessionId, long GlobalEpoch, long UserEpoch, long SessionEpoch);
+
+    private sealed record UserSecurityKey(string UserId, long GlobalEpoch, long UserEpoch);
 
     private sealed record UserEpochKey(string UserId);
 

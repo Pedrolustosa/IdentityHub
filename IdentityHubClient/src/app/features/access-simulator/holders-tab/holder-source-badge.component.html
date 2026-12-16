@@ -1,0 +1,9 @@
+@if (isRole()) {
+  <span class="rounded-full bg-indigo-50 dark:bg-indigo-950/40 px-2 py-0.5 text-xs font-medium text-indigo-700 dark:text-indigo-300">
+    {{ 'holders.source.role' | translate: { role: source().roleName } }}
+  </span>
+} @else {
+  <span class="rounded-full bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-200">
+    {{ 'holders.source.temporary' | translate: { until: (source().expiresAt | date: 'short') } }}
+  </span>
+}

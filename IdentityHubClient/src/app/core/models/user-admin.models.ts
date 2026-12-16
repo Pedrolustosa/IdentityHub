@@ -21,7 +21,7 @@ export interface PagedResponse<T> {
 
 export interface UserListFilter {
   search: string;
-  role: RoleName | null;
+  role: string | null;
   isActive: boolean | null;
   page: number;
   pageSize: number;

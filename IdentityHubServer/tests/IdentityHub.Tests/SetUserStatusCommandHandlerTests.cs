@@ -23,7 +23,7 @@ public class SetUserStatusCommandHandlerTests
     }
 
     private SetUserStatusCommandHandler CreateHandler() => new(
-        identity.Object, privilege.Object, refreshTokens.Object, new SessionFakes(), new SessionFakes(),
+        identity.Object, privilege.Object, refreshTokens.Object, new SessionFakes(), new SessionFakes(), new SessionFakes(),
         new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object));
 
     private static SetUserStatusCommand Command(string userId, bool isActive, string actor) =>

@@ -29,7 +29,7 @@ Every change, including blocked attempts, is recorded in the [audit log](adminis
 
 | Endpoint | Purpose |
 |---|---|
-| `GET /api/users` | Paged list. Query parameters: `search`, `role`, `isActive`, `page`, `pageSize` (1–50) |
+| `GET /api/users` | Paged list. Query parameters: `search`, `role` (any existing role name, case-insensitive; unknown names return `400` with `invalid_role`), `isActive`, `page`, `pageSize` (1–50) |
 | `PATCH /api/users/{id}/status` | Activates or deactivates a user (`{ "isActive": false }`) |
 | `POST /api/users/{id}/roles` | Assigns a role (`{ "role": "..." }`) |
 | `DELETE /api/users/{id}/roles/{role}` | Removes a role |
@@ -91,7 +91,7 @@ When the AI assistant is configured (`Ai:Provider` other than `Disabled`), an **
 |---|---|
 | `GET /api/access/users/{userId}/effective` | Effective access of a user |
 | `POST /api/access/check` | Explains why a user has or lacks a permission |
-| `GET /api/access/permissions/{permission}/holders?page=1&pageSize=20` | Users that hold a permission |
+| `GET /api/access/permissions/{permission}/holders?page=1&pageSize=20` | Users that hold a permission through permanent roles or active temporary grants; each item lists `sources` (`Role` or `Temporary` with role name, request id and UTC expiry) |
 | `POST /api/access/simulate` | Simulates a scenario of changes |
 | `POST /api/access/explain` | Plain-text explanation with AI |
 

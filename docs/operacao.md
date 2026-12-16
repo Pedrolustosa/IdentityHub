@@ -28,6 +28,9 @@ A API não inicia se uma regra for violada: ela lista todos os problemas pelo no
 | `Audit__IntegrityKey`, `Audit__IntegrityKeyId` | Opcional: vazia, é derivada de `Jwt:Key` | Obrigatória e diferente de `Jwt:Key` |
 | `Oidc__Issuer`, `Oidc__LoginUiUrl` | Opcionais | Obrigatórias, com as URLs públicas |
 | `Oidc__KeysPath` | Opcional (`keys/` na pasta da API) | Pasta persistente e fora da pasta publicada |
+| `DataProtection__KeysPath` | Opcional (`keys/dataprotection`) | Pasta persistente das chaves do ASP.NET Data Protection |
+| `DataProtection__ProtectionMode` | `None` só em Development | `Certificate` (recomendado) ou `Dpapi` (só Windows) |
+| `DataProtection__CertificatePath` / `CertificatePassword` | Quando `Certificate` | PFX e senha; a senha só por segredo externo |
 | `Email__Provider`, `Email__Host`, `Email__Port`, `Email__FromAddress` | Opcionais (`Log`) | Obrigatórias (`Smtp`) |
 | `Email__Username`, `Email__Password` | Não usadas com `Log` | Quando o servidor SMTP exige |
 | `AllowedHosts`, `Cors__Origins__0` | Opcionais | Obrigatórias |
@@ -55,7 +58,7 @@ icacls "<pasta das chaves>" /inheritance:r /grant:r "<conta da API>:(OI)(CI)M"
    ```
 
 3. Pare a API. Só pode haver uma instância usando o banco.
-4. Substitua a pasta publicada pelo artefato novo. O banco, as chaves OIDC, os avatares e os backups devem ficar fora dela.
+4. Substitua a pasta publicada pelo artefato novo. O banco, as chaves OIDC, as chaves do Data Protection, os avatares e os backups devem ficar fora dela. Cookies `IdentityHub.Idp` emitidos antes da claim `tv` deixam de valer: cada usuário entra de novo uma vez.
 5. Inicie a API. As migrations pendentes são aplicadas na inicialização, pelo `DatabaseInitializer`.
 6. Aguarde `GET <api>/health/ready` responder `200`. Se o status for `Degraded`, consulte os detalhes em `GET <api>/api/admin/health`.
 7. Publique o cliente (o mesmo artefato `identityhub-client` do CI) e ajuste só o `config.json` do ambiente:
@@ -200,7 +203,21 @@ curl -X POST -H "Authorization: Bearer <token>" -H "Content-Type: application/js
   -d '{"keepCurrentSession": true}' <api>/api/admin/security/revoke-all-sessions
 ```
 
-Com `keepCurrentSession` em `true`, só a sua sessão continua. A operação não afeta chaves de API, tokens de aplicativos OIDC nem a sessão do provedor OIDC (cookie `IdentityHub.Idp`): trate cada um à parte.
+Com `keepCurrentSession` em `true`, só a sua sessão da API continua. A operação também incrementa o `TokenVersion` de todos, encerra o cookie do provedor OIDC (`IdentityHub.Idp`) na próxima validação e revoga tokens e autorizações OpenIddict já emitidos aos aplicativos. Access tokens JWT dos aplicativos continuam válidos até expirarem (padrão `Oidc:AccessTokenLifetimeMinutes` = 15), a menos que o aplicativo use introspecção. Chaves de API não são afetadas.
+
+### Sessão do provedor OIDC e tokens dos aplicativos
+
+O cookie `IdentityHub.Idp` guarda o identificador do usuário, a hora do login e a claim `tv` (versão do token). Em cada uso (autorização, consentimento, logout), a validação central confere se a conta está ativa e se `tv` ainda é a versão atual. Cookies antigos sem `tv` são rejeitados uma vez após o deploy desta regra.
+
+| Evento | Sessão da API | Cookie `IdentityHub.Idp` | Tokens / autorizações dos apps OIDC |
+|---|---|---|---|
+| Troca ou redefinição de senha | Encerrada | Rejeitado (`tv`) | Revogados por sujeito |
+| Desativação do usuário | Encerrada | Rejeitado (`tv` + inativo) | Revogados por sujeito |
+| Revogação total de emergência | Encerrada (exceto a atual se pedida) | Rejeitado (`tv`) | Revogados para todos |
+| Mudança de perfil / permissões / 2FA | Access token da API fica desatualizado | Rejeitado (`tv`) | **Não** revogados |
+| Logout no cliente | Encerrada | Apagado (`DELETE /api/oidc/session`) | Autorizações do app permanecem até o app pedir logout |
+
+Cookies emitidos antes desta versão precisam de um novo login. Sem as chaves do Data Protection no restore, links de redefinição e o cookie do provedor deixam de valer.
 
 ## Monitoramento
 
@@ -219,7 +236,7 @@ Reinicie o processo com base em `live`; decida se ele recebe tráfego com base e
 | `database` | `Unhealthy` | O banco não responde |
 | `migrations` | `Unhealthy` | Há migrations pendentes |
 | `keys` | `Unhealthy` | Falta a chave JWT ou uma chave OIDC ativa |
-| `storage` | `Unhealthy` | A pasta do banco ou a das chaves não aceita escrita |
+| `storage` | `Unhealthy` | A pasta do banco, a das chaves OIDC ou a do Data Protection não aceita escrita |
 | `email` | `Degraded` | A configuração de SMTP está incompleta |
 | `backup` | `Degraded` | O último backup falhou ou tem o dobro do intervalo configurado |
 | `token-cleanup` | `Degraded` | A última limpeza bem-sucedida tem mais de `3 × Cleanup:IntervalHours` (só se `Cleanup:Enabled`) |
@@ -270,10 +287,11 @@ Fora de Development, cada linha de log é um JSON, com horário em UTC. Toda req
 |---|---|
 | Banco de dados | Backup automático da API |
 | Pasta das chaves OIDC, com `keys.json` | Cópia própria, cifrada e separada da cópia do banco |
-| Segredos (`Jwt`, `Audit`, SMTP, IA) | Cofre de segredos |
+| Pasta das chaves do Data Protection (`DataProtection:KeysPath`, padrão `keys/dataprotection`) | Cópia própria, cifrada e separada da cópia do banco |
+| Segredos (`Jwt`, `Audit`, SMTP, IA, senha do certificado do Data Protection) | Cofre de segredos |
 | Avatares (`Storage:AvatarsPath`) | Cópia da pasta |
 
-**O backup do banco não substitui os outros.** Sem as chaves OIDC, os tokens já emitidos para os aplicativos deixam de valer. Sem a chave de integridade, atual e anteriores, a auditoria restaurada não pode ser verificada. Não guarde essas chaves junto do backup do banco: ele contém dados pessoais, hashes de senha e os segredos de 2FA.
+**O backup do banco não substitui os outros.** Sem as chaves OIDC, os tokens já emitidos para os aplicativos deixam de valer. Sem as chaves do Data Protection, links de redefinição de senha e cookies do provedor OIDC deixam de valer após a restauração. Sem a chave de integridade, atual e anteriores, a auditoria restaurada não pode ser verificada. Não guarde essas chaves junto do backup do banco: ele contém dados pessoais, hashes de senha e os segredos de 2FA.
 
 ### Configuração
 

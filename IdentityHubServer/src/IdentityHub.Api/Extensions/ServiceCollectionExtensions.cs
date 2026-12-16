@@ -75,6 +75,7 @@ public static class ServiceCollectionExtensions
                 options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
                 options.ExpireTimeSpan = TimeSpan.FromHours(settings.Value.IdpSessionHours);
                 options.SlidingExpiration = false;
+                options.Events.OnValidatePrincipal = OidcSessionEvents.ValidatePrincipal;
                 options.Events.OnRedirectToLogin = context =>
                 {
                     context.Response.StatusCode = StatusCodes.Status401Unauthorized;
