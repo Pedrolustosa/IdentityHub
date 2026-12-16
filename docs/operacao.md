@@ -11,6 +11,7 @@ Runbook para quem mantém o IdentityHub em produção: deploy, rotação de chav
 - [Incidentes](#incidentes)
 - [Monitoramento](#monitoramento)
 - [Backup e restore](#backup-e-restore)
+- [Retenção de tokens](#retenção-de-tokens)
 - [Limitações conhecidas](#limitações-conhecidas)
 
 Nos comandos, `<api>` é o endereço da API e `<token>` é o access token de um Admin. Nunca cole chaves, senhas ou tokens em tickets, chats ou neste repositório.
@@ -62,6 +63,9 @@ icacls "<pasta das chaves>" /inheritance:r /grant:r "<conta da API>:(OI)(CI)M"
    - ou `{ "apiUrl": "https://<api-do-ambiente>" }` com CORS na API apontando para a origem exata do cliente.
    Garanta `Cache-Control: no-store` em `config.json` (e em `index.html`). Não é necessário rebuild para promover o artefato entre ambientes.
 8. Faça login.
+
+> [!IMPORTANT]
+> A migration `HashRefreshTokens` revoga todos os refresh tokens e incrementa o `TokenVersion` de todos os usuários. **Todas as sessões terminam** e os access tokens em circulação passam a ser rejeitados; todo mundo precisa entrar de novo. Backups do banco feitos **antes** dessa migration ainda contêm refresh tokens em texto puro (já revogados no banco novo). Proteja ou descarte esses backups conforme a política de retenção.
 
 ## Rollback
 
@@ -218,6 +222,7 @@ Reinicie o processo com base em `live`; decida se ele recebe tráfego com base e
 | `storage` | `Unhealthy` | A pasta do banco ou a das chaves não aceita escrita |
 | `email` | `Degraded` | A configuração de SMTP está incompleta |
 | `backup` | `Degraded` | O último backup falhou ou tem o dobro do intervalo configurado |
+| `token-cleanup` | `Degraded` | A última limpeza bem-sucedida tem mais de `3 × Cleanup:IntervalHours` (só se `Cleanup:Enabled`) |
 | `audit` | `Degraded` | A cadeia está quebrada ou houve falha de escrita na última hora |
 
 - Cada verificação tem no máximo 3 segundos, e o resultado vale por 5 segundos.
@@ -239,8 +244,10 @@ As mensagens abaixo são estáveis e podem ser usadas em alertas:
 | `OIDC_KEY_MAINTENANCE_FAILED` | Error | A rotação ou a remoção diária de chaves OIDC falhou |
 | `OIDC_KEY_FILE_NOT_REMOVED` | Warning | Uma chave fora de uso ficou no disco. Apagar o arquivo à mão |
 | `SESSION_VALIDATION_FAILED` | Error | O estado das sessões não pôde ser lido; as requisições recebem `503` |
+| `REFRESH_TOKEN_REUSE_DETECTED` | Warning | Reuso de refresh token fora da tolerância. Verificar a sessão na auditoria, contatar o usuário e considerar [revogação total](#revogação-total) se o alcance for incerto |
+| `CLEANUP_FAILED` | Error | A limpeza periódica de tokens falhou. Verificar disco, banco e logs; a API continua no ar |
 
-`BACKUP_COMPLETED` (Information) confirma cada backup. Um dia sem essa mensagem também merece um alerta.
+`BACKUP_COMPLETED` (Information) confirma cada backup. Um dia sem essa mensagem também merece um alerta. `CLEANUP_COMPLETED` (Information) confirma cada limpeza (quantidades e duração). Um intervalo sem essa mensagem, com `Cleanup:Enabled`, degrada o `ready`.
 
 Acompanhe ainda:
 
@@ -302,6 +309,20 @@ O resultado esperado é `ok` e o número de usuários.
 ### Teste periódico
 
 A cada três meses, e depois de mudar a infraestrutura, restaure o backup mais recente em um banco temporário, em outra máquina. Compare o número de usuários, execute a verificação da auditoria e apague a cópia. Anote quanto tempo levou: esse é o seu tempo real de recuperação.
+
+## Retenção de tokens
+
+A tarefa `TokenCleanupHostedService` remove periodicamente o que já não serve para autenticação. Configuração em `Cleanup` (padrão: ligada, a cada 24 horas):
+
+| Chave | Padrão | O que controla |
+|---|---|---|
+| `Enabled` | `true` | Fora de Development, a API recusa iniciar com `false` |
+| `IntervalHours` | `24` | Intervalo entre execuções |
+| `RefreshTokenRetentionDays` | `30` | Remove refresh tokens cuja expiração **ou** revogação seja anterior a esse prazo. Tokens **ativos** nunca são removidos. O mesmo prazo limita por quanto tempo um token já trocado ainda é reconhecível na [detecção de reuso](authentication.md) |
+| `OidcRetentionDays` | `14` | Limite passado ao `PruneAsync` do OpenIddict para tokens e autorizações |
+| `BatchSize` | `1000` | Tamanho do lote de remoção de refresh tokens |
+
+**Não é removido:** o log de auditoria (imutável) fica fora desta limpeza. IP e user agent dos refresh tokens são dados pessoais retidos só pelo prazo acima; depois da remoção, somem com a linha.
 
 ## Limitações conhecidas
 

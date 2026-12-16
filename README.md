@@ -193,7 +193,9 @@ IdentityHub/
 ## Security
 
 - **No secrets in the repository.** The API refuses to start with missing, weak or previously published values, and the first Admin must change their password at first sign-in.
-- **Only hashes are stored.** Passwords are hashed by ASP.NET Core Identity. API keys and OIDC client secrets are stored as hashes and shown once.
+- **Only hashes are stored.** Passwords are hashed by ASP.NET Core Identity. API keys, OIDC client secrets and refresh tokens are stored as hashes; plaintext values are shown or returned only once at issuance.
+- **Refresh-token reuse detection.** Presenting an already-rotated refresh token outside a short grace window (`Auth:RefreshTokenReuseGraceSeconds`, default 10) ends that session, audits the event and returns `401` with `refresh_token_reused`. Within the window, concurrent tabs get a fresh rotation instead of a revoke.
+- **Periodic token cleanup.** Expired and revoked refresh tokens, plus OpenIddict tokens and authorizations past retention, are removed by `Cleanup` (default every 24 hours). Audit entries are never deleted by this job.
 - **Nothing sensitive in the audit log or in production logs.** Passwords, tokens, codes and keys are left out. In Development only, the password reset link is written to the console.
 - **Tamper-evident audit log.** Critical operations and their audit entry are saved in the same transaction, and each entry is linked to the previous one by an HMAC. [See how it works](docs/administration.md#integrity)
 - **Immediate session revocation.** Ending a session, deactivating a user, changing roles, or changing the password through `POST /api/auth/change-password` (the only password-change path) invalidates the access tokens already issued and revokes every refresh token of that user. [See what is covered](docs/authentication.md#session-revocation)
@@ -211,6 +213,7 @@ Before going to production, read [Deployment](docs/deployment.md).
 - **Key rotation**: JWT and audit keys accept previous keys during a rotation. OIDC keys are rotated from the admin interface, without a restart.
 - **Logs**: JSON outside Development, with a correlation id that users see as a support code when the server fails.
 - **Backups**: online SQLite backups on a schedule, checked before they are kept. Off by default.
+- **Token cleanup**: `Cleanup` removes expired/revoked refresh tokens and prunes OpenIddict tokens/authorizations on a schedule; retention defaults are 30 days (refresh) and 14 days (OIDC). Audit is never cleaned by this job.
 
 The [operations runbook](docs/operacao.md) (in Portuguese) has the steps for deploy, rollback, rotation, incidents, monitoring and restore.
 

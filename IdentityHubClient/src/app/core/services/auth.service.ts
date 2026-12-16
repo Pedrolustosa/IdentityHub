@@ -172,9 +172,22 @@ export class AuthService {
       .subscribe({ error: () => undefined });
   }
 
-  clearSession(returnUrl?: string): void {
+  clearSession(returnUrl?: string, notice?: string): void {
     this.storage.clear();
-    void this.router.navigate(['/login'], returnUrl ? { queryParams: { returnUrl } } : {});
+    const queryParams: Record<string, string> = {};
+
+    if (returnUrl) {
+      queryParams['returnUrl'] = returnUrl;
+    }
+
+    if (notice) {
+      queryParams[notice] = '1';
+    }
+
+    void this.router.navigate(
+      ['/login'],
+      Object.keys(queryParams).length > 0 ? { queryParams } : {},
+    );
   }
 
   private createRefresh$(rejectedAccessToken: string | null): Observable<AuthResponse> {

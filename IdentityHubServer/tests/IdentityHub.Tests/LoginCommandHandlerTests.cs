@@ -22,7 +22,7 @@ public class LoginCommandHandlerTests
 
     private LoginCommandHandler CreateHandler()
     {
-        var issuer = new AuthTokenIssuer(tokens.Object, refreshTokens.Object);
+        var issuer = new AuthTokenIssuer(tokens.Object, refreshTokens.Object, TimeProvider.System);
         return new LoginCommandHandler(identity.Object, tokens.Object, issuer, refreshTokens.Object, audit.Object);
     }
 

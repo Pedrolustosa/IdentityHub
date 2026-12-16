@@ -52,13 +52,13 @@ public class LoginCommandHandler(
 
         await identity.ResetAccessFailedCountAsync(user.Id);
 
-        var response = await tokenIssuer.IssueAsync(
+        var issued = await tokenIssuer.IssueAsync(
             user, Guid.NewGuid(), DateTime.UtcNow, command.UserAgent, command.IpAddress, cancellationToken);
         await refreshTokens.SaveChangesAsync(cancellationToken);
 
         await RecordAsync(command, user.Id, user.Email, null, true, cancellationToken);
 
-        return Result<LoginResponse>.Success(LoginResponse.Authenticated(response));
+        return Result<LoginResponse>.Success(LoginResponse.Authenticated(issued.Response));
     }
 
     private async Task<Result<LoginResponse>> RejectAsync(

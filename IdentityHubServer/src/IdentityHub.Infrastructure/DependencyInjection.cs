@@ -1,6 +1,8 @@
 using IdentityHub.Application.Abstractions;
+using IdentityHub.Application.Options;
 using IdentityHub.Infrastructure.Audit;
 using IdentityHub.Infrastructure.Backup;
+using IdentityHub.Infrastructure.Cleanup;
 using IdentityHub.Infrastructure.Email;
 using IdentityHub.Infrastructure.Health;
 using IdentityHub.Infrastructure.Identity;
@@ -57,6 +59,8 @@ public static class DependencyInjection
         services.Configure<DataProtectionTokenProviderOptions>(options => options.TokenLifespan = TimeSpan.FromHours(1));
 
         services.Configure<JwtSettings>(configuration.GetSection("Jwt"));
+        services.Configure<AuthOptions>(configuration.GetSection(AuthOptions.SectionName));
+        services.Configure<CleanupSettings>(configuration.GetSection("Cleanup"));
         services.Configure<SeedAdminSettings>(configuration.GetSection("SeedAdmin"));
         services.Configure<SessionValidationSettings>(configuration.GetSection("SessionValidation"));
         services.Configure<AuditSettings>(configuration.GetSection("Audit"));
@@ -100,6 +104,8 @@ public static class DependencyInjection
         services.AddScoped<IPermissionService, PermissionService>();
         services.AddHostedService<AccessExpirationService>();
         services.AddHostedService<AuditIntegrityHostedService>();
+        services.AddSingleton<TokenCleanupState>();
+        services.AddHostedService<TokenCleanupHostedService>();
         services.AddSingleton<IApiKeyGenerator, ApiKeyGenerator>();
         services.AddSingleton<IFileStorage>(provider =>
         {
@@ -145,7 +151,8 @@ public static class DependencyInjection
             .AddCheck<StorageHealthCheck>("storage", HealthStatus.Unhealthy)
             .AddCheck<EmailHealthCheck>("email", HealthStatus.Degraded)
             .AddCheck<BackupHealthCheck>("backup", HealthStatus.Degraded)
-            .AddCheck<AuditHealthCheck>("audit", HealthStatus.Degraded);
+            .AddCheck<AuditHealthCheck>("audit", HealthStatus.Degraded)
+            .AddCheck<TokenCleanupHealthCheck>("token-cleanup", HealthStatus.Degraded);
     }
 
     private static void AddOidcProvider(this IServiceCollection services, IConfiguration configuration)
@@ -154,6 +161,7 @@ public static class DependencyInjection
 
         services.AddScoped<IOidcClientService, OidcClientService>();
         services.AddScoped<IOidcConsentService, OidcConsentService>();
+        services.AddScoped<IOidcTokenPruner, OpenIddictTokenPruner>();
         services.AddScoped<OidcPrincipalFactory>();
         services.AddSingleton<OidcKeyChangeNotifier>();
         services.AddSingleton<IOptionsChangeTokenSource<OpenIddictServerOptions>>(

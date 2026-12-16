@@ -158,7 +158,7 @@ public sealed class TokenVersionTests : IDisposable
             Id = Guid.NewGuid(),
             UserId = userId,
             SessionId = sessionId,
-            Token = value,
+            TokenHash = IdentityHub.Domain.Security.RefreshTokenHasher.Hash(value),
             ExpiresAt = DateTime.UtcNow.AddDays(1)
         };
 
@@ -171,11 +171,13 @@ public sealed class TokenVersionTests : IDisposable
         var rotated = await host.ScopedAsync(async services =>
         {
             var repository = services.GetRequiredService<IRefreshTokenRepository>();
-            var stored = await repository.GetByTokenAsync("first", CancellationToken.None);
+            var stored = await repository.GetByHashAsync(
+                IdentityHub.Domain.Security.RefreshTokenHasher.Hash("first"), CancellationToken.None);
             await host.ScopedAsync(others => others.GetRequiredService<IRefreshTokenRepository>()
                 .RevokeSessionAsync(userId, sessionId, CancellationToken.None));
-            await repository.AddAsync(Token("second"), CancellationToken.None);
-            stored!.Revoke("second");
+            var successor = Token("second");
+            await repository.AddAsync(successor, CancellationToken.None);
+            stored!.MarkReplaced(successor.Id, DateTime.UtcNow);
 
             return await repository.TrySaveChangesAsync(CancellationToken.None);
         });

@@ -54,7 +54,7 @@ public class TwoFactorLoginCommandHandler(
 
         await identity.ResetAccessFailedCountAsync(user.Id);
 
-        var response = await tokenIssuer.IssueAsync(
+        var issued = await tokenIssuer.IssueAsync(
             user, Guid.NewGuid(), DateTime.UtcNow, command.UserAgent, command.IpAddress, cancellationToken);
         await refreshTokens.SaveChangesAsync(cancellationToken);
 
@@ -64,7 +64,7 @@ public class TwoFactorLoginCommandHandler(
                 usesRecoveryCode ? "recovery_code" : "two_factor", true),
             cancellationToken);
 
-        return Result<AuthResponse>.Success(response);
+        return Result<AuthResponse>.Success(issued.Response);
     }
 
     private Task RecordFailureAsync(

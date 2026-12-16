@@ -304,12 +304,30 @@ public class StartupSecurityValidatorTests
     [InlineData("Backup:IntervalHours", "0")]
     [InlineData("Backup:Retain", "0")]
     [InlineData("Oidc:KeyRotationDays", "-1")]
+    [InlineData("Auth:RefreshTokenReuseGraceSeconds", "61")]
+    [InlineData("Auth:RefreshTokenReuseGraceSeconds", "-1")]
+    [InlineData("Cleanup:IntervalHours", "0")]
+    [InlineData("Cleanup:RefreshTokenRetentionDays", "0")]
+    [InlineData("Cleanup:OidcRetentionDays", "0")]
+    [InlineData("Cleanup:BatchSize", "0")]
     public void OperationalOptions_WhenInvalid_AreRejected(string key, string value)
     {
         var settings = Valid();
         settings[key] = value;
 
         Assert.StartsWith(key, Assert.Single(StartupSecurityValidator.Validate(Context(settings))));
+    }
+
+    [Fact]
+    public void CleanupEnabled_FalseIsRejectedOutsideDevelopment()
+    {
+        var settings = Valid(production: true);
+        settings["Cleanup:Enabled"] = "false";
+
+        Assert.Contains(
+            "Cleanup:Enabled",
+            Assert.Single(StartupSecurityValidator.Validate(Context(settings, production: true))));
+        Assert.Empty(StartupSecurityValidator.Validate(Context(Valid())));
     }
 
     [Fact]

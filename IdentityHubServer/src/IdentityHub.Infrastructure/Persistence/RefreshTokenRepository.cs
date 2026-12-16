@@ -5,16 +5,32 @@ using Microsoft.EntityFrameworkCore;
 
 namespace IdentityHub.Infrastructure.Persistence;
 
-public class RefreshTokenRepository(AppDbContext context) : IRefreshTokenRepository
+public class RefreshTokenRepository(AppDbContext context, TimeProvider timeProvider) : IRefreshTokenRepository
 {
     public async Task AddAsync(RefreshToken token, CancellationToken cancellationToken)
     {
         await context.RefreshTokens.AddAsync(token, cancellationToken);
     }
 
-    public Task<RefreshToken?> GetByTokenAsync(string token, CancellationToken cancellationToken)
+    public Task<RefreshToken?> GetByHashAsync(string tokenHash, CancellationToken cancellationToken)
     {
-        return context.RefreshTokens.FirstOrDefaultAsync(item => item.Token == token, cancellationToken);
+        return context.RefreshTokens.FirstOrDefaultAsync(item => item.TokenHash == tokenHash, cancellationToken);
+    }
+
+    public Task<RefreshToken?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
+    {
+        return context.RefreshTokens.FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+    }
+
+    public async Task<RefreshToken?> GetSessionTipAsync(Guid sessionId, CancellationToken cancellationToken)
+    {
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+
+        return await context.RefreshTokens
+            .Where(item => item.SessionId == sessionId && item.RevokedAt == null && item.ExpiresAt > now)
+            .OrderByDescending(item => item.CreatedAt)
+            .ThenByDescending(item => item.Id)
+            .FirstOrDefaultAsync(cancellationToken);
     }
 
     public Task RevokeAllForUserAsync(string userId, CancellationToken cancellationToken)
@@ -29,7 +45,7 @@ public class RefreshTokenRepository(AppDbContext context) : IRefreshTokenReposit
 
     public async Task<IReadOnlyList<RefreshToken>> GetActiveByUserAsync(string userId, CancellationToken cancellationToken)
     {
-        var now = DateTime.UtcNow;
+        var now = timeProvider.GetUtcNow().UtcDateTime;
 
         return await context.RefreshTokens
             .AsNoTracking()
@@ -45,6 +61,27 @@ public class RefreshTokenRepository(AppDbContext context) : IRefreshTokenReposit
     public Task RevokeOtherSessionsAsync(string userId, Guid currentSessionId, CancellationToken cancellationToken)
     {
         return RevokeAsync(item => item.UserId == userId && item.SessionId != currentSessionId, cancellationToken);
+    }
+
+    public async Task<int> DeleteStaleAsync(DateTime cutoffUtc, int batchSize, CancellationToken cancellationToken)
+    {
+        var ids = await context.RefreshTokens
+            .Where(item =>
+                (item.ExpiresAt < cutoffUtc) ||
+                (item.RevokedAt != null && item.RevokedAt < cutoffUtc))
+            .OrderBy(item => item.ExpiresAt)
+            .Select(item => item.Id)
+            .Take(batchSize)
+            .ToListAsync(cancellationToken);
+
+        if (ids.Count == 0)
+        {
+            return 0;
+        }
+
+        return await context.RefreshTokens
+            .Where(item => ids.Contains(item.Id))
+            .ExecuteDeleteAsync(cancellationToken);
     }
 
     public Task SaveChangesAsync(CancellationToken cancellationToken)
@@ -70,7 +107,7 @@ public class RefreshTokenRepository(AppDbContext context) : IRefreshTokenReposit
 
     private Task<int> RevokeAsync(Expression<Func<RefreshToken, bool>> filter, CancellationToken cancellationToken)
     {
-        var now = DateTime.UtcNow;
+        var now = timeProvider.GetUtcNow().UtcDateTime;
 
         return context.RefreshTokens
             .Where(filter)

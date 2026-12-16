@@ -3,6 +3,7 @@ using IdentityHub.Application.Common;
 using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Features.Auth.Commands;
 using IdentityHub.Domain.Enums;
+using IdentityHub.Domain.Security;
 
 namespace IdentityHub.Application.Features.Auth.Handler;
 
@@ -12,7 +13,8 @@ public class LogoutCommandHandler(
 {
     public async Task<Result<Unit>> HandleAsync(LogoutCommand command, CancellationToken cancellationToken)
     {
-        var stored = await refreshTokens.GetByTokenAsync(command.RefreshToken, cancellationToken);
+        var stored = await refreshTokens.GetByHashAsync(
+            RefreshTokenHasher.Hash(command.RefreshToken), cancellationToken);
 
         var sessionId = stored is not null && stored.UserId == command.UserId ? stored.SessionId : command.SessionId;
 

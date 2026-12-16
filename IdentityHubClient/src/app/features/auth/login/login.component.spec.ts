@@ -163,6 +163,7 @@ describe('LoginComponent', () => {
   });
 
   it.each([
+    ['sessionCompromised', 'error', 'errors.sessionCompromised'],
     ['challengeExpired', 'warning', 'toast.challengeExpired'],
     ['passwordReset', 'success', 'toast.passwordReset'],
     ['passwordChanged', 'success', 'changePassword.success'],

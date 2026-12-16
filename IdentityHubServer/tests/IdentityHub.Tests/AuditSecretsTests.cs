@@ -86,7 +86,8 @@ public class AuditSecretsTests
         var user = TestData.User();
         identity.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
         identity.Setup(service => service.CheckPasswordAsync(user.Id, NewPassword)).ReturnsAsync(false);
-        var issuer = new Application.Features.Auth.AuthTokenIssuer(TestData.TokenService().Object, refreshTokens.Object);
+        var issuer = new Application.Features.Auth.AuthTokenIssuer(
+            TestData.TokenService().Object, refreshTokens.Object, TimeProvider.System);
 
         await new LoginCommandHandler(
                 identity.Object, TestData.TokenService().Object, issuer, refreshTokens.Object, audit.Object).HandleAsync(

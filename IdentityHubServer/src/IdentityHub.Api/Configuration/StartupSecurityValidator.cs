@@ -23,6 +23,10 @@ public static partial class StartupSecurityValidator
     private const int KeyRetentionMarginDays = 1;
     private const int MaxBackupIntervalHours = 720;
     private const int MaxBackups = 1000;
+    private const int MaxRefreshTokenReuseGraceSeconds = 60;
+    private const int MaxCleanupIntervalHours = 720;
+    private const int MaxCleanupRetentionDays = 3650;
+    private const int MaxCleanupBatchSize = 100_000;
 
     private static readonly string[] PlaceholderFragments =
         ["changeme", "change-me", "secret", "example", "your-", "default", "password"];
@@ -74,6 +78,8 @@ public static partial class StartupSecurityValidator
         var configuration = context.Configuration;
 
         ValidateJwt(context, problems);
+        ValidateAuth(configuration, problems);
+        ValidateCleanup(context, problems);
         ValidateAudit(context, problems);
         ValidateSessionValidation(context, problems);
         ValidateSeedAdmin(context, problems);
@@ -246,6 +252,38 @@ public static partial class StartupSecurityValidator
         {
             problems.Add("Backup:Path must be a writable directory when Backup:Enabled is true.");
         }
+    }
+
+    private static void ValidateAuth(IConfiguration configuration, List<string> problems)
+    {
+        ValidateRange(
+            configuration,
+            "Auth:RefreshTokenReuseGraceSeconds",
+            0,
+            MaxRefreshTokenReuseGraceSeconds,
+            problems);
+    }
+
+    private static void ValidateCleanup(StartupSecurityContext context, List<string> problems)
+    {
+        var configuration = context.Configuration;
+
+        if (configuration["Cleanup:Enabled"] is { } enabledValue)
+        {
+            if (!bool.TryParse(enabledValue, out var enabled))
+            {
+                problems.Add("Cleanup:Enabled must be true or false.");
+            }
+            else if (!enabled && !context.IsDevelopment)
+            {
+                problems.Add("Cleanup:Enabled can be false only in Development.");
+            }
+        }
+
+        ValidateRange(configuration, "Cleanup:IntervalHours", 1, MaxCleanupIntervalHours, problems);
+        ValidateRange(configuration, "Cleanup:RefreshTokenRetentionDays", 1, MaxCleanupRetentionDays, problems);
+        ValidateRange(configuration, "Cleanup:OidcRetentionDays", 1, MaxCleanupRetentionDays, problems);
+        ValidateRange(configuration, "Cleanup:BatchSize", 1, MaxCleanupBatchSize, problems);
     }
 
     private static void ValidateAudit(StartupSecurityContext context, List<string> problems)

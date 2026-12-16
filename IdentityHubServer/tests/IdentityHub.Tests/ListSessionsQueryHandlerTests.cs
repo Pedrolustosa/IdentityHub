@@ -18,7 +18,7 @@ public class ListSessionsQueryHandlerTests
         Id = Guid.NewGuid(),
         UserId = "user-1",
         SessionId = sessionId,
-        Token = Guid.NewGuid().ToString(),
+        TokenHash = IdentityHub.Domain.Security.RefreshTokenHasher.Hash(Guid.NewGuid().ToString()),
         UserAgent = "agent",
         IpAddress = "203.0.113.10",
         CreatedAt = DateTime.UtcNow.AddDays(-1),

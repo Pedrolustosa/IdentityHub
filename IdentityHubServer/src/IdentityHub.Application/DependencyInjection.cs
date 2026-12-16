@@ -34,6 +34,7 @@ public static class DependencyInjection
         services.AddScoped<IAuditFailureRecorder, AuditFailureRecorder>();
         services.AddScoped<IPrivilegePolicy, PrivilegePolicy>();
         services.AddScoped<AuthTokenIssuer>();
+        services.AddScoped<RefreshTokenReuseProtector>();
         services.AddScoped<AccessInspector>();
         services.AddScoped<IAssistantTool, CountUsersTool>();
         services.AddScoped<IAssistantTool, SearchUsersTool>();

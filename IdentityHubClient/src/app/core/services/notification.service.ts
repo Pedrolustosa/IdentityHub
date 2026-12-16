@@ -43,7 +43,11 @@ export class NotificationService {
       return;
     }
 
-    if (hasErrorCode(err, 'session_revoked') || isRefreshUnavailable(err)) {
+    if (
+      hasErrorCode(err, 'session_revoked') ||
+      hasErrorCode(err, 'refresh_token_reused') ||
+      isRefreshUnavailable(err)
+    ) {
       return;
     }
 

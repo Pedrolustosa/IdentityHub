@@ -252,6 +252,12 @@ The startup check does not cover these two, whose defaults point to `localhost`.
 
 Run a **single instance** of the API: the audit log chain is ordered inside the process. See [Retention and limitations](administration.md#retention-and-limitations). [Session revocation](authentication.md#session-revocation) also depends on it to be immediate.
 
+### HashRefreshTokens migration
+
+Deploying a build that includes the `HashRefreshTokens` migration **ends every session**: all refresh tokens are revoked and every user's `TokenVersion` is incremented, so access tokens already in circulation stop working immediately. Users must sign in again.
+
+Database backups taken **before** that migration still contain refresh tokens in plaintext. Those values are revoked in the migrated database, but the old backup files remain sensitive: protect or discard them according to your retention policy. See the [operations runbook](operacao.md#deploy).
+
 ### Trusted proxies
 
 Forwarded headers are used only if `ForwardedHeaders:KnownProxies` or `ForwardedHeaders:KnownNetworks` is set, and only from those addresses. Otherwise they are ignored and the API logs a warning on startup. Behind a proxy that is not listed, every request appears to come from the proxy's own IP, so all users share the same per-IP limits. A proxy on the same machine must be listed too (`127.0.0.1` or `::1`).
