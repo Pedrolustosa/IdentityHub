@@ -47,8 +47,7 @@ public class SmtpEmailService(
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             logger.LogError(
-                "Failed to send password reset email to {Recipient}: {ErrorType} {SmtpStatus}",
-                EmailMask.Mask(email),
+                "Failed to send password reset email: {ErrorType} {SmtpStatus}",
                 exception.GetType().Name,
                 (exception as SmtpCommandException)?.StatusCode);
         }
