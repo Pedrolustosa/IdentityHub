@@ -102,6 +102,22 @@ export class UsersListComponent {
     return user.id === this.auth.currentUser()?.id;
   }
 
+  protected isAdminAccount(user: UserListItem): boolean {
+    return user.roles.some((role) => role === Roles.Admin);
+  }
+
+  protected canActOn(user: UserListItem): boolean {
+    return !this.isSelf(user) && (this.permissions.isAdmin() || !this.isAdminAccount(user));
+  }
+
+  protected actionDisabledReason(user: UserListItem): string {
+    if (this.isSelf(user)) {
+      return 'users.actions.selfDisabled';
+    }
+
+    return 'users.actions.adminRestricted';
+  }
+
   protected onSearch(value: string): void {
     this.search$.next(value);
   }

@@ -49,5 +49,10 @@ public enum AuditAction
     TokenRejected,
     OidcKeysRotated,
     BackupStarted,
-    AllSessionsRevoked
+    AllSessionsRevoked,
+    PrivilegeEscalationBlocked,
+    AdminAccountProtected,
+    PasswordVerificationFailed,
+    TwoFactorVerificationFailed,
+    AccountLocked
 }

@@ -3,6 +3,7 @@ using IdentityHub.Application.Common;
 using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Responses;
 using IdentityHub.Domain.Constants;
+using IdentityHub.Domain.Enums;
 using IdentityHub.Infrastructure.Identity;
 using IdentityHub.Infrastructure.Persistence;
 using IdentityHub.Infrastructure.Settings;
@@ -16,6 +17,7 @@ public class IdentityService(
     UserManager<ApplicationUser> userManager,
     RoleManager<ApplicationRole> roleManager,
     AppDbContext context,
+    IAuditService audit,
     IOptions<TwoFactorSettings> twoFactorOptions,
     IOptions<AccessRequestSettings> accessRequestOptions) : IIdentityService
 {
@@ -197,6 +199,92 @@ public class IdentityService(
     {
         var user = await userManager.FindByIdAsync(userId);
         return user is not null && await userManager.CheckPasswordAsync(user, password);
+    }
+
+    public Task<Result> VerifyCurrentPasswordAsync(
+        string userId, string password, string route, string? ipAddress, string? userAgent, CancellationToken cancellationToken = default) =>
+        VerifySecretAsync(
+            userId,
+            route,
+            ipAddress,
+            userAgent,
+            AuditAction.PasswordVerificationFailed,
+            ErrorCodes.InvalidPassword,
+            "Invalid password.",
+            async () => await CheckPasswordAsync(userId, password),
+            cancellationToken);
+
+    public Task<Result> VerifyTwoFactorCodeAsync(
+        string userId, string code, string route, string? ipAddress, string? userAgent, CancellationToken cancellationToken = default) =>
+        VerifySecretAsync(
+            userId,
+            route,
+            ipAddress,
+            userAgent,
+            AuditAction.TwoFactorVerificationFailed,
+            ErrorCodes.InvalidTwoFactorCode,
+            "Invalid verification code.",
+            async () => await VerifyAuthenticatorCodeAsync(userId, code),
+            cancellationToken);
+
+    public Task<Result> VerifyAuthenticatorOrRecoveryAsync(
+        string userId, string code, string route, string? ipAddress, string? userAgent, CancellationToken cancellationToken = default)
+    {
+        var trimmed = code.Trim();
+        var isTotp = trimmed.Length == 6 && trimmed.All(char.IsAsciiDigit);
+
+        return VerifySecretAsync(
+            userId,
+            route,
+            ipAddress,
+            userAgent,
+            AuditAction.TwoFactorVerificationFailed,
+            ErrorCodes.InvalidTwoFactorCode,
+            "Invalid verification code.",
+            async () => isTotp
+                ? await VerifyAuthenticatorCodeAsync(userId, trimmed)
+                : await RedeemRecoveryCodeAsync(userId, trimmed),
+            cancellationToken);
+    }
+
+    private async Task<Result> VerifySecretAsync(
+        string userId,
+        string route,
+        string? ipAddress,
+        string? userAgent,
+        AuditAction failureAction,
+        string failureCode,
+        string failureMessage,
+        Func<Task<bool>> verify,
+        CancellationToken cancellationToken)
+    {
+        if (await IsLockedOutAsync(userId))
+        {
+            return Result.Failure(ErrorKind.Unauthorized, "Invalid email or password.", ErrorCodes.LockedOut);
+        }
+
+        if (!await verify())
+        {
+            await RecordAccessFailedAsync(userId);
+
+            await audit.TryRecordAsync(
+                new AuditEntry(failureAction, userId, null, null, null, ipAddress, userAgent, route, false),
+                cancellationToken);
+
+            if (await IsLockedOutAsync(userId))
+            {
+                await audit.TryRecordAsync(
+                    new AuditEntry(
+                        AuditAction.AccountLocked, userId, null, null, null, ipAddress, userAgent, route, false),
+                    cancellationToken);
+            }
+
+            return Result.Failure(ErrorKind.Validation, failureMessage, failureCode);
+        }
+
+        await ResetAccessFailedCountAsync(userId);
+
+        return Result.Success();
     }
 
     public async Task<(string FileName, DateTime UpdatedAt)?> GetAvatarAsync(string userId)

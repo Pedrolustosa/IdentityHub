@@ -76,7 +76,8 @@
       "save": "Salvar permissões",
       "saving": "Salvando...",
       "confirmTitle": "Remover permissões?",
-      "confirmMessage": "Você está removendo {{removed}} permissão(ões) de \"{{name}}\", que está atribuída a {{users}} usuário(s). Eles perdem o acesso imediatamente."
+      "confirmMessage": "Você está removendo {{removed}} permissão(ões) de \"{{name}}\", que está atribuída a {{users}} usuário(s). Eles perdem o acesso imediatamente.",
+      "notOwned": "Você não possui esta permissão, então não pode concedê-la."
     }
   },
   "permissions": {
@@ -231,10 +232,6 @@
     "phone": "Telefone",
     "email": "E-mail",
     "changePassword": "Alterar senha",
-    "changePasswordHint": "Deixe em branco para manter a senha atual.",
-    "currentPassword": "Senha atual",
-    "newPassword": "Nova senha",
-    "confirmNewPassword": "Confirmar nova senha",
     "save": "Salvar alterações",
     "saving": "Salvando...",
     "loading": "Carregando perfil...",
@@ -354,7 +351,8 @@
       "activate": "Ativar",
       "deactivate": "Desativar",
       "manageRoles": "Gerenciar perfis",
-      "selfDisabled": "Você não pode alterar a sua própria conta aqui."
+      "selfDisabled": "Você não pode alterar a sua própria conta aqui.",
+      "adminRestricted": "Somente administradores podem alterar contas de administrador."
     },
     "pagination": {
       "previous": "Anterior",
@@ -381,7 +379,8 @@
       "loading": "Carregando perfis...",
       "save": "Salvar",
       "saving": "Salvando...",
-      "adminOnly": "Somente administradores podem atribuir ou remover a role Admin."
+      "adminOnly": "Somente administradores podem atribuir ou remover a role Admin.",
+      "notOwned": "Você não possui todas as permissões deste perfil, então não pode atribuí-lo."
     }
   },
   "confirmDialog": {
@@ -584,6 +583,8 @@
     "auditUnavailable": "Não foi possível registrar a auditoria; a operação não foi realizada. Tente novamente.",
     "sessionRevoked": "Sua sessão foi encerrada. Entre novamente.",
     "sessionValidationUnavailable": "Não foi possível validar sua sessão agora. Tente novamente em instantes.",
+    "privilegeEscalation": "Você não pode conceder permissões que não possui.",
+    "adminAccountRestricted": "Somente administradores podem alterar contas de administrador.",
     "codes": {
       "self_deactivation": "Você não pode desativar a sua própria conta.",
       "self_role_removal": "Você não pode remover o seu próprio perfil de Administrador.",
@@ -607,6 +608,8 @@
       "would_lock_out": "Esta alteração removeria sua própria permissão de gerenciar roles.",
       "role_in_use": "Esta role está atribuída a usuários. Remova-a deles antes de excluir.",
       "admin_role_restricted": "Somente administradores podem atribuir ou remover a role Admin.",
+      "privilege_escalation": "Você não pode conceder permissões que não possui.",
+      "admin_account_restricted": "Somente administradores podem alterar contas de administrador.",
       "avatar_too_large": "A imagem excede o limite de 2 MB.",
       "avatar_invalid_type": "Formato de imagem não suportado. Use PNG, JPEG ou WebP.",
       "avatar_empty": "Nenhuma imagem foi enviada.",

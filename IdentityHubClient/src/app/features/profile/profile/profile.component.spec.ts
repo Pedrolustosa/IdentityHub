@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { AuthService } from '../../../core/services/auth.service';
-import { OTHER_PASSWORD, VALID_PASSWORD, buildUser } from '../../../../testing/fixtures';
+import { buildUser } from '../../../../testing/fixtures';
 import { useTestEnvironment } from '../../../../testing/test-base';
 import {
   expectNoRequest,
@@ -53,6 +53,16 @@ describe('ProfileComponent', () => {
     expect(get<HTMLInputElement>(fixture, '#email').disabled).toBe(true);
   });
 
+  it('open_ShowsTheChangePasswordLinkAndNoPasswordFields', () => {
+    const { fixture } = setupLoaded();
+
+    expect(get<HTMLAnchorElement>(fixture, 'a[routerLink="/change-password"]').getAttribute('routerLink')).toBe(
+      '/change-password',
+    );
+    expect(fixture.nativeElement.querySelector('[formControlName="currentPassword"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[formControlName="newPassword"]')).toBeNull();
+  });
+
   it('open_WhenLoadingFails_ShowsTheError', () => {
     const { fixture } = setup();
 
@@ -64,30 +74,13 @@ describe('ProfileComponent', () => {
     expectRequest('GET', '/api/oidc/my-authorizations');
   });
 
-  it.each([
-    ['an empty name', { fullName: '' }, 'validation.fullNameRequired'],
-    [
-      'a new password but no current one',
-      { newPassword: OTHER_PASSWORD, confirmNewPassword: OTHER_PASSWORD },
-      'validation.currentPasswordRequired',
-    ],
-    [
-      'a mismatched confirmation',
-      { currentPassword: VALID_PASSWORD, newPassword: OTHER_PASSWORD },
-      'validation.passwordMismatch',
-    ],
-    [
-      'a weak new password',
-      { currentPassword: VALID_PASSWORD, newPassword: 'weak', confirmNewPassword: 'weak' },
-      'validation.passwordWeak',
-    ],
-  ])('submit_With %s_IsRejected', (_case, values, message) => {
+  it('submit_WithAnEmptyName_IsRejected', () => {
     const { fixture } = setupLoaded();
-    fill(fixture, values as Record<string, string>);
+    fill(fixture, { fullName: '' });
 
     submit(fixture);
 
-    expect(textOf(fixture)).toContain(message);
+    expect(textOf(fixture)).toContain('validation.fullNameRequired');
     expectNoRequest(ME);
   });
 
@@ -100,8 +93,6 @@ describe('ProfileComponent', () => {
     expect(request.request.body).toEqual({
       fullName: 'Ana Nova',
       phoneNumber: null,
-      currentPassword: null,
-      newPassword: null,
     });
     expect(isSaveDisabled(fixture)).toBe(true);
     request.flush(buildUser({ fullName: 'Ana Nova' }));
@@ -110,23 +101,6 @@ describe('ProfileComponent', () => {
     expect(TestBed.inject(AuthService).currentUser()?.fullName).toBe('Ana Nova');
     expect(toastr.success.mock.calls[0][0]).toBe('toast.profileUpdated');
     expect(isSaveDisabled(fixture)).toBe(false);
-  });
-
-  it('submit_WithNewPassword_ClearsThePasswordFieldsAfterSaving', () => {
-    const { fixture } = setupLoaded();
-    const passwords = {
-      currentPassword: VALID_PASSWORD,
-      newPassword: OTHER_PASSWORD,
-      confirmNewPassword: OTHER_PASSWORD,
-    };
-    fill(fixture, passwords);
-    submit(fixture);
-
-    respond(fixture, 'PUT', ME, buildUser());
-
-    Object.keys(passwords).forEach((name) =>
-      expect(get<HTMLInputElement>(fixture, `[formControlName="${name}"]`).value).toBe(''),
-    );
   });
 
   it('submit_WhenTheServerRejects_ShowsTheErrorAndKeepsTheForm', () => {

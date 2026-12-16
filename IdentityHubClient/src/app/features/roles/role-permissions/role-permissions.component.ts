@@ -4,6 +4,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { finalize } from 'rxjs';
 import { Roles } from '../../../core/models/auth.models';
 import { Permission, PermissionGroup, Role } from '../../../core/models/role.models';
+import { PermissionService } from '../../../core/services/permission.service';
 import { RoleService } from '../../../core/services/role.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { ConfirmDialogComponent } from '../../../shared/confirm-dialog/confirm-dialog.component';
@@ -22,6 +23,7 @@ export class RolePermissionsComponent {
   readonly saved = output<Role>();
 
   private readonly roles = inject(RoleService);
+  private readonly permissions = inject(PermissionService);
   private readonly notifications = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -47,12 +49,28 @@ export class RolePermissionsComponent {
     return this.isAdminRole() || this.selected().has(permission);
   }
 
+  protected isGrantBlocked(permission: Permission): boolean {
+    if (this.readOnly() || this.permissions.isAdmin()) {
+      return false;
+    }
+
+    return !this.role().permissions.includes(permission) && !this.permissions.can(permission);
+  }
+
+  protected isPermissionDisabled(permission: Permission): boolean {
+    return this.readOnly() || this.saving() || this.isGrantBlocked(permission);
+  }
+
   protected groupState(group: PermissionGroup): 'all' | 'some' | 'none' {
     const count = group.permissions.filter((permission) => this.isChecked(permission)).length;
     return count === 0 ? 'none' : count === group.permissions.length ? 'all' : 'some';
   }
 
   protected toggle(permission: Permission, checked: boolean): void {
+    if (this.isGrantBlocked(permission) && checked) {
+      return;
+    }
+
     this.selected.update((current) => {
       const next = new Set(current);
 
@@ -72,7 +90,9 @@ export class RolePermissionsComponent {
 
       for (const permission of group.permissions) {
         if (checked) {
-          next.add(permission);
+          if (!this.isGrantBlocked(permission)) {
+            next.add(permission);
+          }
         } else {
           next.delete(permission);
         }

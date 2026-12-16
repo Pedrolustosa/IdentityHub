@@ -14,6 +14,8 @@ public class DisableTwoFactorCommandHandler(
     IAuditFailureRecorder failures)
     : ICommandHandler<DisableTwoFactorCommand, Unit>
 {
+    private const string Route = "POST /api/two-factor/disable";
+
     public async Task<Result<Unit>> HandleAsync(DisableTwoFactorCommand command, CancellationToken cancellationToken)
     {
         var status = await identity.GetTwoFactorStatusAsync(command.UserId);
@@ -25,6 +27,36 @@ public class DisableTwoFactorCommandHandler(
 
         var entry = TwoFactorSupport.Entry(
             AuditAction.TwoFactorDisabled, command.UserId, command.UserAgent, command.IpAddress);
+
+        var password = await identity.VerifyCurrentPasswordAsync(
+            command.UserId,
+            command.Password,
+            Route,
+            command.IpAddress,
+            command.UserAgent,
+            cancellationToken);
+
+        if (!password.IsSuccess)
+        {
+            var failed = Result<Unit>.Failure(password.Kind!.Value, password.Error!, password.Code);
+            await failures.RecordAsync(failed, entry, cancellationToken);
+            return failed;
+        }
+
+        var code = await identity.VerifyAuthenticatorOrRecoveryAsync(
+            command.UserId,
+            command.Code,
+            Route,
+            command.IpAddress,
+            command.UserAgent,
+            cancellationToken);
+
+        if (!code.IsSuccess)
+        {
+            var failed = Result<Unit>.Failure(code.Kind!.Value, code.Error!, code.Code);
+            await failures.RecordAsync(failed, entry, cancellationToken);
+            return failed;
+        }
 
         var result = await transaction.ExecuteAsync(
             token => ExecuteAsync(command, token), _ => entry, cancellationToken);
@@ -41,17 +73,6 @@ public class DisableTwoFactorCommandHandler(
 
     private async Task<Result<Unit>> ExecuteAsync(DisableTwoFactorCommand command, CancellationToken cancellationToken)
     {
-        if (!await identity.CheckPasswordAsync(command.UserId, command.Password))
-        {
-            return Result<Unit>.Failure(ErrorKind.Validation, "Invalid password.", ErrorCodes.InvalidPassword);
-        }
-
-        if (!await identity.VerifyCodeOrRecoveryAsync(command.UserId, command.Code))
-        {
-            return Result<Unit>.Failure(
-                ErrorKind.Validation, "Invalid verification code.", ErrorCodes.InvalidTwoFactorCode);
-        }
-
         if (!await identity.DisableTwoFactorAsync(command.UserId))
         {
             return Result<Unit>.Failure(ErrorKind.NotFound, "User not found.");

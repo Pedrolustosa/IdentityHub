@@ -1,11 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
-import {
-  AbstractControl,
-  NonNullableFormBuilder,
-  ReactiveFormsModule,
-  ValidationErrors,
-  Validators,
-} from '@angular/forms';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { finalize } from 'rxjs';
@@ -13,32 +7,9 @@ import { AuthService } from '../../../core/services/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { UserService } from '../../../core/services/user.service';
 import { getErrorMessage } from '../../../core/utils/api-error';
-import { strongPassword } from '../../../core/validators/form.validators';
 import { AvatarEditorComponent } from '../avatar-editor/avatar-editor.component';
 import { ConnectedAppsComponent } from '../connected-apps/connected-apps.component';
 import { TwoFactorSettingsComponent } from '../two-factor-settings/two-factor-settings.component';
-
-function passwordChange(group: AbstractControl): ValidationErrors | null {
-  const current = group.get('currentPassword')?.value as string;
-  const next = group.get('newPassword')?.value as string;
-  const confirm = group.get('confirmNewPassword')?.value as string;
-
-  if (!next) {
-    return null;
-  }
-
-  const errors: ValidationErrors = {};
-
-  if (!current) {
-    errors['currentRequired'] = true;
-  }
-
-  if (next !== confirm) {
-    errors['mismatch'] = true;
-  }
-
-  return Object.keys(errors).length > 0 ? errors : null;
-}
 
 @Component({
   selector: 'app-profile',
@@ -63,16 +34,10 @@ export class ProfileComponent implements OnInit {
 
   protected readonly user = this.auth.currentUser;
 
-  protected readonly form = this.fb.group(
-    {
-      fullName: ['', [Validators.required, Validators.maxLength(150)]],
-      phoneNumber: [''],
-      currentPassword: [''],
-      newPassword: ['', [Validators.minLength(8), strongPassword]],
-      confirmNewPassword: [''],
-    },
-    { validators: [passwordChange] },
-  );
+  protected readonly form = this.fb.group({
+    fullName: ['', [Validators.required, Validators.maxLength(150)]],
+    phoneNumber: [''],
+  });
 
   protected readonly loading = signal(true);
   protected readonly saving = signal(false);
@@ -97,7 +62,7 @@ export class ProfileComponent implements OnInit {
       return;
     }
 
-    const { fullName, phoneNumber, currentPassword, newPassword } = this.form.getRawValue();
+    const { fullName, phoneNumber } = this.form.getRawValue();
 
     this.saving.set(true);
 
@@ -105,14 +70,11 @@ export class ProfileComponent implements OnInit {
       .updateMe({
         fullName,
         phoneNumber: phoneNumber.trim() || null,
-        currentPassword: currentPassword || null,
-        newPassword: newPassword || null,
       })
       .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
         next: (user) => {
           this.auth.setUser(user);
-          this.form.patchValue({ currentPassword: '', newPassword: '', confirmNewPassword: '' });
           this.form.markAsUntouched();
           this.notifications.success('toast.profileUpdated');
         },

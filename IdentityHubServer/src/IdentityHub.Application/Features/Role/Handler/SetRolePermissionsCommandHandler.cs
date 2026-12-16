@@ -10,6 +10,7 @@ namespace IdentityHub.Application.Features.Role.Handler;
 public class SetRolePermissionsCommandHandler(
     IIdentityService identity,
     IPermissionService permissions,
+    IPrivilegePolicy privilege,
     ITokenVersionService versions,
     ISessionInvalidator sessions,
     IAuditedTransaction transaction,
@@ -29,10 +30,44 @@ public class SetRolePermissionsCommandHandler(
             .Select(permission => permission.Trim())
             .Distinct(StringComparer.Ordinal)
             .ToList();
-        var granted = requested.Count(permission => !role.Permissions.Contains(permission));
+        var added = requested.Where(permission => !role.Permissions.Contains(permission)).ToList();
+        var granted = added.Count;
         var removed = role.Permissions.Count(permission => !requested.Contains(permission));
         var entry = new AuditEntry(
             AuditAction.RolePermissionsChanged, command.ActorUserId, null, null, null, command.IpAddress, command.UserAgent, role.Name, true);
+
+        if (RoleRules.IsAdmin(role.Name))
+        {
+            var locked = Result<RoleDto>.Failure(
+                ErrorKind.Conflict, "The Admin role always has every permission.", ErrorCodes.AdminRoleLocked);
+            await failures.RecordAsync(locked, entry, cancellationToken);
+            return locked;
+        }
+
+        var unknown = requested.Where(permission => !Permissions.IsKnown(permission)).ToList();
+
+        if (unknown.Count > 0)
+        {
+            var invalid = Result<RoleDto>.Failure(
+                ErrorKind.Validation, $"Unknown permission(s): {string.Join(", ", unknown)}.", ErrorCodes.UnknownPermission);
+            await failures.RecordAsync(invalid, entry, cancellationToken);
+            return invalid;
+        }
+
+        var grant = await privilege.EnsureCanGrantPermanentlyAsync(
+            command.ActorUserId,
+            command.ActorRoles,
+            added,
+            null,
+            command.IpAddress,
+            command.UserAgent,
+            string.Join(',', added),
+            cancellationToken);
+
+        if (!grant.IsSuccess)
+        {
+            return Result<RoleDto>.Failure(grant.Kind!.Value, grant.Error!, grant.Code);
+        }
 
         IReadOnlyList<string> affected = [];
 
@@ -67,22 +102,11 @@ public class SetRolePermissionsCommandHandler(
     }
 
     private async Task<Result<RoleDto>> ExecuteAsync(
-        SetRolePermissionsCommand command, RoleDto role, IReadOnlyList<string> requested, CancellationToken cancellationToken)
+        SetRolePermissionsCommand command,
+        RoleDto role,
+        IReadOnlyList<string> requested,
+        CancellationToken cancellationToken)
     {
-        if (RoleRules.IsAdmin(role.Name))
-        {
-            return Result<RoleDto>.Failure(
-                ErrorKind.Conflict, "The Admin role always has every permission.", ErrorCodes.AdminRoleLocked);
-        }
-
-        var unknown = requested.Where(permission => !Permissions.IsKnown(permission)).ToList();
-
-        if (unknown.Count > 0)
-        {
-            return Result<RoleDto>.Failure(
-                ErrorKind.Validation, $"Unknown permission(s): {string.Join(", ", unknown)}.", ErrorCodes.UnknownPermission);
-        }
-
         if (await WouldLockOutAsync(command, role, requested, cancellationToken))
         {
             return Result<RoleDto>.Failure(

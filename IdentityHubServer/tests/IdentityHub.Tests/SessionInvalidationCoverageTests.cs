@@ -1,4 +1,5 @@
 using IdentityHub.Application.Abstractions;
+using IdentityHub.Application.Common;
 using IdentityHub.Application.Features.AccessRequest.Handler;
 using IdentityHub.Application.Features.Auth.Handler;
 using IdentityHub.Application.Features.Operations.Handler;
@@ -18,7 +19,6 @@ public class SessionInvalidationCoverageTests
     [Theory]
     [InlineData(typeof(ChangePasswordCommandHandler), true)]
     [InlineData(typeof(ResetPasswordCommandHandler), true)]
-    [InlineData(typeof(UpdateProfileCommandHandler), true)]
     [InlineData(typeof(SetUserStatusCommandHandler), true)]
     [InlineData(typeof(AssignRoleCommandHandler), true)]
     [InlineData(typeof(RemoveRoleCommandHandler), true)]
@@ -63,7 +63,9 @@ public class SessionInvalidationCoverageTests
     {
         var identity = new Mock<IIdentityService>();
         identity.Setup(service => service.GetTwoFactorStatusAsync("user-1")).ReturnsAsync(new TwoFactorStatusDto(true, 1));
-        identity.Setup(service => service.VerifyAuthenticatorCodeAsync("user-1", "123456")).ReturnsAsync(validCode);
+        identity.Setup(service => service.VerifyTwoFactorCodeAsync(
+                "user-1", "123456", It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(validCode ? Result.Success() : Result.Failure(ErrorKind.Validation, "Invalid verification code."));
         identity.Setup(service => service.GenerateRecoveryCodesAsync("user-1")).ReturnsAsync(["code"]);
         var audit = new Mock<IAuditService>();
         var events = new List<string>();

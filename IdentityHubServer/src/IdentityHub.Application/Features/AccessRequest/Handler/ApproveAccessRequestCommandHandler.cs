@@ -11,6 +11,7 @@ public class ApproveAccessRequestCommandHandler(
     IAccessRequestRepository requests,
     IIdentityService identity,
     IPermissionService permissions,
+    IPrivilegePolicy privilege,
     ITokenVersionService versions,
     ISessionInvalidator sessions,
     IAuditedTransaction transaction,
@@ -78,9 +79,12 @@ public class ApproveAccessRequestCommandHandler(
                 ErrorKind.Conflict, "This role cannot be requested temporarily.", ErrorCodes.RoleNotRequestable);
         }
 
-        var reviewer = await permissions.GetUserPermissionsAsync(command.ActorUserId, command.ActorRoles, cancellationToken);
-
-        if (!reviewer.IsAdmin && role.Permissions.Any(permission => !reviewer.Permissions.Contains(permission)))
+        if (!await privilege.CanGrantAsync(
+                command.ActorUserId,
+                command.ActorRoles,
+                role.Permissions,
+                PrivilegePossession.Effective,
+                cancellationToken))
         {
             return Result<AccessRequestDto>.Failure(
                 ErrorKind.Conflict,

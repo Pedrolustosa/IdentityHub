@@ -32,6 +32,7 @@ public static class DependencyInjection
         services.AddMemoryCache();
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<IAuditFailureRecorder, AuditFailureRecorder>();
+        services.AddScoped<IPrivilegePolicy, PrivilegePolicy>();
         services.AddScoped<AuthTokenIssuer>();
         services.AddScoped<AccessInspector>();
         services.AddScoped<IAssistantTool, CountUsersTool>();

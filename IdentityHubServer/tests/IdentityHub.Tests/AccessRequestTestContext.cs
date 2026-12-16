@@ -142,7 +142,16 @@ public sealed class AccessRequestTestContext : IDisposable
         new(RepositoryOf(services), Audit.Object, Clock);
 
     public ApproveAccessRequestCommandHandler ApproveHandler(IServiceProvider? services = null) =>
-        new(RepositoryOf(services), IdentityOf(services), PermissionsOf(services), Sessions, Sessions, new FakeAuditedTransaction(Audit.Object), new AuditFailureRecorder(Audit.Object), Clock);
+        new(
+            RepositoryOf(services),
+            IdentityOf(services),
+            PermissionsOf(services),
+            new PrivilegePolicy(PermissionsOf(services), IdentityOf(services), Audit.Object),
+            Sessions,
+            Sessions,
+            new FakeAuditedTransaction(Audit.Object),
+            new AuditFailureRecorder(Audit.Object),
+            Clock);
 
     public DenyAccessRequestCommandHandler DenyHandler(IServiceProvider? services = null) =>
         new(RepositoryOf(services), IdentityOf(services), new FakeAuditedTransaction(Audit.Object), new AuditFailureRecorder(Audit.Object), Clock);

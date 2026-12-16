@@ -10,6 +10,12 @@ public interface IIdentityService
     Task<UserDto?> FindByEmailAsync(string email);
     Task<UserDto?> FindByIdAsync(string userId);
     Task<bool> CheckPasswordAsync(string userId, string password);
+    Task<Result> VerifyCurrentPasswordAsync(
+        string userId, string password, string route, string? ipAddress, string? userAgent, CancellationToken cancellationToken = default);
+    Task<Result> VerifyTwoFactorCodeAsync(
+        string userId, string code, string route, string? ipAddress, string? userAgent, CancellationToken cancellationToken = default);
+    Task<Result> VerifyAuthenticatorOrRecoveryAsync(
+        string userId, string code, string route, string? ipAddress, string? userAgent, CancellationToken cancellationToken = default);
     Task<bool> IsActiveAsync(string userId);
     Task<(string FileName, DateTime UpdatedAt)?> GetAvatarAsync(string userId);
     Task<Result<UserDto>> SetAvatarAsync(string userId, string? fileName, DateTime? updatedAt);

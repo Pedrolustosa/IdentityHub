@@ -8,6 +8,8 @@ const CODE_KEYS: Readonly<Record<string, string>> = {
   role_not_allowed: 'errors.roleNotAllowed',
   session_revoked: 'errors.sessionRevoked',
   session_validation_unavailable: 'errors.sessionValidationUnavailable',
+  privilege_escalation: 'errors.privilegeEscalation',
+  admin_account_restricted: 'errors.adminAccountRestricted',
 };
 
 export function hasErrorCode(error: unknown, code: string): boolean {

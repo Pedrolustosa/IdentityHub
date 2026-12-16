@@ -41,23 +41,24 @@ public class AuditSecretsTests
     }
 
     [Fact]
-    public async Task ProfileUpdate_WithPasswordChange_RecordsFieldNamesOnly()
+    public async Task ProfileUpdate_RecordsFieldNamesOnly()
     {
         var user = TestData.User();
-        identity.Setup(service => service.ChangePasswordAsync(user.Id, CurrentPassword, NewPassword))
-            .ReturnsAsync(Result.Success());
         identity.Setup(service => service.FindByIdAsync(user.Id)).ReturnsAsync(user);
         identity.Setup(service => service.UpdateProfileAsync(user.Id, "New Name", user.PhoneNumber))
             .ReturnsAsync(Result<UserDto>.Success(user with { FullName = "New Name" }));
 
-        await new UpdateProfileCommandHandler(identity.Object, new SessionFakes(), new SessionFakes(), new FakeAuditedTransaction(audit.Object)).HandleAsync(
-            new UpdateProfileCommand(user.Id, "New Name", user.PhoneNumber, CurrentPassword, NewPassword, null, null),
+        await new UpdateProfileCommandHandler(identity.Object, new FakeAuditedTransaction(audit.Object)).HandleAsync(
+            new UpdateProfileCommand(user.Id, "New Name", user.PhoneNumber, null, null),
             CancellationToken.None);
 
         AssertNoSecrets();
         var entry = Assert.Single(recorded);
         Assert.Equal(AuditAction.ProfileUpdated, entry.Action);
-        Assert.Equal("fullName, password", entry.Details);
+        Assert.Equal("fullName", entry.Details);
+        identity.Verify(
+            service => service.ChangePasswordAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()),
+            Times.Never);
     }
 
     [Theory]

@@ -15,6 +15,8 @@ public class RegenerateRecoveryCodesCommandHandler(
     IAuditFailureRecorder failures)
     : ICommandHandler<RegenerateRecoveryCodesCommand, RecoveryCodesResponse>
 {
+    private const string Route = "POST /api/two-factor/recovery-codes";
+
     public async Task<Result<RecoveryCodesResponse>> HandleAsync(
         RegenerateRecoveryCodesCommand command, CancellationToken cancellationToken)
     {
@@ -28,10 +30,18 @@ public class RegenerateRecoveryCodesCommandHandler(
         var entry = TwoFactorSupport.Entry(
             AuditAction.TwoFactorRecoveryCodesRegenerated, command.UserId, command.UserAgent, command.IpAddress);
 
-        if (!await identity.VerifyAuthenticatorCodeAsync(command.UserId, command.Code))
+        var verified = await identity.VerifyTwoFactorCodeAsync(
+            command.UserId,
+            command.Code,
+            Route,
+            command.IpAddress,
+            command.UserAgent,
+            cancellationToken);
+
+        if (!verified.IsSuccess)
         {
             var invalid = Result<RecoveryCodesResponse>.Failure(
-                ErrorKind.Validation, "Invalid verification code.", ErrorCodes.InvalidTwoFactorCode);
+                verified.Kind!.Value, verified.Error!, verified.Code);
 
             await failures.RecordAsync(invalid, entry, cancellationToken);
 

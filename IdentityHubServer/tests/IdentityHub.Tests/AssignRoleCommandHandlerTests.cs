@@ -3,6 +3,7 @@ using IdentityHub.Application.Common;
 using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Features.Users.Commands;
 using IdentityHub.Application.Features.Users.Handler;
+using IdentityHub.Domain.Constants;
 using IdentityHub.Domain.Enums;
 using Moq;
 
@@ -11,9 +12,29 @@ namespace IdentityHub.Tests;
 public class AssignRoleCommandHandlerTests
 {
     private readonly Mock<IIdentityService> identity = new();
+    private readonly Mock<IPrivilegePolicy> privilege = new();
     private readonly Mock<IAuditService> audit = new();
 
-    private AssignRoleCommandHandler CreateHandler() => new(identity.Object, new SessionFakes(), new SessionFakes(), new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object));
+    public AssignRoleCommandHandlerTests()
+    {
+        privilege.Setup(policy => policy.EnsureCanModifyUserAsync(
+                It.IsAny<string>(), It.IsAny<IEnumerable<string>>(), It.IsAny<string>(),
+                It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success());
+        privilege.Setup(policy => policy.EnsureCanGrantPermanentlyAsync(
+                It.IsAny<string>(), It.IsAny<IEnumerable<string>>(), It.IsAny<IEnumerable<string>>(),
+                It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success());
+    }
+
+    private AssignRoleCommandHandler CreateHandler() => new(
+        identity.Object, privilege.Object, new SessionFakes(), new SessionFakes(),
+        new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object));
+
+    private static AssignRoleCommand Command(
+        string userId, string role, string actor, bool actorIsAdmin, string? agent = null, string? ip = null) =>
+        new(userId, role, actor, actorIsAdmin ? ["Admin"] : ["User"], actorIsAdmin, agent, ip);
 
     [Fact]
     public async Task AssignRole_RecordsRoleAssignedWithAdminAsActorAndUserAsTarget()
@@ -21,7 +42,7 @@ public class AssignRoleCommandHandlerTests
         identity.Setup(service => service.AddToRoleAsync("user-1", "Admin")).ReturnsAsync(Result.Success());
 
         var result = await CreateHandler().HandleAsync(
-            new AssignRoleCommand("user-1", "Admin", "admin-1", true, "agent", "203.0.113.10"), CancellationToken.None);
+            Command("user-1", "Admin", "admin-1", true, "agent", "203.0.113.10"), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         audit.Verify(
@@ -40,11 +61,11 @@ public class AssignRoleCommandHandlerTests
     [Fact]
     public async Task AssignRole_WithUnknownRole_ReturnsNotFoundAndRecordsFailure()
     {
-        identity.Setup(service => service.AddToRoleAsync("user-1", "Owner"))
-            .ReturnsAsync(Result.Failure(ErrorKind.NotFound, "Role not found."));
+        identity.Setup(service => service.ListRolesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([]);
 
         var result = await CreateHandler().HandleAsync(
-            new AssignRoleCommand("user-1", "Owner", "admin-1", true, null, null), CancellationToken.None);
+            Command("user-1", "Owner", "admin-1", true), CancellationToken.None);
 
         Assert.Equal(ErrorKind.NotFound, result.Kind);
         audit.Verify(
@@ -58,10 +79,12 @@ public class AssignRoleCommandHandlerTests
     [Fact]
     public async Task AssignCustomRole_ByName_AddsRole()
     {
+        identity.Setup(service => service.ListRolesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new RoleDto("role-1", "Support", null, false, 0, [Permissions.UsersRead])]);
         identity.Setup(service => service.AddToRoleAsync("user-1", "Support")).ReturnsAsync(Result.Success());
 
         var result = await CreateHandler().HandleAsync(
-            new AssignRoleCommand("user-1", "Support", "manager-1", false, null, null), CancellationToken.None);
+            Command("user-1", "Support", "manager-1", false), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         identity.Verify(service => service.AddToRoleAsync("user-1", "Support"), Times.Once);
@@ -73,7 +96,7 @@ public class AssignRoleCommandHandlerTests
     public async Task AssignAdminRole_ByNonAdmin_ReturnsAdminRoleRestricted(string role)
     {
         var result = await CreateHandler().HandleAsync(
-            new AssignRoleCommand("user-1", role, "manager-1", false, null, null), CancellationToken.None);
+            Command("user-1", role, "manager-1", false), CancellationToken.None);
 
         Assert.Equal(ErrorKind.Conflict, result.Kind);
         Assert.Equal(ErrorCodes.AdminRoleRestricted, result.Code);

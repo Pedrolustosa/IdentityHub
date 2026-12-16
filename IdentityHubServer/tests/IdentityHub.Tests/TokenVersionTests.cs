@@ -50,11 +50,14 @@ public sealed class TokenVersionTests : IDisposable
     private Task<Result<Unit>> AssignAsync(string userId, ISessionInvalidator sessions) => host.ScopedAsync(services =>
         new AssignRoleCommandHandler(
             services.GetRequiredService<IIdentityService>(),
+            services.GetRequiredService<IPrivilegePolicy>(),
             services.GetRequiredService<ITokenVersionService>(),
             sessions,
             services.GetRequiredService<IAuditedTransaction>(),
             services.GetRequiredService<IAuditFailureRecorder>())
-            .HandleAsync(new AssignRoleCommand(userId, "Support", "admin-1", true, null, null), CancellationToken.None));
+            .HandleAsync(
+                new AssignRoleCommand(userId, "Support", "admin-1", [Roles.Admin], true, null, null),
+                CancellationToken.None));
 
     [Fact]
     public async Task Change_IncrementsInTheTransactionAndInvalidatesAfterTheCommit()
@@ -86,7 +89,8 @@ public sealed class TokenVersionTests : IDisposable
     public async Task Change_ThatFails_DoesNotIncrement()
     {
         var identity = new Mock<IIdentityService>();
-        identity.Setup(service => service.ChangePasswordAsync("user-1", "old", "new"))
+        identity.Setup(service => service.VerifyCurrentPasswordAsync(
+                "user-1", "old", It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure(ErrorKind.Validation, "Invalid.", ErrorCodes.InvalidPassword));
         var audit = new Mock<IAuditService>();
         var seen = new List<string>();

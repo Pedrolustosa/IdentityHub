@@ -9,6 +9,7 @@ namespace IdentityHub.Application.Features.Users.Handler;
 
 public class SetUserStatusCommandHandler(
     IIdentityService identity,
+    IPrivilegePolicy privilege,
     IRefreshTokenRepository refreshTokens,
     ITokenVersionService versions,
     ISessionInvalidator sessions,
@@ -21,6 +22,20 @@ public class SetUserStatusCommandHandler(
         var entry = new AuditEntry(
             command.IsActive ? AuditAction.UserActivated : AuditAction.UserDeactivated,
             command.CurrentUserId, null, command.UserId, null, command.IpAddress, command.UserAgent, null, true);
+
+        var modify = await privilege.EnsureCanModifyUserAsync(
+            command.CurrentUserId,
+            command.ActorRoles,
+            command.UserId,
+            command.IpAddress,
+            command.UserAgent,
+            command.IsActive ? "activate" : "deactivate",
+            cancellationToken);
+
+        if (!modify.IsSuccess)
+        {
+            return Result<UserListItemDto>.Failure(modify.Kind!.Value, modify.Error!, modify.Code);
+        }
 
         var result = await transaction.ExecuteAsync(
             token => ExecuteAsync(command, token), user => entry with { TargetEmail = user.Email }, cancellationToken);

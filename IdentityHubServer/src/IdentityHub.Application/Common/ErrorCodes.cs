@@ -41,6 +41,9 @@ public static class ErrorCodes
     public const string RequestNotPending = "request_not_pending";
     public const string SelfReview = "self_review";
     public const string InsufficientPrivileges = "insufficient_privileges";
+    public const string PrivilegeEscalation = "privilege_escalation";
+    public const string AdminAccountRestricted = "admin_account_restricted";
+    public const string LockedOut = "locked_out";
     public const string RoleNotRequestable = "role_not_requestable";
     public const string PasswordChangeRequired = "password_change_required";
     public const string PasswordUnchanged = "password_unchanged";

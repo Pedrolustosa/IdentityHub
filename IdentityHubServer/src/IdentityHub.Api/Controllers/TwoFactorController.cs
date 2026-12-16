@@ -52,6 +52,7 @@ public class TwoFactorController(
     }
 
     [HttpPost("disable")]
+    [EnableRateLimiting(ServiceCollectionExtensions.ChangePasswordPolicy)]
     public async Task<IActionResult> Disable(DisableTwoFactorRequest request, CancellationToken cancellationToken)
     {
         var result = await disable.HandleAsync(
@@ -64,6 +65,7 @@ public class TwoFactorController(
     }
 
     [HttpPost("recovery-codes")]
+    [EnableRateLimiting(ServiceCollectionExtensions.TwoFactorPolicy)]
     public async Task<IActionResult> RegenerateRecoveryCodes(
         RegenerateRecoveryCodesRequest request, CancellationToken cancellationToken)
     {

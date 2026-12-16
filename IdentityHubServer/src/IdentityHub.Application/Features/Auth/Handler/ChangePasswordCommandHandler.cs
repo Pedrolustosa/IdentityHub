@@ -15,10 +15,37 @@ public class ChangePasswordCommandHandler(
     IAuditFailureRecorder failures)
     : ICommandHandler<ChangePasswordCommand, Unit>
 {
+    private const string Route = "POST /api/auth/change-password";
+
     public async Task<Result<Unit>> HandleAsync(ChangePasswordCommand command, CancellationToken cancellationToken)
     {
         var entry = new AuditEntry(
             AuditAction.PasswordChanged, command.UserId, null, null, null, command.IpAddress, command.UserAgent, null, true);
+
+        if (string.Equals(command.CurrentPassword, command.NewPassword, StringComparison.Ordinal))
+        {
+            var unchanged = Result<Unit>.Failure(
+                ErrorKind.Validation,
+                "The new password must be different from the current one.",
+                ErrorCodes.PasswordUnchanged);
+            await failures.RecordAsync(unchanged, entry, cancellationToken);
+            return unchanged;
+        }
+
+        var verified = await identity.VerifyCurrentPasswordAsync(
+            command.UserId,
+            command.CurrentPassword,
+            Route,
+            command.IpAddress,
+            command.UserAgent,
+            cancellationToken);
+
+        if (!verified.IsSuccess)
+        {
+            var failed = Result<Unit>.Failure(verified.Kind!.Value, verified.Error!, verified.Code);
+            await failures.RecordAsync(failed, entry, cancellationToken);
+            return failed;
+        }
 
         var result = await transaction.ExecuteAsync(
             token => ExecuteAsync(command, token), _ => entry, cancellationToken);
@@ -35,14 +62,6 @@ public class ChangePasswordCommandHandler(
 
     private async Task<Result<Unit>> ExecuteAsync(ChangePasswordCommand command, CancellationToken cancellationToken)
     {
-        if (string.Equals(command.CurrentPassword, command.NewPassword, StringComparison.Ordinal))
-        {
-            return Result<Unit>.Failure(
-                ErrorKind.Validation,
-                "The new password must be different from the current one.",
-                ErrorCodes.PasswordUnchanged);
-        }
-
         var changed = await identity.ChangePasswordAsync(command.UserId, command.CurrentPassword, command.NewPassword);
 
         if (!changed.IsSuccess)

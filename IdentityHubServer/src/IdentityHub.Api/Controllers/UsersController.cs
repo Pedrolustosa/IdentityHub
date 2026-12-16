@@ -73,8 +73,6 @@ public class UsersController(
             User.GetUserId(),
             request.FullName,
             request.PhoneNumber,
-            request.CurrentPassword,
-            request.NewPassword,
             this.GetUserAgent(),
             this.GetIpAddress());
 
@@ -89,7 +87,15 @@ public class UsersController(
         string id, UpdateUserStatusRequest request, CancellationToken cancellationToken)
     {
         var result = await setUserStatus.HandleAsync(
-            new SetUserStatusCommand(id, request.IsActive, User.GetUserId(), this.GetUserAgent(), this.GetIpAddress()), cancellationToken);
+            new SetUserStatusCommand(
+                id,
+                request.IsActive,
+                User.GetUserId(),
+                User.GetRoles(),
+                User.IsAdmin(),
+                this.GetUserAgent(),
+                this.GetIpAddress()),
+            cancellationToken);
 
         return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
     }
@@ -99,7 +105,14 @@ public class UsersController(
     public async Task<IActionResult> AssignRole(string id, AssignRoleRequest request, CancellationToken cancellationToken)
     {
         var result = await assignRole.HandleAsync(new AssignRoleCommand(
-                id, request.Role, User.GetUserId(), User.IsAdmin(), this.GetUserAgent(), this.GetIpAddress()), cancellationToken);
+                id,
+                request.Role,
+                User.GetUserId(),
+                User.GetRoles(),
+                User.IsAdmin(),
+                this.GetUserAgent(),
+                this.GetIpAddress()),
+            cancellationToken);
 
         return result.IsSuccess ? NoContent() : this.ToProblem(result);
     }
@@ -109,7 +122,15 @@ public class UsersController(
     public async Task<IActionResult> RemoveRole(string id, string role, CancellationToken cancellationToken)
     {
         var result = await removeRole.HandleAsync(
-            new RemoveRoleCommand(id, role, User.GetUserId(), User.IsAdmin(), this.GetUserAgent(), this.GetIpAddress()), cancellationToken);
+            new RemoveRoleCommand(
+                id,
+                role,
+                User.GetUserId(),
+                User.GetRoles(),
+                User.IsAdmin(),
+                this.GetUserAgent(),
+                this.GetIpAddress()),
+            cancellationToken);
 
         return result.IsSuccess ? NoContent() : this.ToProblem(result);
     }

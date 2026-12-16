@@ -28,8 +28,6 @@ describe('UserService', () => {
     const body = {
       fullName: 'Ana Nova',
       phoneNumber: null,
-      currentPassword: null,
-      newPassword: null,
     };
     service.updateMe(body).subscribe();
 
@@ -40,7 +38,7 @@ describe('UserService', () => {
     const problem = { title: 'Validation failed', status: 400, errors: { FullName: ['Required'] } };
     const onError = vi.fn<(error: HttpErrorResponse) => void>();
     service
-      .updateMe({ fullName: '', phoneNumber: null, currentPassword: null, newPassword: null })
+      .updateMe({ fullName: '', phoneNumber: null })
       .subscribe({ error: onError });
 
     failWith(expectRequest('PUT', '/api/users/me'), 400, problem);

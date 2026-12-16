@@ -59,8 +59,6 @@ export interface RegisterRequest {
 export interface UpdateProfileRequest {
   fullName: string;
   phoneNumber: string | null;
-  currentPassword: string | null;
-  newPassword: string | null;
 }
 
 export interface ForgotPasswordRequest {

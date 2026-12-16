@@ -69,57 +69,6 @@
           </div>
         </section>
 
-        <section class="space-y-5 rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-sm ring-1 ring-slate-200 dark:ring-slate-800">
-          <div>
-            <h2 class="text-lg font-semibold text-slate-900 dark:text-slate-100">{{ 'profile.changePassword' | translate }}</h2>
-            <p class="text-sm text-slate-500 dark:text-slate-400">{{ 'profile.changePasswordHint' | translate }}</p>
-          </div>
-
-          <div>
-            <label for="currentPassword" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">{{ 'profile.currentPassword' | translate }}</label>
-            <input
-              id="currentPassword"
-              type="password"
-              formControlName="currentPassword"
-              autocomplete="current-password"
-              class="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40"
-            />
-            @if (form.touched && form.hasError('currentRequired')) {
-              <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ 'validation.currentPasswordRequired' | translate }}</p>
-            }
-          </div>
-
-          <div class="grid gap-5 sm:grid-cols-2">
-            <div>
-              <label for="newPassword" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">{{ 'profile.newPassword' | translate }}</label>
-              <input
-                id="newPassword"
-                type="password"
-                formControlName="newPassword"
-                autocomplete="new-password"
-                class="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40"
-              />
-              @if (form.controls.newPassword.touched && form.controls.newPassword.invalid) {
-                <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ 'validation.passwordWeak' | translate }}</p>
-              }
-            </div>
-
-            <div>
-              <label for="confirmNewPassword" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">{{ 'profile.confirmNewPassword' | translate }}</label>
-              <input
-                id="confirmNewPassword"
-                type="password"
-                formControlName="confirmNewPassword"
-                autocomplete="new-password"
-                class="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40"
-              />
-              @if (form.touched && form.hasError('mismatch')) {
-                <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ 'validation.passwordMismatch' | translate }}</p>
-              }
-            </div>
-          </div>
-        </section>
-
         <div class="flex justify-end">
           <button
             type="submit"

@@ -76,7 +76,8 @@
       "save": "Save permissions",
       "saving": "Saving...",
       "confirmTitle": "Remove permissions?",
-      "confirmMessage": "You are removing {{removed}} permission(s) from \"{{name}}\", which is assigned to {{users}} user(s). They lose access immediately."
+      "confirmMessage": "You are removing {{removed}} permission(s) from \"{{name}}\", which is assigned to {{users}} user(s). They lose access immediately.",
+      "notOwned": "You do not hold this permission, so you cannot grant it."
     }
   },
   "permissions": {
@@ -231,10 +232,6 @@
     "phone": "Phone",
     "email": "Email",
     "changePassword": "Change password",
-    "changePasswordHint": "Leave blank to keep your current password.",
-    "currentPassword": "Current password",
-    "newPassword": "New password",
-    "confirmNewPassword": "Confirm new password",
     "save": "Save changes",
     "saving": "Saving...",
     "loading": "Loading profile...",
@@ -354,7 +351,8 @@
       "activate": "Activate",
       "deactivate": "Deactivate",
       "manageRoles": "Manage roles",
-      "selfDisabled": "You cannot change your own account here."
+      "selfDisabled": "You cannot change your own account here.",
+      "adminRestricted": "Only administrators can change administrator accounts."
     },
     "pagination": {
       "previous": "Previous",
@@ -381,7 +379,8 @@
       "loading": "Loading roles...",
       "save": "Save",
       "saving": "Saving...",
-      "adminOnly": "Only admins can assign or remove the Admin role."
+      "adminOnly": "Only admins can assign or remove the Admin role.",
+      "notOwned": "You do not hold every permission of this role, so you cannot assign it."
     }
   },
   "confirmDialog": {
@@ -584,6 +583,8 @@
     "auditUnavailable": "The audit entry could not be recorded, so the operation was not performed. Please try again.",
     "sessionRevoked": "Your session has ended. Sign in again.",
     "sessionValidationUnavailable": "Your session could not be validated right now. Please try again shortly.",
+    "privilegeEscalation": "You cannot grant permissions you do not have.",
+    "adminAccountRestricted": "Only administrators can change administrator accounts.",
     "codes": {
       "self_deactivation": "You cannot deactivate your own account.",
       "self_role_removal": "You cannot remove your own Admin role.",
@@ -607,6 +608,8 @@
       "would_lock_out": "This change would remove your own permission to manage roles.",
       "role_in_use": "This role is assigned to users. Remove it from them before deleting.",
       "admin_role_restricted": "Only admins can assign or remove the Admin role.",
+      "privilege_escalation": "You cannot grant permissions you do not have.",
+      "admin_account_restricted": "Only administrators can change administrator accounts.",
       "avatar_too_large": "The image exceeds the 2 MB limit.",
       "avatar_invalid_type": "Unsupported image format. Use PNG, JPEG or WebP.",
       "avatar_empty": "No image was sent.",
