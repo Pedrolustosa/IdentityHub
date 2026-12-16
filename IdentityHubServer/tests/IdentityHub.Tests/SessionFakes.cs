@@ -10,6 +10,15 @@ internal sealed class SessionFakes(Action<string>? record = null) : ISessionInva
 
     public void InvalidateUser(string userId) => record?.Invoke($"invalidate {userId}");
 
+    public void InvalidateAll() => record?.Invoke("invalidate all");
+
+    public Task IncrementForAllAsync(CancellationToken cancellationToken)
+    {
+        record?.Invoke("increment all");
+
+        return Task.CompletedTask;
+    }
+
     public Task IncrementForUserAsync(string userId, CancellationToken cancellationToken)
     {
         record?.Invoke($"increment {userId}");

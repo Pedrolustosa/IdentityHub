@@ -1,6 +1,7 @@
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Features.AccessRequest.Handler;
 using IdentityHub.Application.Features.Auth.Handler;
+using IdentityHub.Application.Features.Operations.Handler;
 using IdentityHub.Application.Features.Role.Handler;
 using IdentityHub.Application.Features.Session.Handler;
 using IdentityHub.Application.Features.TwoFactor.Commands;
@@ -28,6 +29,7 @@ public class SessionInvalidationCoverageTests
     [InlineData(typeof(RegenerateRecoveryCodesCommandHandler), true)]
     [InlineData(typeof(ApproveAccessRequestCommandHandler), true)]
     [InlineData(typeof(RevokeAccessGrantCommandHandler), true)]
+    [InlineData(typeof(RevokeAllSessionsCommandHandler), true)]
     [InlineData(typeof(EnableTwoFactorCommandHandler), false)]
     [InlineData(typeof(LogoutCommandHandler), false)]
     [InlineData(typeof(RevokeSessionCommandHandler), false)]

@@ -94,7 +94,8 @@ public class RateLimitingTests
         var rejected = await Login();
 
         await AssertRejectedAsync(rejected);
-        Assert.Equal("Retry-After", rejected.Headers.GetValues("Access-Control-Expose-Headers").Single());
+        Assert.Equal(
+            "Retry-After,X-Correlation-Id", rejected.Headers.GetValues("Access-Control-Expose-Headers").Single());
     }
 
     [Theory]

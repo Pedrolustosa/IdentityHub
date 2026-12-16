@@ -110,6 +110,66 @@ public sealed class AuditIntegrityTests : IDisposable
     }
 
     [Fact]
+    public async Task Verify_AfterRotatingTheKey_NeedsThePreviousKeyInTheList()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), $"identityhub-rotation-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        var connection = $"Data Source={Path.Combine(folder, "test.db")}";
+        var (oldKey, newKey) = (TestSecrets.NewJwtKey(), TestSecrets.NewJwtKey());
+
+        AuditTestHost Start(string keyId, string key, bool keepsOldKey = false)
+        {
+            var settings = new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:Default"] = connection,
+                ["Audit:IntegrityKeyId"] = keyId,
+                ["Audit:IntegrityKey"] = key
+            };
+
+            if (keepsOldKey)
+            {
+                settings["Audit:PreviousIntegrityKeys:0:KeyId"] = "k1";
+                settings["Audit:PreviousIntegrityKeys:0:Key"] = oldKey;
+            }
+
+            return new AuditTestHost(settings);
+        }
+
+        try
+        {
+            using (var before = Start("k1", oldKey))
+            {
+                await before.RecordAsync(2);
+            }
+
+            using (var during = Start("k2", newKey, keepsOldKey: true))
+            {
+                await during.RecordAsync(2);
+                var verification = await during.VerifyAsync();
+
+                Assert.True(verification.Verified, verification.Reason);
+                Assert.Equal(4, verification.Checked);
+                Assert.Equal(["k1", "k1", "k2", "k2"], (await during.LogsAsync()).Select(log => log.HashKeyId));
+            }
+
+            using (var without = Start("k2", newKey))
+            {
+                var verification = await without.VerifyAsync();
+
+                Assert.Equal(
+                    (1L, AuditIntegrityReasons.UnknownKey), (verification.FirstBrokenSequence, verification.Reason));
+                Assert.DoesNotContain(
+                    without.Logs.Logs, log => log.Message.Contains(oldKey) || log.Message.Contains(newKey));
+            }
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task SaveChanges_ChangingOrRemovingASealedRecord_Fails()
     {
         await host.RecordAsync(1);

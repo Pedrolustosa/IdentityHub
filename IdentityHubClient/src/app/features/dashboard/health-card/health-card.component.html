@@ -1,0 +1,49 @@
+<section
+  class="rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-sm ring-1 ring-slate-200 dark:ring-slate-800"
+  aria-labelledby="admin-health-title"
+>
+  <header class="flex items-center justify-between gap-4">
+    <h2 id="admin-health-title" class="text-base font-semibold text-slate-900 dark:text-slate-100">
+      {{ 'adminHealth.title' | translate }}
+    </h2>
+    <button
+      type="button"
+      [disabled]="loading()"
+      (click)="load()"
+      class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-sm font-medium text-slate-700 dark:text-slate-300 transition hover:bg-slate-50 dark:hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+    >
+      {{ 'adminHealth.refresh' | translate }}
+    </button>
+  </header>
+
+  @if (error(); as message) {
+    <p class="mt-4 text-sm text-red-700 dark:text-red-300" role="alert">{{ message }}</p>
+  } @else if (report(); as current) {
+    <p class="mt-4 flex items-center gap-2 text-sm font-medium text-slate-900 dark:text-slate-100">
+      <span
+        class="h-3 w-3 shrink-0 rounded-full"
+        [class]="colors[current.status]"
+        [attr.data-status]="current.status"
+        aria-hidden="true"
+      ></span>
+      {{ 'adminHealth.status.' + current.status | translate }}
+    </p>
+    <ul class="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
+      @for (check of current.checks; track check.name) {
+        <li class="flex items-center gap-2 text-slate-600 dark:text-slate-400">
+          <span
+            class="h-2.5 w-2.5 shrink-0 rounded-full"
+            [class]="colors[check.status]"
+            aria-hidden="true"
+          ></span>
+          {{ 'adminHealth.checks.' + check.name | translate }}:
+          {{ 'adminHealth.status.' + check.status | translate }}
+        </li>
+      }
+    </ul>
+  } @else {
+    <p class="mt-4 text-sm text-slate-500 dark:text-slate-400">
+      {{ 'adminHealth.loading' | translate }}
+    </p>
+  }
+</section>

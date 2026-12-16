@@ -484,7 +484,10 @@
       "TokenRefreshed": "Session renewed",
       "TwoFactorSetupStarted": "2FA setup started",
       "OidcConsentDenied": "OIDC consent denied",
-      "AuditVerified": "Audit integrity verified"
+      "AuditVerified": "Audit integrity verified",
+      "OidcKeysRotated": "OIDC keys rotated",
+      "BackupStarted": "Backup started",
+      "AllSessionsRevoked": "All sessions revoked"
     },
     "reasons": {
       "invalid_credentials": "Invalid credentials",
@@ -1166,6 +1169,68 @@
       "message": "This version can no longer be loaded. Reload to continue."
     }
   },
+  "support": {
+    "correlationId": "Support code: {{id}}"
+  },
+  "oidcKeys": {
+    "title": "Signing keys",
+    "subtitle": "Keys that sign and encrypt the tokens issued to OIDC apps.",
+    "rotate": "Rotate keys",
+    "retry": "Try again",
+    "loading": "Loading keys…",
+    "retention": "Retained keys still validate tokens that were already issued and are removed after {{days}} days.",
+    "columns": {
+      "id": "Key ID",
+      "type": "Type",
+      "status": "Status",
+      "createdAt": "Created",
+      "retiredAt": "Retired"
+    },
+    "types": {
+      "Signing": "Signing",
+      "Encryption": "Encryption"
+    },
+    "status": {
+      "Active": "Active",
+      "Retained": "Retained"
+    },
+    "confirm": {
+      "title": "Rotate keys?",
+      "message": "A new key pair starts signing tokens immediately. The current keys are retained for {{days}} days, so tokens that were already issued stay valid."
+    }
+  },
+  "security": {
+    "revokeAll": {
+      "title": "Revoke all sessions",
+      "description": "Signs out every user in the system. Use it during a security incident.",
+      "open": "Revoke all",
+      "message": "Every user is signed out immediately and has to sign in again. API keys and OIDC app tokens are not affected.",
+      "keepCurrent": "Keep my current session",
+      "continue": "Continue",
+      "typeWord": "To confirm, type {{word}}.",
+      "word": "REVOKE",
+      "confirm": "Revoke all sessions"
+    }
+  },
+  "adminHealth": {
+    "title": "System health",
+    "refresh": "Check now",
+    "loading": "Checking…",
+    "status": {
+      "Healthy": "Healthy",
+      "Degraded": "With warnings",
+      "Unhealthy": "Unavailable"
+    },
+    "checks": {
+      "database": "Database",
+      "migrations": "Migrations",
+      "keys": "Keys",
+      "storage": "Disk",
+      "email": "Email",
+      "backup": "Backup",
+      "audit": "Audit"
+    }
+  },
   "toast": {
     "profileUpdated": "Profile updated successfully.",
     "registered": "Account created successfully. Sign in to continue.",
@@ -1202,6 +1267,8 @@
     "accessRequestCancelled": "Request cancelled.",
     "accessApproved": "Access approved.",
     "accessDenied": "Request denied.",
-    "accessRevoked": "Access revoked."
+    "accessRevoked": "Access revoked.",
+    "oidcKeysRotated": "Keys rotated.",
+    "allSessionsRevoked": "All sessions were revoked."
   }
 }

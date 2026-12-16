@@ -30,6 +30,8 @@ public record DeleteClientCommand(string Id, string ActorUserId, string? UserAge
 
 public record RotateClientSecretCommand(string Id, string ActorUserId, string? UserAgent, string? IpAddress);
 
+public record RotateOidcKeysCommand(string? ActorUserId, string? UserAgent, string? IpAddress);
+
 public record GrantConsentCommand(
     string UserId, string ClientId, IReadOnlyList<string> Scopes, string? UserAgent, string? IpAddress);
 

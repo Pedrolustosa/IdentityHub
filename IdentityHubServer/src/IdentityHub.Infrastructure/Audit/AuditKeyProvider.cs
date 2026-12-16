@@ -13,10 +13,22 @@ public sealed class AuditKeyProvider(
 
     private static readonly byte[] DerivationInfo = "identityhub-audit"u8.ToArray();
     private readonly Lazy<byte[]> key = new(() => Load(audit.Value, jwt.Value, environment));
+    private readonly Lazy<Dictionary<string, byte[]>> previousKeys = new(() =>
+        audit.Value.PreviousIntegrityKeys.ToDictionary(item => item.KeyId, item => Encoding.UTF8.GetBytes(item.Key)));
 
     public string KeyId => audit.Value.IntegrityKeyId;
 
     public byte[] Key => key.Value;
+
+    public byte[]? Find(string? keyId)
+    {
+        if (keyId is null)
+        {
+            return null;
+        }
+
+        return keyId == KeyId ? Key : previousKeys.Value.GetValueOrDefault(keyId);
+    }
 
     private static byte[] Load(AuditSettings audit, JwtSettings jwt, IHostEnvironment environment)
     {

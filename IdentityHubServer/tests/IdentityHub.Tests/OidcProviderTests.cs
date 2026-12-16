@@ -4,7 +4,12 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using IdentityHub.Application.Abstractions;
+using IdentityHub.Application.Features.Oidc.Commands;
+using IdentityHub.Application.Responses;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
 namespace IdentityHub.Tests;
@@ -198,6 +203,57 @@ public class OidcProviderTests
     }
 
     [Fact]
+    public async Task KeyRotation_KeepsOldTokensValidAndSignsNewOnesWithTheNewKey()
+    {
+        using var factory = new OidcTestFactory();
+        await factory.CreatePublicClientAsync();
+        await factory.CreateUserAsync("rotation@identityhub.dev", Password);
+        using var client = factory.CreateBrowser();
+        await StartSessionAndConsentAsync(client, "rotation@identityhub.dev");
+        var verifier = NewVerifier();
+        var pendingVerifier = NewVerifier();
+        var code = await AuthorizeAsync(client, verifier);
+        var pendingCode = await AuthorizeAsync(client, pendingVerifier);
+        using var before = JsonDocument.Parse(await (await ExchangeAsync(client, code, verifier)).Content.ReadAsStringAsync());
+        var oldAccess = before.RootElement.GetProperty("access_token").GetString()!;
+        var oldKid = Assert.Single(await ReadKeysAsync(client)).Kid;
+        Assert.Equal(oldKid, ReadKid(oldAccess));
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var rotated = await scope.ServiceProvider
+                .GetRequiredService<ICommandHandler<RotateOidcKeysCommand, OidcKeysResponse>>()
+                .HandleAsync(new RotateOidcKeysCommand(null, null, null), CancellationToken.None);
+            Assert.True(rotated.IsSuccess);
+        }
+
+        var published = (await ReadKeysAsync(client)).Select(key => key.Kid).ToList();
+        Assert.Equal(2, published.Count);
+        Assert.Contains(oldKid, published);
+        var newKid = published.Single(kid => kid != oldKid);
+
+        using var userInfo = new HttpRequestMessage(HttpMethod.Get, "/connect/userinfo");
+        userInfo.Headers.Authorization = new AuthenticationHeaderValue("Bearer", oldAccess);
+        Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(userInfo)).StatusCode);
+
+        var refreshed = await client.PostAsync("/connect/token", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["grant_type"] = "refresh_token",
+            ["refresh_token"] = before.RootElement.GetProperty("refresh_token").GetString()!,
+            ["client_id"] = OidcTestFactory.ClientId
+        }));
+        Assert.Equal(HttpStatusCode.OK, refreshed.StatusCode);
+        using var after = JsonDocument.Parse(await refreshed.Content.ReadAsStringAsync());
+        Assert.Equal(newKid, ReadKid(after.RootElement.GetProperty("access_token").GetString()!));
+        Assert.Equal(newKid, ReadKid(after.RootElement.GetProperty("id_token").GetString()!));
+
+        Assert.Equal(HttpStatusCode.OK, (await ExchangeAsync(client, pendingCode, pendingVerifier)).StatusCode);
+        var freshVerifier = NewVerifier();
+        var freshCode = await AuthorizeAsync(client, freshVerifier);
+        Assert.Equal(HttpStatusCode.OK, (await ExchangeAsync(client, freshCode, freshVerifier)).StatusCode);
+    }
+
+    [Fact]
     public async Task Keys_PersistAcrossRestarts()
     {
         var keyDirectory = Path.Combine(Path.GetTempPath(), $"identityhub-keys-{Guid.NewGuid():N}");
@@ -293,6 +349,8 @@ public class OidcProviderTests
 
     private static string Challenge(string verifier) =>
         Base64UrlEncoder.Encode(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
+
+    private static string ReadKid(string jwt) => new JsonWebToken(jwt).Kid;
 
     private static string DecodePayload(string jwt) =>
         Encoding.UTF8.GetString(Base64UrlEncoder.DecodeBytes(jwt.Split('.')[1]));

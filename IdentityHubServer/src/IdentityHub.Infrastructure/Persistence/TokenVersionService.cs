@@ -12,6 +12,11 @@ public class TokenVersionService(AppDbContext context) : ITokenVersionService
         return IncrementAsync(context, user => user.Id == userId, cancellationToken);
     }
 
+    public Task IncrementForAllAsync(CancellationToken cancellationToken)
+    {
+        return IncrementAsync(context, _ => true, cancellationToken);
+    }
+
     public async Task<IReadOnlyList<string>> IncrementForRoleAsync(string roleId, CancellationToken cancellationToken)
     {
         await IncrementAsync(

@@ -46,5 +46,8 @@ public enum AuditAction
     TwoFactorSetupStarted,
     OidcConsentDenied,
     AuditVerified,
-    TokenRejected
+    TokenRejected,
+    OidcKeysRotated,
+    BackupStarted,
+    AllSessionsRevoked
 }

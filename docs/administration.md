@@ -28,7 +28,8 @@ Recorded events:
 | API keys | `ApiKeyCreated`, `ApiKeyRevoked` |
 | Temporary access | `AccessRequested`, `AccessApproved`, `AccessDenied`, `AccessCancelled`, `AccessRevoked`, `AccessExpired` |
 | AI assistant | `AssistantQuery` |
-| OpenID Connect | `OidcClientCreated`, `OidcClientUpdated`, `OidcClientDeleted`, `OidcClientSecretRotated`, `OidcConsentGranted`, `OidcConsentDenied`, `OidcConsentRevoked` |
+| OpenID Connect | `OidcClientCreated`, `OidcClientUpdated`, `OidcClientDeleted`, `OidcClientSecretRotated`, `OidcKeysRotated`, `OidcConsentGranted`, `OidcConsentDenied`, `OidcConsentRevoked` |
+| Operations | `BackupStarted`, `AllSessionsRevoked` |
 | Audit log | `AuditVerified` |
 
 - Passwords, access/refresh/reset tokens, hashes and request bodies are never stored. Details hold only short text such as a role name, the names of the changed profile fields or an error code.
@@ -39,8 +40,8 @@ Every event has a fixed classification:
 
 | Classification | Events | If the audit entry cannot be written |
 |---|---|---|
-| **Critical** | Password, profile and 2FA changes, account activation and deactivation, roles and their permissions, API keys, session revocation, approved, denied and revoked temporary access, OIDC clients, granted and revoked consents, creation of the first Admin | The operation is undone and the API answers `503` with the code `audit_unavailable` |
-| **Best effort** | Everything else: registration, sign-in and sign-out, token refresh, rejected access tokens, password reset requests, the start of 2FA setup, denied consents, profile pictures, temporary access requests, cancellations and expirations, assistant queries, integrity checks | The operation completes, and the failure is counted and logged |
+| **Critical** | Password, profile and 2FA changes, account activation and deactivation, roles and their permissions, API keys, session revocation, approved, denied and revoked temporary access, OIDC clients and keys, granted and revoked consents, revocation of all sessions, creation of the first Admin | The operation is undone and the API answers `503` with the code `audit_unavailable` |
+| **Best effort** | Everything else: registration, sign-in and sign-out, token refresh, rejected access tokens, password reset requests, the start of 2FA setup, denied consents, profile pictures, temporary access requests, cancellations and expirations, assistant queries, manual backups, integrity checks | The operation completes, and the failure is counted and logged |
 
 A critical operation and its audit entry are saved in the same database transaction: either both exist or neither does. Failed attempts at a critical operation change nothing, so they are recorded as best effort.
 
@@ -59,11 +60,11 @@ When the chain is broken, the status shows the first affected entry and the reas
 | `hash_mismatch` | The content of the entry does not match its hash |
 | `previous_hash_mismatch` | The entry is not linked to the one before it |
 | `sequence_gap` | An entry is missing or outside the sequence |
-| `unknown_key` | The entry was sealed with a key other than the configured one |
+| `unknown_key` | The entry was sealed with a key that is neither the active one nor in `Audit:PreviousIntegrityKeys` |
 
 ### Monitoring
 
-Create alerts for these log messages:
+Create alerts for these log messages. The [operations runbook](operacao.md#monitoramento) (in Portuguese) has the complete list, with backups, keys and health checks:
 
 | Message | Level | Meaning |
 |---|---|---|
@@ -80,7 +81,7 @@ Messages never contain the entry's details or the key. The failure count and the
 - **One API instance.** Entries are ordered by a lock inside the process. Running several instances needs a lock in the database first; until then, a unique index only prevents two entries from sharing a sequence number.
 - **Entries from earlier versions** are sealed on the first start after the upgrade. Changes are detected only from that moment on. An entry without a hash inserted directly in the database is reported by the checks while the API runs, but it is sealed like an old one on the next start.
 - **Removing the most recent entries** does not break the chain, because nothing after them points to what is missing. Keep database backups in another system to cover this case.
-- **Changing the key** makes the entries sealed with the old one fail the check. There is no key rotation yet. This includes changing `Jwt:Key` in Development when `Audit:IntegrityKey` is empty.
+- **Changing the key** without keeping the old one in `Audit:PreviousIntegrityKeys` makes the entries sealed with it fail the check ([rotation steps](operacao.md#chave-de-integridade-da-auditoria), in Portuguese). This includes changing `Jwt:Key` in Development when `Audit:IntegrityKey` is empty.
 - Someone with the key and write access to the database can rebuild the chain. Keep the key out of the database and its backups.
 
 ### Endpoints
@@ -104,6 +105,8 @@ The **Dashboard** page shows the health of the system in one place:
 - Summary cards: total, active and inactive users, new users in the period (from `Register` audit events), percentage of users with 2FA, active sessions and active API keys.
 - Logins per day (successful and failed, UTC days, including days with no events) and users by role (`Admin` and `User`).
 - The 5 accounts with the most failed logins in the period, with masked emails (`ma***@domain.com`), and the 10 most recent audit events.
+
+For Admins, a card also shows the state of each [health check](deployment.md#health-checks).
 
 Each block is built from an existing module (user management, audit log, 2FA, sessions, API keys). If a module is missing, its block is left out of the response and of the page, with no placeholder values.
 

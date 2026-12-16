@@ -40,6 +40,19 @@ export interface OidcClientSecretResponse {
   secret: string | null;
 }
 
+export interface OidcKey {
+  id: string;
+  type: 'Signing' | 'Encryption';
+  createdAt: string;
+  status: 'Active' | 'Retained';
+  retiredAt: string | null;
+}
+
+export interface OidcKeys {
+  keys: OidcKey[];
+  retentionDays: number;
+}
+
 export interface OidcScope {
   name: string;
   displayName: string;

@@ -1,0 +1,74 @@
+<div
+  class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-black/60 p-4"
+  (click)="cancel()"
+>
+  <form
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="revoke-all-title"
+    class="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-xl ring-1 ring-slate-200 dark:ring-slate-800"
+    (click)="$event.stopPropagation()"
+    (submit)="submit($event)"
+  >
+    <h2 id="revoke-all-title" class="text-lg font-semibold text-slate-900 dark:text-slate-100">
+      {{ 'security.revokeAll.title' | translate }}
+    </h2>
+
+    @if (!isConfirming()) {
+      <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">
+        {{ 'security.revokeAll.message' | translate }}
+      </p>
+      <label class="mt-4 flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+        <input
+          type="checkbox"
+          name="keepCurrent"
+          [checked]="keepCurrent()"
+          (change)="toggleKeepCurrent($event)"
+          class="h-4 w-4 rounded border-slate-300 dark:border-slate-600"
+        />
+        {{ 'security.revokeAll.keepCurrent' | translate }}
+      </label>
+    } @else {
+      <label for="revoke-all-word" class="mt-2 block text-sm text-slate-600 dark:text-slate-400">
+        {{
+          'security.revokeAll.typeWord'
+            | translate: { word: ('security.revokeAll.word' | translate) }
+        }}
+      </label>
+      <input
+        id="revoke-all-word"
+        type="text"
+        autocomplete="off"
+        [value]="typed()"
+        [disabled]="busy()"
+        (input)="updateTyped($event)"
+        class="mt-3 w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-800"
+      />
+    }
+
+    <div class="mt-6 flex justify-end gap-3">
+      <button
+        type="button"
+        [disabled]="busy()"
+        (click)="cancel()"
+        class="rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 transition hover:bg-slate-50 dark:hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {{ 'confirmDialog.cancel' | translate }}
+      </button>
+      <button
+        type="submit"
+        [disabled]="busy() || (isConfirming() && !matches())"
+        class="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {{
+          (busy()
+            ? 'confirmDialog.processing'
+            : isConfirming()
+              ? 'security.revokeAll.confirm'
+              : 'security.revokeAll.continue'
+          ) | translate
+        }}
+      </button>
+    </div>
+  </form>
+</div>

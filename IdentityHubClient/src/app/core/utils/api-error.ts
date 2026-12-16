@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TranslateService } from '@ngx-translate/core';
+import { readCorrelationId } from './correlation-id';
 
 const CODE_KEYS: Readonly<Record<string, string>> = {
   audit_unavailable: 'errors.auditUnavailable',
@@ -18,6 +19,13 @@ export function getErrorMessage(error: unknown, translate: TranslateService): st
     return translate.instant('errors.generic');
   }
 
+  const message = describeError(error, translate);
+  const id = error.status >= 500 ? readCorrelationId(error) : null;
+
+  return id === null ? message : `${message} ${translate.instant('support.correlationId', { id })}`;
+}
+
+function describeError(error: HttpErrorResponse, translate: TranslateService): string {
   if (error.status === 429) {
     const seconds = getRetryAfterSeconds(error);
 

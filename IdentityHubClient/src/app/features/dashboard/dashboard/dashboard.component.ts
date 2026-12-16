@@ -10,9 +10,11 @@ import {
 } from '../../../core/models/dashboard.models';
 import { DashboardService } from '../../../core/services/dashboard.service';
 import { LanguageService } from '../../../core/services/language.service';
+import { PermissionService } from '../../../core/services/permission.service';
 import { getErrorMessage } from '../../../core/utils/api-error';
 import { BarChartComponent, BarChartGroup } from '../../../shared/charts/bar-chart/bar-chart.component';
 import { DonutChartComponent, DonutChartSegment } from '../../../shared/charts/donut-chart/donut-chart.component';
+import { HealthCardComponent } from '../health-card/health-card.component';
 
 type SummaryKey = keyof DashboardSummary;
 
@@ -51,7 +53,7 @@ const RELATIVE_UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
 
 @Component({
   selector: 'app-dashboard',
-  imports: [TranslatePipe, BarChartComponent, DonutChartComponent],
+  imports: [TranslatePipe, BarChartComponent, DonutChartComponent, HealthCardComponent],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -63,6 +65,7 @@ export class DashboardComponent {
 
   private readonly reload$ = new Subject<void>();
 
+  protected readonly isAdmin = inject(PermissionService).isAdmin;
   protected readonly periods = DASHBOARD_PERIODS;
   protected readonly successColor = '#4f46e5';
   protected readonly failureColor = '#e11d48';

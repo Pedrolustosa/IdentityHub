@@ -2,7 +2,7 @@
 
 [← Back to the README](../README.md)
 
-HTTPS, production rules and reverse proxies.
+HTTPS, production rules, reverse proxies and probes. For the steps of a deploy, a rollback or an incident, see the [operations runbook](operacao.md) (in Portuguese).
 
 - [HTTPS](#https)
   - [In development](#in-development)
@@ -10,6 +10,7 @@ HTTPS, production rules and reverse proxies.
   - [Client IP address](#client-ip-address)
 - [Production](#production)
   - [Trusted proxies](#trusted-proxies)
+  - [Health checks](#health-checks)
 
 ## HTTPS
 
@@ -56,6 +57,7 @@ Any environment other than `Development` follows these rules, besides the ones f
 | `Email` | `Provider` is `Smtp`, with `Host`, `Port` and a valid `FromAddress` |
 | `AllowedHosts` | Lists the accepted host names; empty or `*` is refused |
 | `Cors:Origins` | At least one origin, all `https`, without wildcards or `localhost` |
+| `Backup:Enabled` | May be `false`, but the API logs the warning `BACKUP_DISABLED` on startup |
 | `Oidc:Issuer` | `https` URL that is not `localhost` |
 | `SeedAdmin:RequirePasswordChange` | Cannot be `false` |
 | `SessionValidation:Enabled` | Cannot be `false` |
@@ -71,3 +73,15 @@ Run a **single instance** of the API: the audit log chain is ordered inside the 
 ### Trusted proxies
 
 Forwarded headers are used only if `ForwardedHeaders:KnownProxies` or `ForwardedHeaders:KnownNetworks` is set, and only from those addresses. Otherwise they are ignored and the API logs a warning on startup. Behind a proxy that is not listed, every request appears to come from the proxy's own IP, so all users share the same per-IP limits. A proxy on the same machine must be listed too (`127.0.0.1` or `::1`).
+
+### Health checks
+
+| Endpoint | Answer |
+|---|---|
+| `GET /health/live` | `200` while the process responds |
+| `GET /health/ready` | `200` when `Healthy` or `Degraded`, `503` when `Unhealthy` |
+
+Both are public and return only `{"status": "..."}`. Admins get each check at `GET /api/admin/health`. [What each check covers](operacao.md#probes) (in Portuguese)
+
+- Probes go through the same host and HTTPS rules as any other request. A `Host` that is not in `AllowedHosts` gets `400`.
+- Plain HTTP is redirected to HTTPS, unless a trusted proxy sends `X-Forwarded-Proto: https`.

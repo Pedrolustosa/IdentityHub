@@ -178,6 +178,7 @@ public sealed class AuditEndpointTests : IDisposable
                  {
                      (HttpMethod.Post, "/api/roles", new { name = "Support" }),
                      (HttpMethod.Post, "/api/api-keys", new { name = "CI pipeline" }),
+                     (HttpMethod.Post, "/api/admin/security/revoke-all-sessions", new { keepCurrentSession = true }),
                      (HttpMethod.Post, "/api/auth/change-password",
                          new { currentPassword = factory.AdminPassword, newPassword, confirmNewPassword = newPassword })
                  })
@@ -197,7 +198,7 @@ public sealed class AuditEndpointTests : IDisposable
             (await ApiTestFactory.LoginAsync(client, TestSecrets.AdminEmail, factory.AdminPassword)).StatusCode);
 
         var status = await SendAsync(HttpMethod.Get, "/api/audit-logs/status", admin);
-        Assert.Equal(4, status.GetProperty("writeFailures").GetInt64());
+        Assert.Equal(5, status.GetProperty("writeFailures").GetInt64());
         Assert.Equal("LoginSuccess", status.GetProperty("lastWriteFailureEvent").GetString());
     }
 
@@ -214,6 +215,10 @@ public sealed class AuditEndpointTests : IDisposable
         await RunTwoFactorFlowsAsync(user, password, secrets);
         user = await RenewAsync(user);
         await RunOidcFlowsAsync(user, admin, secrets);
+        await SendAsync(HttpMethod.Post, "/api/oidc/keys/rotate", admin);
+        await SendAsync(
+            HttpMethod.Post, "/api/admin/security/revoke-all-sessions", admin, new { keepCurrentSession = true });
+        admin = await RenewAsync(admin);
 
         var logs = await QueryAsync(context => context.AuditLogs.AsNoTracking().ToListAsync());
         var critical = AuditActionCatalog.Criticality

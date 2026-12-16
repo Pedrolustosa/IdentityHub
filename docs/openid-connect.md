@@ -110,14 +110,27 @@ The `Oidc` section of `appsettings.json`:
 |---|---|---|
 | `Issuer` | `https://localhost:5001` | Public URL of the API |
 | `LoginUiUrl` | `http://localhost:4200` | URL of the client app, where the login and consent screens live |
-| `SigningKeyPath`, `EncryptionKeyPath` | `keys/oidc-signing.pem`, `keys/oidc-encryption.pem` | RSA keys, relative to the API project |
+| `KeysPath` | empty (the folder of `SigningKeyPath`) | Folder of the RSA keys and of `keys.json`, which lists them |
+| `SigningKeyPath`, `EncryptionKeyPath` | `keys/oidc-signing.pem`, `keys/oidc-encryption.pem` | Keys from earlier versions, imported on the first start without `keys.json` |
+| `RetiredKeyRetentionDays` | `35` | How long replaced keys still validate tokens. At least the longest token lifetime plus one day |
+| `KeyRotationDays` | `0` | Automatic rotation when the active key reaches this age; `0` turns it off |
 | `AuthorizationCodeLifetimeMinutes`, `AccessTokenLifetimeMinutes`, `IdTokenLifetimeMinutes`, `RefreshTokenLifetimeDays` | `5`, `15`, `15`, `14` | Lifetimes |
 | `IdpCookieSameSite` | `Lax` | `SameSite` of the provider session cookie |
 | `IdpSessionHours` | `8` | How long the provider session lasts |
 
-- If the key files do not exist, the API creates RSA 2048 keys on startup and reuses them on later runs, so issued tokens stay valid across restarts. The `keys/` folder is ignored by Git. In production, load the keys from a secret vault or certificate store and never commit them.
+- If there are no keys, the API creates RSA 3072 keys on startup and reuses them on later runs, so issued tokens stay valid across restarts. If `keys.json` or a listed file is missing, the API does not start. The `keys/` folder is ignored by Git.
+- On Linux and macOS the key files are created with mode `0600`. On Windows, [restrict the folder with `icacls`](operacao.md#ambientes-e-configuração).
 - After signing in, the client app opens a provider session in the `IdentityHub.Idp` cookie (HttpOnly; only the user id and sign-in time). Neither API keys nor the 2FA challenge token can open it. The cookie needs the API and the client app on the same site with `SameSite=Lax`; on different sites, use `SameSite=None`, which requires HTTPS.
 - A user who still has to change their password cannot sign in to other apps: `/connect/authorize` returns `access_denied` (`interaction_required` with `prompt=none`).
 - The provider requires HTTPS in every environment, and the `IdentityHub.Idp` cookie is always `Secure`.
 - Signing out of IdentityHub also ends the provider session. `/connect/logout` returns to the client's registered `post_logout_redirect_uri`, or to a "signed out" page.
 - Tokens, codes, secrets and keys are never logged.
+
+### Key rotation
+
+The **OIDC apps** page lists the keys and, with the `oidc.clients.manage` permission, rotates them. New tokens are signed with the new key at once, without a restart. The previous keys stay in `/.well-known/jwks` and keep validating tokens until the retention ends; a daily task then removes them.
+
+- `GET /api/oidc/keys` (`oidc.clients.read`): id, type, dates and status of each key. Never the key itself.
+- `POST /api/oidc/keys/rotate` (`oidc.clients.manage`): creates new signing and encryption keys. Limited to 1 request per minute per user and recorded as `OidcKeysRotated`.
+
+If a key leaks, rotating is not enough: follow [the incident steps](operacao.md#chaves-oidc-vazadas) (in Portuguese).

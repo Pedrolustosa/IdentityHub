@@ -22,6 +22,11 @@ public class RefreshTokenRepository(AppDbContext context) : IRefreshTokenReposit
         return RevokeAsync(item => item.UserId == userId, cancellationToken);
     }
 
+    public Task RevokeAllAsync(Guid? exceptSessionId, CancellationToken cancellationToken)
+    {
+        return RevokeAsync(item => exceptSessionId == null || item.SessionId != exceptSessionId, cancellationToken);
+    }
+
     public async Task<IReadOnlyList<RefreshToken>> GetActiveByUserAsync(string userId, CancellationToken cancellationToken)
     {
         var now = DateTime.UtcNow;

@@ -75,6 +75,31 @@ describe.each(['pt', 'en'] as const)('getErrorMessage in %s', (language) => {
     },
   );
 
+  it('serverError_ShowsTheSupportCodeAndNothingElse', () => {
+    const body = { detail: 'internal detail', correlationId: 'from-body' };
+    const support = (id: string) =>
+      `${errors['generic']} ${language === 'pt' ? 'Código de suporte' : 'Support code'}: ${id}`;
+
+    expect(message(httpError(500, body))).toBe(support('from-body'));
+    expect(
+      message(
+        new HttpErrorResponse({
+          status: 503,
+          error: body,
+          headers: new HttpHeaders({ 'X-Correlation-Id': 'from-header' }),
+        }),
+      ),
+    ).toBe(support('from-header'));
+  });
+
+  it('clientError_HasNoSupportCode', () => {
+    expect(message(httpError(404, { correlationId: 'from-body' }))).toBe(errors['notFound']);
+  });
+
+  it.each(['<b>x</b>', 'a b', 'x'.repeat(65), 42])('invalidSupportCode %s_IsIgnored', (id) => {
+    expect(message(httpError(500, { correlationId: id }))).toBe(errors['generic']);
+  });
+
   it('nonHttpError_UsesTheGenericText', () => {
     expect(message(new Error('internal detail'))).toBe(errors['generic']);
   });

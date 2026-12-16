@@ -72,7 +72,7 @@ public class AuditIntegrityVerifier(
             return AuditIntegrityReasons.SequenceGap;
         }
 
-        if (log.HashKeyId != keys.KeyId)
+        if (keys.Find(log.HashKeyId) is not { } key)
         {
             return AuditIntegrityReasons.UnknownKey;
         }
@@ -82,7 +82,7 @@ public class AuditIntegrityVerifier(
             return AuditIntegrityReasons.PreviousHashMismatch;
         }
 
-        return log.HashVersion == AuditHasher.CurrentVersion && log.Hash == AuditHasher.Compute(log, keys.Key)
+        return log.HashVersion == AuditHasher.CurrentVersion && log.Hash == AuditHasher.Compute(log, key)
             ? null
             : AuditIntegrityReasons.HashMismatch;
     }

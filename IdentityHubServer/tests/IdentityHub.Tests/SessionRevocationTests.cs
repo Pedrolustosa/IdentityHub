@@ -146,6 +146,84 @@ public sealed class SessionRevocationTests : IDisposable
         await RejectedAsync(current.Access, "session_revoked");
     }
 
+    private Task<HttpResponseMessage> RevokeAllAsync(Tokens tokens, object? body = null) =>
+        SendAsync(HttpMethod.Post, "/api/admin/security/revoke-all-sessions", tokens.Access, body);
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RevokeAll_EndsEverySessionExceptTheOneThatIsKept(bool keepsCurrent)
+    {
+        await CreateUserAsync();
+        await CreateUserAsync("other@example.test");
+        var member = await LoginAsync();
+        var other = await LoginAsync("other@example.test");
+        var otherAdminSession = await AdminAsync();
+        var admin = await AdminAsync();
+        await AcceptedAsync(member);
+        await AcceptedAsync(other);
+
+        async Task<Dictionary<string, int>> VersionsAsync()
+        {
+            using var scope = factory.Services.CreateScope();
+
+            return await scope.ServiceProvider.GetRequiredService<AppDbContext>().Users
+                .ToDictionaryAsync(user => user.Id, user => user.TokenVersion);
+        }
+
+        var before = await VersionsAsync();
+        using var response = await RevokeAllAsync(admin, new { keepCurrentSession = keepsCurrent });
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+
+        foreach (var tokens in new[] { member, other, otherAdminSession })
+        {
+            await RejectedAsync(tokens.Access, "token_outdated");
+            Assert.Equal(HttpStatusCode.Unauthorized, (await RefreshAsync(tokens)).StatusCode);
+        }
+
+        Assert.Equal(before.ToDictionary(item => item.Key, item => item.Value + 1), await VersionsAsync());
+
+        await RejectedAsync(admin.Access, "token_outdated");
+
+        if (keepsCurrent)
+        {
+            await AcceptedAsync(await RenewAsync(admin));
+        }
+        else
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, (await RefreshAsync(admin)).StatusCode);
+        }
+
+        using var scope = factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.Equal(keepsCurrent ? 1 : 0, await context.RefreshTokens.CountAsync(token => token.RevokedAt == null));
+        var log = await context.AuditLogs.SingleAsync(log => log.Action == AuditAction.AllSessionsRevoked);
+        Assert.Equal(
+            (admin.Claim("sub"), keepsCurrent ? "current session kept" : "current session included", true),
+            (log.ActorUserId, log.Details, log.Succeeded));
+    }
+
+    [Fact]
+    public async Task RevokeAll_RequiresAdminKeepsTheSessionByDefaultAndIsLimited()
+    {
+        await CreateUserAsync();
+        var member = await LoginAsync();
+        using var anonymous = await SendAsync(HttpMethod.Post, "/api/admin/security/revoke-all-sessions", null, new { });
+        using var forbidden = await RevokeAllAsync(member, new { });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+        await AcceptedAsync(member);
+
+        var admin = await AdminAsync();
+        Assert.Equal(HttpStatusCode.NoContent, (await RevokeAllAsync(admin, new { })).StatusCode);
+        admin = await RenewAsync(admin);
+
+        using var limited = await RevokeAllAsync(admin, new { });
+        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+        Assert.InRange(limited.Headers.RetryAfter!.Delta!.Value.TotalSeconds, 60, 600);
+    }
+
     [Fact]
     public async Task RevokingAnotherSession_RejectsOnlyThatSession()
     {

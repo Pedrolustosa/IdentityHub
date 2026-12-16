@@ -13,8 +13,19 @@ public static class JwtTokenRules
     public const string PasswordChangeClaim = "pwd_change";
     public const string PasswordChangeValue = "true";
 
+    public static SigningCredentials CreateSigningCredentials(JwtSettings settings)
+    {
+        return new SigningCredentials(CreateKey(settings.KeyId, settings.Key), SecurityAlgorithms.HmacSha256);
+    }
+
     public static TokenValidationParameters CreateValidationParameters(JwtSettings settings)
     {
+        SecurityKey[] keys =
+        [
+            CreateKey(settings.KeyId, settings.Key),
+            .. settings.PreviousKeys.Select(previous => CreateKey(previous.KeyId, previous.Key))
+        ];
+
         return new TokenValidationParameters
         {
             ValidateIssuer = true,
@@ -23,7 +34,9 @@ public static class JwtTokenRules
             ValidateIssuerSigningKey = true,
             ValidIssuer = settings.Issuer,
             ValidAudience = settings.Audience,
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(settings.Key)),
+            TryAllIssuerSigningKeys = false,
+            IssuerSigningKeyResolver = (_, _, keyId, _) =>
+                string.IsNullOrEmpty(keyId) ? keys : keys.Where(key => key.KeyId == keyId),
             NameClaimType = "name",
             RoleClaimType = "role",
             ClockSkew = TimeSpan.Zero
@@ -38,5 +51,10 @@ public static class JwtTokenRules
     public static bool IsAccessToken(ClaimsPrincipal principal)
     {
         return !principal.HasClaim(claim => claim.Type == PurposeClaim);
+    }
+
+    private static SymmetricSecurityKey CreateKey(string keyId, string key)
+    {
+        return new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key)) { KeyId = keyId };
     }
 }

@@ -11,13 +11,18 @@ public sealed class SessionStateCache(
     private readonly TimeSpan activeLifetime = TimeSpan.FromSeconds(options.Value.CacheSeconds);
     private readonly TimeSpan revokedLifetime = TimeSpan.FromMinutes(jwt.Value.AccessTokenMinutes);
     private long lastEpoch;
+    private long globalEpoch;
 
     private bool IsEnabled => activeLifetime > TimeSpan.Zero;
 
     public object CreateKey(string userId, Guid sessionId)
     {
         return new StateKey(
-            userId, sessionId, ReadEpoch(new UserEpochKey(userId)), ReadEpoch(new SessionEpochKey(sessionId)));
+            userId,
+            sessionId,
+            Interlocked.Read(ref globalEpoch),
+            ReadEpoch(new UserEpochKey(userId)),
+            ReadEpoch(new SessionEpochKey(sessionId)));
     }
 
     public SessionState? Find(object key)
@@ -43,6 +48,11 @@ public sealed class SessionStateCache(
         RenewEpoch(new UserEpochKey(userId));
     }
 
+    public void InvalidateAll()
+    {
+        Interlocked.Increment(ref globalEpoch);
+    }
+
     private long ReadEpoch(object key)
     {
         return cache.TryGetValue(key, out long epoch) ? epoch : 0;
@@ -57,7 +67,8 @@ public sealed class SessionStateCache(
         });
     }
 
-    private sealed record StateKey(string UserId, Guid SessionId, long UserEpoch, long SessionEpoch);
+    private sealed record StateKey(
+        string UserId, Guid SessionId, long GlobalEpoch, long UserEpoch, long SessionEpoch);
 
     private sealed record UserEpochKey(string UserId);
 

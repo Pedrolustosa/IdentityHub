@@ -2,12 +2,15 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { finalize } from 'rxjs';
 import { Session, UNKNOWN_DEVICE } from '../../../core/models/session.models';
+import { AdminOperationsService } from '../../../core/services/admin-operations.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { LanguageService } from '../../../core/services/language.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { PermissionService } from '../../../core/services/permission.service';
 import { SessionService } from '../../../core/services/session.service';
 import { getErrorMessage } from '../../../core/utils/api-error';
 import { ConfirmDialogComponent } from '../../../shared/confirm-dialog/confirm-dialog.component';
+import { RevokeAllDialogComponent } from '../revoke-all-dialog/revoke-all-dialog.component';
 
 type ConfirmTarget = { kind: 'one'; session: Session } | { kind: 'others' };
 
@@ -15,13 +18,14 @@ const MOBILE_SYSTEMS = /android|ios/i;
 
 @Component({
   selector: 'app-sessions',
-  imports: [TranslatePipe, ConfirmDialogComponent],
+  imports: [TranslatePipe, ConfirmDialogComponent, RevokeAllDialogComponent],
   templateUrl: './sessions.component.html',
   styleUrl: './sessions.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SessionsComponent {
   private readonly sessionService = inject(SessionService);
+  private readonly adminOperations = inject(AdminOperationsService);
   private readonly auth = inject(AuthService);
   private readonly language = inject(LanguageService);
   private readonly translate = inject(TranslateService);
@@ -32,6 +36,8 @@ export class SessionsComponent {
   protected readonly error = signal<string | null>(null);
   protected readonly confirmTarget = signal<ConfirmTarget | null>(null);
   protected readonly busy = signal(false);
+  protected readonly revokingAll = signal(false);
+  protected readonly isAdmin = inject(PermissionService).isAdmin;
 
   protected readonly hasOthers = computed(() => this.sessions().some((session) => !session.isCurrent));
 
@@ -115,6 +121,39 @@ export class SessionsComponent {
         this.load();
       },
     });
+  }
+
+  protected openRevokeAll(): void {
+    this.revokingAll.set(true);
+  }
+
+  protected closeRevokeAll(): void {
+    this.revokingAll.set(false);
+  }
+
+  protected revokeAll(keepCurrentSession: boolean): void {
+    this.busy.set(true);
+
+    this.adminOperations
+      .revokeAllSessions(keepCurrentSession)
+      .pipe(
+        finalize(() => {
+          this.busy.set(false);
+          this.revokingAll.set(false);
+        }),
+      )
+      .subscribe({
+        next: () => {
+          this.notifications.success('toast.allSessionsRevoked');
+
+          if (keepCurrentSession) {
+            this.load();
+          } else {
+            this.auth.clearSession();
+          }
+        },
+        error: (error) => this.notifications.fromError(error),
+      });
   }
 
   protected logout(): void {

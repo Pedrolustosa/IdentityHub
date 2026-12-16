@@ -225,6 +225,123 @@ public class StartupSecurityValidatorTests
         Assert.Contains(key, Assert.ThrowsAny<Exception>(() => factory.CreateHttpsClient()).ToString());
     }
 
+    [Theory]
+    [InlineData("Jwt:PreviousKeys", "Jwt:Key")]
+    [InlineData("Audit:PreviousIntegrityKeys", "Audit:IntegrityKey")]
+    public void PreviousKeys_FollowTheSameRulesWithoutShowingValues(string section, string active)
+    {
+        var settings = Valid(production: true);
+        var valid = TestSecrets.NewJwtKey();
+
+        IReadOnlyList<string> Check(string? keyId, string? key)
+        {
+            settings[$"{section}:0:KeyId"] = keyId;
+            settings[$"{section}:0:Key"] = key;
+            var problems = StartupSecurityValidator.Validate(Context(settings, production: true));
+            Assert.All(problems, problem => Assert.True(string.IsNullOrEmpty(key) || !problem.Contains(key)));
+
+            return problems;
+        }
+
+        Assert.Empty(Check("k0", valid));
+        Assert.Contains("32 bytes", Assert.Single(Check("k0", "k3J9xQ7mZ2pL5vB8")));
+        Assert.Contains("different from the active key", Assert.Single(Check("k0", settings[active])));
+        Assert.Contains("KeyId must be unique", Assert.Single(Check("k1", valid)));
+        Assert.Contains("KeyId is required", Assert.Single(Check("", valid)));
+        Assert.Contains("Key is required", Assert.Single(Check("k0", "")));
+
+        Check("k0", valid);
+        settings[$"{section}:1:KeyId"] = "k0";
+        settings[$"{section}:1:Key"] = valid;
+        var repeated = StartupSecurityValidator.Validate(Context(settings, production: true));
+        Assert.Equal(2, repeated.Count);
+        Assert.All(repeated, problem => Assert.StartsWith($"{section}:1:", problem));
+        Assert.All(repeated, problem => Assert.DoesNotContain(valid, problem));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("key 1")]
+    [InlineData("k1.2")]
+    [InlineData("k12345678901234567890123456789012")]
+    public void JwtKeyId_WithAnInvalidFormat_IsRejected(string keyId)
+    {
+        var settings = Valid();
+        settings["Jwt:KeyId"] = keyId;
+
+        Assert.StartsWith("Jwt:KeyId", Assert.Single(StartupSecurityValidator.Validate(Context(settings))));
+    }
+
+    [Theory]
+    [InlineData("14", null, false)]
+    [InlineData("15", null, true)]
+    [InlineData("35", "35", false)]
+    [InlineData("36", "35", true)]
+    [InlineData("soon", null, false)]
+    public void KeyRetention_MustOutliveTheLongestToken(string retention, string? refreshDays, bool isValid)
+    {
+        var settings = Valid();
+        settings["Oidc:RetiredKeyRetentionDays"] = retention;
+        settings["Oidc:RefreshTokenLifetimeDays"] = refreshDays ?? "14";
+
+        var problems = StartupSecurityValidator.Validate(Context(settings));
+
+        Assert.Equal(isValid, problems.Count == 0);
+        Assert.All(problems, problem => Assert.StartsWith("Oidc:RetiredKeyRetentionDays", problem));
+    }
+
+    [Fact]
+    public void Application_WithAShortKeyRetention_DoesNotStart()
+    {
+        using var factory = new ApiTestFactory(overrides: new() { ["Oidc:RetiredKeyRetentionDays"] = "3" });
+
+        Assert.Contains(
+            "Oidc:RetiredKeyRetentionDays", Assert.ThrowsAny<Exception>(() => factory.CreateHttpsClient()).ToString());
+    }
+
+    [Theory]
+    [InlineData("Backup:Enabled", "sometimes")]
+    [InlineData("Backup:IntervalHours", "0")]
+    [InlineData("Backup:Retain", "0")]
+    [InlineData("Oidc:KeyRotationDays", "-1")]
+    public void OperationalOptions_WhenInvalid_AreRejected(string key, string value)
+    {
+        var settings = Valid();
+        settings[key] = value;
+
+        Assert.StartsWith(key, Assert.Single(StartupSecurityValidator.Validate(Context(settings))));
+    }
+
+    [Fact]
+    public void BackupPath_IsRequiredAndMustBeWritableOnlyWhenEnabled()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), $"identityhub-validator-{Guid.NewGuid():N}");
+        var file = Path.Combine(folder, "file");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(file, string.Empty);
+        var settings = Valid();
+
+        IReadOnlyList<string> Check(string enabled, string path)
+        {
+            settings["Backup:Enabled"] = enabled;
+            settings["Backup:Path"] = path;
+
+            return StartupSecurityValidator.Validate(Context(settings));
+        }
+
+        try
+        {
+            Assert.Empty(Check("false", ""));
+            Assert.Contains("is required", Assert.Single(Check("true", "")));
+            Assert.Contains("writable directory", Assert.Single(Check("true", file)));
+            Assert.Empty(Check("true", Path.Combine(folder, "backups")));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
     [Fact]
     public void Application_WithoutJwtKey_DoesNotStart()
     {

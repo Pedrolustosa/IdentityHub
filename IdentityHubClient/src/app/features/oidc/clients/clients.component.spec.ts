@@ -34,6 +34,7 @@ describe('OidcClientsComponent', () => {
     signInWith(permissions);
     const fixture = render(OidcClientsComponent);
     respond(fixture, 'GET', LIST, [CLIENT]);
+    respond(fixture, 'GET', '/api/oidc/keys', { keys: [], retentionDays: 35 });
     return { ...context, fixture };
   }
 
