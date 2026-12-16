@@ -33,7 +33,14 @@ export const TEST_TRANSLATIONS: Record<AppLanguage, TranslationObject> = {
       sessionValidationUnavailable: 'Validação indisponível',
       privilegeEscalation: 'Escalada de privilégio bloqueada',
       adminAccountRestricted: 'Conta Admin restrita',
+      invalidRole: 'Este perfil não existe.',
       codes: { self_deactivation: 'Não é possível desativar a própria conta' },
+    },
+    holders: {
+      source: {
+        role: 'Perfil: {{role}}',
+        temporary: 'Temporário até {{until}}',
+      },
     },
     audit: {
       status: {
@@ -71,7 +78,14 @@ export const TEST_TRANSLATIONS: Record<AppLanguage, TranslationObject> = {
       sessionValidationUnavailable: 'Validation unavailable',
       privilegeEscalation: 'Privilege escalation blocked',
       adminAccountRestricted: 'Admin account restricted',
+      invalidRole: 'This role does not exist.',
       codes: { self_deactivation: 'You cannot deactivate your own account' },
+    },
+    holders: {
+      source: {
+        role: 'Role: {{role}}',
+        temporary: 'Temporary until {{until}}',
+      },
     },
     audit: {
       status: {

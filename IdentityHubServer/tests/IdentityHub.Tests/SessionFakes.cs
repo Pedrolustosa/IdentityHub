@@ -2,7 +2,8 @@ using IdentityHub.Application.Abstractions;
 
 namespace IdentityHub.Tests;
 
-internal sealed class SessionFakes(Action<string>? record = null) : ISessionInvalidator, ITokenVersionService
+internal sealed class SessionFakes(Action<string>? record = null)
+    : ISessionInvalidator, ITokenVersionService, IOidcSessionRevoker
 {
     public IReadOnlyList<string> RoleMembers { get; init; } = [];
 
@@ -31,5 +32,19 @@ internal sealed class SessionFakes(Action<string>? record = null) : ISessionInva
         record?.Invoke($"increment role {roleId}");
 
         return Task.FromResult(RoleMembers);
+    }
+
+    public Task RevokeUserAsync(string userId, CancellationToken cancellationToken)
+    {
+        record?.Invoke($"revoke oidc {userId}");
+
+        return Task.CompletedTask;
+    }
+
+    public Task RevokeAllUsersAsync(CancellationToken cancellationToken)
+    {
+        record?.Invoke("revoke oidc all");
+
+        return Task.CompletedTask;
     }
 }

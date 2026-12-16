@@ -44,7 +44,8 @@ internal sealed class AuditTestHost : IDisposable
             .AddSingleton(Mock.Of<IHostEnvironment>(
                 item => item.EnvironmentName == "Development" && item.ContentRootPath == root))
             .AddApplication()
-            .AddInfrastructure(configuration)
+            .AddInfrastructure(configuration, Mock.Of<IHostEnvironment>(
+                item => item.EnvironmentName == "Development" && item.ContentRootPath == root))
             .BuildServiceProvider();
 
         using var scope = Services.CreateScope();

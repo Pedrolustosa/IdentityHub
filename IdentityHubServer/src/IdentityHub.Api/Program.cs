@@ -9,6 +9,7 @@ using IdentityHub.Application;
 using IdentityHub.Infrastructure;
 using IdentityHub.Infrastructure.Oidc;
 using IdentityHub.Infrastructure.Persistence;
+using IdentityHub.Infrastructure.Security;
 using IdentityHub.Infrastructure.Settings;
 using Microsoft.Extensions.Options;
 
@@ -17,7 +18,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddStructuredLogging();
 
 builder.Services.AddApplication();
-builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddInfrastructure(builder.Configuration, builder.Environment);
 builder.Services.AddJwtAuthentication(builder.Configuration);
 builder.Services.AddCorsPolicy(builder.Configuration);
 builder.Services.AddForwardedHeadersSupport(builder.Configuration, builder.Environment);
@@ -43,6 +44,13 @@ if (!app.Environment.IsDevelopment() && !app.Services.GetRequiredService<IOption
 {
     app.Logger.LogWarning("BACKUP_DISABLED");
 }
+
+DataProtectionSetup.LogUnprotectedKeysIfNeeded(
+    app.Environment,
+    app.Services.GetRequiredService<IOptions<DataProtectionSettings>>().Value,
+    app.Logger);
+DataProtectionSetup.RestrictKeyFiles(
+    app.Services.GetRequiredService<DataProtectionPaths>().KeysPath);
 
 if (ServiceCollectionExtensions.TrustsForwardedHeaders(app.Configuration, app.Environment))
 {

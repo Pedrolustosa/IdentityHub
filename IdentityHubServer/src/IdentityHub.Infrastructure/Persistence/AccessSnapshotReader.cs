@@ -69,7 +69,13 @@ public class AccessSnapshotReader(
                 && item.GrantStartsAt <= now
                 && item.GrantExpiresAt > now)
             .Join(context.Roles, item => item.RoleId, role => role.Id,
-                (item, role) => new { item.RequesterId, role.Name, ExpiresAt = item.GrantExpiresAt!.Value })
+                (item, role) => new
+                {
+                    item.RequesterId,
+                    item.Id,
+                    role.Name,
+                    ExpiresAt = item.GrantExpiresAt!.Value
+                })
             .ToListAsync(cancellationToken);
 
         return users
@@ -84,7 +90,10 @@ public class AccessSnapshotReader(
                     .ToHashSet(StringComparer.OrdinalIgnoreCase),
                 grants
                     .Where(item => item.RequesterId == user.Id && item.Name is not null)
-                    .Select(item => new AccessTemporaryGrant(item.Name!, DateTime.SpecifyKind(item.ExpiresAt, DateTimeKind.Utc)))
+                    .Select(item => new AccessTemporaryGrant(
+                        item.Name!,
+                        DateTime.SpecifyKind(item.ExpiresAt, DateTimeKind.Utc),
+                        item.Id))
                     .ToList()))
             .ToList();
     }
@@ -137,5 +146,36 @@ public class AccessSnapshotReader(
         var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
 
         return new PagedResponse<AccessUser>(ordered, page, pageSize, totalCount, totalPages);
+    }
+
+    public async Task<IReadOnlyList<string>> ListPermissionCandidateIdsAsync(
+        IReadOnlyCollection<string> grantingRoleNames, CancellationToken cancellationToken)
+    {
+        if (grantingRoleNames.Count == 0)
+        {
+            return [];
+        }
+
+        var normalized = grantingRoleNames.Select(name => roleManager.NormalizeKey(name.Trim())).ToList();
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+
+        var permanent = await context.UserRoles
+            .AsNoTracking()
+            .Where(userRole => context.Roles.Any(role =>
+                role.Id == userRole.RoleId && normalized.Contains(role.NormalizedName!)))
+            .Select(userRole => userRole.UserId)
+            .ToListAsync(cancellationToken);
+
+        var temporary = await context.AccessRequests
+            .AsNoTracking()
+            .Where(item => item.Status == AccessRequestStatus.Approved
+                && item.GrantStartsAt <= now
+                && item.GrantExpiresAt > now
+                && context.Roles.Any(role =>
+                    role.Id == item.RoleId && normalized.Contains(role.NormalizedName!)))
+            .Select(item => item.RequesterId)
+            .ToListAsync(cancellationToken);
+
+        return permanent.Concat(temporary).Distinct(StringComparer.Ordinal).ToList();
     }
 }

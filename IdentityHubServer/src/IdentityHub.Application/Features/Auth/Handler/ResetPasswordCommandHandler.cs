@@ -12,6 +12,7 @@ public class ResetPasswordCommandHandler(
     IRefreshTokenRepository refreshTokens,
     ITokenVersionService versions,
     ISessionInvalidator sessions,
+    IOidcSessionRevoker oidcSessions,
     IAuditedTransaction transaction,
     IAuditFailureRecorder failures)
     : ICommandHandler<ResetPasswordCommand, MessageResponse>
@@ -29,6 +30,7 @@ public class ResetPasswordCommandHandler(
         if (result.IsSuccess && user is not null)
         {
             sessions.InvalidateUser(user.Id);
+            await oidcSessions.RevokeUserAsync(user.Id, cancellationToken);
         }
 
         await failures.RecordAsync(

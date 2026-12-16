@@ -50,8 +50,8 @@
                 <td class="whitespace-nowrap px-4 py-3 text-slate-600 dark:text-slate-400">{{ holder.email }}</td>
                 <td class="px-4 py-3">
                   <div class="flex flex-wrap gap-1">
-                    @for (role of holder.viaRoles; track role) {
-                      <span class="rounded-full bg-indigo-50 dark:bg-indigo-950/40 px-2 py-0.5 text-xs font-medium text-indigo-700 dark:text-indigo-300">{{ role }}</span>
+                    @for (source of holder.sources; track $index) {
+                      <app-holder-source-badge [source]="source" />
                     }
                   </div>
                 </td>

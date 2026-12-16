@@ -6,6 +6,7 @@ const CODE_KEYS: Readonly<Record<string, string>> = {
   audit_unavailable: 'errors.auditUnavailable',
   password_change_required: 'errors.passwordChangeRequired',
   role_not_allowed: 'errors.roleNotAllowed',
+  invalid_role: 'errors.invalidRole',
   session_revoked: 'errors.sessionRevoked',
   session_validation_unavailable: 'errors.sessionValidationUnavailable',
   refresh_token_reused: 'errors.sessionCompromised',

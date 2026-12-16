@@ -3,6 +3,7 @@ using IdentityHub.Api.Authentication;
 using IdentityHub.Api.Extensions;
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Common;
+using IdentityHub.Infrastructure.Services;
 using IdentityHub.Infrastructure.Settings;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
@@ -23,8 +24,11 @@ public class OidcSessionController(
     public async Task<IActionResult> Create()
     {
         var userId = User.GetUserId();
+        var tokenVersion = User.FindFirst(JwtTokenRules.TokenVersionClaim)?.Value;
 
-        if (!await identity.IsActiveAsync(userId) || await identity.IsLockedOutAsync(userId))
+        if (string.IsNullOrWhiteSpace(tokenVersion)
+            || !await identity.IsActiveAsync(userId)
+            || await identity.IsLockedOutAsync(userId))
         {
             return this.ToProblem(Result.Failure(ErrorKind.Forbidden, "This account cannot start a session."));
         }
@@ -33,7 +37,8 @@ public class OidcSessionController(
         var principal = new ClaimsPrincipal(new ClaimsIdentity(
             [
                 new Claim(OidcSessionDefaults.SubjectClaim, userId),
-                new Claim(OidcSessionDefaults.AuthTimeClaim, now.ToUnixTimeSeconds().ToString())
+                new Claim(OidcSessionDefaults.AuthTimeClaim, now.ToUnixTimeSeconds().ToString()),
+                new Claim(OidcSessionDefaults.TokenVersionClaim, tokenVersion)
             ],
             OidcSessionDefaults.Scheme,
             OidcSessionDefaults.SubjectClaim,

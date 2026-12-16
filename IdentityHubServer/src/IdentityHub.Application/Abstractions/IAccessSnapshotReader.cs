@@ -15,4 +15,7 @@ public interface IAccessSnapshotReader
 
     Task<PagedResponse<AccessUser>> ListUsersInRolesAsync(
         IReadOnlyCollection<string> roleNames, int page, int pageSize, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<string>> ListPermissionCandidateIdsAsync(
+        IReadOnlyCollection<string> grantingRoleNames, CancellationToken cancellationToken);
 }

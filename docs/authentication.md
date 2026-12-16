@@ -111,9 +111,14 @@ A JWT is valid until it expires unless something checks it. IdentityHub checks e
 | Logout, or ending a session on the **Sessions** page | That session ends |
 | Ending all other sessions, or enabling 2FA | The other sessions end |
 | Disabling 2FA or regenerating the recovery codes | The other sessions end and the current one renews its token |
-| Changing the password (`POST /api/auth/change-password`) or resetting it | Every session ends |
-| Deactivating the user | Every session ends |
-| Assigning or removing a role | The user's sessions renew their tokens, with the new roles |
+| Changing the password (`POST /api/auth/change-password`) or resetting it | Every API session ends; the IdP cookie is rejected; OpenIddict tokens and authorizations for that user are revoked |
+| Deactivating the user | Every API session ends; the IdP cookie is rejected; OpenIddict tokens and authorizations for that user are revoked |
+| Emergency revoke-all sessions | Every API session ends (optional keep current); IdP cookies rejected via `tv`; OpenIddict tokens revoked for all users |
+| Assigning or removing a role | The user's API sessions renew their tokens, with the new roles; the IdP cookie is rejected via `tv`; app OIDC tokens are **not** revoked |
+
+### Provider session and relying-party tokens
+
+The `IdentityHub.Idp` cookie stores the user id, sign-in time and the token version claim `tv`. It is validated centrally on every cookie use. Relying-party access tokens are JWTs valid until expiry (`Oidc:AccessTokenLifetimeMinutes`, default 15) unless the app uses introspection. Client logout also calls `DELETE /api/oidc/session` to clear the IdP cookie.
 | Renaming or deleting a role, or changing its permissions | The same, for every member of the role |
 | Temporary access approved, revoked or expired | The same, for the user who requested it |
 

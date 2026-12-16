@@ -13,6 +13,7 @@ public class SetUserStatusCommandHandler(
     IRefreshTokenRepository refreshTokens,
     ITokenVersionService versions,
     ISessionInvalidator sessions,
+    IOidcSessionRevoker oidcSessions,
     IAuditedTransaction transaction,
     IAuditFailureRecorder failures)
     : ICommandHandler<SetUserStatusCommand, UserListItemDto>
@@ -43,6 +44,11 @@ public class SetUserStatusCommandHandler(
         if (result.IsSuccess)
         {
             sessions.InvalidateUser(command.UserId);
+
+            if (!command.IsActive)
+            {
+                await oidcSessions.RevokeUserAsync(command.UserId, cancellationToken);
+            }
         }
 
         await failures.RecordAsync(result, entry, cancellationToken);

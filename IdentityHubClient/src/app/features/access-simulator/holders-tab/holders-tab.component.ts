@@ -7,10 +7,11 @@ import { Permission, PermissionGroup } from '../../../core/models/role.models';
 import { PagedResponse } from '../../../core/models/user-admin.models';
 import { AccessService } from '../../../core/services/access.service';
 import { getErrorMessage } from '../../../core/utils/api-error';
+import { HolderSourceBadgeComponent } from './holder-source-badge.component';
 
 @Component({
   selector: 'app-holders-tab',
-  imports: [TranslatePipe],
+  imports: [TranslatePipe, HolderSourceBadgeComponent],
   templateUrl: './holders-tab.component.html',
   styleUrl: './holders-tab.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -89,6 +89,7 @@ public static partial class StartupSecurityValidator
         ValidateForwardedHeaders(configuration, problems);
         ValidateIssuer(configuration, context.IsDevelopment, problems);
         ValidateOidcKeys(configuration, problems);
+        ValidateDataProtection(context, problems);
         ValidateBackup(context, problems);
 
         if (!context.IsDevelopment)
@@ -225,6 +226,83 @@ public static partial class StartupSecurityValidator
         }
 
         ValidateRange(configuration, "Oidc:KeyRotationDays", 0, MaxKeyRetentionDays, problems);
+    }
+
+    private static void ValidateDataProtection(StartupSecurityContext context, List<string> problems)
+    {
+        var configuration = context.Configuration;
+        var defaults = new DataProtectionSettings();
+        var applicationName = configuration["DataProtection:ApplicationName"] ?? defaults.ApplicationName;
+        var keysPath = configuration["DataProtection:KeysPath"] ?? defaults.KeysPath;
+        var mode = configuration["DataProtection:ProtectionMode"] ?? defaults.ProtectionMode;
+
+        if (string.IsNullOrWhiteSpace(applicationName))
+        {
+            problems.Add("DataProtection:ApplicationName is required.");
+        }
+
+        if (string.IsNullOrWhiteSpace(keysPath))
+        {
+            problems.Add("DataProtection:KeysPath is required.");
+        }
+
+        ValidateRange(configuration, "DataProtection:KeyLifetimeDays", 1, MaxKeyRetentionDays, problems);
+
+        if (!string.Equals(mode, DataProtectionModes.None, StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(mode, DataProtectionModes.Certificate, StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(mode, DataProtectionModes.Dpapi, StringComparison.OrdinalIgnoreCase))
+        {
+            problems.Add("DataProtection:ProtectionMode must be None, Certificate or Dpapi.");
+        }
+
+        if (string.Equals(mode, DataProtectionModes.None, StringComparison.OrdinalIgnoreCase) && !context.IsDevelopment)
+        {
+            var allow = configuration["DataProtection:AllowUnprotectedKeys"];
+
+            if (!bool.TryParse(allow, out var allowed) || !allowed)
+            {
+                problems.Add(
+                    "DataProtection:ProtectionMode cannot be None outside Development unless DataProtection:AllowUnprotectedKeys is true.");
+            }
+        }
+
+        if (string.Equals(mode, DataProtectionModes.Dpapi, StringComparison.OrdinalIgnoreCase)
+            && !OperatingSystem.IsWindows())
+        {
+            problems.Add("DataProtection:ProtectionMode Dpapi is only supported on Windows.");
+        }
+
+        if (!string.Equals(mode, DataProtectionModes.Certificate, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(configuration["DataProtection:CertificatePath"]))
+        {
+            problems.Add("DataProtection:CertificatePath is required when DataProtection:ProtectionMode is Certificate.");
+        }
+
+        if (string.IsNullOrWhiteSpace(configuration["DataProtection:CertificatePassword"]))
+        {
+            problems.Add("DataProtection:CertificatePassword is required when DataProtection:ProtectionMode is Certificate.");
+        }
+
+        if (string.IsNullOrWhiteSpace(configuration["DataProtection:CertificatePath"])
+            || string.IsNullOrWhiteSpace(configuration["DataProtection:CertificatePassword"]))
+        {
+            return;
+        }
+
+        try
+        {
+            using var certificate = System.Security.Cryptography.X509Certificates.X509CertificateLoader.LoadPkcs12FromFile(
+                configuration["DataProtection:CertificatePath"]!,
+                configuration["DataProtection:CertificatePassword"]);
+        }
+        catch (Exception)
+        {
+            problems.Add("DataProtection:CertificatePath could not be loaded with DataProtection:CertificatePassword.");
+        }
     }
 
     private static void ValidateBackup(StartupSecurityContext context, List<string> problems)

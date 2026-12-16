@@ -587,6 +587,7 @@
     "sessionRefreshUnavailable": "Unstable connection. Your session was kept; please try again in a moment.",
     "privilegeEscalation": "You cannot grant permissions you do not have.",
     "adminAccountRestricted": "Only administrators can change administrator accounts.",
+    "invalidRole": "This role does not exist.",
     "codes": {
       "self_deactivation": "You cannot deactivate your own account.",
       "self_role_removal": "You cannot remove your own Admin role.",
@@ -951,14 +952,14 @@
     },
     "holders": {
       "title": "Who has this permission",
-      "subtitle": "Users who hold a permission and the roles that grant it.",
+      "subtitle": "Users who hold a permission through permanent roles or temporary grants, and where each access comes from.",
       "permission": "Permission",
       "choose": "Choose a permission to list its holders.",
       "empty": "Nobody holds this permission.",
       "columns": {
         "user": "User",
         "email": "Email",
-        "via": "Through roles",
+        "via": "Sources",
         "status": "Status"
       },
       "pagination": "Pagination",
@@ -966,6 +967,7 @@
       "previous": "Previous",
       "next": "Next"
     },
+
     "changes": {
       "AssignRole": "Assign role",
       "RemoveRole": "Remove role",
@@ -1234,6 +1236,12 @@
       "email": "Email",
       "backup": "Backup",
       "audit": "Audit"
+    }
+  },
+  "holders": {
+    "source": {
+      "role": "Role: {{role}}",
+      "temporary": "Temporary until {{until}}"
     }
   },
   "toast": {

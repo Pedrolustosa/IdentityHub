@@ -244,6 +244,30 @@ Any environment other than `Development` follows these rules, besides the ones f
 | `SeedAdmin:RequirePasswordChange` | Cannot be `false` |
 | `SessionValidation:Enabled` | Cannot be `false` |
 | `Audit:IntegrityKey` | Required, with the same strength rules as `Jwt:Key` ([how to set it](configuration.md#audit-integrity-key)) |
+| `DataProtection:ProtectionMode` | Must not be `None` unless `DataProtection:AllowUnprotectedKeys` is `true` (accepted risk; logs `DATA_PROTECTION_KEYS_UNPROTECTED`) |
+
+### Data Protection keys
+
+Password-reset tokens and the `IdentityHub.Idp` cookie depend on ASP.NET Data Protection. Keys are persisted under `DataProtection:KeysPath` (default `keys/dataprotection`, relative to the content root, ignored by Git).
+
+| Key | Default | Meaning |
+|---|---|---|
+| `DataProtection:KeysPath` | `keys/dataprotection` | Directory for key XML files (must be writable) |
+| `DataProtection:ApplicationName` | `IdentityHub` | Fixed name so instances share the same key ring |
+| `DataProtection:KeyLifetimeDays` | `90` | Default key lifetime |
+| `DataProtection:ProtectionMode` | `None` | `None` (Development only), `Certificate` or `Dpapi` (Windows only) |
+| `DataProtection:CertificatePath` / `CertificatePassword` | empty | PFX used when mode is `Certificate` (password via secrets) |
+| `DataProtection:AllowUnprotectedKeys` | `false` | Explicit risk acceptance for `None` outside Development |
+
+Generate a self-signed certificate to protect keys at rest (it only encrypts the key ring, not TLS):
+
+```bash
+dotnet dev-certs https -ep dataprotection.pfx -p "<password>" --trust
+```
+
+Set `ProtectionMode` to `Certificate`, point `CertificatePath` at the PFX, and store `CertificatePassword` with user-secrets or an environment variable. To rotate: generate a new PFX, update the settings, restart; keep the old certificate until every key wrapped with it has expired. A future option is storing keys in the database (extra package; not in this release).
+
+Include `keys/dataprotection` in backups together with OIDC `keys/` and secrets. Without those files after a restore, reset links and IdP cookies stop working. On Linux/macOS the directory is created with mode `0700` and key files with `0600` when the platform allows it.
 
 The startup check does not cover these two, whose defaults point to `localhost`. Set them to the public URL of the client app:
 

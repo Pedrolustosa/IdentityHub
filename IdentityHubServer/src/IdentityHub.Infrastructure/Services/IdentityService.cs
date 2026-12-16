@@ -45,9 +45,10 @@ public class IdentityService(
 
         if (!string.IsNullOrWhiteSpace(role))
         {
+            var normalized = roleManager.NormalizeKey(role.Trim());
             query = query.Where(user => context.UserRoles.Any(userRole =>
                 userRole.UserId == user.Id
-                && context.Roles.Any(item => item.Id == userRole.RoleId && item.Name == role)));
+                && context.Roles.Any(item => item.Id == userRole.RoleId && item.NormalizedName == normalized)));
         }
 
         if (isActive is not null)

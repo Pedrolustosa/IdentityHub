@@ -87,6 +87,7 @@ In production, use the `Audit__IntegrityKey` environment variable. In Developmen
 | `AccessRequests` | Temporary access limits | [Temporary access](access-control.md#temporary-access-just-in-time) |
 | `Ai` | AI assistant provider, model and limits | [AI assistant](administration.md#ai-assistant) |
 | `Oidc` | OpenID Connect issuer, keys and token lifetimes | [OIDC configuration](openid-connect.md#provider-configuration) |
+| `DataProtection` | Persisted ASP.NET Data Protection keys (`KeysPath`, `ApplicationName`, `KeyLifetimeDays`, `ProtectionMode`, certificate or DPAPI) | [Deployment](deployment.md#data-protection-keys) |
 | `Backup` | Automatic database backups (`Enabled`, `Path`, `IntervalHours`, `Retain`) | [Backup and restore](operacao.md#backup-e-restore) (in Portuguese) |
 | `Storage` | Folder for profile pictures | [Profile picture](client-app.md#profile-picture) |
 | `Cors` | Origins allowed to call the API | [Production](deployment.md#production) |

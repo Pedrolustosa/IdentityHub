@@ -12,6 +12,8 @@ public class ListPermissionHoldersQueryHandler(IAccessSnapshotReader reader)
     : IQueryHandler<ListPermissionHoldersQuery, PagedResponse<PermissionHolderDto>>
 {
     public const int MaxPageSize = 100;
+    public const string RoleSource = "Role";
+    public const string TemporarySource = "Temporary";
 
     public async Task<Result<PagedResponse<PermissionHolderDto>>> HandleAsync(
         ListPermissionHoldersQuery query, CancellationToken cancellationToken)
@@ -29,24 +31,63 @@ public class ListPermissionHoldersQueryHandler(IAccessSnapshotReader reader)
             return Result<PagedResponse<PermissionHolderDto>>.Failure(ErrorKind.Validation, "Invalid page.");
         }
 
-        var snapshot = new AccessSnapshot(await reader.LoadRolesAsync(cancellationToken), []);
-        var granting = snapshot.Roles.Values
-            .Where(role => AccessEvaluator.RoleGrants(snapshot, role.Name, permission))
+        var roles = await reader.LoadRolesAsync(cancellationToken);
+        var catalog = new AccessSnapshot(roles, []);
+        var granting = catalog.Roles.Values
+            .Where(role => AccessEvaluator.RoleGrants(catalog, role.Name, permission))
             .Select(role => role.Name)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        var page = await reader.ListUsersInRolesAsync(granting, query.Page, query.PageSize, cancellationToken);
+        var candidates = await reader.ListPermissionCandidateIdsAsync(granting, cancellationToken);
+        var users = await reader.LoadUsersAsync(candidates, cancellationToken);
+        var snapshot = new AccessSnapshot(roles, users);
 
-        var items = page.Items
-            .Select(user => new PermissionHolderDto(
-                user.Id,
-                user.FullName,
-                user.Email,
-                AccessEvaluator.OrderedRoles(user).Where(granting.Contains).ToList(),
-                user.IsActive))
+        var holders = users
+            .Where(user => AccessEvaluator.Check(snapshot, user, permission).Allowed)
+            .OrderBy(user => user.FullName, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(user => user.Email, StringComparer.OrdinalIgnoreCase)
+            .Select(user => ToHolder(snapshot, user, permission))
+            .ToList();
+
+        var totalCount = holders.Count;
+        var totalPages = (int)Math.Ceiling(totalCount / (double)query.PageSize);
+        var items = holders
+            .Skip((query.Page - 1) * query.PageSize)
+            .Take(query.PageSize)
             .ToList();
 
         return Result<PagedResponse<PermissionHolderDto>>.Success(
-            new PagedResponse<PermissionHolderDto>(items, page.Page, page.PageSize, page.TotalCount, page.TotalPages));
+            new PagedResponse<PermissionHolderDto>(items, query.Page, query.PageSize, totalCount, totalPages));
+    }
+
+    private static PermissionHolderDto ToHolder(AccessSnapshot snapshot, AccessUser user, string permission)
+    {
+        var effective = AccessEvaluator.Effective(snapshot, user)
+            .FirstOrDefault(item => string.Equals(item.Permission, permission, StringComparison.Ordinal));
+
+        var roleSources = (effective?.Sources ?? [])
+            .Select(role => new PermissionAccessSourceDto(RoleSource, role, null, null))
+            .ToList();
+
+        var temporarySources = (effective?.TemporarySources ?? [])
+            .Select(grant => new PermissionAccessSourceDto(
+                TemporarySource, grant.Role, grant.RequestId == default ? null : grant.RequestId, grant.ExpiresAt))
+            .ToList();
+
+        var viaRoles = roleSources
+            .Select(source => source.RoleName!)
+            .Concat(temporarySources.Select(source => source.RoleName!).Where(role => roleSources.All(item =>
+                !string.Equals(item.RoleName, role, StringComparison.OrdinalIgnoreCase))))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Order(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        return new PermissionHolderDto(
+            user.Id,
+            user.FullName,
+            user.Email,
+            viaRoles,
+            user.IsActive,
+            roleSources.Concat(temporarySources).ToList());
     }
 }

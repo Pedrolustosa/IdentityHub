@@ -2,11 +2,12 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Subject, catchError, debounceTime, distinctUntilChanged, finalize, of, switchMap } from 'rxjs';
-import { RoleName, Roles, isSystemRole } from '../../../core/models/auth.models';
-import { PermissionNames } from '../../../core/models/role.models';
+import { Roles, isSystemRole } from '../../../core/models/auth.models';
+import { Role, PermissionNames } from '../../../core/models/role.models';
 import { PagedResponse, UserListFilter, UserListItem } from '../../../core/models/user-admin.models';
 import { AuthService } from '../../../core/services/auth.service';
 import { PermissionService } from '../../../core/services/permission.service';
+import { RoleService } from '../../../core/services/role.service';
 import { getErrorMessage } from '../../../core/utils/api-error';
 import { NotificationService } from '../../../core/services/notification.service';
 import { AvatarComponent } from '../../../shared/avatar/avatar.component';
@@ -25,6 +26,7 @@ type StatusFilter = 'all' | 'active' | 'inactive';
 })
 export class UsersListComponent {
   private readonly service = inject(UsersAdminService);
+  private readonly rolesApi = inject(RoleService);
   private readonly auth = inject(AuthService);
   private readonly permissions = inject(PermissionService);
   private readonly translate = inject(TranslateService);
@@ -33,14 +35,15 @@ export class UsersListComponent {
   private readonly search$ = new Subject<string>();
   private readonly reload$ = new Subject<void>();
 
-  protected readonly roleOptions: RoleName[] = [Roles.Admin, Roles.User];
   protected readonly pageSizeOptions = [10, 25, 50];
 
   protected readonly search = signal('');
-  protected readonly role = signal<RoleName | null>(null);
+  protected readonly role = signal<string | null>(null);
   protected readonly status = signal<StatusFilter>('all');
   protected readonly page = signal(1);
   protected readonly pageSize = signal(10);
+  protected readonly roleOptions = signal<string[]>([Roles.Admin, Roles.User]);
+  protected readonly canFilterRoles = signal(false);
 
   protected readonly result = signal<PagedResponse<UserListItem> | null>(null);
   protected readonly loading = signal(true);
@@ -95,6 +98,21 @@ export class UsersListComponent {
         }
       });
 
+    if (this.permissions.can(PermissionNames.RolesRead)) {
+      this.canFilterRoles.set(true);
+      this.rolesApi
+        .list()
+        .pipe(
+          catchError(() => of<Role[]>([])),
+          takeUntilDestroyed(),
+        )
+        .subscribe((roles) => {
+          if (roles.length > 0) {
+            this.roleOptions.set(roles.map((role) => role.name));
+          }
+        });
+    }
+
     this.reload$.next();
   }
 
@@ -123,7 +141,7 @@ export class UsersListComponent {
   }
 
   protected onRoleChange(value: string): void {
-    this.role.set(value === Roles.Admin || value === Roles.User ? value : null);
+    this.role.set(value === '' ? null : value);
     this.applyFilter();
   }
 
