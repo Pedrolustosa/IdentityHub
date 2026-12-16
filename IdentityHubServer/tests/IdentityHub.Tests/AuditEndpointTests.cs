@@ -26,7 +26,11 @@ public sealed class AuditEndpointTests : IDisposable
     public AuditEndpointTests()
     {
         factory = new ApiTestFactory(
-            overrides: new() { ["SeedAdmin:RequirePasswordChange"] = "false" },
+            overrides: new()
+            {
+                ["SeedAdmin:RequirePasswordChange"] = "false",
+                ["Auth:RefreshTokenReuseGraceSeconds"] = "0"
+            },
             configure: services =>
             {
                 services.AddScoped<AuditService>();
@@ -298,6 +302,13 @@ public sealed class AuditEndpointTests : IDisposable
             .First(item => !item.GetProperty("isCurrent").GetBoolean())
             .GetProperty("sessionId").GetString();
         await SendAsync(HttpMethod.Delete, $"/api/sessions/{session}", user);
+
+        var reused = await LoginAsync(UserEmail, password);
+        var oldRefresh = reused.GetProperty("refreshToken").GetString()!;
+        await SendAsync(HttpMethod.Post, "/api/auth/refresh-token", null, new { refreshToken = oldRefresh });
+        using var response = await ApiTestFactory.SendAsync(
+            client, HttpMethod.Post, "/api/auth/refresh-token", new { refreshToken = oldRefresh });
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     private async Task RunTwoFactorFlowsAsync(string user, string password, List<string> secrets)

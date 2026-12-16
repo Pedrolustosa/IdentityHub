@@ -14,7 +14,14 @@ Sign-in, password reset, two-factor authentication, sessions and API keys.
 
 ## Authentication and password reset
 
-Users register with email and password and sign in to receive a short-lived JWT access token (15 minutes by default) and a refresh token. Refresh tokens rotate on every use.
+Users register with email and password and sign in to receive a short-lived JWT access token (15 minutes by default) and a refresh token. Refresh tokens rotate on every use. The server stores only the SHA-256 hash of each refresh token (`TokenHash`); the plaintext value is returned once in the HTTP response and is never persisted, logged or audited.
+
+Re-presenting a refresh token that was already rotated is treated as possible theft:
+
+- Within `Auth:RefreshTokenReuseGraceSeconds` (default `10`, range `0`–`60`; `0` disables the grace window), the API assumes a lost response or concurrent tab and issues a new pair from the current tip of the same session.
+- Outside that window the whole session is revoked, the session cache is invalidated, an audit entry `RefreshTokenReuseDetected` is written, and the response is `401` with `code = refresh_token_reused`. Other sessions of the same user stay valid.
+
+Trade-off: inside the grace window, anyone who still holds a just-rotated token can obtain one more renewal; outside it, reuse ends the session.
 
 | Endpoint | Purpose |
 |---|---|

@@ -16,7 +16,7 @@ public sealed class RefreshTokenRepositoryTests : IDisposable
         connection.Open();
         context = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
         context.Database.EnsureCreated();
-        repository = new RefreshTokenRepository(context);
+        repository = new RefreshTokenRepository(context, TimeProvider.System);
     }
 
     public void Dispose()
@@ -32,7 +32,7 @@ public sealed class RefreshTokenRepositoryTests : IDisposable
             Id = Guid.NewGuid(),
             UserId = userId,
             SessionId = sessionId,
-            Token = Guid.NewGuid().ToString(),
+            TokenHash = IdentityHub.Domain.Security.RefreshTokenHasher.Hash(Guid.NewGuid().ToString()),
             CreatedAt = DateTime.UtcNow.AddDays(-1),
             LastUsedAt = DateTime.UtcNow,
             ExpiresAt = DateTime.UtcNow.AddDays(expiresInDays),
@@ -110,5 +110,64 @@ public sealed class RefreshTokenRepositoryTests : IDisposable
         Assert.NotNull(await RevokedAtAsync(otherA));
         Assert.NotNull(await RevokedAtAsync(otherB));
         Assert.Null(await RevokedAtAsync(foreign));
+    }
+
+    [Fact]
+    public async Task GetByHash_ReturnsTheMatchingToken()
+    {
+        var token = Add("user-1", Guid.NewGuid());
+        await context.SaveChangesAsync();
+
+        var found = await repository.GetByHashAsync(token.TokenHash, CancellationToken.None);
+
+        Assert.Equal(token.Id, found!.Id);
+    }
+
+    [Fact]
+    public async Task GetSessionTip_ReturnsTheNewestActiveToken()
+    {
+        var sessionId = Guid.NewGuid();
+        var older = Add("user-1", sessionId);
+        older.CreatedAt = DateTime.UtcNow.AddHours(-2);
+        var newer = Add("user-1", sessionId);
+        newer.CreatedAt = DateTime.UtcNow.AddHours(-1);
+        Add("user-1", sessionId, revokedAt: DateTime.UtcNow);
+        await context.SaveChangesAsync();
+
+        var tip = await repository.GetSessionTipAsync(sessionId, CancellationToken.None);
+
+        Assert.Equal(newer.Id, tip!.Id);
+    }
+
+    [Fact]
+    public async Task DeleteStale_RemovesOldExpiredAndRevokedInBatchesAndKeepsActive()
+    {
+        var now = DateTime.UtcNow;
+        var active = Add("user-1", Guid.NewGuid());
+        active.IpAddress = "203.0.113.1";
+        active.UserAgent = "active-agent";
+        var recentRevoked = Add("user-1", Guid.NewGuid(), revokedAt: now.AddDays(-2));
+        recentRevoked.IpAddress = "203.0.113.2";
+        var oldRevoked = Add("user-1", Guid.NewGuid(), revokedAt: now.AddDays(-40));
+        oldRevoked.IpAddress = "203.0.113.3";
+        oldRevoked.UserAgent = "old-agent";
+        var oldExpired = Add("user-1", Guid.NewGuid(), expiresInDays: -40);
+        oldExpired.IpAddress = "203.0.113.4";
+        await context.SaveChangesAsync();
+
+        var first = await repository.DeleteStaleAsync(now.AddDays(-30), 1, CancellationToken.None);
+        var second = await repository.DeleteStaleAsync(now.AddDays(-30), 1, CancellationToken.None);
+        var third = await repository.DeleteStaleAsync(now.AddDays(-30), 1, CancellationToken.None);
+
+        Assert.Equal(1, first);
+        Assert.Equal(1, second);
+        Assert.Equal(0, third);
+        Assert.Equal(2, await context.RefreshTokens.CountAsync());
+        Assert.Contains(await context.RefreshTokens.ToListAsync(), item => item.Id == active.Id);
+        Assert.Contains(await context.RefreshTokens.ToListAsync(), item => item.Id == recentRevoked.Id);
+        Assert.DoesNotContain(await context.RefreshTokens.ToListAsync(), item => item.Id == oldRevoked.Id);
+        Assert.DoesNotContain(await context.RefreshTokens.ToListAsync(), item => item.Id == oldExpired.Id);
+        Assert.DoesNotContain(await context.RefreshTokens.Select(item => item.IpAddress).ToListAsync(), value => value == "203.0.113.3");
+        Assert.DoesNotContain(await context.RefreshTokens.Select(item => item.UserAgent).ToListAsync(), value => value == "old-agent");
     }
 }

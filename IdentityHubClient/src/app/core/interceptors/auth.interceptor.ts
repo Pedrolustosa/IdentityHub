@@ -62,7 +62,10 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
       return auth.refreshToken(accessToken).pipe(
         catchError((refreshError) => {
           if (isSessionEndingRefreshFailure(refreshError)) {
-            auth.clearSession();
+            auth.clearSession(
+              undefined,
+              hasErrorCode(refreshError, 'refresh_token_reused') ? 'sessionCompromised' : undefined,
+            );
             return throwError(() => refreshError);
           }
 

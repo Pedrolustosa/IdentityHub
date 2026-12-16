@@ -1,6 +1,7 @@
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Dtos;
 using IdentityHub.Domain.Entities;
+using IdentityHub.Domain.Security;
 using Moq;
 
 namespace IdentityHub.Tests;
@@ -20,13 +21,19 @@ internal static class TestData
             .Returns(new AccessTokenResult("access-token", DateTime.UtcNow.AddMinutes(15)));
 
         tokens.Setup(service => service.CreateRefreshToken(It.IsAny<string>()))
-            .Returns((string userId) => new RefreshToken
+            .Returns((string userId) =>
             {
-                Id = Guid.NewGuid(),
-                UserId = userId,
-                Token = "new-refresh-token",
-                CreatedAt = DateTime.UtcNow,
-                ExpiresAt = DateTime.UtcNow.AddDays(7)
+                const string plaintext = "new-refresh-token";
+                return new IssuedRefreshToken(
+                    new RefreshToken
+                    {
+                        Id = Guid.NewGuid(),
+                        UserId = userId,
+                        TokenHash = RefreshTokenHasher.Hash(plaintext),
+                        CreatedAt = DateTime.UtcNow,
+                        ExpiresAt = DateTime.UtcNow.AddDays(7)
+                    },
+                    plaintext);
             });
 
         tokens.Setup(service => service.CreateChallengeToken(It.IsAny<string>())).Returns(ChallengeToken);

@@ -35,7 +35,9 @@ export class LoginComponent implements OnInit {
   ngOnInit(): void {
     const query = this.route.snapshot.queryParamMap;
 
-    if (query.has('challengeExpired')) {
+    if (query.has('sessionCompromised')) {
+      this.notifications.error('errors.sessionCompromised');
+    } else if (query.has('challengeExpired')) {
       this.notifications.warning('toast.challengeExpired');
     } else if (query.has('passwordReset')) {
       this.notifications.success('toast.passwordReset');
@@ -49,7 +51,13 @@ export class LoginComponent implements OnInit {
 
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { registered: null, passwordReset: null, passwordChanged: null, challengeExpired: null },
+      queryParams: {
+        registered: null,
+        passwordReset: null,
+        passwordChanged: null,
+        challengeExpired: null,
+        sessionCompromised: null,
+      },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });

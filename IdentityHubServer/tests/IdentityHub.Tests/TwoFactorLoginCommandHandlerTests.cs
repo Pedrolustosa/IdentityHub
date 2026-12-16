@@ -34,7 +34,7 @@ public class TwoFactorLoginCommandHandlerTests
 
     private TwoFactorLoginCommandHandler CreateHandler()
     {
-        var issuer = new AuthTokenIssuer(tokens.Object, refreshTokens.Object);
+        var issuer = new AuthTokenIssuer(tokens.Object, refreshTokens.Object, TimeProvider.System);
         return new TwoFactorLoginCommandHandler(identity.Object, tokens.Object, issuer, refreshTokens.Object, audit.Object);
     }
 

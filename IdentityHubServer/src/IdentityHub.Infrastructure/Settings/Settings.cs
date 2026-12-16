@@ -17,6 +17,15 @@ public class JwtSettings
     public int RefreshTokenDays { get; set; } = 7;
 }
 
+public class CleanupSettings
+{
+    public bool Enabled { get; set; } = true;
+    public int IntervalHours { get; set; } = 24;
+    public int RefreshTokenRetentionDays { get; set; } = 30;
+    public int OidcRetentionDays { get; set; } = 14;
+    public int BatchSize { get; set; } = 1000;
+}
+
 public class SeedAdminSettings
 {
     public string FullName { get; set; } = string.Empty;

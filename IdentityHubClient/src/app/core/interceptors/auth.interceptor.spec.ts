@@ -384,6 +384,21 @@ describe('authInterceptor', () => {
     },
   );
 
+  it('unauthorized_WhenRefreshReportsReuse_EndsSessionWithCompromiseNotice', () => {
+    signIn();
+    const { error } = getProtected();
+
+    failWith(expectRequest('GET', '/api/sessions'), 401);
+    failWith(expectRequest('POST', '/api/auth/refresh-token'), 401, { code: 'refresh_token_reused' });
+
+    expect(error).toHaveBeenCalledOnce();
+    expect(auth.isAuthenticated()).toBe(false);
+    expect(localStorage.length).toBe(0);
+    expect(navigation.navigate).toHaveBeenCalledExactlyOnceWith(['/login'], {
+      queryParams: { sessionCompromised: '1' },
+    });
+  });
+
   it('unauthorized_WithoutRefreshToken_DoesNotTryToRefresh', () => {
     const { error } = getProtected();
 

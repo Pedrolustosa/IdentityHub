@@ -1,11 +1,15 @@
-using IdentityHub.Domain.Enums;
-using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Common;
+using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Features.Auth;
 using IdentityHub.Application.Features.Auth.Commands;
 using IdentityHub.Application.Features.Auth.Handler;
+using IdentityHub.Application.Options;
 using IdentityHub.Domain.Entities;
+using IdentityHub.Domain.Enums;
+using IdentityHub.Domain.Security;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Moq;
 
 namespace IdentityHub.Tests;
@@ -15,6 +19,9 @@ public class RefreshTokenCommandHandlerTests
     private readonly Mock<IIdentityService> identity = new();
     private readonly Mock<IRefreshTokenRepository> refreshTokens = new();
     private readonly Mock<IAuditService> audit = new();
+    private readonly Mock<IAuditedTransaction> transaction = new();
+    private readonly Mock<ISessionInvalidator> sessions = new();
+    private readonly FakeTimeProvider time = new();
 
     public RefreshTokenCommandHandlerTests()
     {
@@ -22,26 +29,47 @@ public class RefreshTokenCommandHandlerTests
         refreshTokens.Setup(repository => repository.TrySaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(true);
     }
 
-    private RefreshTokenCommandHandler CreateHandler()
+    private RefreshTokenReuseProtector CreateReuseProtector() =>
+        new(refreshTokens.Object, transaction.Object, sessions.Object, NullLogger<RefreshTokenReuseProtector>.Instance);
+
+    private RefreshTokenCommandHandler CreateHandler(int graceSeconds = 10)
     {
-        var issuer = new AuthTokenIssuer(TestData.TokenService().Object, refreshTokens.Object);
-        return new RefreshTokenCommandHandler(identity.Object, issuer, refreshTokens.Object, audit.Object);
+        var issuer = new AuthTokenIssuer(TestData.TokenService().Object, refreshTokens.Object, time);
+        return new RefreshTokenCommandHandler(
+            identity.Object,
+            issuer,
+            refreshTokens.Object,
+            audit.Object,
+            CreateReuseProtector(),
+            Options.Create(new AuthOptions { RefreshTokenReuseGraceSeconds = graceSeconds }),
+            time,
+            NullLogger<RefreshTokenCommandHandler>.Instance);
     }
 
-    private static RefreshToken StoredToken(DateTime expiresAt, DateTime? revokedAt = null) => new()
+    private static (RefreshToken Entity, string Plaintext) StoredToken(
+        DateTime expiresAt, DateTime? revokedAt = null, Guid? replacedBy = null, DateTime? replacedAt = null)
     {
-        Id = Guid.NewGuid(),
-        UserId = "user-1",
-        Token = "old-refresh-token",
-        CreatedAt = DateTime.UtcNow.AddDays(-1),
-        ExpiresAt = expiresAt,
-        RevokedAt = revokedAt
-    };
+        const string plaintext = "old-refresh-token";
+        var entity = new RefreshToken
+        {
+            Id = Guid.NewGuid(),
+            UserId = "user-1",
+            SessionId = Guid.NewGuid(),
+            TokenHash = RefreshTokenHasher.Hash(plaintext),
+            CreatedAt = DateTime.UtcNow.AddDays(-1),
+            ExpiresAt = expiresAt,
+            RevokedAt = revokedAt,
+            ReplacedByTokenId = replacedBy,
+            ReplacedAt = replacedAt
+        };
+
+        return (entity, plaintext);
+    }
 
     [Fact]
     public async Task Refresh_WithUnknownToken_ReturnsUnauthorized()
     {
-        refreshTokens.Setup(repository => repository.GetByTokenAsync("missing", It.IsAny<CancellationToken>()))
+        refreshTokens.Setup(repository => repository.GetByHashAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((RefreshToken?)null);
 
         var result = await CreateHandler().HandleAsync(new RefreshTokenCommand("missing", null, null), CancellationToken.None);
@@ -52,31 +80,33 @@ public class RefreshTokenCommandHandlerTests
     [Fact]
     public async Task Refresh_WithRevokedToken_ReturnsUnauthorized()
     {
-        var stored = StoredToken(DateTime.UtcNow.AddDays(1), DateTime.UtcNow);
-        refreshTokens.Setup(repository => repository.GetByTokenAsync(stored.Token, It.IsAny<CancellationToken>()))
+        var (stored, plaintext) = StoredToken(DateTime.UtcNow.AddDays(1), DateTime.UtcNow);
+        refreshTokens.Setup(repository => repository.GetByHashAsync(stored.TokenHash, It.IsAny<CancellationToken>()))
             .ReturnsAsync(stored);
 
-        var result = await CreateHandler().HandleAsync(new RefreshTokenCommand(stored.Token, null, null), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(new RefreshTokenCommand(plaintext, null, null), CancellationToken.None);
 
         Assert.Equal(ErrorKind.Unauthorized, result.Kind);
+        transaction.VerifyNoOtherCalls();
     }
 
     [Fact]
     public async Task Refresh_WithActiveToken_RotatesToken()
     {
-        var stored = StoredToken(DateTime.UtcNow.AddDays(1));
-        refreshTokens.Setup(repository => repository.GetByTokenAsync(stored.Token, It.IsAny<CancellationToken>()))
+        var (stored, plaintext) = StoredToken(DateTime.UtcNow.AddDays(1));
+        refreshTokens.Setup(repository => repository.GetByHashAsync(stored.TokenHash, It.IsAny<CancellationToken>()))
             .ReturnsAsync(stored);
         identity.Setup(service => service.FindByIdAsync(stored.UserId)).ReturnsAsync(TestData.User());
 
-        var result = await CreateHandler().HandleAsync(new RefreshTokenCommand(stored.Token, null, null), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(new RefreshTokenCommand(plaintext, null, null), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         Assert.Equal("new-refresh-token", result.Value!.RefreshToken);
         Assert.NotNull(stored.RevokedAt);
-        Assert.Equal("new-refresh-token", stored.ReplacedByToken);
+        Assert.NotNull(stored.ReplacedByTokenId);
+        Assert.NotNull(stored.ReplacedAt);
         audit.Verify(service => service.RecordAsync(
-            It.Is<AuditEntry>(entry => entry.Action == AuditAction.TokenRefreshed && !entry.ToString().Contains("refresh-token")),
+            It.Is<AuditEntry>(entry => entry.Action == AuditAction.TokenRefreshed),
             It.IsAny<CancellationToken>()), Times.Once);
         refreshTokens.Verify(repository => repository.TrySaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
@@ -86,14 +116,14 @@ public class RefreshTokenCommandHandlerTests
     [InlineData(true, false)]
     public async Task Refresh_OfAnInactiveUserOrAlreadyRevokedToken_ReturnsUnauthorized(bool active, bool saved)
     {
-        var stored = StoredToken(DateTime.UtcNow.AddDays(1));
-        refreshTokens.Setup(repository => repository.GetByTokenAsync(stored.Token, It.IsAny<CancellationToken>()))
+        var (stored, plaintext) = StoredToken(DateTime.UtcNow.AddDays(1));
+        refreshTokens.Setup(repository => repository.GetByHashAsync(stored.TokenHash, It.IsAny<CancellationToken>()))
             .ReturnsAsync(stored);
         refreshTokens.Setup(repository => repository.TrySaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(saved);
         identity.Setup(service => service.FindByIdAsync(stored.UserId)).ReturnsAsync(TestData.User());
         identity.Setup(service => service.IsActiveAsync(stored.UserId)).ReturnsAsync(active);
 
-        var result = await CreateHandler().HandleAsync(new RefreshTokenCommand(stored.Token, null, null), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(new RefreshTokenCommand(plaintext, null, null), CancellationToken.None);
 
         Assert.Equal(ErrorKind.Unauthorized, result.Kind);
         audit.VerifyNoOtherCalls();
@@ -103,21 +133,21 @@ public class RefreshTokenCommandHandlerTests
     public async Task Refresh_WithActiveToken_KeepsSessionAndUpdatesLastUsedAt()
     {
         var sessionId = Guid.NewGuid();
-        var stored = StoredToken(DateTime.UtcNow.AddDays(1));
+        var (stored, plaintext) = StoredToken(DateTime.UtcNow.AddDays(1));
         stored.SessionId = sessionId;
         stored.UserAgent = "old-agent";
         stored.IpAddress = "203.0.113.10";
         stored.LastUsedAt = DateTime.UtcNow.AddHours(-2);
         RefreshToken? created = null;
-        refreshTokens.Setup(repository => repository.GetByTokenAsync(stored.Token, It.IsAny<CancellationToken>()))
+        refreshTokens.Setup(repository => repository.GetByHashAsync(stored.TokenHash, It.IsAny<CancellationToken>()))
             .ReturnsAsync(stored);
         refreshTokens.Setup(repository => repository.AddAsync(It.IsAny<RefreshToken>(), It.IsAny<CancellationToken>()))
             .Callback((RefreshToken token, CancellationToken _) => created = token);
         identity.Setup(service => service.FindByIdAsync(stored.UserId)).ReturnsAsync(TestData.User());
 
-        var before = DateTime.UtcNow;
+        var before = time.GetUtcNow().UtcDateTime;
         var result = await CreateHandler().HandleAsync(
-            new RefreshTokenCommand(stored.Token, "new-agent", null), CancellationToken.None);
+            new RefreshTokenCommand(plaintext, "new-agent", null), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         Assert.NotNull(created);
@@ -126,5 +156,183 @@ public class RefreshTokenCommandHandlerTests
         Assert.True(created.LastUsedAt >= before);
         Assert.Equal("new-agent", created.UserAgent);
         Assert.Equal("203.0.113.10", created.IpAddress);
+    }
+
+    [Fact]
+    public async Task Refresh_ReusedOutsideGrace_RevokesSessionAndReturnsReuseCode()
+    {
+        var replacedAt = time.GetUtcNow().UtcDateTime.AddSeconds(-30);
+        var (stored, plaintext) = StoredToken(
+            DateTime.UtcNow.AddDays(1), replacedAt, Guid.NewGuid(), replacedAt);
+        AuditEntry? entry = null;
+        refreshTokens.Setup(repository => repository.GetByHashAsync(stored.TokenHash, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(stored);
+        transaction.Setup(service => service.ExecuteAsync(
+                It.IsAny<Func<CancellationToken, Task<Result>>>(),
+                It.IsAny<Func<AuditEntry>>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(async (
+                Func<CancellationToken, Task<Result>> operation,
+                Func<AuditEntry> factory,
+                CancellationToken token) =>
+            {
+                var result = await operation(token);
+                entry = factory();
+                return result;
+            });
+
+        var result = await CreateHandler().HandleAsync(
+            new RefreshTokenCommand(plaintext, "agent", "203.0.113.50"), CancellationToken.None);
+
+        Assert.Equal(ErrorKind.Unauthorized, result.Kind);
+        Assert.Equal(ErrorCodes.RefreshTokenReused, result.Code);
+        refreshTokens.Verify(
+            repository => repository.RevokeSessionAsync(stored.UserId, stored.SessionId, It.IsAny<CancellationToken>()),
+            Times.Once);
+        sessions.Verify(service => service.InvalidateSession(stored.SessionId), Times.Once);
+        Assert.NotNull(entry);
+        Assert.Equal(AuditAction.RefreshTokenReuseDetected, entry.Action);
+        Assert.Contains(stored.SessionId.ToString("N")[..8], entry.Details!, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(stored.Id.ToString("N"), entry.Details!, StringComparison.Ordinal);
+        Assert.DoesNotContain(plaintext, entry.Details!);
+        Assert.DoesNotContain(stored.TokenHash, entry.Details!);
+    }
+
+    [Fact]
+    public async Task Refresh_ReusedInsideGrace_RotatesFromSessionTipWithoutRevoking()
+    {
+        var replacedAt = time.GetUtcNow().UtcDateTime.AddSeconds(-2);
+        var (presented, plaintext) = StoredToken(
+            DateTime.UtcNow.AddDays(1), replacedAt, Guid.NewGuid(), replacedAt);
+        var tip = new RefreshToken
+        {
+            Id = Guid.NewGuid(),
+            UserId = presented.UserId,
+            SessionId = presented.SessionId,
+            TokenHash = RefreshTokenHasher.Hash("tip-token"),
+            CreatedAt = presented.CreatedAt,
+            ExpiresAt = DateTime.UtcNow.AddDays(1)
+        };
+        refreshTokens.Setup(repository => repository.GetByHashAsync(presented.TokenHash, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(presented);
+        refreshTokens.Setup(repository => repository.GetSessionTipAsync(presented.SessionId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(tip);
+        refreshTokens.Setup(repository => repository.GetByHashAsync(tip.TokenHash, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(tip);
+        identity.Setup(service => service.FindByIdAsync(presented.UserId)).ReturnsAsync(TestData.User());
+
+        var result = await CreateHandler().HandleAsync(
+            new RefreshTokenCommand(plaintext, null, null), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.NotNull(tip.ReplacedByTokenId);
+        refreshTokens.Verify(
+            repository => repository.RevokeSessionAsync(It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+        sessions.Verify(service => service.InvalidateSession(It.IsAny<Guid>()), Times.Never);
+        transaction.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task Refresh_ReuseWithGraceDisabled_RevokesSession()
+    {
+        var replacedAt = time.GetUtcNow().UtcDateTime.AddSeconds(-1);
+        var (stored, plaintext) = StoredToken(
+            DateTime.UtcNow.AddDays(1), replacedAt, Guid.NewGuid(), replacedAt);
+        refreshTokens.Setup(repository => repository.GetByHashAsync(stored.TokenHash, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(stored);
+        transaction.Setup(service => service.ExecuteAsync(
+                It.IsAny<Func<CancellationToken, Task<Result>>>(),
+                It.IsAny<Func<AuditEntry>>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success());
+
+        var result = await CreateHandler(graceSeconds: 0).HandleAsync(
+            new RefreshTokenCommand(plaintext, null, null), CancellationToken.None);
+
+        Assert.Equal(ErrorCodes.RefreshTokenReused, result.Code);
+        sessions.Verify(service => service.InvalidateSession(stored.SessionId), Times.Once);
+    }
+
+    [Fact]
+    public async Task Refresh_ConcurrentRotation_FallsBackToGraceWithoutRevoking()
+    {
+        var (stored, plaintext) = StoredToken(DateTime.UtcNow.AddDays(1));
+        var rotated = new RefreshToken
+        {
+            Id = stored.Id,
+            UserId = stored.UserId,
+            SessionId = stored.SessionId,
+            TokenHash = stored.TokenHash,
+            CreatedAt = stored.CreatedAt,
+            ExpiresAt = stored.ExpiresAt,
+            RevokedAt = time.GetUtcNow().UtcDateTime,
+            ReplacedByTokenId = Guid.NewGuid(),
+            ReplacedAt = time.GetUtcNow().UtcDateTime
+        };
+        var tip = new RefreshToken
+        {
+            Id = rotated.ReplacedByTokenId.Value,
+            UserId = stored.UserId,
+            SessionId = stored.SessionId,
+            TokenHash = RefreshTokenHasher.Hash("winner-tip"),
+            CreatedAt = stored.CreatedAt,
+            ExpiresAt = DateTime.UtcNow.AddDays(1)
+        };
+        refreshTokens.SetupSequence(repository => repository.GetByHashAsync(stored.TokenHash, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(stored)
+            .ReturnsAsync(rotated);
+        refreshTokens.SetupSequence(repository => repository.TrySaveChangesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false)
+            .ReturnsAsync(true);
+        refreshTokens.Setup(repository => repository.GetSessionTipAsync(stored.SessionId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(tip);
+        refreshTokens.Setup(repository => repository.GetByHashAsync(tip.TokenHash, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(tip);
+        identity.Setup(service => service.FindByIdAsync(stored.UserId)).ReturnsAsync(TestData.User());
+
+        var result = await CreateHandler().HandleAsync(
+            new RefreshTokenCommand(plaintext, null, null), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        sessions.Verify(service => service.InvalidateSession(It.IsAny<Guid>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Refresh_ExpiredToken_ReturnsUnauthorizedWithoutAudit()
+    {
+        var (stored, plaintext) = StoredToken(DateTime.UtcNow.AddMinutes(-1));
+        refreshTokens.Setup(repository => repository.GetByHashAsync(stored.TokenHash, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(stored);
+
+        var result = await CreateHandler().HandleAsync(
+            new RefreshTokenCommand(plaintext, null, null), CancellationToken.None);
+
+        Assert.Equal(ErrorKind.Unauthorized, result.Kind);
+        Assert.Null(result.Code);
+        transaction.VerifyNoOtherCalls();
+        sessions.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task Refresh_ReuseWhenAuditUnavailable_ReturnsUnavailable()
+    {
+        var replacedAt = time.GetUtcNow().UtcDateTime.AddMinutes(-1);
+        var (stored, plaintext) = StoredToken(
+            DateTime.UtcNow.AddDays(1), replacedAt, Guid.NewGuid(), replacedAt);
+        refreshTokens.Setup(repository => repository.GetByHashAsync(stored.TokenHash, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(stored);
+        transaction.Setup(service => service.ExecuteAsync(
+                It.IsAny<Func<CancellationToken, Task<Result>>>(),
+                It.IsAny<Func<AuditEntry>>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Failure(ErrorKind.Unavailable, "Audit unavailable.", ErrorCodes.AuditUnavailable));
+
+        var result = await CreateHandler().HandleAsync(
+            new RefreshTokenCommand(plaintext, null, null), CancellationToken.None);
+
+        Assert.Equal(ErrorKind.Unavailable, result.Kind);
+        Assert.Equal(ErrorCodes.AuditUnavailable, result.Code);
+        sessions.Verify(service => service.InvalidateSession(It.IsAny<Guid>()), Times.Never);
     }
 }

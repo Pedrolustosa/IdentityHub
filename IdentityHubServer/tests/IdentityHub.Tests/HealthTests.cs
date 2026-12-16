@@ -4,6 +4,7 @@ using IdentityHub.Application.Abstractions;
 using IdentityHub.Domain.Constants;
 using IdentityHub.Domain.Enums;
 using IdentityHub.Infrastructure.Backup;
+using IdentityHub.Infrastructure.Cleanup;
 using IdentityHub.Infrastructure.Health;
 using IdentityHub.Infrastructure.Oidc;
 using IdentityHub.Infrastructure.Persistence;
@@ -169,6 +170,33 @@ public sealed class HealthTests : IDisposable
         Assert.Equal(HealthStatus.Degraded, await StatusAsync(true));
     }
 
+    [Fact]
+    public async Task TokenCleanupCheck_IsDegradedWhenLate()
+    {
+        var time = new FakeTimeProvider();
+        var state = new TokenCleanupState();
+
+        async Task<HealthStatus> StatusAsync(bool enabled) => (await CheckAsync(
+            new TokenCleanupHealthCheck(
+                state, Options.Create(new CleanupSettings { Enabled = enabled, IntervalHours = 24 }), time),
+            HealthStatus.Degraded)).Status;
+
+        Assert.Equal(HealthStatus.Healthy, await StatusAsync(false));
+        Assert.Equal(HealthStatus.Healthy, await StatusAsync(true));
+
+        state.MarkStarted(time.GetUtcNow().UtcDateTime);
+        Assert.Equal(HealthStatus.Healthy, await StatusAsync(true));
+
+        time.Advance(TimeSpan.FromHours(72));
+        Assert.Equal(HealthStatus.Degraded, await StatusAsync(true));
+
+        state.RecordSuccess(time.GetUtcNow().UtcDateTime);
+        Assert.Equal(HealthStatus.Healthy, await StatusAsync(true));
+
+        time.Advance(TimeSpan.FromHours(72));
+        Assert.Equal(HealthStatus.Degraded, await StatusAsync(true));
+    }
+
     [Theory]
     [InlineData("Development", "Log", "", HealthStatus.Healthy)]
     [InlineData("Production", "Log", "", HealthStatus.Degraded)]
@@ -267,7 +295,7 @@ public sealed class HealthTests : IDisposable
         using var json = JsonDocument.Parse(body);
         Assert.Equal("Unhealthy", json.RootElement.GetProperty("status").GetString());
         Assert.Equal(
-            ["database", "migrations", "keys", "storage", "email", "backup", "audit"],
+            ["database", "migrations", "keys", "storage", "email", "backup", "audit", "token-cleanup"],
             json.RootElement.GetProperty("checks").EnumerateArray().Select(check => check.GetProperty("name").GetString()));
 
         Assert.DoesNotContain(factory.Services.GetRequiredService<IConfiguration>()["Jwt:Key"]!, body);

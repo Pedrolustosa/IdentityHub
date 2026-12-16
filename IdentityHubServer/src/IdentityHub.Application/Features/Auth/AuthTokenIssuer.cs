@@ -1,15 +1,18 @@
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Responses;
+using IdentityHub.Domain.Entities;
 
 namespace IdentityHub.Application.Features.Auth;
 
-public class AuthTokenIssuer(ITokenService tokenService, IRefreshTokenRepository refreshTokens)
+public sealed record IssuedAuthSession(AuthResponse Response, RefreshToken RefreshToken);
+
+public class AuthTokenIssuer(ITokenService tokenService, IRefreshTokenRepository refreshTokens, TimeProvider timeProvider)
 {
     private const int UserAgentMaxLength = 512;
     private const int IpAddressMaxLength = 64;
 
-    public async Task<AuthResponse> IssueAsync(
+    public async Task<IssuedAuthSession> IssueAsync(
         UserDto user,
         Guid sessionId,
         DateTime sessionCreatedAt,
@@ -18,16 +21,19 @@ public class AuthTokenIssuer(ITokenService tokenService, IRefreshTokenRepository
         CancellationToken cancellationToken)
     {
         var access = tokenService.CreateAccessToken(user, sessionId);
-        var refresh = tokenService.CreateRefreshToken(user.Id);
+        var issued = tokenService.CreateRefreshToken(user.Id);
+        var now = timeProvider.GetUtcNow().UtcDateTime;
 
-        refresh.SessionId = sessionId;
-        refresh.CreatedAt = sessionCreatedAt;
-        refresh.LastUsedAt = DateTime.UtcNow;
-        refresh.UserAgent = Truncate(userAgent, UserAgentMaxLength);
-        refresh.IpAddress = Truncate(ipAddress, IpAddressMaxLength);
+        issued.Entity.SessionId = sessionId;
+        issued.Entity.CreatedAt = sessionCreatedAt;
+        issued.Entity.LastUsedAt = now;
+        issued.Entity.UserAgent = Truncate(userAgent, UserAgentMaxLength);
+        issued.Entity.IpAddress = Truncate(ipAddress, IpAddressMaxLength);
 
-        await refreshTokens.AddAsync(refresh, cancellationToken);
-        return new AuthResponse(access.Token, refresh.Token, access.ExpiresAt, user);
+        await refreshTokens.AddAsync(issued.Entity, cancellationToken);
+        return new IssuedAuthSession(
+            new AuthResponse(access.Token, issued.Plaintext, access.ExpiresAt, user),
+            issued.Entity);
     }
 
     private static string? Truncate(string? value, int maxLength)

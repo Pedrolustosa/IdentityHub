@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Dtos;
 using IdentityHub.Domain.Entities;
+using IdentityHub.Domain.Security;
 using IdentityHub.Infrastructure.Settings;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -95,15 +96,18 @@ public class TokenService(IOptions<JwtSettings> options) : ITokenService
         }
     }
 
-    public RefreshToken CreateRefreshToken(string userId)
+    public IssuedRefreshToken CreateRefreshToken(string userId)
     {
-        return new RefreshToken
+        var plaintext = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
+        var entity = new RefreshToken
         {
             Id = Guid.NewGuid(),
             UserId = userId,
-            Token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64)),
+            TokenHash = RefreshTokenHasher.Hash(plaintext),
             CreatedAt = DateTime.UtcNow,
             ExpiresAt = DateTime.UtcNow.AddDays(settings.RefreshTokenDays)
         };
+
+        return new IssuedRefreshToken(entity, plaintext);
     }
 }

@@ -1,9 +1,14 @@
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Common;
 using IdentityHub.Application.Dtos;
-using IdentityHub.Application.Responses;
 using IdentityHub.Application.Features.Auth.Commands;
+using IdentityHub.Application.Responses;
+using IdentityHub.Domain.Entities;
 using IdentityHub.Domain.Enums;
+using IdentityHub.Application.Options;
+using IdentityHub.Domain.Security;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace IdentityHub.Application.Features.Auth.Handler;
 
@@ -11,37 +16,105 @@ public class RefreshTokenCommandHandler(
     IIdentityService identity,
     AuthTokenIssuer tokenIssuer,
     IRefreshTokenRepository refreshTokens,
-    IAuditService audit)
+    IAuditService audit,
+    RefreshTokenReuseProtector reuse,
+    IOptions<AuthOptions> authOptions,
+    TimeProvider timeProvider,
+    ILogger<RefreshTokenCommandHandler> logger)
     : ICommandHandler<RefreshTokenCommand, AuthResponse>
 {
     public async Task<Result<AuthResponse>> HandleAsync(RefreshTokenCommand command, CancellationToken cancellationToken)
     {
-        var stored = await refreshTokens.GetByTokenAsync(command.RefreshToken, cancellationToken);
+        var hash = RefreshTokenHasher.Hash(command.RefreshToken);
+        var stored = await refreshTokens.GetByHashAsync(hash, cancellationToken);
 
-        if (stored is null || !stored.IsActive)
+        if (stored is null)
         {
-            return Result<AuthResponse>.Failure(ErrorKind.Unauthorized, "Invalid refresh token.");
+            logger.LogDebug("Refresh token was not found.");
+            return Invalid();
         }
 
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+
+        if (stored.ExpiresAt <= now)
+        {
+            logger.LogDebug("Refresh token has expired.");
+            return Invalid();
+        }
+
+        if (stored.WasRotated)
+        {
+            return await HandlePresentedRotatedAsync(stored, command, now, cancellationToken);
+        }
+
+        if (stored.RevokedAt is not null)
+        {
+            logger.LogDebug("Refresh token was revoked.");
+            return Invalid();
+        }
+
+        return await RotateAsync(stored, command, hash, cancellationToken);
+    }
+
+    private async Task<Result<AuthResponse>> HandlePresentedRotatedAsync(
+        RefreshToken stored,
+        RefreshTokenCommand command,
+        DateTime now,
+        CancellationToken cancellationToken,
+        int depth = 0)
+    {
+        var replacedAt = stored.ReplacedAt ?? stored.RevokedAt ?? now;
+        var grace = TimeSpan.FromSeconds(Math.Clamp(authOptions.Value.RefreshTokenReuseGraceSeconds, 0, 60));
+
+        if (grace > TimeSpan.Zero && now - replacedAt <= grace)
+        {
+            logger.LogDebug("Refresh token reuse within grace window; rotating from session tip.");
+            return await RotateFromSessionTipAsync(stored, command, cancellationToken, depth);
+        }
+
+        return await ConfirmReuseAsync(stored, command, now - replacedAt, cancellationToken);
+    }
+
+    private async Task<Result<AuthResponse>> RotateAsync(
+        RefreshToken stored,
+        RefreshTokenCommand command,
+        string presentedHash,
+        CancellationToken cancellationToken,
+        int depth = 0)
+    {
         var user = await identity.FindByIdAsync(stored.UserId);
 
         if (user is null || !await identity.IsActiveAsync(user.Id))
         {
-            return Result<AuthResponse>.Failure(ErrorKind.Unauthorized, "Invalid refresh token.");
+            return Invalid();
         }
 
-        var response = await tokenIssuer.IssueAsync(
+        var issued = await tokenIssuer.IssueAsync(
             user,
             stored.SessionId,
             stored.CreatedAt,
             string.IsNullOrWhiteSpace(command.UserAgent) ? stored.UserAgent : command.UserAgent,
             string.IsNullOrWhiteSpace(command.IpAddress) ? stored.IpAddress : command.IpAddress,
             cancellationToken);
-        stored.Revoke(response.RefreshToken);
+
+        stored.MarkReplaced(issued.RefreshToken.Id, timeProvider.GetUtcNow().UtcDateTime);
 
         if (!await refreshTokens.TrySaveChangesAsync(cancellationToken))
         {
-            return Result<AuthResponse>.Failure(ErrorKind.Unauthorized, "Invalid refresh token.");
+            if (depth >= 3)
+            {
+                return Invalid();
+            }
+
+            var reloaded = await refreshTokens.GetByHashAsync(presentedHash, cancellationToken);
+
+            if (reloaded is null || !reloaded.WasRotated)
+            {
+                return Invalid();
+            }
+
+            return await HandlePresentedRotatedAsync(
+                reloaded, command, timeProvider.GetUtcNow().UtcDateTime, cancellationToken, depth + 1);
         }
 
         await audit.TryRecordAsync(
@@ -50,6 +123,45 @@ public class RefreshTokenCommandHandler(
                 command.IpAddress, command.UserAgent, null, true),
             cancellationToken);
 
-        return Result<AuthResponse>.Success(response);
+        return Result<AuthResponse>.Success(issued.Response);
     }
+
+    private async Task<Result<AuthResponse>> RotateFromSessionTipAsync(
+        RefreshToken presented,
+        RefreshTokenCommand command,
+        CancellationToken cancellationToken,
+        int depth)
+    {
+        var tip = await refreshTokens.GetSessionTipAsync(presented.SessionId, cancellationToken);
+
+        if (tip is null)
+        {
+            logger.LogDebug("Session tip was not found for grace reuse.");
+            return Invalid();
+        }
+
+        return await RotateAsync(tip, command, tip.TokenHash, cancellationToken, depth);
+    }
+
+    private async Task<Result<AuthResponse>> ConfirmReuseAsync(
+        RefreshToken stored,
+        RefreshTokenCommand command,
+        TimeSpan age,
+        CancellationToken cancellationToken)
+    {
+        var result = await reuse.ConfirmAsync(stored, command, age, cancellationToken);
+
+        if (!result.IsSuccess)
+        {
+            return Result<AuthResponse>.Failure(result.Kind!.Value, result.Error!, result.Code);
+        }
+
+        return Result<AuthResponse>.Failure(
+            ErrorKind.Unauthorized,
+            "This refresh token was already used.",
+            ErrorCodes.RefreshTokenReused);
+    }
+
+    private static Result<AuthResponse> Invalid() =>
+        Result<AuthResponse>.Failure(ErrorKind.Unauthorized, "Invalid refresh token.");
 }

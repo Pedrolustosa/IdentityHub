@@ -56,4 +56,5 @@ public static class ErrorCodes
     public const string SessionRevoked = "session_revoked";
     public const string TokenOutdated = "token_outdated";
     public const string SessionValidationUnavailable = "session_validation_unavailable";
+    public const string RefreshTokenReused = "refresh_token_reused";
 }
