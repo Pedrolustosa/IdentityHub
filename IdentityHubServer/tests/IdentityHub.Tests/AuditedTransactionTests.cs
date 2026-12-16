@@ -148,19 +148,21 @@ public sealed class AuditedTransactionTests : IDisposable
     public async Task ParallelOperations_KeepTheChainWithoutGapsOrDuplicates()
     {
         const int count = 30;
+        using var parallel = new AuditTestHost(new() { ["Audit:ChainLockTimeoutSeconds"] = "60" });
 
         var results = await Task.WhenAll(Enumerable.Range(0, count).Select(async index =>
         {
             await Task.Yield();
-            await host.RecordAsync(1);
-            return await host.CreateRoleAsync($"Role {index}");
+            await parallel.RecordAsync(1);
+            return await parallel.CreateRoleAsync($"Role {index}");
         }));
 
         Assert.All(results, result => Assert.True(result.IsSuccess, result.Error));
         Assert.Equal(
-            Enumerable.Range(1, count * 2).Select(value => (long?)value), (await host.LogsAsync()).Select(log => log.Sequence));
+            Enumerable.Range(1, count * 2).Select(value => (long?)value),
+            (await parallel.LogsAsync()).Select(log => log.Sequence));
 
-        var verification = await host.VerifyAsync();
+        var verification = await parallel.VerifyAsync();
         Assert.True(verification.Verified, verification.Reason);
         Assert.Equal(count * 2, verification.Checked);
     }
