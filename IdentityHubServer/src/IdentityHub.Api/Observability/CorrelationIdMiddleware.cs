@@ -14,7 +14,9 @@ public partial class CorrelationIdMiddleware(RequestDelegate next, ILogger<Corre
     public async Task InvokeAsync(HttpContext context)
     {
         var received = context.Request.Headers[HeaderName].ToString();
-        var correlationId = ValidId().IsMatch(received) ? received : Guid.NewGuid().ToString();
+        var correlationId = ValidId().IsMatch(received)
+            ? SanitizeForLogging(received)
+            : Guid.NewGuid().ToString();
 
         context.Items[ItemKey] = correlationId;
         context.Response.OnStarting(() =>
@@ -30,6 +32,9 @@ public partial class CorrelationIdMiddleware(RequestDelegate next, ILogger<Corre
             await next(context);
         }
     }
+
+    private static string SanitizeForLogging(string value) =>
+        value.Replace("\r", string.Empty).Replace("\n", string.Empty);
 
     [GeneratedRegex(@"^[A-Za-z0-9_.-]{1,64}\z")]
     private static partial Regex ValidId();
