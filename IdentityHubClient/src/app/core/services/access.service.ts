@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
+import { AppConfigService } from './app-config.service';
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, catchError, throwError } from 'rxjs';
-import { environment } from '../../../environments/environment';
 import {
   CheckAccessRequest,
   CheckAccessResponse,
@@ -18,7 +18,10 @@ import { PagedResponse } from '../models/user-admin.models';
 @Injectable({ providedIn: 'root' })
 export class AccessService {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = `${environment.apiUrl}/api/access`;
+  private readonly config = inject(AppConfigService);
+  private get baseUrl() {
+    return this.config.apiUrl('/api/access');
+  }
   private readonly aiEnabled = signal(true);
 
   readonly aiAvailable = this.aiEnabled.asReadonly();

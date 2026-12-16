@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
+import { AppConfigService } from './app-config.service';
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Observable, finalize, map, of, shareReplay, tap } from 'rxjs';
-import { environment } from '../../../environments/environment';
 import { User } from '../models/auth.models';
 import { Permission, PermissionsResponse, TemporaryGrant } from '../models/role.models';
 import { AuthService } from './auth.service';
@@ -21,7 +21,10 @@ const TICK_MS = 1000;
 export class PermissionService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
-  private readonly url = `${environment.apiUrl}/api/users/me/permissions`;
+  private readonly config = inject(AppConfigService);
+  private get url() {
+    return this.config.apiUrl('/api/users/me/permissions');
+  }
 
   private readonly state = signal<PermissionState | null>(null);
   private inFlight: { key: string; request$: Observable<void> } | null = null;

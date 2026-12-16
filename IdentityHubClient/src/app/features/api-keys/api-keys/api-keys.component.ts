@@ -6,7 +6,7 @@ import { ApiKeyService } from '../../../core/services/api-key.service';
 import { LanguageService } from '../../../core/services/language.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { getErrorMessage } from '../../../core/utils/api-error';
-import { environment } from '../../../../environments/environment';
+import { AppConfigService } from '../../../core/services/app-config.service';
 import { ConfirmDialogComponent } from '../../../shared/confirm-dialog/confirm-dialog.component';
 import { ApiKeyFormDialogComponent } from '../api-key-form-dialog/api-key-form-dialog.component';
 
@@ -33,6 +33,7 @@ export class ApiKeysComponent {
   private readonly language = inject(LanguageService);
   private readonly translate = inject(TranslateService);
   private readonly notifications = inject(NotificationService);
+  private readonly config = inject(AppConfigService);
 
   protected readonly keys = signal<ApiKey[]>([]);
   protected readonly loading = signal(true);
@@ -41,7 +42,9 @@ export class ApiKeysComponent {
   protected readonly revokeTarget = signal<ApiKey | null>(null);
   protected readonly busy = signal(false);
 
-  protected readonly curlExample = `curl -H "X-Api-Key: ihk_xxxxxxxx" ${environment.apiUrl}/api/users/me`;
+  protected readonly curlExample = computed(
+    () => `curl -H "X-Api-Key: ihk_xxxxxxxx" ${this.config.apiUrl('/api/users/me')}`,
+  );
 
   private readonly dateFormat = computed(
     () =>

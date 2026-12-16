@@ -1,13 +1,16 @@
 import { HttpClient } from '@angular/common/http';
+import { AppConfigService } from './app-config.service';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { environment } from '../../../environments/environment';
 import { Permission, PermissionGroup, Role, RoleFormRequest } from '../models/role.models';
 
 @Injectable({ providedIn: 'root' })
 export class RoleService {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = `${environment.apiUrl}/api/roles`;
+  private readonly config = inject(AppConfigService);
+  private get baseUrl() {
+    return this.config.apiUrl('/api/roles');
+  }
 
   list(): Observable<Role[]> {
     return this.http.get<Role[]>(this.baseUrl);
@@ -30,6 +33,6 @@ export class RoleService {
   }
 
   permissions(): Observable<PermissionGroup[]> {
-    return this.http.get<PermissionGroup[]>(`${environment.apiUrl}/api/permissions`);
+    return this.http.get<PermissionGroup[]>(this.config.apiUrl('/api/permissions'));
   }
 }

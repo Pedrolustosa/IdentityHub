@@ -57,7 +57,11 @@ icacls "<pasta das chaves>" /inheritance:r /grant:r "<conta da API>:(OI)(CI)M"
 4. Substitua a pasta publicada pelo artefato novo. O banco, as chaves OIDC, os avatares e os backups devem ficar fora dela.
 5. Inicie a API. As migrations pendentes são aplicadas na inicialização, pelo `DatabaseInitializer`.
 6. Aguarde `GET <api>/health/ready` responder `200`. Se o status for `Degraded`, consulte os detalhes em `GET <api>/api/admin/health`.
-7. Publique o cliente e faça login.
+7. Publique o cliente (o mesmo artefato `identityhub-client` do CI) e ajuste só o `config.json` do ambiente:
+   - `{ "apiUrl": "" }` atrás de um proxy reverso na mesma origem (veja [Deployment](deployment.md#client-runtime-configuration));
+   - ou `{ "apiUrl": "https://<api-do-ambiente>" }` com CORS na API apontando para a origem exata do cliente.
+   Garanta `Cache-Control: no-store` em `config.json` (e em `index.html`). Não é necessário rebuild para promover o artefato entre ambientes.
+8. Faça login.
 
 ## Rollback
 

@@ -4,13 +4,29 @@ import { EnvironmentProviders, Provider, provideZonelessChangeDetection } from '
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Params, convertToParamMap, provideRouter } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
+import { afterEach, beforeEach, vi } from 'vitest';
+import { AppConfigService } from '../app/core/services/app-config.service';
 import { FakeStorage } from './fake-storage';
 
 type Providers = (Provider | EnvironmentProviders)[];
 
+export const TEST_API_URL = 'https://localhost:5001';
+
+export function provideTestAppConfig(apiUrl = TEST_API_URL): Provider {
+  return {
+    provide: AppConfigService,
+    useFactory: () => {
+      const config = new AppConfigService();
+      config.useForTests(apiUrl);
+      return config;
+    },
+  };
+}
+
 export function provideTestBase(...interceptors: HttpInterceptorFn[]): Providers {
   return [
     provideZonelessChangeDetection(),
+    provideTestAppConfig(),
     provideRouter([]),
     provideHttpClient(withInterceptors(interceptors)),
     provideHttpClientTesting(),

@@ -1,7 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
+import { AppConfigService } from './app-config.service';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { environment } from '../../../environments/environment';
 import {
   AuditAction,
   AuditFilters,
@@ -14,7 +14,10 @@ import { PagedResponse } from '../models/user-admin.models';
 @Injectable({ providedIn: 'root' })
 export class AuditService {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = `${environment.apiUrl}/api/audit-logs`;
+  private readonly config = inject(AppConfigService);
+  private get baseUrl() {
+    return this.config.apiUrl('/api/audit-logs');
+  }
 
   list(filters: AuditFilters): Observable<PagedResponse<AuditLog>> {
     let params = new HttpParams().set('page', filters.page).set('pageSize', filters.pageSize);

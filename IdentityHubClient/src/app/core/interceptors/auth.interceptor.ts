@@ -1,12 +1,16 @@
 import { HttpErrorResponse, HttpInterceptorFn, HttpRequest } from '@angular/common/http';
 import { Injector, inject } from '@angular/core';
 import { catchError, switchMap, throwError } from 'rxjs';
-import { environment } from '../../../environments/environment';
+import { AppConfigService } from '../services/app-config.service';
 import { AuthService } from '../services/auth.service';
 import { NotificationService } from '../services/notification.service';
 import { TokenStorageService } from '../services/token-storage.service';
 import { hasErrorCode } from '../utils/api-error';
 import { CORRELATION_HEADER, createCorrelationId } from '../utils/correlation-id';
+import {
+  createRefreshUnavailableError,
+  isSessionEndingRefreshFailure,
+} from '../utils/refresh-error';
 
 const PUBLIC_ENDPOINTS = /\/api\/auth\/(login\/two-factor|login|register|registration-roles|refresh-token|forgot-password|reset-password)/;
 
@@ -17,9 +21,10 @@ function withToken(request: HttpRequest<unknown>, token: string): HttpRequest<un
 export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const auth = inject(AuthService);
   const storage = inject(TokenStorageService);
+  const config = inject(AppConfigService);
   const injector = inject(Injector);
 
-  const isApiRequest = request.url.startsWith(environment.apiUrl);
+  const isApiRequest = config.isApiRequest(request.url);
   const isProtected = isApiRequest && !PUBLIC_ENDPOINTS.test(request.url);
   const accessToken = storage.getAccessToken();
 
@@ -54,13 +59,15 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
         return handlePasswordChange(error);
       }
 
-      return auth.refreshToken().pipe(
+      return auth.refreshToken(accessToken).pipe(
         catchError((refreshError) => {
-          if (!(refreshError instanceof HttpErrorResponse && refreshError.status === 429)) {
+          if (isSessionEndingRefreshFailure(refreshError)) {
             auth.clearSession();
+            return throwError(() => refreshError);
           }
 
-          return throwError(() => refreshError);
+          injector.get(NotificationService).error('errors.sessionRefreshUnavailable');
+          return throwError(() => createRefreshUnavailableError(refreshError));
         }),
         switchMap((response) =>
           next(withToken(apiRequest, response.accessToken)).pipe(

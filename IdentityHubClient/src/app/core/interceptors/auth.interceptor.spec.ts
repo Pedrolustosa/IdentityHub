@@ -1,11 +1,14 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { HttpTestingController } from '@angular/common/http/testing';
+import { HttpClient, HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { createFakeJwt } from '../../../testing/fake-jwt';
 import { buildAuthResponse } from '../../../testing/fixtures';
 import {
   createToastrSpy,
+  provideTestAppConfig,
   provideTestBase,
   provideToastrSpy,
   useTestEnvironment,
@@ -121,6 +124,40 @@ describe('authInterceptor', () => {
     expect(headers.has('Authorization')).toBe(false);
     expect(headers.has('ngsw-bypass')).toBe(false);
     expect(headers.has('X-Correlation-Id')).toBe(false);
+  });
+
+  it('sameOriginMode_AttachesTokenOnlyToRelativeApiRequests', () => {
+    TestBed.resetTestingModule();
+    toastr = createToastrSpy();
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        provideTestAppConfig(''),
+        provideRouter([]),
+        provideHttpClient(withInterceptors([authInterceptor])),
+        provideHttpClientTesting(),
+        provideTestTranslate(),
+        provideToastrSpy(toastr),
+      ],
+    });
+    http = TestBed.inject(HttpClient);
+    auth = TestBed.inject(AuthService);
+    navigation = spyOnNavigation();
+
+    const { accessToken } = signIn();
+    http.get('/api/sessions').subscribe();
+    http.get('https://external.example.test/data').subscribe();
+
+    const protectedRequest = TestBed.inject(HttpTestingController).expectOne('/api/sessions');
+    expect(protectedRequest.request.headers.get('Authorization')).toBe(`Bearer ${accessToken}`);
+    expect(protectedRequest.request.headers.has('X-Correlation-Id')).toBe(true);
+    protectedRequest.flush([]);
+
+    const external = TestBed.inject(HttpTestingController).expectOne(
+      'https://external.example.test/data',
+    );
+    expect(external.request.headers.has('Authorization')).toBe(false);
+    external.flush({});
   });
 
   it.each([
@@ -311,17 +348,41 @@ describe('authInterceptor', () => {
     expect(toastr.error.mock.calls[0][0]).toBe('Validação indisponível');
   });
 
-  it('unauthorized_WhenRefreshIsRateLimited_KeepsTheSession', () => {
-    signIn();
-    const { error } = getProtected();
+  it.each([0, 429, 500, 502, 503, 504])(
+    'unauthorized_WhenRefreshFailsTemporarilyWithStatus %i_KeepsTheSession',
+    (status) => {
+      signIn();
+      const { error } = getProtected();
 
-    failWith(expectRequest('GET', '/api/sessions'), 401);
-    failWith(expectRequest('POST', '/api/auth/refresh-token'), 429, null, { 'Retry-After': '10' });
+      failWith(expectRequest('GET', '/api/sessions'), 401);
+      failWith(expectRequest('POST', '/api/auth/refresh-token'), status, null, {
+        'Retry-After': '10',
+      });
 
-    expect(error.mock.calls[0][0].status).toBe(429);
-    expect(auth.isAuthenticated()).toBe(true);
-    expect(navigation.navigate).not.toHaveBeenCalled();
-  });
+      expect(error.mock.calls[0][0].error?.code).toBe('refresh_unavailable');
+      expect(auth.isAuthenticated()).toBe(true);
+      expect(localStorage.length).toBeGreaterThan(0);
+      expect(navigation.navigate).not.toHaveBeenCalled();
+      expect(toastr.error).toHaveBeenCalledOnce();
+      expectNoRequest('/api/sessions');
+    },
+  );
+
+  it.each([400, 401, 403])(
+    'unauthorized_WhenRefreshIsRefusedWithStatus %i_EndsSession',
+    (status) => {
+      signIn();
+      const { error } = getProtected();
+
+      failWith(expectRequest('GET', '/api/sessions'), 401);
+      failWith(expectRequest('POST', '/api/auth/refresh-token'), status);
+
+      expect(error).toHaveBeenCalledOnce();
+      expect(auth.isAuthenticated()).toBe(false);
+      expect(localStorage.length).toBe(0);
+      expect(navigation.navigate).toHaveBeenCalledExactlyOnceWith(['/login'], {});
+    },
+  );
 
   it('unauthorized_WithoutRefreshToken_DoesNotTryToRefresh', () => {
     const { error } = getProtected();

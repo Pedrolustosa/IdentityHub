@@ -9,6 +9,7 @@ Sign-in, password reset, two-factor authentication, sessions and API keys.
 - [Two-factor authentication](#two-factor-authentication)
 - [Sessions](#sessions)
   - [Session revocation](#session-revocation)
+- [Armazenamento de tokens no cliente](#armazenamento-de-tokens-no-cliente)
 - [API keys](#api-keys)
 
 ## Authentication and password reset
@@ -135,6 +136,14 @@ The client app already handles the three. Both `401` responses carry `WWW-Authen
 - The check covers the tokens of the IdentityHub API. Tokens issued to other apps through [OpenID Connect](openid-connect.md#token-lifetimes) are not affected and follow their own lifetimes.
 - [API keys](#api-keys) do not use this cache: the key and its owner are read from the database on every request, so revoking a key or deactivating its owner is also immediate.
 - Access tokens issued before this check existed have no `tv` claim. They are refused as `token_outdated` and renewed once, without a new sign-in.
+
+## Armazenamento de tokens no cliente
+
+Access and refresh tokens are stored in the browser `localStorage` today. Any script that runs in the page can read both; that is why a strict Content-Security-Policy and the other client security headers in [Deployment](deployment.md#cabeçalhos-de-segurança-do-cliente) are mandatory, not optional.
+
+Mitigations in this step: API response security headers, documented CSP for the static host, coordinated multi-tab refresh (`navigator.locks` plus `storage` events) so two tabs do not burn the same rotated refresh token, and temporary refresh failures that keep the session instead of clearing it.
+
+Future option to evaluate: keep the access token in memory (or short-lived storage) and put the refresh token in an `HttpOnly`, `Secure`, `SameSite` cookie. Pros: XSS cannot read the refresh token. Cons: needs CSRF protection on cookie-authenticated refresh, cookie domain/`Path` design across environments, and a larger change to the auth contract. Tokens stay in `localStorage` until that work is deliberately scheduled.
 
 ## API keys
 

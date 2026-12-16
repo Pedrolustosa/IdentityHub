@@ -4,6 +4,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { IndividualConfig, ToastrService } from 'ngx-toastr';
 import { take } from 'rxjs';
 import { getErrorMessage, hasErrorCode } from '../utils/api-error';
+import { isRefreshUnavailable } from '../utils/refresh-error';
 
 type ToastType = 'success' | 'info' | 'warning' | 'error';
 type TranslationParams = Record<string, unknown>;
@@ -42,7 +43,7 @@ export class NotificationService {
       return;
     }
 
-    if (hasErrorCode(err, 'session_revoked')) {
+    if (hasErrorCode(err, 'session_revoked') || isRefreshUnavailable(err)) {
       return;
     }
 

@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { LoginResponse } from '../models/auth.models';
+import { createFakeJwt } from '../../../testing/fake-jwt';
 import {
   OTHER_PASSWORD,
   VALID_PASSWORD,
@@ -19,6 +20,16 @@ import { AuthService } from './auth.service';
 import { TokenStorageService } from './token-storage.service';
 
 const CREDENTIALS = { email: 'ana@example.test', password: VALID_PASSWORD };
+
+function createStorageEvent(key: string, newValue: string | null): Event {
+  const event = new Event('storage');
+  Object.defineProperties(event, {
+    key: { value: key },
+    newValue: { value: newValue },
+    storageArea: { value: localStorage },
+  });
+  return event;
+}
 
 function loginResponse(overrides: Partial<LoginResponse> = {}): LoginResponse {
   return {
@@ -212,6 +223,94 @@ describe('AuthService', () => {
 
     expect(onError).toHaveBeenCalledOnce();
     expectNoRequest('/api/auth/refresh-token');
+  });
+
+  it('refreshToken_WithLocks_UsesRefreshTokenReadInsideTheLock', () => {
+    const session = signIn({ refreshToken: 'stale-refresh' });
+    const request = vi.fn((_name: string, callback: () => Promise<unknown>) => {
+      expect(_name).toBe('identityhub-token-refresh');
+      storage.save(
+        buildAuthResponse({
+          accessToken: session.accessToken,
+          refreshToken: 'fresh-from-storage',
+        }),
+      );
+      return callback();
+    });
+    vi.stubGlobal('navigator', { locks: { request } });
+
+    const result = vi.fn();
+    auth.refreshToken(session.accessToken).subscribe(result);
+
+    const refresh = expectRequest('POST', '/api/auth/refresh-token');
+    expect(refresh.request.body).toEqual({ refreshToken: 'fresh-from-storage' });
+    refresh.flush(buildAuthResponse({ accessToken: 'lock-access', refreshToken: 'lock-refresh' }));
+
+    expect(request).toHaveBeenCalledOnce();
+    expect(result).toHaveBeenCalledOnce();
+    expect(storage.getAccessToken()).toBe('lock-access');
+  });
+
+  it('refreshToken_WhenAnotherTabAlreadyRenewed_SkipsTheApi', () => {
+    const rejected = createFakeJwt({ sub: 'user-1', exp: 1 });
+    signIn({ accessToken: rejected, refreshToken: 'shared-refresh' });
+
+    const request = vi.fn((_name: string, callback: () => Promise<unknown>) => callback());
+    vi.stubGlobal('navigator', { locks: { request } });
+
+    storage.save(
+      buildAuthResponse({
+        accessToken: createFakeJwt({ sub: 'user-1', exp: Math.floor(Date.now() / 1000) + 3600 }),
+        refreshToken: 'already-rotated',
+      }),
+    );
+
+    const result = vi.fn();
+    auth.refreshToken(rejected).subscribe(result);
+
+    expectNoRequest('/api/auth/refresh-token');
+    expect(result).toHaveBeenCalledOnce();
+    expect(result.mock.calls[0][0].accessToken).not.toBe(rejected);
+    expect(storage.getRefreshToken()).toBe('already-rotated');
+  });
+
+  it('refreshToken_WithoutLocks_StillRefreshes', () => {
+    signIn();
+    vi.stubGlobal('navigator', {});
+
+    auth.refreshToken().subscribe();
+
+    expectRequest('POST', '/api/auth/refresh-token').flush(
+      buildAuthResponse({ accessToken: 'no-lock-access' }),
+    );
+    expect(storage.getAccessToken()).toBe('no-lock-access');
+  });
+
+  it('storageEvent_WithNewTokens_UpdatesLocalState', () => {
+    signIn();
+    const other = buildAuthResponse({
+      accessToken: 'tab-access',
+      refreshToken: 'tab-refresh',
+      user: buildUser({ fullName: 'Other Tab' }),
+    });
+
+    localStorage.setItem('identityhub.accessToken', other.accessToken);
+    localStorage.setItem('identityhub.refreshToken', other.refreshToken);
+    localStorage.setItem('identityhub.user', JSON.stringify(other.user));
+    window.dispatchEvent(createStorageEvent('identityhub.accessToken', other.accessToken));
+
+    expect(auth.currentUser()?.fullName).toBe('Other Tab');
+    expect(storage.getAccessToken()).toBe('tab-access');
+    expect(navigation.navigate).not.toHaveBeenCalled();
+  });
+
+  it('storageEvent_WhenTokensAreRemoved_GoesToLogin', () => {
+    signIn();
+    localStorage.clear();
+    window.dispatchEvent(createStorageEvent('identityhub.refreshToken', null));
+
+    expect(auth.isAuthenticated()).toBe(false);
+    expect(navigation.navigate).toHaveBeenCalledWith(['/login']);
   });
 
   it('logout_CallsTheApiThenClearsTheSession', () => {
