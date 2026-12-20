@@ -70,7 +70,7 @@ public sealed class EmailDispatchTests : IDisposable
         Assert.Equal(4, transport.Calls);
         Assert.Equal([TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30)], waits);
         var failure = Assert.Single(Messages("EMAIL_DELIVERY_FAILED"));
-        Assert.Equal("EMAIL_DELIVERY_FAILED kind=EmailConfirmation recipient=p***@identityhub.test exception=IOException", failure);
+        Assert.Equal("EMAIL_DELIVERY_FAILED kind=confirmation recipient=p***@identityhub.test exception=IOException", failure);
         Assert.DoesNotContain(logs.Logs, log => log.Message.Contains(Token) || log.Message.Contains(Recipient));
     }
 
@@ -98,7 +98,7 @@ public sealed class EmailDispatchTests : IDisposable
         queue.Enqueue(Confirmation());
         queue.Enqueue(EmailMessage.PasswordReset(Recipient, Token, "en"));
 
-        Assert.Equal(["EMAIL_QUEUE_FULL kind=PasswordReset capacity=1"], Messages("EMAIL_QUEUE_FULL"));
+        Assert.Equal(["EMAIL_QUEUE_FULL kind=reset capacity=1"], Messages("EMAIL_QUEUE_FULL"));
         Assert.DoesNotContain(logs.Logs, log => log.Message.Contains(Token) || log.Message.Contains(Recipient));
     }
 
@@ -147,6 +147,14 @@ public sealed class EmailDispatchTests : IDisposable
         Assert.DoesNotContain(Token, text);
         Assert.DoesNotContain(Recipient, text);
         Assert.Contains("p***@identityhub.test", text);
+    }
+
+    [Fact]
+    public void Message_LogNameIsAFixedLabelPerKind()
+    {
+        Assert.Equal(
+            ["reset", "confirmation", "registration-notice"],
+            Enum.GetValues<EmailKind>().Select(kind => new EmailMessage(kind, Recipient, "en").LogName));
     }
 
     public void Dispose()

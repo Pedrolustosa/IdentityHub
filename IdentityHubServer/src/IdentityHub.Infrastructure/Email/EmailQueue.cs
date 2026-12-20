@@ -25,11 +25,11 @@ public sealed class EmailQueue(ILogger<EmailQueue> logger, int capacity = EmailQ
 
         if (closed)
         {
-            logger.LogWarning("EMAIL_QUEUE_CLOSED kind={EmailKind}", message.Kind);
+            logger.LogWarning("EMAIL_QUEUE_CLOSED kind={EmailKind}", message.LogName);
         }
         else
         {
-            logger.LogError("EMAIL_QUEUE_FULL kind={EmailKind} capacity={Capacity}", message.Kind, capacity);
+            logger.LogError("EMAIL_QUEUE_FULL kind={EmailKind} capacity={Capacity}", message.LogName, capacity);
         }
     }
 

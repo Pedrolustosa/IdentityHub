@@ -112,7 +112,7 @@ public sealed class EmailDispatchService(
     {
         logger.LogError(
             "EMAIL_DELIVERY_FAILED kind={EmailKind} recipient={Recipient} exception={ExceptionType}",
-            message.Kind,
+            message.LogName,
             EmailMask.Mask(message.To),
             exceptionType);
     }
