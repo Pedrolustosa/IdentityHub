@@ -273,7 +273,7 @@ public class EmailConfirmationTests
 
         var reset = await ApiTestFactory.SendAsync(
             client, HttpMethod.Post, "/api/auth/reset-password",
-            new { email = NewEmail, token = "CfDJ8-invalid", newPassword = TestSecrets.NewPassword() });
+            new { email = NewEmail, token = "invalid", newPassword = TestSecrets.NewPassword() });
 
         Assert.Equal(HttpStatusCode.BadRequest, reset.StatusCode);
         Assert.False((await FindUserAsync(factory, NewEmail)).EmailConfirmed);
