@@ -1,8 +1,12 @@
 <div class="mx-auto max-w-7xl space-y-6">
   <header class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
     <div>
-      <h1 class="text-2xl font-semibold text-slate-900 dark:text-slate-100">{{ 'roles.page.title' | translate }}</h1>
-      <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ 'roles.page.subtitle' | translate }}</p>
+      <h1 class="text-2xl font-semibold text-slate-900 dark:text-slate-100">
+        {{ 'roles.page.title' | translate }}
+      </h1>
+      <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+        {{ 'roles.page.subtitle' | translate }}
+      </p>
     </div>
 
     @if (canManage()) {
@@ -17,11 +21,15 @@
   </header>
 
   @if (loading() && roles().length === 0) {
-    <p class="rounded-2xl bg-white dark:bg-slate-900 px-6 py-10 text-center text-sm text-slate-500 dark:text-slate-400 shadow-sm ring-1 ring-slate-200 dark:ring-slate-800">
+    <p
+      class="rounded-2xl bg-white dark:bg-slate-900 px-6 py-10 text-center text-sm text-slate-500 dark:text-slate-400 shadow-sm ring-1 ring-slate-200 dark:ring-slate-800"
+    >
       {{ 'roles.states.loading' | translate }}
     </p>
   } @else if (error(); as message) {
-    <div class="rounded-2xl bg-white dark:bg-slate-900 px-6 py-10 text-center shadow-sm ring-1 ring-slate-200 dark:ring-slate-800">
+    <div
+      class="rounded-2xl bg-white dark:bg-slate-900 px-6 py-10 text-center shadow-sm ring-1 ring-slate-200 dark:ring-slate-800"
+    >
       <p class="text-sm text-red-700 dark:text-red-300">{{ message }}</p>
       <button
         type="button"
@@ -32,7 +40,9 @@
       </button>
     </div>
   } @else if (roles().length === 0) {
-    <p class="rounded-2xl bg-white dark:bg-slate-900 px-6 py-10 text-center text-sm text-slate-500 dark:text-slate-400 shadow-sm ring-1 ring-slate-200 dark:ring-slate-800">
+    <p
+      class="rounded-2xl bg-white dark:bg-slate-900 px-6 py-10 text-center text-sm text-slate-500 dark:text-slate-400 shadow-sm ring-1 ring-slate-200 dark:ring-slate-800"
+    >
       {{ 'roles.states.empty' | translate }}
     </p>
   } @else {
@@ -43,7 +53,11 @@
           <li>
             <div
               class="rounded-2xl bg-white dark:bg-slate-900 p-4 shadow-sm transition"
-              [class]="active ? 'ring-2 ring-indigo-500' : 'ring-1 ring-slate-200 dark:ring-slate-800 hover:ring-slate-300 dark:hover:ring-slate-600'"
+              [class]="
+                active
+                  ? 'ring-2 ring-indigo-500'
+                  : 'ring-1 ring-slate-200 dark:ring-slate-800 hover:ring-slate-300 dark:hover:ring-slate-600'
+              "
             >
               <button
                 type="button"
@@ -56,20 +70,32 @@
                     {{ isSystemRole(role.name) ? ('roles.' + role.name | translate) : role.name }}
                   </span>
                   @if (role.isSystem) {
-                    <span class="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-medium text-slate-600 dark:text-slate-400">{{ 'roles.page.system' | translate }}</span>
+                    <span
+                      class="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-medium text-slate-600 dark:text-slate-400"
+                      >{{ 'roles.page.system' | translate }}</span
+                    >
                   }
                 </span>
                 @if (role.description) {
-                  <span class="mt-1 block text-sm text-slate-500 dark:text-slate-400">{{ role.description }}</span>
+                  <span class="mt-1 block text-sm text-slate-500 dark:text-slate-400">{{
+                    role.description
+                  }}</span>
                 }
-                <span class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+                <span
+                  class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400"
+                >
                   <span>{{ 'roles.page.users' | translate: { count: role.userCount } }}</span>
-                  <span>{{ 'roles.page.permissions' | translate: { count: role.permissions.length, total: totalPermissions() } }}</span>
+                  <span>{{
+                    'roles.page.permissions'
+                      | translate: { count: role.permissions.length, total: totalPermissions() }
+                  }}</span>
                 </span>
               </button>
 
               @if (canManage() && (!role.isSystem || role.canBeRequestable)) {
-                <div class="mt-3 flex justify-end gap-2 border-t border-slate-100 dark:border-slate-800 pt-3">
+                <div
+                  class="mt-3 flex justify-end gap-2 border-t border-slate-100 dark:border-slate-800 pt-3"
+                >
                   <button
                     type="button"
                     (click)="openEdit(role)"
@@ -95,7 +121,12 @@
 
       <div class="lg:col-span-3">
         @if (selected(); as role) {
-          <app-role-permissions [role]="role" [groups]="groups()" [canManage]="canManage()" (saved)="onPermissionsSaved($event)" />
+          <app-role-permissions
+            [role]="role"
+            [groups]="groups()"
+            [canManage]="canManage()"
+            (saved)="onPermissionsSaved($event)"
+          />
         }
       </div>
     </div>
@@ -103,7 +134,11 @@
 </div>
 
 @if (formTarget()) {
-  <app-role-form-dialog [role]="editTarget()" (saved)="onFormSaved($event)" (closed)="closeForm()" />
+  <app-role-form-dialog
+    [role]="editTarget()"
+    (saved)="onFormSaved($event)"
+    (closed)="closeForm()"
+  />
 }
 
 @if (deleteTarget(); as target) {

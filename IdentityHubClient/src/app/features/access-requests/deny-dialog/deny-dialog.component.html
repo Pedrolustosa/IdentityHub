@@ -1,19 +1,31 @@
-<div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-black/60 p-4" (click)="cancel()">
+<div
+  class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-black/60 p-4"
+  role="presentation"
+  (click)="$event.target === $event.currentTarget ? cancel() : undefined"
+>
   <div
     role="dialog"
     aria-modal="true"
     aria-labelledby="deny-dialog-title"
     class="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-xl ring-1 ring-slate-200 dark:ring-slate-800"
-    (click)="$event.stopPropagation()"
   >
-    <h2 id="deny-dialog-title" class="text-lg font-semibold text-slate-900 dark:text-slate-100">{{ 'accessRequests.deny.title' | translate }}</h2>
+    <h2 id="deny-dialog-title" class="text-lg font-semibold text-slate-900 dark:text-slate-100">
+      {{ 'accessRequests.deny.title' | translate }}
+    </h2>
     <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
-      {{ 'accessRequests.deny.subtitle' | translate: { email: request().requesterEmail, role: request().roleName } }}
+      {{
+        'accessRequests.deny.subtitle'
+          | translate: { email: request().requesterEmail, role: request().roleName }
+      }}
     </p>
 
     <form [formGroup]="form" (ngSubmit)="submit()" class="mt-5 space-y-4" novalidate>
       <div>
-        <label for="deny-note" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">{{ 'accessRequests.deny.note' | translate }}</label>
+        <label
+          for="deny-note"
+          class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300"
+          >{{ 'accessRequests.deny.note' | translate }}</label
+        >
         <textarea
           id="deny-note"
           formControlName="note"
@@ -23,7 +35,9 @@
           class="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40"
         ></textarea>
         @if (hasError()) {
-          <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ 'accessRequests.deny.noteError' | translate: { min: noteMin, max: noteMax } }}</p>
+          <p class="mt-1 text-xs text-red-600 dark:text-red-400">
+            {{ 'accessRequests.deny.noteError' | translate: { min: noteMin, max: noteMax } }}
+          </p>
         }
       </div>
 

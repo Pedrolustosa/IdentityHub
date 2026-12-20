@@ -1,26 +1,43 @@
-<div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-black/60 p-4" (click)="close()">
+<div
+  class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-black/60 p-4"
+  role="presentation"
+  (click)="$event.target === $event.currentTarget ? close() : undefined"
+>
   <div
     role="dialog"
     aria-modal="true"
     aria-labelledby="roles-dialog-title"
     class="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-xl ring-1 ring-slate-200 dark:ring-slate-800"
-    (click)="$event.stopPropagation()"
   >
-    <h2 id="roles-dialog-title" class="text-lg font-semibold text-slate-900 dark:text-slate-100">{{ 'users.rolesDialog.title' | translate }}</h2>
-    <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ 'users.rolesDialog.subtitle' | translate: { name: user().fullName } }}</p>
+    <h2 id="roles-dialog-title" class="text-lg font-semibold text-slate-900 dark:text-slate-100">
+      {{ 'users.rolesDialog.title' | translate }}
+    </h2>
+    <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+      {{ 'users.rolesDialog.subtitle' | translate: { name: user().fullName } }}
+    </p>
 
     @if (error(); as message) {
-      <div class="mt-4 rounded-lg bg-red-50 dark:bg-red-950/40 px-4 py-3 text-sm text-red-700 dark:text-red-300">{{ message }}</div>
+      <div
+        class="mt-4 rounded-lg bg-red-50 dark:bg-red-950/40 px-4 py-3 text-sm text-red-700 dark:text-red-300"
+      >
+        {{ message }}
+      </div>
     }
 
     <div class="mt-5 space-y-3">
       @if (loading()) {
-        <p class="text-sm text-slate-500 dark:text-slate-400">{{ 'users.rolesDialog.loading' | translate }}</p>
+        <p class="text-sm text-slate-500 dark:text-slate-400">
+          {{ 'users.rolesDialog.loading' | translate }}
+        </p>
       } @else {
         @for (role of roles(); track role.id) {
           <label
             class="flex items-start gap-3 rounded-lg border border-slate-200 dark:border-slate-700 px-4 py-3 transition"
-            [class]="isLocked(role) ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800'"
+            [class]="
+              isLocked(role)
+                ? 'cursor-not-allowed opacity-60'
+                : 'cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800'
+            "
             [title]="isLocked(role) ? (lockReason(role) | translate) : ''"
           >
             <input
@@ -36,7 +53,9 @@
                 {{ isSystemRole(role.name) ? ('roles.' + role.name | translate) : role.name }}
               </span>
               @if (role.description) {
-                <span class="block text-xs text-slate-500 dark:text-slate-400">{{ role.description }}</span>
+                <span class="block text-xs text-slate-500 dark:text-slate-400">{{
+                  role.description
+                }}</span>
               }
             </span>
           </label>

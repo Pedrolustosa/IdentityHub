@@ -1,8 +1,12 @@
 <div class="mx-auto flex h-[calc(100dvh-8rem)] min-h-[28rem] max-w-7xl flex-col gap-4">
   <header class="flex flex-wrap items-start justify-between gap-3">
     <div>
-      <h1 class="text-2xl font-semibold text-slate-900 dark:text-slate-100">{{ 'assistant.title' | translate }}</h1>
-      <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ 'assistant.subtitle' | translate }}</p>
+      <h1 class="text-2xl font-semibold text-slate-900 dark:text-slate-100">
+        {{ 'assistant.title' | translate }}
+      </h1>
+      <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+        {{ 'assistant.subtitle' | translate }}
+      </p>
     </div>
     <button
       type="button"
@@ -14,11 +18,15 @@
     </button>
   </header>
 
-  <section class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-white dark:bg-slate-900 shadow-sm ring-1 ring-slate-200 dark:ring-slate-800">
+  <section
+    class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-white dark:bg-slate-900 shadow-sm ring-1 ring-slate-200 dark:ring-slate-800"
+  >
     <div #scrollArea class="flex-1 space-y-4 overflow-y-auto px-4 py-5 sm:px-6" aria-live="polite">
       @if (messages().length === 0 && !sending()) {
         <div class="flex h-full flex-col items-center justify-center gap-4 text-center">
-          <p class="max-w-md text-sm text-slate-500 dark:text-slate-400">{{ 'assistant.empty' | translate }}</p>
+          <p class="max-w-md text-sm text-slate-500 dark:text-slate-400">
+            {{ 'assistant.empty' | translate }}
+          </p>
           <div class="grid w-full max-w-2xl gap-2 sm:grid-cols-2">
             @for (suggestion of suggestions; track suggestion) {
               <button
@@ -36,18 +44,31 @@
       @for (message of messages(); track $index) {
         @if (message.role === 'user') {
           <div class="flex justify-end">
-            <div class="max-w-[85%] rounded-2xl rounded-br-sm bg-indigo-600 px-4 py-2.5 text-sm whitespace-pre-line break-words text-white">{{ message.content }}</div>
+            <div
+              class="max-w-[85%] rounded-2xl rounded-br-sm bg-indigo-600 px-4 py-2.5 text-sm whitespace-pre-line break-words text-white"
+            >
+              {{ message.content }}
+            </div>
           </div>
         } @else {
           <div class="flex flex-col items-start gap-1.5">
-            <div class="max-w-[85%] rounded-2xl rounded-bl-sm bg-slate-100 dark:bg-slate-800 px-4 py-2.5 text-sm whitespace-pre-line break-words text-slate-800 dark:text-slate-200">{{ message.content }}</div>
+            <div
+              class="max-w-[85%] rounded-2xl rounded-bl-sm bg-slate-100 dark:bg-slate-800 px-4 py-2.5 text-sm whitespace-pre-line break-words text-slate-800 dark:text-slate-200"
+            >
+              {{ message.content }}
+            </div>
             @if (message.toolsUsed?.length) {
               <div class="flex flex-wrap items-center gap-1.5 pl-1">
-                <span class="text-xs text-slate-400 dark:text-slate-500">{{ 'assistant.toolsUsed' | translate }}</span>
+                <span class="text-xs text-slate-400 dark:text-slate-500">{{
+                  'assistant.toolsUsed' | translate
+                }}</span>
                 @for (tool of message.toolsUsed; track tool) {
                   @let toolKey = 'assistant.tools.' + tool;
                   @let toolLabel = toolKey | translate;
-                  <span class="rounded-full bg-slate-50 dark:bg-slate-800/50 px-2 py-0.5 text-xs text-slate-500 dark:text-slate-400 ring-1 ring-slate-200 dark:ring-slate-800">{{ toolLabel === toolKey ? tool : toolLabel }}</span>
+                  <span
+                    class="rounded-full bg-slate-50 dark:bg-slate-800/50 px-2 py-0.5 text-xs text-slate-500 dark:text-slate-400 ring-1 ring-slate-200 dark:ring-slate-800"
+                    >{{ toolLabel === toolKey ? tool : toolLabel }}</span
+                  >
                 }
               </div>
             }
@@ -56,11 +77,18 @@
       }
 
       @if (sending()) {
-        <div class="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400" role="status">
+        <div
+          class="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400"
+          role="status"
+        >
           <span class="flex gap-1">
             <span class="h-2 w-2 animate-bounce rounded-full bg-slate-400 dark:bg-slate-500"></span>
-            <span class="h-2 w-2 animate-bounce rounded-full bg-slate-400 dark:bg-slate-500 [animation-delay:150ms]"></span>
-            <span class="h-2 w-2 animate-bounce rounded-full bg-slate-400 dark:bg-slate-500 [animation-delay:300ms]"></span>
+            <span
+              class="h-2 w-2 animate-bounce rounded-full bg-slate-400 dark:bg-slate-500 [animation-delay:150ms]"
+            ></span>
+            <span
+              class="h-2 w-2 animate-bounce rounded-full bg-slate-400 dark:bg-slate-500 [animation-delay:300ms]"
+            ></span>
           </span>
           {{ 'assistant.thinking' | translate }}
         </div>
@@ -68,12 +96,16 @@
 
       @if (error(); as chatError) {
         @if (chatError.disabled) {
-          <div class="rounded-lg bg-amber-50 dark:bg-amber-950/40 px-4 py-3 text-sm text-amber-800 dark:text-amber-200">
+          <div
+            class="rounded-lg bg-amber-50 dark:bg-amber-950/40 px-4 py-3 text-sm text-amber-800 dark:text-amber-200"
+          >
             <p class="font-medium">{{ 'assistant.disabled.title' | translate }}</p>
             <p class="mt-1">{{ 'assistant.disabled.message' | translate }}</p>
           </div>
         } @else {
-          <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-red-50 dark:bg-red-950/40 px-4 py-3 text-sm text-red-700 dark:text-red-300">
+          <div
+            class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-red-50 dark:bg-red-950/40 px-4 py-3 text-sm text-red-700 dark:text-red-300"
+          >
             <span>{{ chatError.message }}</span>
             @if (canResend()) {
               <button
@@ -89,7 +121,10 @@
       }
     </div>
 
-    <form class="border-t border-slate-200 dark:border-slate-700 p-3 sm:p-4" (submit)="$event.preventDefault(); send()">
+    <form
+      class="border-t border-slate-200 dark:border-slate-700 p-3 sm:p-4"
+      (submit)="$event.preventDefault(); send()"
+    >
       <label for="assistant-input" class="sr-only">{{ 'assistant.inputLabel' | translate }}</label>
       <div class="flex items-end gap-2">
         <textarea
@@ -113,7 +148,9 @@
       </div>
       <div class="mt-1.5 flex justify-between text-xs text-slate-400 dark:text-slate-500">
         <span>{{ 'assistant.hint' | translate }}</span>
-        <span [class]="remaining() === 0 ? 'text-red-600 dark:text-red-400' : ''">{{ 'assistant.counter' | translate: { count: draft().length, max: maxLength } }}</span>
+        <span [class]="remaining() === 0 ? 'text-red-600 dark:text-red-400' : ''">{{
+          'assistant.counter' | translate: { count: draft().length, max: maxLength }
+        }}</span>
       </div>
     </form>
   </section>

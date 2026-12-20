@@ -26,7 +26,9 @@ describe('ConfirmEmailComponent', () => {
     const http = TestBed.inject(HttpTestingController);
     const order: string[] = [];
     context.navigation.navigate.mockImplementation(() => {
-      order.push(http.match(() => true).length === 0 ? 'navigate-before-request' : 'navigate-after-request');
+      order.push(
+        http.match(() => true).length === 0 ? 'navigate-before-request' : 'navigate-after-request',
+      );
       return Promise.resolve(true);
     });
     const fixture = render(ConfirmEmailComponent);

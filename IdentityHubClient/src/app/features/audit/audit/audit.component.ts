@@ -90,16 +90,14 @@ export class AuditComponent {
       )
       .subscribe((actions) => this.actions.set(actions));
 
-    this.search$
-      .pipe(debounceTime(400), takeUntilDestroyed())
-      .subscribe((search) => {
-        if (search === this.search()) {
-          return;
-        }
+    this.search$.pipe(debounceTime(400), takeUntilDestroyed()).subscribe((search) => {
+      if (search === this.search()) {
+        return;
+      }
 
-        this.search.set(search);
-        this.applyFilter();
-      });
+      this.search.set(search);
+      this.applyFilter();
+    });
 
     this.reload$
       .pipe(

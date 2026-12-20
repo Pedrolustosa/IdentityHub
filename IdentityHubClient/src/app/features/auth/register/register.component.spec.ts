@@ -117,7 +117,10 @@ describe('RegisterComponent', () => {
     fill(fixture, FORM);
     submit(fixture);
 
-    expectRequest('POST', '/api/auth/register').flush({ message: 'accepted' }, { status: 202, statusText: 'Accepted' });
+    expectRequest('POST', '/api/auth/register').flush(
+      { message: 'accepted' },
+      { status: 202, statusText: 'Accepted' },
+    );
     fixture.detectChanges();
 
     expect(textOf(fixture)).toContain('auth.register.neutralMessage');
@@ -134,7 +137,10 @@ describe('RegisterComponent', () => {
     fill(fixture, FORM);
     submit(fixture);
 
-    expectRequest('POST', '/api/auth/register').flush({ message: 'accepted' }, { status: 202, statusText: 'Accepted' });
+    expectRequest('POST', '/api/auth/register').flush(
+      { message: 'accepted' },
+      { status: 202, statusText: 'Accepted' },
+    );
     fixture.detectChanges();
 
     expect(textOf(fixture)).toContain('auth.register.neutralMessage');

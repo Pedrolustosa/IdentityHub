@@ -34,6 +34,9 @@ public class AccessRequestsController(
     private int PendingHours => Math.Max(settings.Value.PendingExpirationHours, 1);
 
     [HttpGet("requestable-roles")]
+    [EndpointSummary("List the roles the current user can request")]
+    [ProducesResponseType<IReadOnlyList<RequestableRoleDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> RequestableRoles(CancellationToken cancellationToken)
     {
         var result = await listRequestableRoles.HandleAsync(
@@ -44,6 +47,10 @@ public class AccessRequestsController(
 
     [HttpPost]
     [EnableRateLimiting(ServiceCollectionExtensions.AccessRequestsPolicy)]
+    [EndpointSummary("Request temporary access to a role")]
+    [ProducesResponseType<AccessRequestDto>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Create(CreateAccessRequestRequest request, CancellationToken cancellationToken)
     {
         var result = await create.HandleAsync(
@@ -62,6 +69,8 @@ public class AccessRequestsController(
     }
 
     [HttpGet("mine")]
+    [EndpointSummary("List the access requests of the current user")]
+    [ProducesResponseType<IReadOnlyList<AccessRequestDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Mine(CancellationToken cancellationToken)
     {
         var result = await listMine.HandleAsync(new ListMyAccessRequestsQuery(User.GetUserId(), PendingHours), cancellationToken);
@@ -71,6 +80,10 @@ public class AccessRequestsController(
 
     [HttpPost("{id:guid}/cancel")]
     [EnableRateLimiting(ServiceCollectionExtensions.AccessRequestsPolicy)]
+    [EndpointSummary("Cancel a pending access request")]
+    [ProducesResponseType<AccessRequestDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Cancel(Guid id, CancellationToken cancellationToken)
     {
         var result = await cancel.HandleAsync(
@@ -82,6 +95,8 @@ public class AccessRequestsController(
 
     [HttpGet]
     [HasPermission(Permissions.AccessReview)]
+    [EndpointSummary("List access requests for review")]
+    [ProducesResponseType<PagedResponse<AccessRequestDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> List([FromQuery] ListAccessRequestsRequest request, CancellationToken cancellationToken)
     {
         var result = await listAll.HandleAsync(
@@ -93,6 +108,8 @@ public class AccessRequestsController(
 
     [HttpGet("pending-count")]
     [HasPermission(Permissions.AccessReview)]
+    [EndpointSummary("Count the access requests waiting for review")]
+    [ProducesResponseType<PendingCountResponse>(StatusCodes.Status200OK)]
     public async Task<IActionResult> PendingCount(CancellationToken cancellationToken)
     {
         var result = await getPendingCount.HandleAsync(new GetPendingCountQuery(PendingHours), cancellationToken);
@@ -103,6 +120,11 @@ public class AccessRequestsController(
     [HttpPost("{id:guid}/approve")]
     [HasPermission(Permissions.AccessReview)]
     [EnableRateLimiting(ServiceCollectionExtensions.AccessRequestsPolicy)]
+    [EndpointSummary("Approve an access request")]
+    [ProducesResponseType<AccessRequestDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> Approve(Guid id, ApproveAccessRequestRequest request, CancellationToken cancellationToken)
     {
         var result = await approve.HandleAsync(
@@ -123,6 +145,11 @@ public class AccessRequestsController(
     [HttpPost("{id:guid}/deny")]
     [HasPermission(Permissions.AccessReview)]
     [EnableRateLimiting(ServiceCollectionExtensions.AccessRequestsPolicy)]
+    [EndpointSummary("Deny an access request")]
+    [ProducesResponseType<AccessRequestDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> Deny(Guid id, DenyAccessRequestRequest request, CancellationToken cancellationToken)
     {
         var result = await deny.HandleAsync(
@@ -135,6 +162,11 @@ public class AccessRequestsController(
     [HttpPost("{id:guid}/revoke")]
     [HasPermission(Permissions.AccessReview)]
     [EnableRateLimiting(ServiceCollectionExtensions.AccessRequestsPolicy)]
+    [EndpointSummary("Revoke an active temporary grant")]
+    [ProducesResponseType<AccessRequestDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> Revoke(Guid id, RevokeAccessGrantRequest request, CancellationToken cancellationToken)
     {
         var result = await revoke.HandleAsync(

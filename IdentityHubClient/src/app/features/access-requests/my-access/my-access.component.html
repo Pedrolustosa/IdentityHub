@@ -1,15 +1,23 @@
 <div class="mx-auto max-w-5xl space-y-6">
   <header>
-    <h1 class="text-2xl font-semibold text-slate-900 dark:text-slate-100">{{ 'accessRequests.mine.title' | translate }}</h1>
-    <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ 'accessRequests.mine.subtitle' | translate }}</p>
+    <h1 class="text-2xl font-semibold text-slate-900 dark:text-slate-100">
+      {{ 'accessRequests.mine.title' | translate }}
+    </h1>
+    <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+      {{ 'accessRequests.mine.subtitle' | translate }}
+    </p>
   </header>
 
   @if (loading() && requests().length === 0 && roles().length === 0) {
-    <p class="rounded-2xl bg-white dark:bg-slate-900 px-6 py-10 text-center text-sm text-slate-500 dark:text-slate-400 shadow-sm ring-1 ring-slate-200 dark:ring-slate-800">
+    <p
+      class="rounded-2xl bg-white dark:bg-slate-900 px-6 py-10 text-center text-sm text-slate-500 dark:text-slate-400 shadow-sm ring-1 ring-slate-200 dark:ring-slate-800"
+    >
       {{ 'accessRequests.states.loading' | translate }}
     </p>
   } @else if (error(); as message) {
-    <div class="rounded-2xl bg-white dark:bg-slate-900 px-6 py-10 text-center shadow-sm ring-1 ring-slate-200 dark:ring-slate-800">
+    <div
+      class="rounded-2xl bg-white dark:bg-slate-900 px-6 py-10 text-center shadow-sm ring-1 ring-slate-200 dark:ring-slate-800"
+    >
       <p class="text-sm text-red-700 dark:text-red-300">{{ message }}</p>
       <button
         type="button"
@@ -20,18 +28,34 @@
       </button>
     </div>
   } @else {
-    <section class="rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-sm ring-1 ring-slate-200 dark:ring-slate-800" aria-labelledby="request-access-title">
-      <h2 id="request-access-title" class="text-lg font-semibold text-slate-900 dark:text-slate-100">{{ 'accessRequests.form.title' | translate }}</h2>
-      <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ 'accessRequests.form.subtitle' | translate }}</p>
+    <section
+      class="rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-sm ring-1 ring-slate-200 dark:ring-slate-800"
+      aria-labelledby="request-access-title"
+    >
+      <h2
+        id="request-access-title"
+        class="text-lg font-semibold text-slate-900 dark:text-slate-100"
+      >
+        {{ 'accessRequests.form.title' | translate }}
+      </h2>
+      <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+        {{ 'accessRequests.form.subtitle' | translate }}
+      </p>
 
       @if (roles().length === 0) {
-        <p class="mt-4 rounded-lg bg-slate-50 dark:bg-slate-800/50 px-4 py-3 text-sm text-slate-600 dark:text-slate-400">
+        <p
+          class="mt-4 rounded-lg bg-slate-50 dark:bg-slate-800/50 px-4 py-3 text-sm text-slate-600 dark:text-slate-400"
+        >
           {{ 'accessRequests.form.noRoles' | translate }}
         </p>
       } @else {
         <form [formGroup]="form" (ngSubmit)="submit()" class="mt-5 space-y-5" novalidate>
           <div>
-            <label for="access-role" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">{{ 'accessRequests.form.role' | translate }}</label>
+            <label
+              for="access-role"
+              class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300"
+              >{{ 'accessRequests.form.role' | translate }}</label
+            >
             <select
               id="access-role"
               formControlName="roleId"
@@ -44,7 +68,9 @@
               }
             </select>
             @if (hasError('roleId')) {
-              <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ 'accessRequests.form.errors.roleRequired' | translate }}</p>
+              <p class="mt-1 text-xs text-red-600 dark:text-red-400">
+                {{ 'accessRequests.form.errors.roleRequired' | translate }}
+              </p>
             }
 
             @if (selectedRole(); as role) {
@@ -55,13 +81,22 @@
                 <p class="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">
                   {{ 'accessRequests.form.maxHours' | translate: { count: role.maxGrantHours } }}
                 </p>
-                <p class="mt-3 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{{ 'accessRequests.form.grants' | translate }}</p>
+                <p
+                  class="mt-3 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400"
+                >
+                  {{ 'accessRequests.form.grants' | translate }}
+                </p>
                 @if (role.permissions.length === 0) {
-                  <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ 'accessRequests.form.noPermissions' | translate }}</p>
+                  <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                    {{ 'accessRequests.form.noPermissions' | translate }}
+                  </p>
                 } @else {
                   <ul class="mt-2 flex flex-wrap gap-1.5">
                     @for (permission of role.permissions; track permission) {
-                      <li class="rounded bg-white dark:bg-slate-900 px-2 py-0.5 text-xs text-slate-700 dark:text-slate-300 ring-1 ring-slate-200 dark:ring-slate-700" [title]="permission">
+                      <li
+                        class="rounded bg-white dark:bg-slate-900 px-2 py-0.5 text-xs text-slate-700 dark:text-slate-300 ring-1 ring-slate-200 dark:ring-slate-700"
+                        [title]="permission"
+                      >
                         {{ 'permissions.items.' + permission | translate }}
                       </li>
                     }
@@ -72,7 +107,11 @@
           </div>
 
           <div>
-            <label for="access-hours" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">{{ 'accessRequests.form.hours' | translate }}</label>
+            <label
+              for="access-hours"
+              class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300"
+              >{{ 'accessRequests.form.hours' | translate }}</label
+            >
             <div class="flex flex-wrap items-center gap-2">
               <input
                 id="access-hours"
@@ -97,13 +136,20 @@
             </div>
             @if (hasError('hours')) {
               <p class="mt-1 text-xs text-red-600 dark:text-red-400">
-                {{ 'accessRequests.form.errors.hoursRange' | translate: { max: selectedRole()?.maxGrantHours ?? 1 } }}
+                {{
+                  'accessRequests.form.errors.hoursRange'
+                    | translate: { max: selectedRole()?.maxGrantHours ?? 1 }
+                }}
               </p>
             }
           </div>
 
           <div>
-            <label for="access-reason" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">{{ 'accessRequests.form.reason' | translate }}</label>
+            <label
+              for="access-reason"
+              class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300"
+              >{{ 'accessRequests.form.reason' | translate }}</label
+            >
             <textarea
               id="access-reason"
               formControlName="reason"
@@ -115,11 +161,20 @@
             ></textarea>
             <div class="mt-1 flex justify-between gap-3 text-xs">
               @if (hasError('reason')) {
-                <p class="text-red-600 dark:text-red-400">{{ 'accessRequests.form.errors.reasonLength' | translate: { min: reasonMin, max: reasonMax } }}</p>
+                <p class="text-red-600 dark:text-red-400">
+                  {{
+                    'accessRequests.form.errors.reasonLength'
+                      | translate: { min: reasonMin, max: reasonMax }
+                  }}
+                </p>
               } @else {
-                <p class="text-slate-500 dark:text-slate-400">{{ 'accessRequests.form.reasonHint' | translate }}</p>
+                <p class="text-slate-500 dark:text-slate-400">
+                  {{ 'accessRequests.form.reasonHint' | translate }}
+                </p>
               }
-              <span class="shrink-0 tabular-nums text-slate-500 dark:text-slate-400">{{ reasonLength() }}/{{ reasonMax }}</span>
+              <span class="shrink-0 tabular-nums text-slate-500 dark:text-slate-400"
+                >{{ reasonLength() }}/{{ reasonMax }}</span
+              >
             </div>
           </div>
 
@@ -129,20 +184,31 @@
               [disabled]="submitting()"
               class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {{ (submitting() ? 'accessRequests.form.submitting' : 'accessRequests.form.submit') | translate }}
+              {{
+                (submitting() ? 'accessRequests.form.submitting' : 'accessRequests.form.submit')
+                  | translate
+              }}
             </button>
           </div>
         </form>
       }
     </section>
 
-    <section class="overflow-hidden rounded-2xl bg-white dark:bg-slate-900 shadow-sm ring-1 ring-slate-200 dark:ring-slate-800" aria-labelledby="my-requests-title">
-      <h2 id="my-requests-title" class="border-b border-slate-200 dark:border-slate-700 px-6 py-4 text-lg font-semibold text-slate-900 dark:text-slate-100">
+    <section
+      class="overflow-hidden rounded-2xl bg-white dark:bg-slate-900 shadow-sm ring-1 ring-slate-200 dark:ring-slate-800"
+      aria-labelledby="my-requests-title"
+    >
+      <h2
+        id="my-requests-title"
+        class="border-b border-slate-200 dark:border-slate-700 px-6 py-4 text-lg font-semibold text-slate-900 dark:text-slate-100"
+      >
         {{ 'accessRequests.mine.listTitle' | translate }}
       </h2>
 
       @if (items().length === 0) {
-        <p class="px-6 py-10 text-center text-sm text-slate-500 dark:text-slate-400">{{ 'accessRequests.states.emptyMine' | translate }}</p>
+        <p class="px-6 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+          {{ 'accessRequests.states.emptyMine' | translate }}
+        </p>
       } @else {
         <ul class="divide-y divide-slate-100 dark:divide-slate-800" [class.opacity-60]="loading()">
           @for (item of items(); track item.request.id) {
@@ -150,13 +216,29 @@
               <div class="flex flex-wrap items-start justify-between gap-3">
                 <div class="min-w-0">
                   <p class="flex flex-wrap items-center gap-2">
-                    <span class="text-sm font-semibold text-slate-900 dark:text-slate-100">{{ item.request.roleName }}</span>
-                    <span class="rounded-full px-2.5 py-0.5 text-xs font-medium" [class]="item.statusClass">
-                      {{ (item.request.isActive ? 'accessRequests.status.Active' : 'accessRequests.status.' + item.request.status) | translate }}
+                    <span class="text-sm font-semibold text-slate-900 dark:text-slate-100">{{
+                      item.request.roleName
+                    }}</span>
+                    <span
+                      class="rounded-full px-2.5 py-0.5 text-xs font-medium"
+                      [class]="item.statusClass"
+                    >
+                      {{
+                        (item.request.isActive
+                          ? 'accessRequests.status.Active'
+                          : 'accessRequests.status.' + item.request.status
+                        ) | translate
+                      }}
                     </span>
-                    <span class="text-xs text-slate-500 dark:text-slate-400">{{ item.duration }}</span>
+                    <span class="text-xs text-slate-500 dark:text-slate-400">{{
+                      item.duration
+                    }}</span>
                   </p>
-                  <p class="mt-1 whitespace-pre-line break-words text-sm text-slate-600 dark:text-slate-400">{{ item.request.reason }}</p>
+                  <p
+                    class="mt-1 whitespace-pre-line break-words text-sm text-slate-600 dark:text-slate-400"
+                  >
+                    {{ item.request.reason }}
+                  </p>
                 </div>
 
                 @if (item.request.status === 'Pending') {
@@ -171,12 +253,17 @@
               </div>
 
               @if (item.remaining) {
-                <p class="mt-2 text-sm font-medium tabular-nums text-emerald-700 dark:text-emerald-300" role="timer">
+                <p
+                  class="mt-2 text-sm font-medium tabular-nums text-emerald-700 dark:text-emerald-300"
+                  role="timer"
+                >
                   {{ 'accessRequests.mine.expiresIn' | translate: { remaining: item.remaining } }}
                 </p>
               }
 
-              <dl class="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+              <dl
+                class="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-xs text-slate-500 dark:text-slate-400"
+              >
                 <div class="flex gap-1">
                   <dt>{{ 'accessRequests.fields.createdAt' | translate }}:</dt>
                   <dd>{{ item.createdAt }}</dd>
@@ -202,8 +289,12 @@
               </dl>
 
               @if (item.request.decisionNote) {
-                <p class="mt-2 rounded-lg bg-slate-50 dark:bg-slate-800/50 px-3 py-2 text-sm text-slate-600 dark:text-slate-400">
-                  <span class="font-medium text-slate-700 dark:text-slate-300">{{ 'accessRequests.fields.reviewerNote' | translate }}:</span>
+                <p
+                  class="mt-2 rounded-lg bg-slate-50 dark:bg-slate-800/50 px-3 py-2 text-sm text-slate-600 dark:text-slate-400"
+                >
+                  <span class="font-medium text-slate-700 dark:text-slate-300"
+                    >{{ 'accessRequests.fields.reviewerNote' | translate }}:</span
+                  >
                   {{ item.request.decisionNote }}
                 </p>
               }

@@ -39,6 +39,8 @@ public class UsersController(
 
     [HttpGet]
     [HasPermission(Permissions.UsersRead, AuthenticationSchemes = ApiKeyAuthenticationDefaults.JwtOnly)]
+    [EndpointSummary("List users")]
+    [ProducesResponseType<PagedResponse<UserListItemDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> List([FromQuery] ListUsersRequest request, CancellationToken cancellationToken)
     {
         var query = new ListUsersQuery(request.Search, request.Role, request.IsActive, request.Page, request.PageSize);
@@ -50,6 +52,9 @@ public class UsersController(
 
     [HttpGet("me")]
     [AllowPasswordChangePending]
+    [EndpointSummary("Get the current user")]
+    [ProducesResponseType<UserDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetMe(CancellationToken cancellationToken)
     {
         var result = await getCurrentUser.HandleAsync(new GetCurrentUserQuery(User.GetUserId()), cancellationToken);
@@ -58,6 +63,8 @@ public class UsersController(
     }
 
     [HttpGet("me/permissions")]
+    [EndpointSummary("Get the permissions of the current user")]
+    [ProducesResponseType<PermissionsResponse>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetMyPermissions(CancellationToken cancellationToken)
     {
         var result = await getMyPermissions.HandleAsync(new GetMyPermissionsQuery(User.GetUserId(), User.GetRoles()), cancellationToken);
@@ -67,6 +74,10 @@ public class UsersController(
 
     [HttpPut("me")]
     [Authorize(AuthenticationSchemes = ApiKeyAuthenticationDefaults.JwtOnly)]
+    [EndpointSummary("Update the profile of the current user")]
+    [ProducesResponseType<UserDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> UpdateMe(UpdateProfileRequest request, CancellationToken cancellationToken)
     {
         var command = new UpdateProfileCommand(
@@ -83,6 +94,11 @@ public class UsersController(
 
     [HttpPatch("{id}/status")]
     [HasPermission(Permissions.UsersManage, AuthenticationSchemes = ApiKeyAuthenticationDefaults.JwtOnly)]
+    [EndpointSummary("Activate or deactivate a user")]
+    [ProducesResponseType<UserListItemDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> UpdateStatus(
         string id, UpdateUserStatusRequest request, CancellationToken cancellationToken)
     {
@@ -102,6 +118,11 @@ public class UsersController(
 
     [HttpPost("{id}/roles")]
     [HasPermission(Permissions.UsersManage, AuthenticationSchemes = ApiKeyAuthenticationDefaults.JwtOnly)]
+    [EndpointSummary("Assign a role to a user")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> AssignRole(string id, AssignRoleRequest request, CancellationToken cancellationToken)
     {
         var result = await assignRole.HandleAsync(new AssignRoleCommand(
@@ -119,6 +140,11 @@ public class UsersController(
 
     [HttpDelete("{id}/roles/{role}")]
     [HasPermission(Permissions.UsersManage, AuthenticationSchemes = ApiKeyAuthenticationDefaults.JwtOnly)]
+    [EndpointSummary("Remove a role from a user")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> RemoveRole(string id, string role, CancellationToken cancellationToken)
     {
         var result = await removeRole.HandleAsync(
@@ -140,6 +166,9 @@ public class UsersController(
     [RequestSizeLimit(AvatarRequestLimit)]
     [RequestFormLimits(MultipartBodyLengthLimit = AvatarRequestLimit)]
     [Consumes("multipart/form-data")]
+    [EndpointSummary("Upload the profile picture of the current user")]
+    [ProducesResponseType<UserDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> UploadAvatar(IFormFile? file, CancellationToken cancellationToken)
     {
         var maxBytes = storageSettings.Value.MaxAvatarBytes;
@@ -165,6 +194,9 @@ public class UsersController(
 
     [HttpDelete("me/avatar")]
     [EnableRateLimiting(ServiceCollectionExtensions.AvatarPolicy)]
+    [EndpointSummary("Remove the profile picture of the current user")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> RemoveAvatar(CancellationToken cancellationToken)
     {
         var result = await removeAvatar.HandleAsync(
@@ -174,6 +206,10 @@ public class UsersController(
     }
 
     [HttpGet("{id}/avatar")]
+    [EndpointSummary("Get the profile picture of a user")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK, "image/jpeg", "image/png", "image/webp")]
+    [ProducesResponseType(StatusCodes.Status304NotModified)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetAvatar(string id, CancellationToken cancellationToken)
     {
         var result = await getAvatar.HandleAsync(new GetAvatarQuery(id), cancellationToken);

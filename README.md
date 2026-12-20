@@ -14,6 +14,7 @@
 - [Architecture](#architecture)
 - [Security](#security)
 - [Operations](#operations)
+- [Quality and API contract](#quality-and-api-contract)
 - [Frontend tests](#frontend-tests)
 - [Documentation](#documentation)
 - [Author and support](#author-and-support)
@@ -193,17 +194,17 @@ IdentityHub/
 ## Security
 
 - **No secrets in the repository.** The API refuses to start with missing, weak or previously published values, and the first Admin must change their password at first sign-in.
-- **Only hashes are stored.** Passwords are hashed by ASP.NET Core Identity. API keys, OIDC client secrets and refresh tokens are stored as hashes; plaintext values are shown or returned only once at issuance.
+- **Credentials are stored as hashes.** Passwords are hashed by ASP.NET Core Identity. API keys and refresh tokens are stored as SHA-256 hashes, and OIDC client secrets are hashed by OpenIddict; their plaintext values are shown or returned only once at issuance. The authenticator (TOTP) keys and 2FA recovery codes are kept by ASP.NET Core Identity in the database without hashing, so protect the database file and its backups.
 - **Refresh-token reuse detection.** Presenting an already-rotated refresh token outside a short grace window (`Auth:RefreshTokenReuseGraceSeconds`, default 10) ends that session, audits the event and returns `401` with `refresh_token_reused`. Within the window, concurrent tabs get a fresh rotation instead of a revoke.
 - **Periodic token cleanup.** Expired and revoked refresh tokens, plus OpenIddict tokens and authorizations past retention, are removed by `Cleanup` (default every 24 hours). Audit entries are never deleted by this job.
 - **Nothing sensitive in the audit log or in production logs.** Passwords, tokens, codes and keys are left out. In Development only, the password reset link is written to the console; the email confirmation link never is.
 - **Tamper-evident audit log.** Critical operations and their audit entry are saved in the same transaction, and each entry is linked to the previous one by an HMAC. [See how it works](docs/administration.md#integrity)
-- **Immediate session revocation.** Ending a session, deactivating a user, changing roles, or changing the password through `POST /api/auth/change-password` (the only password-change path) invalidates the access tokens already issued and revokes every refresh token of that user. [See what is covered](docs/authentication.md#session-revocation)
+- **Immediate session revocation.** Access tokens are checked on every request. Changing or resetting the password and deactivating a user revoke every refresh token and provider session of that user. Changing their roles makes their access tokens outdated, so the next renewal carries the new roles. Ending a session revokes only that session. [See what each action covers](docs/authentication.md#session-revocation)
 - **No account discovery at sign-in.** Unknown emails, wrong passwords and locked accounts get the same answer in the same time. Optional email confirmation (`Registration:RequireEmailConfirmation`, off by default) closes the same gap at registration. [See the details](docs/authentication.md#account-enumeration)
 - **Emails off the request path.** Reset and confirmation emails go through an in-memory queue with retries, and SMTP always uses TLS outside Development (`Email:Smtp:SecurityMode`, default `StartTls`; `UseSsl` was removed). [SMTP security](docs/deployment.md#smtp-security)
 - **Request limits** on every route, stricter on sign-in and other sensitive ones. IPv6 clients are counted by `/64` prefix (`RateLimiting:Ipv6PrefixLength`). [See the limits](docs/configuration.md#request-limits)
 - **Strict production checks.** Outside Development the API refuses to start with rate limiting off, non-https or local public URLs, or wildcard and local `AllowedHosts`. [See the rules](docs/deployment.md#production)
-- **Automated checks** on every pull request: tests, CodeQL, vulnerable dependencies and secret scanning. [See the pipelines](docs/development.md#continuous-integration)
+- **Automated checks** on every pull request: build with warnings as errors, formatting, lint, tests with coverage floors, the OpenAPI contract, CodeQL, vulnerable dependencies and secret scanning. [See the pipelines](docs/development.md#continuous-integration)
 
 > [!WARNING]
 > Early versions of this repository had a JWT key and an Admin password in `appsettings.json`. They remain in the Git history and are **compromised**. If you ever used them, [replace them](docs/configuration.md#configuration-and-secrets).
@@ -220,6 +221,14 @@ Before going to production, read [Deployment](docs/deployment.md).
 
 The [operations runbook](docs/operacao.md) (in Portuguese) has the steps for deploy, rollback, rotation, incidents, monitoring and restore.
 
+## Quality and API contract
+
+- Every pull request must pass the server build with warnings as errors, `dotnet format`, ESLint and Prettier on the client, and both test suites.
+- Line and branch coverage of the server and the client cannot drop below the floors in [`.github/coverage-floors.json`](.github/coverage-floors.json). Floors only go up.
+- The OpenAPI document is versioned in [`docs/openapi/identityhub.v1.json`](docs/openapi/identityhub.v1.json). A test fails when the API contract changes without updating it, so every contract change shows up in the pull request diff.
+- NuGet restores are locked by `packages.lock.json`, and every GitHub Action is pinned by commit SHA.
+- How to run each check, regenerate the snapshot and update locks: [Quality](docs/qualidade.md) (in Portuguese).
+
 ## Frontend tests
 
 The client has Vitest unit and component tests. They need no browser and no running API. In `IdentityHubClient`:
@@ -227,7 +236,8 @@ The client has Vitest unit and component tests. They need no browser and no runn
 ```bash
 npm ci                       # first time only
 npm test                     # runs again on every change
-npm test -- --watch=false    # runs once, as in CI
+npm test -- --watch=false    # runs once
+npm run test:coverage        # runs once with coverage, as in CI
 ```
 
 Each `*.spec.ts` sits next to the file it tests, shared helpers live in `src/testing`, and names follow `action_Condition_ExpectedResult`. Every frontend bug fix must include a test. [See the conventions](docs/development.md#frontend-tests)
@@ -245,6 +255,7 @@ Each `*.spec.ts` sits next to the file it tests, shared helpers live in `src/tes
 | [OpenID Connect](docs/openid-connect.md) | Registering apps, endpoints, scopes, test with curl |
 | [Client app](docs/client-app.md) | Profile picture, PWA, notifications, theme, languages |
 | [Development](docs/development.md) | Tests, CI, dependencies, GitHub settings |
+| [Quality](docs/qualidade.md) (in Portuguese) | Lint, formatting, coverage floors, OpenAPI snapshot, locked restore, pinned Actions |
 
 ## Author and support
 

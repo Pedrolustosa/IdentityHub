@@ -1,13 +1,20 @@
 <div class="mx-auto max-w-7xl space-y-6">
   @if (user(); as current) {
-    <section class="flex flex-col items-center gap-6 rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-sm ring-1 ring-slate-200 dark:ring-slate-800 sm:flex-row sm:items-center">
+    <section
+      class="flex flex-col items-center gap-6 rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-sm ring-1 ring-slate-200 dark:ring-slate-800 sm:flex-row sm:items-center"
+    >
       <app-avatar-editor />
       <div class="min-w-0 text-center sm:text-left">
-        <h1 class="truncate text-xl font-semibold text-slate-900 dark:text-slate-100">{{ current.fullName }}</h1>
+        <h1 class="truncate text-xl font-semibold text-slate-900 dark:text-slate-100">
+          {{ current.fullName }}
+        </h1>
         <p class="truncate text-sm text-slate-500 dark:text-slate-400">{{ current.email }}</p>
         <div class="mt-2 flex flex-wrap justify-center gap-2 sm:justify-start">
           @for (role of current.roles; track role) {
-            <span class="rounded-full bg-indigo-50 dark:bg-indigo-950/40 px-2.5 py-0.5 text-xs font-medium text-indigo-700 dark:text-indigo-300">{{ 'roles.' + role | translate }}</span>
+            <span
+              class="rounded-full bg-indigo-50 dark:bg-indigo-950/40 px-2.5 py-0.5 text-xs font-medium text-indigo-700 dark:text-indigo-300"
+              >{{ 'roles.' + role | translate }}</span
+            >
           }
         </div>
       </div>
@@ -21,7 +28,11 @@
   }
 
   @if (error(); as message) {
-    <div class="rounded-lg bg-red-50 dark:bg-red-950/40 px-4 py-3 text-sm text-red-700 dark:text-red-300">{{ message }}</div>
+    <div
+      class="rounded-lg bg-red-50 dark:bg-red-950/40 px-4 py-3 text-sm text-red-700 dark:text-red-300"
+    >
+      {{ message }}
+    </div>
   }
 
   @if (loading()) {
@@ -29,12 +40,20 @@
   } @else {
     <div class="grid gap-6 lg:grid-cols-2 lg:items-start">
       <form [formGroup]="form" (ngSubmit)="submit()" class="space-y-6" novalidate>
-        <section class="space-y-5 rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-sm ring-1 ring-slate-200 dark:ring-slate-800">
-          <h2 class="text-lg font-semibold text-slate-900 dark:text-slate-100">{{ 'profile.personalInfo' | translate }}</h2>
+        <section
+          class="space-y-5 rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-sm ring-1 ring-slate-200 dark:ring-slate-800"
+        >
+          <h2 class="text-lg font-semibold text-slate-900 dark:text-slate-100">
+            {{ 'profile.personalInfo' | translate }}
+          </h2>
 
           <div class="grid gap-5 sm:grid-cols-2">
             <div>
-              <label for="fullName" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">{{ 'profile.fullName' | translate }}</label>
+              <label
+                for="fullName"
+                class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300"
+                >{{ 'profile.fullName' | translate }}</label
+              >
               <input
                 id="fullName"
                 type="text"
@@ -42,12 +61,18 @@
                 class="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40"
               />
               @if (form.controls.fullName.touched && form.controls.fullName.invalid) {
-                <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ 'validation.fullNameRequired' | translate }}</p>
+                <p class="mt-1 text-xs text-red-600 dark:text-red-400">
+                  {{ 'validation.fullNameRequired' | translate }}
+                </p>
               }
             </div>
 
             <div>
-              <label for="phoneNumber" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">{{ 'profile.phone' | translate }}</label>
+              <label
+                for="phoneNumber"
+                class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300"
+                >{{ 'profile.phone' | translate }}</label
+              >
               <input
                 id="phoneNumber"
                 type="tel"
@@ -58,7 +83,11 @@
           </div>
 
           <div>
-            <label for="email" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">{{ 'profile.email' | translate }}</label>
+            <label
+              for="email"
+              class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300"
+              >{{ 'profile.email' | translate }}</label
+            >
             <input
               id="email"
               type="email"

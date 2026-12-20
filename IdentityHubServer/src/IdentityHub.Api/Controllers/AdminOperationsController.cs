@@ -22,6 +22,8 @@ public class AdminOperationsController(
     ICommandHandler<RevokeAllSessionsCommand, Unit> revokeAllSessions) : ControllerBase
 {
     [HttpGet("health")]
+    [EndpointSummary("Get the detailed health report")]
+    [ProducesResponseType<HealthReportResponse>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Health(CancellationToken cancellationToken)
     {
         var result = await getHealth.HandleAsync(new GetHealthQuery(), cancellationToken);
@@ -31,6 +33,10 @@ public class AdminOperationsController(
 
     [HttpPost("backups")]
     [EnableRateLimiting(ServiceCollectionExtensions.BackupPolicy)]
+    [EndpointSummary("Run a database backup now")]
+    [ProducesResponseType<BackupResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> StartBackup(CancellationToken cancellationToken)
     {
         var result = await startBackup.HandleAsync(
@@ -41,6 +47,9 @@ public class AdminOperationsController(
 
     [HttpPost("security/revoke-all-sessions")]
     [EnableRateLimiting(ServiceCollectionExtensions.RevokeAllSessionsPolicy)]
+    [EndpointSummary("Revoke the sessions of every user")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> RevokeAllSessions(
         RevokeAllSessionsRequest? request, CancellationToken cancellationToken)
     {

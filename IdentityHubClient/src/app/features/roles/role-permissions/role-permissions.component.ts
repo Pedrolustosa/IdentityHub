@@ -1,4 +1,14 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  output,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslatePipe } from '@ngx-translate/core';
 import { finalize } from 'rxjs';
@@ -27,7 +37,9 @@ export class RolePermissionsComponent {
   private readonly notifications = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly selected = linkedSignal<ReadonlySet<Permission>>(() => new Set(this.role().permissions));
+  protected readonly selected = linkedSignal<ReadonlySet<Permission>>(
+    () => new Set(this.role().permissions),
+  );
   protected readonly saving = signal(false);
   protected readonly confirmOpen = signal(false);
 
@@ -42,7 +54,9 @@ export class RolePermissionsComponent {
   protected readonly dirty = computed(() => {
     const selected = this.selected();
     const current = this.role().permissions;
-    return this.removedCount() > 0 || [...selected].some((permission) => !current.includes(permission));
+    return (
+      this.removedCount() > 0 || [...selected].some((permission) => !current.includes(permission))
+    );
   });
 
   protected isChecked(permission: Permission): boolean {

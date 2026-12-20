@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  OnInit,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -33,7 +42,10 @@ export class ApproveDialogComponent implements OnInit {
   protected readonly saving = signal(false);
 
   protected readonly form = this.fb.group({
-    hours: [ACCESS_REQUEST_MIN_HOURS, [Validators.required, Validators.min(ACCESS_REQUEST_MIN_HOURS)]],
+    hours: [
+      ACCESS_REQUEST_MIN_HOURS,
+      [Validators.required, Validators.min(ACCESS_REQUEST_MIN_HOURS)],
+    ],
     note: ['', [Validators.maxLength(ACCESS_REQUEST_NOTE_MAX)]],
   });
 
@@ -41,7 +53,11 @@ export class ApproveDialogComponent implements OnInit {
     const requested = this.request().requestedHours;
     const hours = this.form.controls.hours;
 
-    hours.setValidators([Validators.required, Validators.min(ACCESS_REQUEST_MIN_HOURS), Validators.max(requested)]);
+    hours.setValidators([
+      Validators.required,
+      Validators.min(ACCESS_REQUEST_MIN_HOURS),
+      Validators.max(requested),
+    ]);
     hours.setValue(requested);
   }
 

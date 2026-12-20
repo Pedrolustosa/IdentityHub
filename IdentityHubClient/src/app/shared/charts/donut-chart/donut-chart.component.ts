@@ -28,7 +28,9 @@ export class DonutChartComponent {
     () => new Intl.NumberFormat(this.locale(), { style: 'percent', maximumFractionDigits: 1 }),
   );
 
-  protected readonly total = computed(() => this.segments().reduce((sum, item) => sum + Math.max(item.value, 0), 0));
+  protected readonly total = computed(() =>
+    this.segments().reduce((sum, item) => sum + Math.max(item.value, 0), 0),
+  );
   protected readonly totalLabel = computed(() => this.numberFormat().format(this.total()));
 
   protected readonly arcs = computed(() => {

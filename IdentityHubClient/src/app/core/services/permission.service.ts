@@ -113,7 +113,12 @@ export class PermissionService {
       tap((response) => {
         if (this.currentKey() === key) {
           const temporaryGrants = response.temporaryGrants ?? [];
-          this.state.set({ key, isAdmin: response.isAdmin, permissions: new Set(response.permissions), temporaryGrants });
+          this.state.set({
+            key,
+            isAdmin: response.isAdmin,
+            permissions: new Set(response.permissions),
+            temporaryGrants,
+          });
           this.schedule(temporaryGrants);
         }
       }),

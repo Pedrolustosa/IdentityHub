@@ -56,9 +56,11 @@ describe('ProfileComponent', () => {
   it('open_ShowsTheChangePasswordLinkAndNoPasswordFields', () => {
     const { fixture } = setupLoaded();
 
-    expect(get<HTMLAnchorElement>(fixture, 'a[routerLink="/change-password"]').getAttribute('routerLink')).toBe(
-      '/change-password',
-    );
+    expect(
+      get<HTMLAnchorElement>(fixture, 'a[routerLink="/change-password"]').getAttribute(
+        'routerLink',
+      ),
+    ).toBe('/change-password');
     expect(fixture.nativeElement.querySelector('[formControlName="currentPassword"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('[formControlName="newPassword"]')).toBeNull();
   });

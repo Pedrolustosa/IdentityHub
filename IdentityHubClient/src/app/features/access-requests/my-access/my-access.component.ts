@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -60,14 +69,22 @@ export class MyAccessComponent {
 
   protected readonly form = this.fb.group({
     roleId: ['', [Validators.required]],
-    hours: [ACCESS_REQUEST_MIN_HOURS, [Validators.required, Validators.min(ACCESS_REQUEST_MIN_HOURS)]],
-    reason: ['', [Validators.required, trimmedLength(ACCESS_REQUEST_REASON_MIN, ACCESS_REQUEST_REASON_MAX)]],
+    hours: [
+      ACCESS_REQUEST_MIN_HOURS,
+      [Validators.required, Validators.min(ACCESS_REQUEST_MIN_HOURS)],
+    ],
+    reason: [
+      '',
+      [Validators.required, trimmedLength(ACCESS_REQUEST_REASON_MIN, ACCESS_REQUEST_REASON_MAX)],
+    ],
   });
 
   private readonly roleId = toSignal(this.form.controls.roleId.valueChanges, { initialValue: '' });
   private readonly reason = toSignal(this.form.controls.reason.valueChanges, { initialValue: '' });
 
-  protected readonly selectedRole = computed(() => this.roles().find((role) => role.id === this.roleId()) ?? null);
+  protected readonly selectedRole = computed(
+    () => this.roles().find((role) => role.id === this.roleId()) ?? null,
+  );
 
   protected readonly hourSuggestions = computed(() => {
     const max = this.selectedRole()?.maxGrantHours ?? 0;
@@ -112,7 +129,11 @@ export class MyAccessComponent {
         const hours = this.form.controls.hours;
         const max = role?.maxGrantHours ?? ACCESS_REQUEST_MIN_HOURS;
 
-        hours.setValidators([Validators.required, Validators.min(ACCESS_REQUEST_MIN_HOURS), Validators.max(max)]);
+        hours.setValidators([
+          Validators.required,
+          Validators.min(ACCESS_REQUEST_MIN_HOURS),
+          Validators.max(max),
+        ]);
 
         if (hours.value > max) {
           hours.setValue(max);

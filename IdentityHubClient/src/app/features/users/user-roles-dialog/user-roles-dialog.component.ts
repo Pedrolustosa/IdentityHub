@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  OnInit,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable, finalize, forkJoin } from 'rxjs';
@@ -91,8 +100,12 @@ export class UserRolesDialogComponent implements OnInit {
     const user = this.user();
     const selected = this.selected();
     const requests: Observable<void>[] = [
-      ...[...selected].filter((role) => !user.roles.includes(role)).map((role) => this.service.assignRole(user.id, role)),
-      ...user.roles.filter((role) => !selected.has(role)).map((role) => this.service.removeRole(user.id, role)),
+      ...[...selected]
+        .filter((role) => !user.roles.includes(role))
+        .map((role) => this.service.assignRole(user.id, role)),
+      ...user.roles
+        .filter((role) => !selected.has(role))
+        .map((role) => this.service.removeRole(user.id, role)),
     ];
 
     if (requests.length === 0) {

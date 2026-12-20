@@ -1,4 +1,14 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -42,7 +52,15 @@ export class ClientFormDialogComponent implements OnInit {
 
   protected readonly form = this.fb.group({
     displayName: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(80)]],
-    clientId: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(64), Validators.pattern(/^[a-z0-9_-]+$/)]],
+    clientId: [
+      '',
+      [
+        Validators.required,
+        Validators.minLength(3),
+        Validators.maxLength(64),
+        Validators.pattern(/^[a-z0-9_-]+$/),
+      ],
+    ],
   });
 
   protected readonly type = signal<OidcClientType>('Public');
@@ -75,11 +93,13 @@ export class ClientFormDialogComponent implements OnInit {
       return;
     }
 
-    this.form.controls.displayName.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((name) => {
-      if (!this.clientIdEdited) {
-        this.form.controls.clientId.setValue(this.suggestClientId(name));
-      }
-    });
+    this.form.controls.displayName.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((name) => {
+        if (!this.clientIdEdited) {
+          this.form.controls.clientId.setValue(this.suggestClientId(name));
+        }
+      });
   }
 
   protected onClientIdInput(): void {
@@ -135,7 +155,9 @@ export class ClientFormDialogComponent implements OnInit {
 
   protected updateUri(list: UriList, index: number, event: Event): void {
     const value = (event.target as HTMLInputElement).value;
-    this.listSignal(list).update((items) => items.map((item, position) => (position === index ? value : item)));
+    this.listSignal(list).update((items) =>
+      items.map((item, position) => (position === index ? value : item)),
+    );
   }
 
   protected addUri(list: UriList): void {
@@ -188,7 +210,9 @@ export class ClientFormDialogComponent implements OnInit {
 
     const client = this.client();
     const request$: Observable<OidcClientSecretResponse> = client
-      ? this.service.update(client.id, common).pipe(map((updated) => ({ client: updated, secret: null })))
+      ? this.service
+          .update(client.id, common)
+          .pipe(map((updated) => ({ client: updated, secret: null })))
       : this.service.create({ ...common, clientId: values.clientId, type: this.type() });
 
     request$

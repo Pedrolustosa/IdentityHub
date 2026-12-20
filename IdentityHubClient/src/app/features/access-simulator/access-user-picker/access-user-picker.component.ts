@@ -1,7 +1,16 @@
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { Subject, catchError, debounceTime, distinctUntilChanged, map, of, switchMap, tap } from 'rxjs';
+import {
+  Subject,
+  catchError,
+  debounceTime,
+  distinctUntilChanged,
+  map,
+  of,
+  switchMap,
+  tap,
+} from 'rxjs';
 import { PickedUser } from '../../../core/models/access.models';
 import { UserListItem } from '../../../core/models/user-admin.models';
 import { getErrorMessage } from '../../../core/utils/api-error';
@@ -44,13 +53,15 @@ export class AccessUserPickerComponent {
 
           this.loading.set(true);
 
-          return this.users.list({ search: term, role: null, isActive: null, page: 1, pageSize: 8 }).pipe(
-            map((page) => page.items),
-            catchError((error: unknown) => {
-              this.error.set(getErrorMessage(error, this.translate));
-              return of<UserListItem[]>([]);
-            }),
-          );
+          return this.users
+            .list({ search: term, role: null, isActive: null, page: 1, pageSize: 8 })
+            .pipe(
+              map((page) => page.items),
+              catchError((error: unknown) => {
+                this.error.set(getErrorMessage(error, this.translate));
+                return of<UserListItem[]>([]);
+              }),
+            );
         }),
         takeUntilDestroyed(),
       )

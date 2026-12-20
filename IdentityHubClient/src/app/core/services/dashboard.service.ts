@@ -13,6 +13,8 @@ export class DashboardService {
   }
 
   get(days: DashboardPeriod): Observable<DashboardResponse> {
-    return this.http.get<DashboardResponse>(this.baseUrl, { params: new HttpParams().set('days', days) });
+    return this.http.get<DashboardResponse>(this.baseUrl, {
+      params: new HttpParams().set('days', days),
+    });
   }
 }

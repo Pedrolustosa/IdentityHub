@@ -16,7 +16,13 @@ const RECOVERY_CODE_PATTERN = /^[A-Za-z0-9-]{4,32}$/;
 
 @Component({
   selector: 'app-two-factor-login',
-  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, LanguageSwitcherComponent, ThemeToggleComponent],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    TranslatePipe,
+    LanguageSwitcherComponent,
+    ThemeToggleComponent,
+  ],
   templateUrl: './two-factor-login.component.html',
   styleUrl: './two-factor-login.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -61,7 +67,9 @@ export class TwoFactorLoginComponent implements OnInit {
   }
 
   protected submit(): void {
-    const control = this.useRecoveryCode() ? this.form.controls.recoveryCode : this.form.controls.code;
+    const control = this.useRecoveryCode()
+      ? this.form.controls.recoveryCode
+      : this.form.controls.code;
 
     if (control.invalid) {
       control.markAsTouched();
@@ -81,7 +89,10 @@ export class TwoFactorLoginComponent implements OnInit {
         error: (error: unknown) => {
           if (error instanceof HttpErrorResponse && error.error?.code === 'invalid_challenge') {
             this.auth.clearChallenge();
-            void this.router.navigate(['/login'], { queryParams: { challengeExpired: 1 }, replaceUrl: true });
+            void this.router.navigate(['/login'], {
+              queryParams: { challengeExpired: 1 },
+              replaceUrl: true,
+            });
             return;
           }
 
@@ -99,7 +110,9 @@ export class TwoFactorLoginComponent implements OnInit {
 
     this.permissions.ensureLoaded().subscribe({
       next: () =>
-        void this.router.navigateByUrl(this.permissions.can(PermissionNames.DashboardRead) ? '/dashboard' : '/profile'),
+        void this.router.navigateByUrl(
+          this.permissions.can(PermissionNames.DashboardRead) ? '/dashboard' : '/profile',
+        ),
       error: () => void this.router.navigateByUrl('/profile'),
     });
   }

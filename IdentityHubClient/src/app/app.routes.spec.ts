@@ -18,7 +18,7 @@ const RESTRICTED = [
 const MAX_REDIRECTS = 5;
 
 function withoutComponents(route: Route): Route {
-  const { loadComponent: _loadComponent, children, ...rest } = route;
+  const { loadComponent, children, ...rest } = route;
   return route.redirectTo === undefined
     ? { ...rest, children: (children ?? []).map(withoutComponents) }
     : rest;

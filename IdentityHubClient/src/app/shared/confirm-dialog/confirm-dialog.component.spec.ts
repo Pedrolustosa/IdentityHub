@@ -35,6 +35,25 @@ describe('ConfirmDialogComponent', () => {
     expect(cancelled).not.toHaveBeenCalled();
   });
 
+  it('backdropClick_Cancels', () => {
+    const { fixture, confirmed, cancelled } = setup();
+
+    get<HTMLElement>(fixture, '[role="presentation"]').click();
+
+    expect(cancelled).toHaveBeenCalledOnce();
+    expect(confirmed).not.toHaveBeenCalled();
+  });
+
+  it('clickInsideTheDialog_DoesNotCancelOrPreventDefault', () => {
+    const { fixture, cancelled } = setup();
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+
+    get<HTMLElement>(fixture, '[role="dialog"]').dispatchEvent(event);
+
+    expect(cancelled).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(false);
+  });
+
   it('escapeKey_Cancels', () => {
     const { confirmed, cancelled } = setup();
 

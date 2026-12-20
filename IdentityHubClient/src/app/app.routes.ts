@@ -16,7 +16,9 @@ export const routes: Routes = [
     path: 'login/two-factor',
     canActivate: [guestGuard],
     loadComponent: () =>
-      import('./features/auth/two-factor-login/two-factor-login.component').then((m) => m.TwoFactorLoginComponent),
+      import('./features/auth/two-factor-login/two-factor-login.component').then(
+        (m) => m.TwoFactorLoginComponent,
+      ),
   },
   {
     path: 'register',
@@ -28,24 +30,32 @@ export const routes: Routes = [
     path: 'forgot-password',
     canActivate: [guestGuard],
     loadComponent: () =>
-      import('./features/auth/forgot-password/forgot-password.component').then((m) => m.ForgotPasswordComponent),
+      import('./features/auth/forgot-password/forgot-password.component').then(
+        (m) => m.ForgotPasswordComponent,
+      ),
   },
   {
     path: 'reset-password',
     canActivate: [guestGuard],
     loadComponent: () =>
-      import('./features/auth/reset-password/reset-password.component').then((m) => m.ResetPasswordComponent),
+      import('./features/auth/reset-password/reset-password.component').then(
+        (m) => m.ResetPasswordComponent,
+      ),
   },
   {
     path: 'confirm-email',
     loadComponent: () =>
-      import('./features/auth/confirm-email/confirm-email.component').then((m) => m.ConfirmEmailComponent),
+      import('./features/auth/confirm-email/confirm-email.component').then(
+        (m) => m.ConfirmEmailComponent,
+      ),
   },
   {
     path: 'change-password',
     canActivate: [authGuard],
     loadComponent: () =>
-      import('./features/auth/change-password/change-password.component').then((m) => m.ChangePasswordComponent),
+      import('./features/auth/change-password/change-password.component').then(
+        (m) => m.ChangePasswordComponent,
+      ),
   },
   {
     path: '',
@@ -58,7 +68,9 @@ export const routes: Routes = [
         path: 'dashboard',
         canActivate: [authGuard, permissionGuard(PermissionNames.DashboardRead)],
         loadComponent: () =>
-          import('./features/dashboard/dashboard/dashboard.component').then((m) => m.DashboardComponent),
+          import('./features/dashboard/dashboard/dashboard.component').then(
+            (m) => m.DashboardComponent,
+          ),
       },
       {
         path: 'profile',
@@ -69,18 +81,23 @@ export const routes: Routes = [
         path: 'users',
         canActivate: [authGuard, permissionGuard(PermissionNames.UsersRead)],
         loadComponent: () =>
-          import('./features/users/users-list/users-list.component').then((m) => m.UsersListComponent),
+          import('./features/users/users-list/users-list.component').then(
+            (m) => m.UsersListComponent,
+          ),
       },
       {
         path: 'roles',
         canActivate: [authGuard, permissionGuard(PermissionNames.RolesRead)],
-        loadComponent: () => import('./features/roles/roles/roles.component').then((m) => m.RolesComponent),
+        loadComponent: () =>
+          import('./features/roles/roles/roles.component').then((m) => m.RolesComponent),
       },
       {
         path: 'sessions',
         canActivate: [authGuard],
         loadComponent: () =>
-          import('./features/sessions/sessions/sessions.component').then((m) => m.SessionsComponent),
+          import('./features/sessions/sessions/sessions.component').then(
+            (m) => m.SessionsComponent,
+          ),
       },
       {
         path: 'api-keys',
@@ -92,13 +109,17 @@ export const routes: Routes = [
         path: 'access-requests',
         canActivate: [authGuard],
         loadComponent: () =>
-          import('./features/access-requests/my-access/my-access.component').then((m) => m.MyAccessComponent),
+          import('./features/access-requests/my-access/my-access.component').then(
+            (m) => m.MyAccessComponent,
+          ),
       },
       {
         path: 'access-requests/review',
         canActivate: [authGuard, permissionGuard(PermissionNames.AccessReview)],
         loadComponent: () =>
-          import('./features/access-requests/review/review.component').then((m) => m.AccessReviewComponent),
+          import('./features/access-requests/review/review.component').then(
+            (m) => m.AccessReviewComponent,
+          ),
       },
       {
         path: 'oidc/clients',
@@ -117,13 +138,16 @@ export const routes: Routes = [
       {
         path: 'audit',
         canActivate: [authGuard, permissionGuard(PermissionNames.AuditRead)],
-        loadComponent: () => import('./features/audit/audit/audit.component').then((m) => m.AuditComponent),
+        loadComponent: () =>
+          import('./features/audit/audit/audit.component').then((m) => m.AuditComponent),
       },
       {
         path: 'assistant',
         canActivate: [authGuard, permissionGuard(PermissionNames.AssistantUse)],
         loadComponent: () =>
-          import('./features/assistant/assistant/assistant.component').then((m) => m.AssistantComponent),
+          import('./features/assistant/assistant/assistant.component').then(
+            (m) => m.AssistantComponent,
+          ),
       },
       { path: '', pathMatch: 'full', redirectTo: 'profile' },
     ],
@@ -137,7 +161,9 @@ export const routes: Routes = [
   {
     path: 'oidc/signed-out',
     loadComponent: () =>
-      import('./features/oidc/signed-out/signed-out.component').then((m) => m.OidcSignedOutComponent),
+      import('./features/oidc/signed-out/signed-out.component').then(
+        (m) => m.OidcSignedOutComponent,
+      ),
   },
   { path: '**', redirectTo: 'login' },
 ];

@@ -2,7 +2,6 @@ import { PermissionHolder } from '../../../core/models/access.models';
 import { buildPage } from '../../../../testing/fixtures';
 import { useTestEnvironment } from '../../../../testing/test-base';
 import {
-  expectRequest,
   render,
   respond,
   setupComponentTest,
@@ -43,7 +42,12 @@ describe('HoldersTabComponent', () => {
       ],
     };
 
-    respond(fixture, 'GET', '/api/access/permissions/users.read/holders?page=1&pageSize=20', buildPage([holder]));
+    respond(
+      fixture,
+      'GET',
+      '/api/access/permissions/users.read/holders?page=1&pageSize=20',
+      buildPage([holder]),
+    );
 
     const text = textOf(fixture);
     expect(text).toContain('Ana');

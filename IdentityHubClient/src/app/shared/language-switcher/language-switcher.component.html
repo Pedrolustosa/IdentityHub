@@ -1,4 +1,8 @@
-<div role="radiogroup" [attr.aria-label]="'language.label' | translate" class="flex items-center gap-0.5">
+<div
+  role="radiogroup"
+  [attr.aria-label]="'language.label' | translate"
+  class="flex items-center gap-0.5"
+>
   @for (option of options; track option.code; let i = $index) {
     @let active = option.code === current();
     <button
@@ -16,9 +20,18 @@
       (keydown)="onKeydown($event, i)"
       (focus)="focusIndex.set(i)"
     >
-      <img class="flag h-[21px] w-7 rounded-[3px] object-cover" [src]="'flags/' + option.flag + '.svg'" alt="" width="28" height="21" />
+      <img
+        class="flag h-[21px] w-7 rounded-[3px] object-cover"
+        [src]="'flags/' + option.flag + '.svg'"
+        alt=""
+        width="28"
+        height="21"
+      />
       @if (active) {
-        <span class="absolute bottom-0.5 left-1/2 h-1 w-4 -translate-x-1/2 rounded-full bg-indigo-600 dark:bg-indigo-400" aria-hidden="true"></span>
+        <span
+          class="absolute bottom-0.5 left-1/2 h-1 w-4 -translate-x-1/2 rounded-full bg-indigo-600 dark:bg-indigo-400"
+          aria-hidden="true"
+        ></span>
       }
     </button>
   }

@@ -14,6 +14,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
+using IdentityHub.Api.OpenApi;
 using Microsoft.OpenApi;
 
 namespace IdentityHub.Api.Extensions;
@@ -110,7 +111,7 @@ public static class ServiceCollectionExtensions
                 Description = "User management platform with authentication, profiles and roles."
             });
 
-            options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+            options.AddSecurityDefinition(ApiKeyAuthenticationDefaults.JwtOnly, new OpenApiSecurityScheme
             {
                 Name = "Authorization",
                 Type = SecuritySchemeType.Http,
@@ -128,15 +129,13 @@ public static class ServiceCollectionExtensions
                 Description = "Paste a personal API key (ihk_...)."
             });
 
-            options.AddSecurityRequirement(document => new OpenApiSecurityRequirement
-            {
-                [new OpenApiSecuritySchemeReference("Bearer", document)] = []
-            });
-
-            options.AddSecurityRequirement(document => new OpenApiSecurityRequirement
-            {
-                [new OpenApiSecuritySchemeReference(ApiKeyAuthenticationDefaults.Scheme, document)] = []
-            });
+            options.CustomOperationIds(api => OpenApiTags.OperationId(
+                api.ActionDescriptor.RouteValues["controller"], api.ActionDescriptor.RouteValues["action"]));
+            options.TagActionsBy(api => [OpenApiTags.For(api.ActionDescriptor.RouteValues["controller"])]);
+            options.OrderActionsBy(api => $"{api.RelativePath}:{api.HttpMethod}");
+            options.OperationFilter<SecurityRequirementsOperationFilter>();
+            options.OperationFilter<StandardResponsesOperationFilter>();
+            options.SchemaFilter<ProblemDetailsSchemaFilter>();
         });
 
         return services;

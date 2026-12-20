@@ -14,7 +14,13 @@ import { ThemeToggleComponent } from '../../../shared/theme-toggle/theme-toggle.
 
 @Component({
   selector: 'app-login',
-  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, LanguageSwitcherComponent, ThemeToggleComponent],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    TranslatePipe,
+    LanguageSwitcherComponent,
+    ThemeToggleComponent,
+  ],
   templateUrl: './login.component.html',
   styleUrl: './login.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -86,7 +92,8 @@ export class LoginComponent implements OnInit {
 
           if (response.requiresTwoFactor) {
             void this.router.navigate(['/login/two-factor'], {
-              queryParams: returnUrl?.startsWith('/') && !returnUrl.startsWith('//') ? { returnUrl } : {},
+              queryParams:
+                returnUrl?.startsWith('/') && !returnUrl.startsWith('//') ? { returnUrl } : {},
             });
             return;
           }
@@ -130,7 +137,9 @@ export class LoginComponent implements OnInit {
 
     this.permissions.ensureLoaded().subscribe({
       next: () =>
-        void this.router.navigateByUrl(this.permissions.can(PermissionNames.DashboardRead) ? '/dashboard' : '/profile'),
+        void this.router.navigateByUrl(
+          this.permissions.can(PermissionNames.DashboardRead) ? '/dashboard' : '/profile',
+        ),
       error: () => void this.router.navigateByUrl('/profile'),
     });
   }

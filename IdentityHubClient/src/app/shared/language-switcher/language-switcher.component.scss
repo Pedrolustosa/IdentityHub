@@ -5,7 +5,9 @@
 .flag {
   box-shadow: 0 0 0 1px rgb(148 163 184); // slate-400 outline keeps light flag edges visible
   opacity: 0.7;
-  transition: opacity 150ms, box-shadow 150ms;
+  transition:
+    opacity 150ms,
+    box-shadow 150ms;
 }
 
 .flag-option:hover .flag,

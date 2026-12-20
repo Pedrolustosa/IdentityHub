@@ -21,6 +21,8 @@ public class ApiKeysController(
     ICommandHandler<RevokeApiKeyCommand, Unit> revokeApiKey) : ControllerBase
 {
     [HttpGet]
+    [EndpointSummary("List the API keys of the current user")]
+    [ProducesResponseType<IReadOnlyList<ApiKeyDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> List(CancellationToken cancellationToken)
     {
         var result = await listApiKeys.HandleAsync(new ListApiKeysQuery(User.GetUserId()), cancellationToken);
@@ -29,6 +31,10 @@ public class ApiKeysController(
     }
 
     [HttpPost]
+    [EndpointSummary("Create an API key")]
+    [ProducesResponseType<CreateApiKeyResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> Create(CreateApiKeyRequest request, CancellationToken cancellationToken)
     {
         var command = new CreateApiKeyCommand(
@@ -40,6 +46,10 @@ public class ApiKeysController(
     }
 
     [HttpDelete("{id:guid}")]
+    [EndpointSummary("Revoke an API key")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> Revoke(Guid id, CancellationToken cancellationToken)
     {
         var result = await revokeApiKey.HandleAsync(

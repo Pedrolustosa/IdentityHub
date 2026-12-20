@@ -18,6 +18,8 @@ public class SessionsController(
     ICommandHandler<RevokeOtherSessionsCommand, Unit> revokeOtherSessions) : ControllerBase
 {
     [HttpGet]
+    [EndpointSummary("List the sessions of the current user")]
+    [ProducesResponseType<IReadOnlyList<SessionDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> List(CancellationToken cancellationToken)
     {
         var result = await listSessions.HandleAsync(
@@ -27,6 +29,9 @@ public class SessionsController(
     }
 
     [HttpDelete("others")]
+    [EndpointSummary("End every other session of the current user")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> RevokeOthers(CancellationToken cancellationToken)
     {
         var result = await revokeOtherSessions.HandleAsync(
@@ -36,6 +41,10 @@ public class SessionsController(
     }
 
     [HttpDelete("{sessionId:guid}")]
+    [EndpointSummary("End one session of the current user")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> Revoke(Guid sessionId, CancellationToken cancellationToken)
     {
         var result = await revokeSession.HandleAsync(

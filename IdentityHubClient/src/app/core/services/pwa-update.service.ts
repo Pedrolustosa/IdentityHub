@@ -1,4 +1,12 @@
-import { ApplicationRef, DOCUMENT, DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import {
+  ApplicationRef,
+  DOCUMENT,
+  DestroyRef,
+  Injectable,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SwUpdate, VersionReadyEvent } from '@angular/service-worker';
 import { filter, first, switchMap, timer } from 'rxjs';

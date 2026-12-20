@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -16,7 +24,12 @@ import { LanguageService } from '../../../core/services/language.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { PermissionService } from '../../../core/services/permission.service';
 import { getErrorMessage } from '../../../core/utils/api-error';
-import { formatElapsed, formatHours, formatRemaining, remainingSeconds } from '../../../core/utils/duration';
+import {
+  formatElapsed,
+  formatHours,
+  formatRemaining,
+  remainingSeconds,
+} from '../../../core/utils/duration';
 import { ApproveDialogComponent } from '../approve-dialog/approve-dialog.component';
 import { DenyDialogComponent } from '../deny-dialog/deny-dialog.component';
 
@@ -104,7 +117,10 @@ export class AccessReviewComponent {
         statusClass: STATUS_CLASSES[request.status],
         requested: formatHours(request.requestedHours, this.translate),
         granted: request.grantedHours ? formatHours(request.grantedHours, this.translate) : null,
-        waiting: request.status === 'Pending' ? formatElapsed(request.createdAt, now, this.translate) : null,
+        waiting:
+          request.status === 'Pending'
+            ? formatElapsed(request.createdAt, now, this.translate)
+            : null,
         remaining: seconds > 0 ? formatRemaining(seconds, this.translate) : null,
         createdAt: this.formatDate(request.createdAt),
         decidedAt: request.decidedAt ? this.formatDate(request.decidedAt) : null,

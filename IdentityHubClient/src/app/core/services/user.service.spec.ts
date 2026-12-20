@@ -37,9 +37,7 @@ describe('UserService', () => {
   it('updateMe_WithProblemDetails_PropagatesStatusAndBody', () => {
     const problem = { title: 'Validation failed', status: 400, errors: { FullName: ['Required'] } };
     const onError = vi.fn<(error: HttpErrorResponse) => void>();
-    service
-      .updateMe({ fullName: '', phoneNumber: null })
-      .subscribe({ error: onError });
+    service.updateMe({ fullName: '', phoneNumber: null }).subscribe({ error: onError });
 
     failWith(expectRequest('PUT', '/api/users/me'), 400, problem);
 

@@ -1,20 +1,29 @@
-<div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-black/60 p-4" (click)="cancel()">
+<div
+  class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-black/60 p-4"
+  role="presentation"
+  (click)="$event.target === $event.currentTarget ? cancel() : undefined"
+>
   <div
     role="dialog"
     aria-modal="true"
     aria-labelledby="client-form-title"
     class="max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-xl ring-1 ring-slate-200 dark:ring-slate-800"
-    (click)="$event.stopPropagation()"
   >
     <h2 id="client-form-title" class="text-lg font-semibold text-slate-900 dark:text-slate-100">
       {{ (editing() ? 'oidc.form.editTitle' : 'oidc.form.createTitle') | translate }}
     </h2>
-    <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ 'oidc.form.subtitle' | translate }}</p>
+    <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+      {{ 'oidc.form.subtitle' | translate }}
+    </p>
 
     <form [formGroup]="form" (ngSubmit)="submit()" class="mt-5 space-y-5" novalidate>
       <div class="grid gap-4 sm:grid-cols-2">
         <div>
-          <label for="client-name" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">{{ 'oidc.form.name' | translate }}</label>
+          <label
+            for="client-name"
+            class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300"
+            >{{ 'oidc.form.name' | translate }}</label
+          >
           <input
             id="client-name"
             type="text"
@@ -23,13 +32,23 @@
             autocomplete="off"
             class="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40"
           />
-          @if (hasError('displayName', 'required') || hasError('displayName', 'minlength') || hasError('displayName', 'maxlength')) {
-            <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ 'oidc.form.errors.nameLength' | translate }}</p>
+          @if (
+            hasError('displayName', 'required') ||
+            hasError('displayName', 'minlength') ||
+            hasError('displayName', 'maxlength')
+          ) {
+            <p class="mt-1 text-xs text-red-600 dark:text-red-400">
+              {{ 'oidc.form.errors.nameLength' | translate }}
+            </p>
           }
         </div>
 
         <div>
-          <label for="client-id" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">{{ 'oidc.form.clientId' | translate }}</label>
+          <label
+            for="client-id"
+            class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300"
+            >{{ 'oidc.form.clientId' | translate }}</label
+          >
           <input
             id="client-id"
             type="text"
@@ -39,17 +58,32 @@
             (input)="onClientIdInput()"
             class="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 font-mono text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40 disabled:bg-slate-100 dark:disabled:bg-slate-800 disabled:text-slate-500 dark:disabled:text-slate-400"
           />
-          @if (hasError('clientId', 'required') || hasError('clientId', 'minlength') || hasError('clientId', 'maxlength') || hasError('clientId', 'pattern')) {
-            <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ 'oidc.form.errors.clientId' | translate }}</p>
+          @if (
+            hasError('clientId', 'required') ||
+            hasError('clientId', 'minlength') ||
+            hasError('clientId', 'maxlength') ||
+            hasError('clientId', 'pattern')
+          ) {
+            <p class="mt-1 text-xs text-red-600 dark:text-red-400">
+              {{ 'oidc.form.errors.clientId' | translate }}
+            </p>
           } @else {
-            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ (editing() ? 'oidc.form.locked' : 'oidc.form.clientIdHint') | translate }}</p>
+            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              {{ (editing() ? 'oidc.form.locked' : 'oidc.form.clientIdHint') | translate }}
+            </p>
           }
         </div>
       </div>
 
       <fieldset>
-        <legend class="mb-2 text-sm font-medium text-slate-700 dark:text-slate-300">{{ 'oidc.form.type' | translate }}</legend>
-        <div class="grid gap-3 sm:grid-cols-2" role="radiogroup" [attr.aria-label]="'oidc.form.type' | translate">
+        <legend class="mb-2 text-sm font-medium text-slate-700 dark:text-slate-300">
+          {{ 'oidc.form.type' | translate }}
+        </legend>
+        <div
+          class="grid gap-3 sm:grid-cols-2"
+          role="radiogroup"
+          [attr.aria-label]="'oidc.form.type' | translate"
+        >
           @for (option of ['Public', 'Confidential']; track option) {
             <button
               type="button"
@@ -58,10 +92,18 @@
               [disabled]="editing()"
               (click)="setType($any(option))"
               class="rounded-lg p-3 text-left ring-1 transition disabled:cursor-not-allowed"
-              [class]="type() === option ? 'ring-2 ring-indigo-500 bg-indigo-50 dark:bg-indigo-950/40' : 'ring-slate-200 dark:ring-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-60'"
+              [class]="
+                type() === option
+                  ? 'ring-2 ring-indigo-500 bg-indigo-50 dark:bg-indigo-950/40'
+                  : 'ring-slate-200 dark:ring-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-60'
+              "
             >
-              <span class="block text-sm font-medium text-slate-900 dark:text-slate-100">{{ 'oidc.types.' + option | translate }}</span>
-              <span class="block text-xs text-slate-500 dark:text-slate-400">{{ 'oidc.form.typeHints.' + option | translate }}</span>
+              <span class="block text-sm font-medium text-slate-900 dark:text-slate-100">{{
+                'oidc.types.' + option | translate
+              }}</span>
+              <span class="block text-xs text-slate-500 dark:text-slate-400">{{
+                'oidc.form.typeHints.' + option | translate
+              }}</span>
             </button>
           }
         </div>
@@ -69,7 +111,9 @@
 
       @for (list of ['redirect', 'postLogout']; track list) {
         <fieldset>
-          <legend class="mb-2 text-sm font-medium text-slate-700 dark:text-slate-300">{{ 'oidc.form.uris.' + list | translate }}</legend>
+          <legend class="mb-2 text-sm font-medium text-slate-700 dark:text-slate-300">
+            {{ 'oidc.form.uris.' + list | translate }}
+          </legend>
           <div class="space-y-2">
             @for (uri of uris($any(list)); track $index) {
               <div class="flex gap-2">
@@ -81,7 +125,11 @@
                   [attr.aria-invalid]="isUriInvalid(uri)"
                   placeholder="https://app.example.com/callback"
                   class="min-w-0 flex-1 rounded-lg border px-3 py-2 font-mono text-xs outline-none focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40"
-                  [class]="isUriInvalid(uri) ? 'border-red-400' : 'border-slate-300 dark:border-slate-600 focus:border-indigo-500'"
+                  [class]="
+                    isUriInvalid(uri)
+                      ? 'border-red-400'
+                      : 'border-slate-300 dark:border-slate-600 focus:border-indigo-500'
+                  "
                 />
                 <button
                   type="button"
@@ -104,19 +152,31 @@
           }
           @if (submitted() && (list === 'redirect' ? redirectInvalid() : postLogoutInvalid())) {
             <p class="mt-1 text-xs text-red-600 dark:text-red-400">
-              {{ (list === 'redirect' ? 'oidc.form.errors.redirectUris' : 'oidc.form.errors.postLogoutUris') | translate }}
+              {{
+                (list === 'redirect'
+                  ? 'oidc.form.errors.redirectUris'
+                  : 'oidc.form.errors.postLogoutUris'
+                ) | translate
+              }}
             </p>
           } @else {
-            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ 'oidc.form.uris.hint' | translate }}</p>
+            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              {{ 'oidc.form.uris.hint' | translate }}
+            </p>
           }
         </fieldset>
       }
 
       <fieldset>
-        <legend class="mb-2 text-sm font-medium text-slate-700 dark:text-slate-300">{{ 'oidc.form.scopes' | translate }}</legend>
+        <legend class="mb-2 text-sm font-medium text-slate-700 dark:text-slate-300">
+          {{ 'oidc.form.scopes' | translate }}
+        </legend>
         <div class="grid gap-2 sm:grid-cols-2">
           @for (scope of scopeNames; track scope) {
-            <label class="flex items-start gap-3 rounded-lg p-3 ring-1 ring-slate-200 dark:ring-slate-800" [class]="scope === 'openid' ? 'bg-slate-50 dark:bg-slate-800/50' : ''">
+            <label
+              class="flex items-start gap-3 rounded-lg p-3 ring-1 ring-slate-200 dark:ring-slate-800"
+              [class]="scope === 'openid' ? 'bg-slate-50 dark:bg-slate-800/50' : ''"
+            >
               <input
                 type="checkbox"
                 class="mt-1"
@@ -125,8 +185,12 @@
                 (change)="toggleScope(scope)"
               />
               <span>
-                <span class="block text-sm font-medium text-slate-900 dark:text-slate-100">{{ 'oidc.scopes.' + scope + '.name' | translate }}</span>
-                <span class="block font-mono text-xs text-slate-500 dark:text-slate-400">{{ scope }}</span>
+                <span class="block text-sm font-medium text-slate-900 dark:text-slate-100">{{
+                  'oidc.scopes.' + scope + '.name' | translate
+                }}</span>
+                <span class="block font-mono text-xs text-slate-500 dark:text-slate-400">{{
+                  scope
+                }}</span>
               </span>
             </label>
           }
@@ -134,8 +198,14 @@
       </fieldset>
 
       <fieldset>
-        <legend class="mb-2 text-sm font-medium text-slate-700 dark:text-slate-300">{{ 'oidc.form.consent' | translate }}</legend>
-        <div class="grid gap-3 sm:grid-cols-2" role="radiogroup" [attr.aria-label]="'oidc.form.consent' | translate">
+        <legend class="mb-2 text-sm font-medium text-slate-700 dark:text-slate-300">
+          {{ 'oidc.form.consent' | translate }}
+        </legend>
+        <div
+          class="grid gap-3 sm:grid-cols-2"
+          role="radiogroup"
+          [attr.aria-label]="'oidc.form.consent' | translate"
+        >
           @for (option of ['Explicit', 'Implicit']; track option) {
             <button
               type="button"
@@ -143,15 +213,26 @@
               [attr.aria-checked]="consentType() === option"
               (click)="setConsent($any(option))"
               class="rounded-lg p-3 text-left ring-1 transition"
-              [class]="consentType() === option ? 'ring-2 ring-indigo-500 bg-indigo-50 dark:bg-indigo-950/40' : 'ring-slate-200 dark:ring-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800'"
+              [class]="
+                consentType() === option
+                  ? 'ring-2 ring-indigo-500 bg-indigo-50 dark:bg-indigo-950/40'
+                  : 'ring-slate-200 dark:ring-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800'
+              "
             >
-              <span class="block text-sm font-medium text-slate-900 dark:text-slate-100">{{ 'oidc.consentTypes.' + option | translate }}</span>
-              <span class="block text-xs text-slate-500 dark:text-slate-400">{{ 'oidc.form.consentHints.' + option | translate }}</span>
+              <span class="block text-sm font-medium text-slate-900 dark:text-slate-100">{{
+                'oidc.consentTypes.' + option | translate
+              }}</span>
+              <span class="block text-xs text-slate-500 dark:text-slate-400">{{
+                'oidc.form.consentHints.' + option | translate
+              }}</span>
             </button>
           }
         </div>
         @if (consentType() === 'Implicit') {
-          <p class="mt-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-xs text-amber-800 dark:text-amber-200" role="alert">
+          <p
+            class="mt-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-xs text-amber-800 dark:text-amber-200"
+            role="alert"
+          >
             {{ 'oidc.form.implicitWarning' | translate }}
           </p>
         }

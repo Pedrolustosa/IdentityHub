@@ -118,7 +118,9 @@ public sealed class AccessRequestTestContext : IDisposable
 
     public List<string> SessionEvents { get; } = [];
 
-    private SessionFakes Sessions => field ??= new SessionFakes(SessionEvents.Add);
+    private SessionFakes? sessions;
+
+    private SessionFakes Sessions => sessions ??= new SessionFakes(SessionEvents.Add);
 
     public IPermissionService PermissionService => Services.GetRequiredService<IPermissionService>();
 

@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -71,7 +79,9 @@ export class WhatIfTabComponent {
   });
 
   protected readonly risks = computed<AccessRisk[]>(() =>
-    [...(this.result()?.risks ?? [])].sort((a, b) => SeverityOrder[a.severity] - SeverityOrder[b.severity]),
+    [...(this.result()?.risks ?? [])].sort(
+      (a, b) => SeverityOrder[a.severity] - SeverityOrder[b.severity],
+    ),
   );
 
   protected needsUser(type: ScenarioChangeType): boolean {
@@ -87,7 +97,9 @@ export class WhatIfTabComponent {
   }
 
   protected addRow(): void {
-    this.rows.update((rows) => (rows.length < MaxScenarioChanges ? [...rows, this.newRow()] : rows));
+    this.rows.update((rows) =>
+      rows.length < MaxScenarioChanges ? [...rows, this.newRow()] : rows,
+    );
   }
 
   protected removeRow(id: number): void {

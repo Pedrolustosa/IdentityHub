@@ -1,9 +1,22 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TranslatePipe } from '@ngx-translate/core';
 import { finalize } from 'rxjs';
-import { ACCESS_REQUEST_MAX_HOURS, ACCESS_REQUEST_MIN_HOURS } from '../../../core/models/access-request.models';
+import {
+  ACCESS_REQUEST_MAX_HOURS,
+  ACCESS_REQUEST_MIN_HOURS,
+} from '../../../core/models/access-request.models';
 import { Role, RoleFormRequest } from '../../../core/models/role.models';
 import { RoleService } from '../../../core/services/role.service';
 import { NotificationService } from '../../../core/services/notification.service';
@@ -35,19 +48,35 @@ export class RoleFormDialogComponent implements OnInit {
   protected readonly canBeRequestable = computed(() => this.role()?.canBeRequestable ?? true);
 
   protected readonly form = this.fb.group({
-    name: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(50), Validators.pattern(ROLE_NAME_PATTERN)]],
+    name: [
+      '',
+      [
+        Validators.required,
+        Validators.minLength(3),
+        Validators.maxLength(50),
+        Validators.pattern(ROLE_NAME_PATTERN),
+      ],
+    ],
     description: ['', [Validators.maxLength(200)]],
     isRequestable: [false],
     maxGrantHours: [
       ACCESS_REQUEST_MIN_HOURS,
-      [Validators.required, Validators.min(ACCESS_REQUEST_MIN_HOURS), Validators.max(ACCESS_REQUEST_MAX_HOURS)],
+      [
+        Validators.required,
+        Validators.min(ACCESS_REQUEST_MIN_HOURS),
+        Validators.max(ACCESS_REQUEST_MAX_HOURS),
+      ],
     ],
   });
 
-  protected readonly requestable = toSignal(this.form.controls.isRequestable.valueChanges, { initialValue: false });
+  protected readonly requestable = toSignal(this.form.controls.isRequestable.valueChanges, {
+    initialValue: false,
+  });
 
   constructor() {
-    this.form.controls.isRequestable.valueChanges.pipe(takeUntilDestroyed()).subscribe((value) => this.toggleMaxHours(value));
+    this.form.controls.isRequestable.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe((value) => this.toggleMaxHours(value));
     this.toggleMaxHours(false);
   }
 

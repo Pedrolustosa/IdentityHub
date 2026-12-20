@@ -2,7 +2,14 @@ import { Permission, TemporaryGrant } from './role.models';
 
 export type { TemporaryGrant };
 
-export const AccessRequestStatuses = ['Pending', 'Approved', 'Denied', 'Cancelled', 'Expired', 'Revoked'] as const;
+export const AccessRequestStatuses = [
+  'Pending',
+  'Approved',
+  'Denied',
+  'Cancelled',
+  'Expired',
+  'Revoked',
+] as const;
 
 export type AccessRequestStatus = (typeof AccessRequestStatuses)[number];
 

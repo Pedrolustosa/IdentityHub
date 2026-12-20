@@ -1,5 +1,3 @@
-import { RoleName } from './auth.models';
-
 export interface UserListItem {
   id: string;
   fullName: string;

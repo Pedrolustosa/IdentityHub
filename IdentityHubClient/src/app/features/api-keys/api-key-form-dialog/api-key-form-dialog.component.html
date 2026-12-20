@@ -1,18 +1,33 @@
-<div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-black/60 p-4" (click)="cancel()">
+<div
+  class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-black/60 p-4"
+  role="presentation"
+  (click)="$event.target === $event.currentTarget ? cancel() : undefined"
+>
   <div
     role="dialog"
     aria-modal="true"
     aria-labelledby="api-key-dialog-title"
     class="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-xl ring-1 ring-slate-200 dark:ring-slate-800"
-    (click)="$event.stopPropagation()"
   >
     @if (createdKey(); as key) {
-      <h2 id="api-key-dialog-title" class="text-lg font-semibold text-slate-900 dark:text-slate-100">{{ 'apiKeys.reveal.title' | translate }}</h2>
+      <h2
+        id="api-key-dialog-title"
+        class="text-lg font-semibold text-slate-900 dark:text-slate-100"
+      >
+        {{ 'apiKeys.reveal.title' | translate }}
+      </h2>
 
-      <div class="mt-4 rounded-lg bg-amber-50 dark:bg-amber-950/40 px-4 py-3 text-sm text-amber-800 dark:text-amber-200">{{ 'apiKeys.reveal.warning' | translate }}</div>
+      <div
+        class="mt-4 rounded-lg bg-amber-50 dark:bg-amber-950/40 px-4 py-3 text-sm text-amber-800 dark:text-amber-200"
+      >
+        {{ 'apiKeys.reveal.warning' | translate }}
+      </div>
 
       <div class="mt-4 flex items-center gap-2">
-        <code class="min-w-0 flex-1 break-all rounded-lg bg-slate-100 dark:bg-slate-800 px-3 py-2 font-mono text-sm text-slate-800 dark:text-slate-200">{{ key }}</code>
+        <code
+          class="min-w-0 flex-1 break-all rounded-lg bg-slate-100 dark:bg-slate-800 px-3 py-2 font-mono text-sm text-slate-800 dark:text-slate-200"
+          >{{ key }}</code
+        >
         <button
           type="button"
           (click)="copy()"
@@ -32,12 +47,23 @@
         </button>
       </div>
     } @else {
-      <h2 id="api-key-dialog-title" class="text-lg font-semibold text-slate-900 dark:text-slate-100">{{ 'apiKeys.form.title' | translate }}</h2>
-      <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ 'apiKeys.form.subtitle' | translate }}</p>
+      <h2
+        id="api-key-dialog-title"
+        class="text-lg font-semibold text-slate-900 dark:text-slate-100"
+      >
+        {{ 'apiKeys.form.title' | translate }}
+      </h2>
+      <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+        {{ 'apiKeys.form.subtitle' | translate }}
+      </p>
 
       <form [formGroup]="form" (ngSubmit)="submit()" class="mt-5 space-y-4" novalidate>
         <div>
-          <label for="api-key-name" class="block text-sm font-medium text-slate-700 dark:text-slate-300">{{ 'apiKeys.form.name' | translate }}</label>
+          <label
+            for="api-key-name"
+            class="block text-sm font-medium text-slate-700 dark:text-slate-300"
+            >{{ 'apiKeys.form.name' | translate }}</label
+          >
           <input
             id="api-key-name"
             type="text"
@@ -46,7 +72,11 @@
             autocomplete="off"
             [placeholder]="'apiKeys.form.namePlaceholder' | translate"
             class="mt-1 block w-full rounded-lg border px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-            [class]="nameError() ? 'border-red-400 dark:border-red-500' : 'border-slate-300 dark:border-slate-600'"
+            [class]="
+              nameError()
+                ? 'border-red-400 dark:border-red-500'
+                : 'border-slate-300 dark:border-slate-600'
+            "
           />
           @if (nameError(); as message) {
             <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ message | translate }}</p>
@@ -54,14 +84,27 @@
         </div>
 
         <fieldset>
-          <legend class="block text-sm font-medium text-slate-700 dark:text-slate-300">{{ 'apiKeys.form.scope' | translate }}</legend>
+          <legend class="block text-sm font-medium text-slate-700 dark:text-slate-300">
+            {{ 'apiKeys.form.scope' | translate }}
+          </legend>
           <div class="mt-2 space-y-2">
             @for (scope of scopes; track scope) {
-              <label class="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 dark:border-slate-700 px-4 py-3 transition hover:bg-slate-50 dark:hover:bg-slate-800">
-                <input type="radio" formControlName="scope" [value]="scope" class="mt-0.5 h-4 w-4 border-slate-300 dark:border-slate-600 text-indigo-600 dark:text-indigo-400 focus:ring-indigo-500" />
+              <label
+                class="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 dark:border-slate-700 px-4 py-3 transition hover:bg-slate-50 dark:hover:bg-slate-800"
+              >
+                <input
+                  type="radio"
+                  formControlName="scope"
+                  [value]="scope"
+                  class="mt-0.5 h-4 w-4 border-slate-300 dark:border-slate-600 text-indigo-600 dark:text-indigo-400 focus:ring-indigo-500"
+                />
                 <span>
-                  <span class="block text-sm font-medium text-slate-700 dark:text-slate-300">{{ 'apiKeys.scope.' + scope | translate }}</span>
-                  <span class="block text-xs text-slate-500 dark:text-slate-400">{{ 'apiKeys.form.scopeHint.' + scope | translate }}</span>
+                  <span class="block text-sm font-medium text-slate-700 dark:text-slate-300">{{
+                    'apiKeys.scope.' + scope | translate
+                  }}</span>
+                  <span class="block text-xs text-slate-500 dark:text-slate-400">{{
+                    'apiKeys.form.scopeHint.' + scope | translate
+                  }}</span>
                 </span>
               </label>
             }
@@ -69,7 +112,11 @@
         </fieldset>
 
         <div>
-          <label for="api-key-expiration" class="block text-sm font-medium text-slate-700 dark:text-slate-300">{{ 'apiKeys.form.expiration' | translate }}</label>
+          <label
+            for="api-key-expiration"
+            class="block text-sm font-medium text-slate-700 dark:text-slate-300"
+            >{{ 'apiKeys.form.expiration' | translate }}</label
+          >
           <select
             id="api-key-expiration"
             formControlName="expiration"

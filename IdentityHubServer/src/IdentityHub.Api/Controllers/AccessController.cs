@@ -23,6 +23,9 @@ public class AccessController(
     IQueryHandler<ExplainAccessQuery, ExplainResponse> explain) : ControllerBase
 {
     [HttpGet("users/{userId}/effective")]
+    [EndpointSummary("Get the effective permissions of a user")]
+    [ProducesResponseType<EffectiveAccessResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Effective(string userId, CancellationToken cancellationToken)
     {
         var result = await effective.HandleAsync(new GetEffectiveAccessQuery(userId), cancellationToken);
@@ -31,6 +34,9 @@ public class AccessController(
     }
 
     [HttpPost("check")]
+    [EndpointSummary("Check whether a user has a permission")]
+    [ProducesResponseType<CheckAccessResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Check(CheckAccessRequest request, CancellationToken cancellationToken)
     {
         var result = await check.HandleAsync(ToQuery(request), cancellationToken);
@@ -39,6 +45,8 @@ public class AccessController(
     }
 
     [HttpGet("permissions/{permission}/holders")]
+    [EndpointSummary("List the users who hold a permission")]
+    [ProducesResponseType<PagedResponse<PermissionHolderDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Holders(
         string permission, [FromQuery] ListPermissionHoldersRequest request, CancellationToken cancellationToken)
     {
@@ -50,6 +58,8 @@ public class AccessController(
 
     [HttpPost("simulate")]
     [RequestSizeLimit(65536)]
+    [EndpointSummary("Simulate the effect of access changes")]
+    [ProducesResponseType<SimulationResponse>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Simulate(SimulateRequest request, CancellationToken cancellationToken)
     {
         var result = await simulate.HandleAsync(ToQuery(request), cancellationToken);
@@ -60,6 +70,11 @@ public class AccessController(
     [HttpPost("explain")]
     [RequestSizeLimit(65536)]
     [EnableRateLimiting(ServiceCollectionExtensions.AssistantPolicy)]
+    [EndpointSummary("Explain an access check or simulation with the AI assistant")]
+    [ProducesResponseType<ExplainResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status502BadGateway)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> Explain(ExplainRequest request, CancellationToken cancellationToken)
     {
         var query = new ExplainAccessQuery(

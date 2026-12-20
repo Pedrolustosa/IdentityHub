@@ -25,6 +25,8 @@ public class RolesController(
 {
     [HttpGet]
     [HasPermission(Permissions.RolesRead)]
+    [EndpointSummary("List roles")]
+    [ProducesResponseType<IReadOnlyList<RoleDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
     {
         var result = await listRoles.HandleAsync(new ListRolesQuery(), cancellationToken);
@@ -34,6 +36,10 @@ public class RolesController(
 
     [HttpPost]
     [HasPermission(Permissions.RolesManage)]
+    [EndpointSummary("Create a role")]
+    [ProducesResponseType<RoleDto>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> Create(CreateRoleRequest request, CancellationToken cancellationToken)
     {
         var result = await createRole.HandleAsync(
@@ -47,6 +53,11 @@ public class RolesController(
 
     [HttpPut("{id}")]
     [HasPermission(Permissions.RolesManage)]
+    [EndpointSummary("Update a role")]
+    [ProducesResponseType<RoleDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> Update(string id, UpdateRoleRequest request, CancellationToken cancellationToken)
     {
         var result = await updateRole.HandleAsync(
@@ -60,6 +71,11 @@ public class RolesController(
 
     [HttpPut("{id}/permissions")]
     [HasPermission(Permissions.RolesManage)]
+    [EndpointSummary("Replace the permissions of a role")]
+    [ProducesResponseType<RoleDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> SetPermissions(
         string id, SetRolePermissionsRequest request, CancellationToken cancellationToken)
     {
@@ -73,6 +89,11 @@ public class RolesController(
 
     [HttpDelete("{id}")]
     [HasPermission(Permissions.RolesManage)]
+    [EndpointSummary("Delete a role")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> Delete(string id, CancellationToken cancellationToken)
     {
         var result = await deleteRole.HandleAsync(
