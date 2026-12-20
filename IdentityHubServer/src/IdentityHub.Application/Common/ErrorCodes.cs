@@ -58,4 +58,7 @@ public static class ErrorCodes
     public const string SessionValidationUnavailable = "session_validation_unavailable";
     public const string RefreshTokenReused = "refresh_token_reused";
     public const string InvalidRole = "invalid_role";
+    public const string InvalidCredentials = "invalid_credentials";
+    public const string EmailNotConfirmed = "email_not_confirmed";
+    public const string InvalidConfirmationToken = "invalid_confirmation_token";
 }

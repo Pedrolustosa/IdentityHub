@@ -1,4 +1,5 @@
 using IdentityHub.Application.Abstractions;
+using IdentityHub.Application.Common;
 using IdentityHub.Infrastructure.Settings;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -21,12 +22,32 @@ public class LogEmailService(
         }
         else
         {
-            logger.LogInformation(
-                "Email \"{Subject}\" for {Recipient} was not sent: the Log provider only writes links in Development.",
-                EmailTemplates.PasswordReset(language, link).Subject,
-                EmailMask.Mask(email));
+            LogNotSent(EmailTemplates.PasswordReset(language, link).Subject, email);
         }
 
         return Task.CompletedTask;
+    }
+
+    public Task SendEmailConfirmationAsync(
+        string email, string userId, string token, string language, CancellationToken cancellationToken)
+    {
+        LogNotSent(EmailTemplates.EmailConfirmation(language, string.Empty).Subject, email);
+
+        return Task.CompletedTask;
+    }
+
+    public Task SendRegistrationAttemptAsync(string email, string language, CancellationToken cancellationToken)
+    {
+        LogNotSent(EmailTemplates.RegistrationAttempt(language, string.Empty).Subject, email);
+
+        return Task.CompletedTask;
+    }
+
+    private void LogNotSent(string subject, string email)
+    {
+        logger.LogInformation(
+            "Email \"{Subject}\" for {Recipient} was not sent: the Log provider only writes password reset links in Development.",
+            subject,
+            EmailMask.Mask(email));
     }
 }

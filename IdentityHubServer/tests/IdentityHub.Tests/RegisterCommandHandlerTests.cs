@@ -17,7 +17,9 @@ public class RegisterCommandHandlerTests
     public RegisterCommandHandlerTests() =>
         policy.Setup(item => item.SelfAssignableRoles).Returns(["User", "Partner"]);
 
-    private RegisterCommandHandler CreateHandler() => new(identity.Object, policy.Object, audit.Object);
+    private readonly Mock<IEmailDispatcher> emails = new();
+
+    private RegisterCommandHandler CreateHandler() => new(identity.Object, policy.Object, emails.Object, audit.Object);
 
     [Theory]
     [InlineData("User", "User")]
@@ -35,7 +37,7 @@ public class RegisterCommandHandlerTests
         var result = await CreateHandler().HandleAsync(command, CancellationToken.None);
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(user, result.Value);
+        Assert.Equal(user, result.Value!.User);
         identity.Verify(service => service.CreateUserAsync(
             "Test User", "test@identityhub.dev", "+5581999999999", "Password1", roleName), Times.Once);
     }
@@ -85,7 +87,7 @@ public class RegisterCommandHandlerTests
             CancellationToken.None);
 
         Assert.True(result.IsSuccess);
-        Assert.Equal("user-1", result.Value!.Id);
+        Assert.Equal("user-1", result.Value!.User!.Id);
     }
 
     [Fact]

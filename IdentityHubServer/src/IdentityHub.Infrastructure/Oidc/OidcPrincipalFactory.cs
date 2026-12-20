@@ -52,7 +52,7 @@ public class OidcPrincipalFactory(UserManager<ApplicationUser> users)
 
         identity.SetClaim(Claims.Name, scopes.Contains(OidcScopes.Profile) ? user.FullName : null);
         identity.SetClaim(Claims.Email, scopes.Contains(OidcScopes.Email) ? user.Email : null);
-        identity.SetClaim(Claims.EmailVerified, scopes.Contains(OidcScopes.Email) ? false : null);
+        identity.SetClaim(Claims.EmailVerified, scopes.Contains(OidcScopes.Email) ? user.EmailConfirmed : null);
         identity.SetClaims(Claims.Role, scopes.Contains(OidcScopes.Roles) ? await GetRolesAsync(user) : []);
         identity.SetDestinations(GetDestinations);
     }

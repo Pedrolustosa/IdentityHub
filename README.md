@@ -23,7 +23,7 @@
 
 **Sign-in and account**
 
-- **Authentication**: JWT access tokens, rotating refresh tokens, password reset by email and lockout after failed attempts. [Details](docs/authentication.md#authentication-and-password-reset)
+- **Authentication**: JWT access tokens, rotating refresh tokens, password reset by email, optional email confirmation and lockout after failed attempts. [Details](docs/authentication.md#authentication-and-password-reset)
 - **Two-factor authentication**: any TOTP authenticator app, with QR code setup and single-use recovery codes. [Details](docs/authentication.md#two-factor-authentication)
 - **Sessions**: see every signed-in device and end any session remotely, with immediate effect. [Details](docs/authentication.md#sessions)
 - **API keys**: personal keys for scripts, read-only or full access, stored only as hashes. [Details](docs/authentication.md#api-keys)
@@ -196,10 +196,13 @@ IdentityHub/
 - **Only hashes are stored.** Passwords are hashed by ASP.NET Core Identity. API keys, OIDC client secrets and refresh tokens are stored as hashes; plaintext values are shown or returned only once at issuance.
 - **Refresh-token reuse detection.** Presenting an already-rotated refresh token outside a short grace window (`Auth:RefreshTokenReuseGraceSeconds`, default 10) ends that session, audits the event and returns `401` with `refresh_token_reused`. Within the window, concurrent tabs get a fresh rotation instead of a revoke.
 - **Periodic token cleanup.** Expired and revoked refresh tokens, plus OpenIddict tokens and authorizations past retention, are removed by `Cleanup` (default every 24 hours). Audit entries are never deleted by this job.
-- **Nothing sensitive in the audit log or in production logs.** Passwords, tokens, codes and keys are left out. In Development only, the password reset link is written to the console.
+- **Nothing sensitive in the audit log or in production logs.** Passwords, tokens, codes and keys are left out. In Development only, the password reset link is written to the console; the email confirmation link never is.
 - **Tamper-evident audit log.** Critical operations and their audit entry are saved in the same transaction, and each entry is linked to the previous one by an HMAC. [See how it works](docs/administration.md#integrity)
 - **Immediate session revocation.** Ending a session, deactivating a user, changing roles, or changing the password through `POST /api/auth/change-password` (the only password-change path) invalidates the access tokens already issued and revokes every refresh token of that user. [See what is covered](docs/authentication.md#session-revocation)
-- **Request limits** on every route, stricter on sign-in and other sensitive ones. [See the limits](docs/configuration.md#request-limits)
+- **No account discovery at sign-in.** Unknown emails, wrong passwords and locked accounts get the same answer in the same time. Optional email confirmation (`Registration:RequireEmailConfirmation`, off by default) closes the same gap at registration. [See the details](docs/authentication.md#account-enumeration)
+- **Emails off the request path.** Reset and confirmation emails go through an in-memory queue with retries, and SMTP always uses TLS outside Development (`Email:Smtp:SecurityMode`, default `StartTls`; `UseSsl` was removed). [SMTP security](docs/deployment.md#smtp-security)
+- **Request limits** on every route, stricter on sign-in and other sensitive ones. IPv6 clients are counted by `/64` prefix (`RateLimiting:Ipv6PrefixLength`). [See the limits](docs/configuration.md#request-limits)
+- **Strict production checks.** Outside Development the API refuses to start with rate limiting off, non-https or local public URLs, or wildcard and local `AllowedHosts`. [See the rules](docs/deployment.md#production)
 - **Automated checks** on every pull request: tests, CodeQL, vulnerable dependencies and secret scanning. [See the pipelines](docs/development.md#continuous-integration)
 
 > [!WARNING]

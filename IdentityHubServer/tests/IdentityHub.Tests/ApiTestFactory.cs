@@ -38,6 +38,8 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
 
     public string AdminPassword { get; } = TestSecrets.NewPassword();
 
+    public string Host => environment == "Development" ? "localhost" : TestSecrets.ProductionHost;
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(environment);
@@ -56,7 +58,7 @@ public sealed class ApiTestFactory : WebApplicationFactory<Program>
 
     public HttpClient CreateHttpsClient() => CreateClient(new WebApplicationFactoryClientOptions
     {
-        BaseAddress = new Uri("https://localhost"),
+        BaseAddress = new Uri($"https://{Host}"),
         AllowAutoRedirect = false
     });
 

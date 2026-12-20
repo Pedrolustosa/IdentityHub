@@ -19,9 +19,12 @@ public class IdentityService(
     AppDbContext context,
     IAuditService audit,
     IOptions<TwoFactorSettings> twoFactorOptions,
-    IOptions<AccessRequestSettings> accessRequestOptions) : IIdentityService
+    IOptions<AccessRequestSettings> accessRequestOptions,
+    PasswordDecoy decoy) : IIdentityService
 {
     private const int RecoveryCodeCount = 8;
+
+    private static readonly ApplicationUser DecoyUser = new();
 
     internal static readonly DateTimeOffset DeactivatedUntil = DateTimeOffset.MaxValue;
 
@@ -202,6 +205,50 @@ public class IdentityService(
         return user is not null && await userManager.CheckPasswordAsync(user, password);
     }
 
+    public void VerifyDecoyPassword(string password) =>
+        _ = userManager.PasswordHasher.VerifyHashedPassword(DecoyUser, decoy.Hash, password);
+
+    public void HashDecoyPassword(string password) => _ = userManager.PasswordHasher.HashPassword(DecoyUser, password);
+
+    public async Task<Result> ValidatePasswordAsync(string password)
+    {
+        var errors = new List<IdentityError>();
+
+        foreach (var validator in userManager.PasswordValidators)
+        {
+            var validated = await validator.ValidateAsync(userManager, DecoyUser, password);
+            errors.AddRange(validated.Errors);
+        }
+
+        return errors.Count == 0
+            ? Result.Success()
+            : Result.Failure(ErrorKind.Validation, JoinErrors(IdentityResult.Failed([.. errors])));
+    }
+
+    public async Task<string?> GenerateEmailConfirmationTokenAsync(string userId)
+    {
+        var user = await userManager.FindByIdAsync(userId);
+        return user is null ? null : await userManager.GenerateEmailConfirmationTokenAsync(user);
+    }
+
+    public async Task<Result<UserDto>> ConfirmEmailAsync(string userId, string token)
+    {
+        var user = await userManager.FindByIdAsync(userId);
+
+        if (user is null || user.EmailConfirmed || string.IsNullOrWhiteSpace(token))
+        {
+            return Result<UserDto>.Failure(
+                ErrorKind.Validation, "Invalid or expired confirmation link.", ErrorCodes.InvalidConfirmationToken);
+        }
+
+        var confirmed = await userManager.ConfirmEmailAsync(user, token);
+
+        return confirmed.Succeeded
+            ? Result<UserDto>.Success(await ToDtoAsync(user))
+            : Result<UserDto>.Failure(
+                ErrorKind.Validation, "Invalid or expired confirmation link.", ErrorCodes.InvalidConfirmationToken);
+    }
+
     public Task<Result> VerifyCurrentPasswordAsync(
         string userId, string password, string route, string? ipAddress, string? userAgent, CancellationToken cancellationToken = default) =>
         VerifySecretAsync(
@@ -380,7 +427,9 @@ public class IdentityService(
         }
 
         var mustChangePassword = user.MustChangePassword;
+        var emailConfirmed = user.EmailConfirmed;
         user.MustChangePassword = false;
+        user.EmailConfirmed = true;
 
         var reset = await userManager.ResetPasswordAsync(user, token, newPassword);
 
@@ -390,6 +439,7 @@ public class IdentityService(
         }
 
         user.MustChangePassword = mustChangePassword;
+        user.EmailConfirmed = emailConfirmed;
 
         var invalidToken = userManager.ErrorDescriber.InvalidToken().Code;
 
@@ -599,7 +649,8 @@ public class IdentityService(
             user.AvatarFileName is not null,
             user.AvatarUpdatedAt?.Ticks,
             user.MustChangePassword,
-            user.TokenVersion);
+            user.TokenVersion,
+            user.EmailConfirmed);
     }
 
     public async Task<TwoFactorStatusDto> GetTwoFactorStatusAsync(string userId)

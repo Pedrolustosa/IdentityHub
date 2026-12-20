@@ -4,7 +4,6 @@ using IdentityHub.Application.Dtos;
 using IdentityHub.Domain.Constants;
 using IdentityHub.Domain.Enums;
 using IdentityHub.Infrastructure.Audit;
-using IdentityHub.Infrastructure.Email;
 using IdentityHub.Infrastructure.Identity;
 using IdentityHub.Infrastructure.Settings;
 using Microsoft.AspNetCore.Identity;

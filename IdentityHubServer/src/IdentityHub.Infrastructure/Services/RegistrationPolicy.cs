@@ -9,6 +9,8 @@ public class RegistrationPolicy(IOptions<RegistrationSettings> options) : IRegis
 {
     public IReadOnlyList<string> SelfAssignableRoles { get; } = Resolve(options.Value.SelfAssignableRoles);
 
+    public bool RequireEmailConfirmation { get; } = options.Value.RequireEmailConfirmation;
+
     private static IReadOnlyList<string> Resolve(IEnumerable<string> configured)
     {
         var roles = configured

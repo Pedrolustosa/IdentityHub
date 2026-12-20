@@ -19,11 +19,13 @@ public class LoginCommandHandlerTests
 
     private readonly Mock<IRefreshTokenRepository> refreshTokens = new();
     private readonly Mock<ITokenService> tokens = TestData.TokenService();
+    private readonly Mock<IRegistrationPolicy> registration = new();
 
     private LoginCommandHandler CreateHandler()
     {
         var issuer = new AuthTokenIssuer(tokens.Object, refreshTokens.Object, TimeProvider.System);
-        return new LoginCommandHandler(identity.Object, tokens.Object, issuer, refreshTokens.Object, audit.Object);
+        return new LoginCommandHandler(
+            identity.Object, tokens.Object, issuer, refreshTokens.Object, audit.Object, registration.Object);
     }
 
     [Fact]

@@ -5,6 +5,7 @@ namespace IdentityHub.Tests;
 internal static class TestSecrets
 {
     public const string AdminEmail = "root@identityhub.test";
+    public const string ProductionHost = "api.identityhub.test";
 
     public static string NewJwtKey() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(48));
 
@@ -31,7 +32,7 @@ internal static class TestSecrets
         foreach (var policy in new[]
                  {
                      "GlobalAnonymous", "Register", "Login", "RefreshToken", "ChangePassword", "PasswordReset",
-                     "TwoFactor", "ConnectToken"
+                     "TwoFactor", "ConnectToken", "ConfirmEmail", "ResendConfirmation"
                  })
         {
             settings[$"RateLimiting:{policy}:PermitLimit"] = "10000";
@@ -47,7 +48,9 @@ internal static class TestSecrets
         ["Email:Host"] = "smtp.identityhub.test",
         ["Email:Port"] = "587",
         ["Email:FromAddress"] = "noreply@identityhub.test",
-        ["AllowedHosts"] = "localhost",
+        ["AllowedHosts"] = ProductionHost,
+        ["App:ClientBaseUrl"] = "https://app.identityhub.test",
+        ["Oidc:LoginUiUrl"] = "https://app.identityhub.test",
         ["Cors:Origins:0"] = "https://app.identityhub.test",
         ["Oidc:Issuer"] = "https://id.identityhub.test",
         ["DataProtection:AllowUnprotectedKeys"] = "true"

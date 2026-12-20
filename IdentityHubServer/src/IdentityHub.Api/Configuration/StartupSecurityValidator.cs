@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Mail;
 using System.Text;
 using System.Text.RegularExpressions;
+using IdentityHub.Api.Extensions;
 using IdentityHub.Domain.Constants;
 using IdentityHub.Infrastructure.Persistence;
 using IdentityHub.Infrastructure.Settings;
@@ -13,6 +14,8 @@ namespace IdentityHub.Api.Configuration;
 
 public static partial class StartupSecurityValidator
 {
+    public const string SmtpSecurityModeKey = "Email:Smtp:SecurityMode";
+
     private const int MinKeyBytes = 32;
     private const int MinKeyDistinctCharacters = 12;
     private const int MaxAccessTokenMinutes = 1440;
@@ -31,8 +34,6 @@ public static partial class StartupSecurityValidator
     private static readonly string[] PlaceholderFragments =
         ["changeme", "change-me", "secret", "example", "your-", "default", "password"];
 
-    private static readonly string[] AnyHostValues = ["*", "0.0.0.0", "[::]"];
-
     private static readonly string[] RateLimitPolicies =
     [
         nameof(RateLimitingSettings.GlobalAnonymous),
@@ -42,7 +43,9 @@ public static partial class StartupSecurityValidator
         nameof(RateLimitingSettings.ChangePassword),
         nameof(RateLimitingSettings.PasswordReset),
         nameof(RateLimitingSettings.TwoFactor),
-        nameof(RateLimitingSettings.ConnectToken)
+        nameof(RateLimitingSettings.ConnectToken),
+        nameof(RateLimitingSettings.ConfirmEmail),
+        nameof(RateLimitingSettings.ResendConfirmation)
     ];
 
     public static async Task ValidateAsync(IServiceProvider services)
@@ -85,7 +88,8 @@ public static partial class StartupSecurityValidator
         ValidateSeedAdmin(context, problems);
         ValidateAi(configuration, problems);
         ValidateRegistration(configuration, problems);
-        ValidateRateLimiting(configuration, problems);
+        ValidateRateLimiting(configuration, context.IsDevelopment, problems);
+        ValidateSmtpSecurity(configuration, context.IsDevelopment, problems);
         ValidateForwardedHeaders(configuration, problems);
         ValidateIssuer(configuration, context.IsDevelopment, problems);
         ValidateOidcKeys(configuration, problems);
@@ -95,6 +99,8 @@ public static partial class StartupSecurityValidator
         if (!context.IsDevelopment)
         {
             ValidateEmail(configuration, problems);
+            ValidatePublicUrl(configuration, "App:ClientBaseUrl", problems);
+            ValidatePublicUrl(configuration, "Oidc:LoginUiUrl", problems);
             ValidateAllowedHosts(configuration, problems);
             ValidateCors(configuration, problems);
         }
@@ -496,16 +502,35 @@ public static partial class StartupSecurityValidator
         {
             problems.Add("Registration:SelfAssignableRoles must not include the Admin role.");
         }
+
+        if (configuration["Registration:RequireEmailConfirmation"] is { } value && !bool.TryParse(value, out _))
+        {
+            problems.Add("Registration:RequireEmailConfirmation must be true or false.");
+        }
     }
 
-    private static void ValidateRateLimiting(IConfiguration configuration, List<string> problems)
+    private static void ValidateRateLimiting(IConfiguration configuration, bool isDevelopment, List<string> problems)
     {
         var enabled = configuration["RateLimiting:Enabled"];
 
-        if (!string.IsNullOrWhiteSpace(enabled) && !bool.TryParse(enabled, out _))
+        if (!string.IsNullOrWhiteSpace(enabled))
         {
-            problems.Add("RateLimiting:Enabled must be true or false.");
+            if (!bool.TryParse(enabled, out var isEnabled))
+            {
+                problems.Add("RateLimiting:Enabled must be true or false.");
+            }
+            else if (!isEnabled && !isDevelopment)
+            {
+                problems.Add("RateLimiting:Enabled can be false only in Development.");
+            }
         }
+
+        ValidateRange(
+            configuration,
+            "RateLimiting:Ipv6PrefixLength",
+            ClientPartitionKey.MinIpv6PrefixLength,
+            ClientPartitionKey.MaxIpv6PrefixLength,
+            problems);
 
         foreach (var policy in RateLimitPolicies)
         {
@@ -552,9 +577,60 @@ public static partial class StartupSecurityValidator
             problems.Add("Oidc:Issuer must use https outside Development.");
         }
 
-        if (IsLocal(issuer))
+        if (LocalHost.IsLocal(issuer))
         {
             problems.Add("Oidc:Issuer must not point to localhost outside Development.");
+        }
+    }
+
+    private static void ValidateSmtpSecurity(IConfiguration configuration, bool isDevelopment, List<string> problems)
+    {
+        if (configuration[SmtpSecurityModeKey] is not { } value)
+        {
+            return;
+        }
+
+        if (!TryParseSmtpSecurityMode(value, out var mode))
+        {
+            problems.Add($"{SmtpSecurityModeKey} must be StartTls, SslOnConnect or None.");
+        }
+        else if (mode == SmtpSecurityMode.None && !isDevelopment)
+        {
+            problems.Add($"{SmtpSecurityModeKey} cannot be None outside Development.");
+        }
+    }
+
+    public static bool TryParseSmtpSecurityMode(string? value, out SmtpSecurityMode mode)
+    {
+        mode = new SmtpSettings().SecurityMode;
+
+        if (value is null)
+        {
+            return true;
+        }
+
+        var name = Enum.GetNames<SmtpSecurityMode>()
+            .FirstOrDefault(item => string.Equals(item, value.Trim(), StringComparison.OrdinalIgnoreCase));
+
+        return name is not null && Enum.TryParse(name, out mode);
+    }
+
+    private static void ValidatePublicUrl(IConfiguration configuration, string key, List<string> problems)
+    {
+        if (!Uri.TryCreate(configuration[key], UriKind.Absolute, out var uri))
+        {
+            problems.Add($"{key} is required and must be an absolute URL outside Development.");
+            return;
+        }
+
+        if (uri.Scheme != Uri.UriSchemeHttps)
+        {
+            problems.Add($"{key} must use https outside Development.");
+        }
+
+        if (LocalHost.IsLocal(uri))
+        {
+            problems.Add($"{key} must not point to a local host outside Development.");
         }
     }
 
@@ -580,13 +656,45 @@ public static partial class StartupSecurityValidator
 
     private static void ValidateAllowedHosts(IConfiguration configuration, List<string> problems)
     {
-        var hosts = (configuration["AllowedHosts"] ?? string.Empty)
-            .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var entries = (configuration["AllowedHosts"] ?? string.Empty).Split(';', StringSplitOptions.TrimEntries);
 
-        if (hosts.Length == 0 || hosts.Any(AnyHostValues.Contains))
+        if (entries.All(string.IsNullOrEmpty))
         {
             problems.Add("AllowedHosts must list the accepted host names outside Development.");
+            return;
         }
+
+        if (entries.Any(string.IsNullOrEmpty))
+        {
+            problems.Add("AllowedHosts must not contain empty entries outside Development.");
+        }
+
+        var named = entries.Where(entry => entry.Length > 0).ToList();
+
+        if (named.Any(entry => !IsAllowedWildcard(entry)))
+        {
+            problems.Add(
+                "AllowedHosts must not contain wildcards outside Development, except a leading subdomain wildcard (*.).");
+        }
+
+        if (named.Any(entry => LocalHost.IsLocal(HostOf(entry))))
+        {
+            problems.Add("AllowedHosts must not contain local hosts outside Development.");
+        }
+    }
+
+    private static bool IsAllowedWildcard(string entry)
+    {
+        var host = entry.StartsWith("*.", StringComparison.Ordinal) ? entry[2..] : entry;
+
+        return !host.Contains('*') && host.Trim('.').Length > 0;
+    }
+
+    private static string HostOf(string entry)
+    {
+        var host = new HostString(entry).Host;
+
+        return host.StartsWith("*.", StringComparison.Ordinal) ? host[2..] : host;
     }
 
     private static void ValidateCors(IConfiguration configuration, List<string> problems)
@@ -602,7 +710,7 @@ public static partial class StartupSecurityValidator
         if (origins.Any(origin => origin.Contains('*')
             || !Uri.TryCreate(origin, UriKind.Absolute, out var uri)
             || uri.Scheme != Uri.UriSchemeHttps
-            || IsLocal(uri)))
+            || LocalHost.IsLocal(uri)))
         {
             problems.Add("Cors:Origins must contain only https origins, without wildcards or localhost, outside Development.");
         }
@@ -625,9 +733,6 @@ public static partial class StartupSecurityValidator
 
     private static bool IsEmail(string? value) =>
         !string.IsNullOrWhiteSpace(value) && MailAddress.TryCreate(value, out var address) && address.Address == value;
-
-    private static bool IsLocal(Uri uri) =>
-        uri.IsLoopback || uri.Host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase);
 
     private static bool MeetsPolicy(string password, PasswordOptions policy) =>
         password.Length >= policy.RequiredLength

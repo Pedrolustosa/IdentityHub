@@ -71,6 +71,7 @@ public sealed class AccessRequestTestContext : IDisposable
             options.MaxPendingPerUser = MaxPending;
             options.PendingExpirationHours = PendingHours;
         });
+        services.AddSingleton<PasswordDecoy>();
         services.AddScoped<IIdentityService, IdentityService>();
         services.AddScoped<IPermissionService, PermissionService>();
         services.AddSingleton<ISessionInvalidator>(Sessions);

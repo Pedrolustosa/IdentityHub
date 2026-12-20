@@ -45,6 +45,39 @@ public class LogEmailServiceTests
         Assert.Contains(Token, await SendAsync("Development"));
     }
 
+    [Theory]
+    [InlineData("Development")]
+    [InlineData("Production")]
+    public async Task ConfirmationEmail_NeverWritesTheLinkOrTheToken(string environmentName)
+    {
+        var logger = new CapturingLogger();
+        var service = new LogEmailService(
+            Options.Create(new AppSettings { ClientBaseUrl = "https://app.identityhub.test" }),
+            Mock.Of<IHostEnvironment>(item => item.EnvironmentName == environmentName),
+            logger);
+
+        await service.SendEmailConfirmationAsync("pedro@identityhub.test", "user-1", Token, "pt", CancellationToken.None);
+        await service.SendRegistrationAttemptAsync("pedro@identityhub.test", "en", CancellationToken.None);
+
+        Assert.Equal(2, logger.Messages.Count);
+        Assert.All(logger.Messages, message =>
+        {
+            Assert.Contains("p***@identityhub.test", message);
+            Assert.DoesNotContain("pedro@", message);
+            Assert.DoesNotContain(Token, message);
+            Assert.DoesNotContain("https://", message);
+        });
+    }
+
+    [Fact]
+    public void ConfirmationLink_CarriesTheTokenInTheFragment()
+    {
+        var link = EmailTemplates.BuildConfirmationLink("https://app.identityhub.test/", "user 1", "a+b/c=");
+
+        Assert.Equal("https://app.identityhub.test/confirm-email#userId=user%201&token=a%2Bb%2Fc%3D", link);
+        Assert.Empty(new Uri(link).Query);
+    }
+
     private sealed class CapturingLogger : ILogger<LogEmailService>
     {
         public List<string> Messages { get; } = [];

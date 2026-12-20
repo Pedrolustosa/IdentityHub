@@ -20,7 +20,7 @@ Recorded events:
 
 | Area | Events |
 |---|---|
-| Account | `Register`, `LoginSuccess`, `LoginFailed`, `TokenRefreshed`, `Logout`, `ProfileUpdated`, `PasswordResetRequested`, `PasswordReset`, `PasswordChanged`, `AvatarUpdated`, `AvatarRemoved` |
+| Account | `Register`, `LoginSuccess`, `LoginFailed`, `TokenRefreshed`, `Logout`, `ProfileUpdated`, `PasswordResetRequested`, `PasswordReset`, `PasswordChanged`, `AvatarUpdated`, `AvatarRemoved`, `EmailConfirmed`, `RegistrationAttemptExistingEmail` |
 | User administration | `RoleAssigned`, `RoleRemoved`, `UserActivated`, `UserDeactivated`, `AdminBootstrapCreated` |
 | Roles | `RoleCreated`, `RoleUpdated`, `RoleDeleted`, `RolePermissionsChanged` |
 | Sessions | `SessionRevoked`, `OtherSessionsRevoked`, `TokenRejected` |

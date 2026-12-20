@@ -2,23 +2,38 @@ using IdentityHub.Application.Abstractions;
 using IdentityHub.Infrastructure.Settings;
 using MailKit;
 using MailKit.Net.Smtp;
-using MailKit.Security;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MimeKit;
 
 namespace IdentityHub.Infrastructure.Email;
 
-public class SmtpEmailService(
-    IOptions<AppSettings> app,
-    IOptions<EmailSettings> settings,
-    ILogger<SmtpEmailService> logger) : IEmailService
+public class SmtpEmailService(IOptions<AppSettings> app, IOptions<EmailSettings> settings) : IEmailService
 {
-    public async Task SendPasswordResetAsync(string email, string token, string language, CancellationToken cancellationToken)
+    public Task SendPasswordResetAsync(string email, string token, string language, CancellationToken cancellationToken)
+    {
+        var link = EmailTemplates.BuildResetLink(app.Value.ClientBaseUrl, email, token);
+
+        return SendAsync(email, EmailTemplates.PasswordReset(language, link), cancellationToken);
+    }
+
+    public Task SendEmailConfirmationAsync(
+        string email, string userId, string token, string language, CancellationToken cancellationToken)
+    {
+        var link = EmailTemplates.BuildConfirmationLink(app.Value.ClientBaseUrl, userId, token);
+
+        return SendAsync(email, EmailTemplates.EmailConfirmation(language, link), cancellationToken);
+    }
+
+    public Task SendRegistrationAttemptAsync(string email, string language, CancellationToken cancellationToken)
+    {
+        var link = EmailTemplates.BuildForgotPasswordLink(app.Value.ClientBaseUrl);
+
+        return SendAsync(email, EmailTemplates.RegistrationAttempt(language, link), cancellationToken);
+    }
+
+    private async Task SendAsync(string email, EmailContent content, CancellationToken cancellationToken)
     {
         var options = settings.Value;
-        var link = EmailTemplates.BuildResetLink(app.Value.ClientBaseUrl, email, token);
-        var content = EmailTemplates.PasswordReset(language, link);
 
         var message = new MimeMessage();
         message.From.Add(new MailboxAddress(options.FromName, options.FromAddress));
@@ -26,30 +41,22 @@ public class SmtpEmailService(
         message.Subject = content.Subject;
         message.Body = new BodyBuilder { HtmlBody = content.Html, TextBody = content.Text }.ToMessageBody();
 
-        try
+        using var client = new SmtpClient();
+
+        await client.ConnectAsync(
+            options.Host, options.Port, SmtpSecurityResolver.Resolve(options.Smtp.SecurityMode), cancellationToken);
+
+        if (!string.IsNullOrWhiteSpace(options.Username))
         {
-            using var client = new SmtpClient();
-
-            await client.ConnectAsync(
-                options.Host,
-                options.Port,
-                options.UseSsl ? SecureSocketOptions.Auto : SecureSocketOptions.None,
-                cancellationToken);
-
-            if (!string.IsNullOrWhiteSpace(options.Username))
+            if (!client.IsSecure)
             {
-                await client.AuthenticateAsync(options.Username, options.Password, cancellationToken);
+                throw new InvalidOperationException("SMTP credentials are only sent over an encrypted connection.");
             }
 
-            await client.SendAsync(new SendRequest(message), cancellationToken);
-            await client.DisconnectAsync(true, cancellationToken);
+            await client.AuthenticateAsync(options.Username, options.Password, cancellationToken);
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            logger.LogError(
-                "Failed to send password reset email: {ErrorType} {SmtpStatus}",
-                exception.GetType().Name,
-                (exception as SmtpCommandException)?.StatusCode);
-        }
+
+        await client.SendAsync(new SendRequest(message), cancellationToken);
+        await client.DisconnectAsync(true, cancellationToken);
     }
 }

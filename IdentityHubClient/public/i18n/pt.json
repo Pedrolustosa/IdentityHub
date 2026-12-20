@@ -161,7 +161,12 @@
       "submitting": "Entrando...",
       "noAccount": "Não tem uma conta?",
       "createAccount": "Criar conta",
-      "forgotPassword": "Esqueci minha senha"
+      "forgotPassword": "Esqueci minha senha",
+      "resendConfirmation": {
+        "button": "Reenviar e-mail de confirmação",
+        "sending": "Enviando...",
+        "sent": "Se a conta estiver aguardando confirmação, enviamos um novo link."
+      }
     },
     "register": {
       "title": "Crie sua conta",
@@ -175,7 +180,8 @@
       "submit": "Criar conta",
       "submitting": "Criando conta...",
       "hasAccount": "Já tem uma conta?",
-      "signIn": "Entrar"
+      "signIn": "Entrar",
+      "neutralMessage": "Se o e-mail puder ser usado, enviamos instruções para ele. Verifique a sua caixa de entrada."
     },
     "forgot": {
       "title": "Esqueceu a senha?",
@@ -210,6 +216,14 @@
       "useRecoveryCode": "Usar código de recuperação",
       "useAuthenticator": "Usar o aplicativo autenticador",
       "backToLogin": "Voltar para o login"
+    },
+    "confirmEmail": {
+      "title": "Confirmação de e-mail",
+      "confirming": "Confirmando o seu e-mail...",
+      "confirmed": "E-mail confirmado. Você já pode entrar.",
+      "invalidLink": "Este link de confirmação é inválido ou está incompleto.",
+      "failedHint": "Entre com o seu e-mail e senha para pedir um novo link de confirmação.",
+      "goToLogin": "Ir para o login"
     }
   },
   "changePassword": {
@@ -486,12 +500,15 @@
       "AuditVerified": "Integridade da auditoria verificada",
       "OidcKeysRotated": "Chaves OIDC rotacionadas",
       "BackupStarted": "Backup iniciado",
-      "AllSessionsRevoked": "Todas as sessões revogadas"
+      "AllSessionsRevoked": "Todas as sessões revogadas",
+      "EmailConfirmed": "E-mail confirmado",
+      "RegistrationAttemptExistingEmail": "Tentativa de cadastro com e-mail existente"
     },
     "reasons": {
       "invalid_credentials": "Credenciais inválidas",
       "account_deactivated": "Conta desativada",
-      "locked_out": "Conta bloqueada temporariamente"
+      "locked_out": "Conta bloqueada temporariamente",
+      "email_not_confirmed": "E-mail não confirmado"
     },
     "states": {
       "loading": "Carregando registros...",
@@ -631,8 +648,10 @@
       "self_review": "Você não pode revisar sua própria solicitação.",
       "insufficient_privileges": "Você precisa ter todas as permissões desta role para aprová-la.",
       "role_not_requestable": "Esta role não pode ser solicitada temporariamente.",
-      "password_unchanged": "A nova senha deve ser diferente da atual."
-    }
+      "password_unchanged": "A nova senha deve ser diferente da atual.",
+      "invalid_confirmation_token": "Este link de confirmação é inválido ou expirou."
+    },
+    "emailNotConfirmed": "Confirme o seu e-mail antes de entrar. Procure o link que enviamos para a sua caixa de entrada."
   },
   "apiKeys": {
     "title": "Chaves de API",

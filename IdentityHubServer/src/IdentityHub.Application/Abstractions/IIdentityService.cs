@@ -10,6 +10,11 @@ public interface IIdentityService
     Task<UserDto?> FindByEmailAsync(string email);
     Task<UserDto?> FindByIdAsync(string userId);
     Task<bool> CheckPasswordAsync(string userId, string password);
+    void VerifyDecoyPassword(string password);
+    void HashDecoyPassword(string password);
+    Task<Result> ValidatePasswordAsync(string password);
+    Task<string?> GenerateEmailConfirmationTokenAsync(string userId);
+    Task<Result<UserDto>> ConfirmEmailAsync(string userId, string token);
     Task<Result> VerifyCurrentPasswordAsync(
         string userId, string password, string route, string? ipAddress, string? userAgent, CancellationToken cancellationToken = default);
     Task<Result> VerifyTwoFactorCodeAsync(

@@ -33,7 +33,7 @@ Only the **Authorization Code flow with PKCE (`S256`)** is supported. Implicit, 
 |---|---|
 | `openid` | `sub` (always included) |
 | `profile` | `name` |
-| `email` | `email`, `email_verified` (always `false`: IdentityHub does not verify emails yet) |
+| `email` | `email`, `email_verified` (`true` once the user confirmed the email or reset the password through it; see [Email confirmation](authentication.md#email-confirmation)) |
 | `roles` | `role` |
 | `offline_access` | Issues a `refresh_token` |
 

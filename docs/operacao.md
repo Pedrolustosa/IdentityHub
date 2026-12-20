@@ -26,16 +26,20 @@ A API não inicia se uma regra for violada: ela lista todos os problemas pelo no
 | `ConnectionStrings__Default` | Opcional (`app.db` na pasta da API) | Caminho em disco persistente |
 | `Jwt__Key`, `Jwt__KeyId` | Chave obrigatória; `KeyId` opcional (`k1`) | Chave obrigatória, de um cofre de segredos |
 | `Audit__IntegrityKey`, `Audit__IntegrityKeyId` | Opcional: vazia, é derivada de `Jwt:Key` | Obrigatória e diferente de `Jwt:Key` |
-| `Oidc__Issuer`, `Oidc__LoginUiUrl` | Opcionais | Obrigatórias, com as URLs públicas |
+| `Oidc__Issuer`, `Oidc__LoginUiUrl` | Opcionais | Obrigatórias, com as URLs públicas em `https` e fora de host local |
 | `Oidc__KeysPath` | Opcional (`keys/` na pasta da API) | Pasta persistente e fora da pasta publicada |
 | `DataProtection__KeysPath` | Opcional (`keys/dataprotection`) | Pasta persistente das chaves do ASP.NET Data Protection |
 | `DataProtection__ProtectionMode` | `None` só em Development | `Certificate` (recomendado) ou `Dpapi` (só Windows) |
 | `DataProtection__CertificatePath` / `CertificatePassword` | Quando `Certificate` | PFX e senha; a senha só por segredo externo |
 | `Email__Provider`, `Email__Host`, `Email__Port`, `Email__FromAddress` | Opcionais (`Log`) | Obrigatórias (`Smtp`) |
+| `Email__Smtp__SecurityMode` | Opcional (`StartTls`); `None` aceito | `StartTls` ou `SslOnConnect`; `None` é recusado |
 | `Email__Username`, `Email__Password` | Não usadas com `Log` | Quando o servidor SMTP exige |
-| `AllowedHosts`, `Cors__Origins__0` | Opcionais | Obrigatórias |
+| `AllowedHosts`, `Cors__Origins__0` | Opcionais | Obrigatórias. `AllowedHosts` sem `*`, entradas vazias ou hosts locais (`*.dominio` é aceito) |
+| `RateLimiting__Enabled` | Opcional | Deve ser `true` |
+| `RateLimiting__Ipv6PrefixLength` | Opcional (`64`) | Opcional (`64`, de `48` a `128`) |
+| `Registration__RequireEmailConfirmation` | Opcional (`false`) | Opcional (`false`); ver [Email confirmation](authentication.md#email-confirmation) |
 | `ForwardedHeaders__KnownProxies__0` | Opcional | Obrigatória atrás de um proxy |
-| `App__ClientBaseUrl` | Opcional | URL pública do cliente |
+| `App__ClientBaseUrl` | Opcional | URL pública do cliente, em `https` e fora de host local |
 | `Backup__Enabled`, `Backup__Path` | Opcionais | Recomendadas; `Path` em outro disco |
 | `SeedAdmin__Email`, `SeedAdmin__Password` | Só enquanto não há Admin | Só enquanto não há Admin; remova depois |
 | `Ai__Provider`, `Ai__ApiKey` | Opcionais | Opcionais |
@@ -263,12 +267,18 @@ As mensagens abaixo são estáveis e podem ser usadas em alertas:
 | `SESSION_VALIDATION_FAILED` | Error | O estado das sessões não pôde ser lido; as requisições recebem `503` |
 | `REFRESH_TOKEN_REUSE_DETECTED` | Warning | Reuso de refresh token fora da tolerância. Verificar a sessão na auditoria, contatar o usuário e considerar [revogação total](#revogação-total) se o alcance for incerto |
 | `CLEANUP_FAILED` | Error | A limpeza periódica de tokens falhou. Verificar disco, banco e logs; a API continua no ar |
+| `EMAIL_DELIVERY_FAILED` | Error | Um e-mail falhou depois de 4 tentativas (espera de 1, 5 e 30 s). A mensagem traz o tipo, o destinatário mascarado e o tipo da exceção. Verificar o servidor SMTP, a credencial e `Email:Smtp:SecurityMode`. O usuário precisa pedir de novo |
+| `EMAIL_QUEUE_FULL` | Error | A fila de e-mails (1000 mensagens) está cheia e a mensagem foi descartada; a resposta HTTP não muda. Indica SMTP lento ou fora do ar, ou um volume anormal de pedidos |
+| `EMAIL_QUEUE_CLOSED` | Warning | Um e-mail foi pedido durante o desligamento da API e não foi enfileirado |
+| `REGISTRATION_ENUMERATION_OPEN` | Warning | Aparece na inicialização, fora de Development, com SMTP configurado e `Registration:RequireEmailConfirmation = false`: o cadastro revela se um e-mail já tem conta. Risco aceito enquanto a opção estiver desligada |
+| `SMTP_SECURITY_MODE_PORT_MISMATCH` | Warning | Aparece na inicialização, fora de Development: `StartTls` com a porta 465, ou `SslOnConnect` com 587 ou 25. Conferir a porta e o modo |
 
 `BACKUP_COMPLETED` (Information) confirma cada backup. Um dia sem essa mensagem também merece um alerta. `CLEANUP_COMPLETED` (Information) confirma cada limpeza (quantidades e duração). Um intervalo sem essa mensagem, com `Cleanup:Enabled`, degrada o `ready`.
 
 Acompanhe ainda:
 
 - **Picos de `429`** em `HTTP_REQUEST`: força bruta, um cliente em loop ou um proxy fora de `KnownProxies`, que faz todos os usuários dividirem o mesmo limite.
+- **Limites por prefixo IPv6.** Clientes IPv6 são contados pelo prefixo de `RateLimiting:Ipv6PrefixLength` bits (padrão `/64`, aceito de `48` a `128`); IPv4, pelo endereço inteiro. Um `/64` costuma ser uma única casa ou servidor, que pode trocar de endereço à vontade dentro dele, por isso conta como um cliente só. O custo: usuários atrás do mesmo `/64` (uma rede corporativa ou de operadora que distribui endereços de um só prefixo) dividem o limite. Se isso causar `429` legítimos, aumente o prefixo (por exemplo `/96`) ou os limites; reduzir para `/56` ou `/48` aperta o cerco a quem tem um bloco maior, à custa de mais usuários dividindo o mesmo limite.
 - **Picos de `401`** e de `ACCESS_TOKEN_REJECTED` com `session_revoked`: esperados depois de uma revogação; fora disso, podem ser tokens copiados em uso.
 
 ### Correlação de logs
@@ -349,3 +359,4 @@ A tarefa `TokenCleanupHostedService` remove periodicamente o que já não serve 
 - **Sem métricas exportáveis.** O acompanhamento é feito por logs e health checks. OpenTelemetry pode ser adotado no futuro.
 - **Rotação de JWT e de integridade exige reinício.** Só as chaves OIDC são trocadas com a API em uso.
 - **O intervalo entre dois backups pode ser perdido.** Não há réplica nem recuperação para um instante específico.
+- **A fila de e-mails fica na memória.** No desligamento normal, a API tenta entregar o que falta por até 10 segundos. Se o processo morrer (falha, `kill -9`, falta de memória) ou o prazo acabar, os e-mails ainda na fila se perdem sem registro individual, e o usuário precisa pedir de novo (esqueci a senha ou reenviar confirmação).

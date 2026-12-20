@@ -6,6 +6,9 @@ Sign-in, password reset, two-factor authentication, sessions and API keys.
 
 - [Authentication and password reset](#authentication-and-password-reset)
   - [Password reset](#password-reset)
+  - [Email delivery](#email-delivery)
+  - [Email confirmation](#email-confirmation)
+  - [Account enumeration](#account-enumeration)
 - [Two-factor authentication](#two-factor-authentication)
 - [Sessions](#sessions)
   - [Session revocation](#session-revocation)
@@ -26,7 +29,10 @@ Trade-off: inside the grace window, anyone who still holds a just-rotated token 
 | Endpoint | Purpose |
 |---|---|
 | `GET /api/auth/registration-roles` | Roles that can be chosen when registering |
-| `POST /api/auth/register` | Creates an account. Without `role`, the account gets `User`; a role outside the allowed list returns `403` with the code `role_not_allowed` |
+| `GET /api/auth/registration-options` | `{ roles, requireEmailConfirmation }`: the same roles, plus whether new accounts must confirm their email |
+| `POST /api/auth/register` | Creates an account. Without `role`, the account gets `User`; a role outside the allowed list returns `403` with the code `role_not_allowed`. With [email confirmation](#email-confirmation) on, the answer is always `202` with the same message |
+| `POST /api/auth/confirm-email` | Confirms the email with the data from the confirmation link (`204`) |
+| `POST /api/auth/resend-confirmation` | Sends the confirmation link again; always the same `202` |
 | `POST /api/auth/login` | Signs in; may ask for a 2FA code (see [Two-factor authentication](#two-factor-authentication)) |
 | `POST /api/auth/login/two-factor` | Second login step with an app or recovery code |
 | `POST /api/auth/refresh-token` | Exchanges a refresh token for new tokens (the old one stops working) |
@@ -37,7 +43,7 @@ Trade-off: inside the grace window, anyone who still holds a just-rotated token 
 
 The roles allowed at registration come from `Registration:SelfAssignableRoles` (default: only `User`). `Admin` can never be in that list; it is granted only by another Admin.
 
-After 5 wrong passwords in a row the account is locked for 15 minutes. The response is the same `401` for an unknown email, a wrong password and a locked account, so it does not reveal which one happened.
+After 5 wrong passwords in a row the account is locked for 15 minutes. The response is the same `401` with `code = invalid_credentials` for an unknown email, a wrong password and a locked account, and each of these runs exactly one password-hash check, so neither the answer nor its time reveals which one happened. See [Account enumeration](#account-enumeration).
 
 Wrong current passwords and 2FA codes on signed-in routes (`change-password`, `two-factor/disable`, `two-factor/enable`, `two-factor/recovery-codes`) use the same failure counter as login. A stolen session can therefore lock the owner out of password login for those 15 minutes; that is accepted, and it already applied to failed login attempts.
 
@@ -46,12 +52,12 @@ Wrong current passwords and 2FA codes on signed-in routes (`change-password`, `t
 On the login screen, **Forgot password?** asks for the email and sends a link to the **Reset password** screen, where the user chooses a new password.
 
 - `forgot-password` always returns the same message, whether or not the email is registered, so it cannot be used to find accounts. Attempts with an unknown email are still recorded in the audit log.
-- A successful reset ends every session of the user.
+- A successful reset ends every session of the user, and marks the email as confirmed (the user proved they can read it).
 - `forgot-password` and `reset-password` are limited to 5 requests per minute per IP.
 
 In Development (`Email:Provider = Log`) the reset link is not emailed: it is written to the API console log. Outside Development the link is never logged, and the API only starts with `Email:Provider = Smtp`.
 
-To send real emails, set `Email:Provider` to `Smtp` and fill in `Host`, `Port`, `UseSsl`, `FromAddress` and `FromName` in the `Email` section. Provide the SMTP username and password with user-secrets:
+To send real emails, set `Email:Provider` to `Smtp` and fill in `Host`, `Port`, `Smtp:SecurityMode`, `FromAddress` and `FromName` in the `Email` section (see [SMTP security](deployment.md#smtp-security)). Provide the SMTP username and password with user-secrets:
 
 ```bash
 cd IdentityHubServer
@@ -60,6 +66,58 @@ dotnet user-secrets set "Email:Password" "<password>" --project src/IdentityHub.
 ```
 
 or with the environment variables `Email__Username` and `Email__Password`.
+
+### Email delivery
+
+Emails are never sent while the request waits. The API puts each message in an in-memory queue (1000 messages) and answers at once; a background worker delivers it.
+
+- A failed send is tried again after 1, 5 and 30 seconds. After the last try the API logs `EMAIL_DELIVERY_FAILED` with the kind of email, the masked recipient (`a***@example.com`) and the exception type only.
+- When the queue is full, the message is dropped and `EMAIL_QUEUE_FULL` is logged. The HTTP answer does not change.
+- On a normal shutdown the API keeps delivering for up to 10 seconds. Messages still queued after that, and every queued message if the process is killed or crashes, are lost: the user has to ask again (forgot password or resend confirmation). See the [alerts](operacao.md#alertas).
+
+### Email confirmation
+
+`Registration:RequireEmailConfirmation` (default `false`) decides whether new accounts must confirm their email before they can sign in. It depends on working email delivery: turn it on only with `Email:Provider = Smtp` and a correct `App:ClientBaseUrl`.
+
+When it is `false`, registration works as before, including `409` for an email already in use. That answer tells anyone whether an email has an account; it is an accepted risk while the option is off, and the API logs the warning `REGISTRATION_ENUMERATION_OPEN` on startup outside Development when SMTP is configured, as a reminder that it could be turned on.
+
+When it is `true`:
+
+- `register` always answers `202` with the same message, whether the email is new or already in use.
+- A new email gets an account with an unconfirmed email and a confirmation email. The link opens `{App:ClientBaseUrl}/confirm-email`, valid for 1 hour and usable once. The link data is in the URL fragment, which browsers do not send to servers, and the client app removes it from the address bar before calling the API. The link is never written to logs or the audit log, not even in Development.
+- An email already in use gets no new account. Its owner receives a notice that someone tried to register with it, with a link to reset the password. The audit log records `RegistrationAttemptExistingEmail` with the masked email.
+- `confirm-email` answers `204` on success and the same `400` (`invalid_confirmation_token`) for every failure: wrong user, wrong or expired token, or an email already confirmed. Success is audited as `EmailConfirmed`, with the masked email.
+- `resend-confirmation` always answers the same `202`. It sends a new link only when the account exists and is still unconfirmed.
+- Signing in with the right password and an unconfirmed email returns `403` with `code = email_not_confirmed`. The login screen then explains it and offers **Resend confirmation email**. A wrong password still gets the usual `401`.
+- Accounts with the `Admin` role, including the first Admin from `SeedAdmin`, are never blocked by this rule.
+- A successful password reset also confirms the email.
+- The `email_verified` claim of the [OpenID Connect provider](openid-connect.md) follows the confirmed state.
+
+Before turning it on in an existing database, note that accounts created earlier have an unconfirmed email and will receive `email_not_confirmed` at their next sign-in. They can use **Resend confirmation email** or reset their password. To spare them, mark them as confirmed in the database before the change (`UPDATE AspNetUsers SET EmailConfirmed = 1;`).
+
+`confirm-email` is limited to 10 requests per minute per IP and `resend-confirmation` to 3 per 10 minutes per IP (see [Request limits](configuration.md#request-limits)).
+
+### Account enumeration
+
+These are all the anonymous routes that receive an email or a user name, and what an attacker can learn from them:
+
+| Route | Different answer? | Different time? | How it is handled |
+|---|---|---|---|
+| `POST /api/auth/login` | No: unknown email, wrong password and locked account give the same `401` `invalid_credentials` | No: each path runs one password-hash check, using a decoy hash for unknown emails and locked accounts | Accepted residues below |
+| `POST /api/auth/forgot-password` | No: always the same message | Small: only known emails create a reset token; the email is queued, never sent while the request waits | Accepted; measured below the hash cost |
+| `POST /api/auth/register` (confirmation off) | Yes: `409` when the email is in use | Yes | Accepted while the option is off; `REGISTRATION_ENUMERATION_OPEN` warning |
+| `POST /api/auth/register` (confirmation on) | No: always `202` with the same body | No: a new email hashes the password; an email in use hashes it against a decoy | Handled |
+| `POST /api/auth/resend-confirmation` | No: always `202` | Small: only unconfirmed accounts create a token; the email is queued | Accepted |
+| `POST /api/auth/reset-password` | No: unknown email and wrong token give the same `invalid_reset_token` | Small: only a database lookup | Accepted; requires a valid token to do anything |
+| `POST /api/auth/confirm-email`, `POST /api/auth/login/two-factor` | Do not receive an email (user id plus token, or a challenge token) | — | Generic errors |
+
+Accepted residues:
+
+- **Lockout is only reachable for real accounts.** Five wrong passwords lock an existing account, so its owner cannot sign in for 15 minutes; an unknown email never locks. The answer stays the same `401`, but the owner can notice it. Kept, because removing it would weaken brute-force protection.
+- **A deactivated account with the right password** gets its own answer, because the caller already proved they know the password.
+- **An unconfirmed email with the right password** gets `email_not_confirmed`, for the same reason.
+- **The time of a successful operation** (a correct login, a new registration) differs from a failure; it requires the right password or a new email, so it reveals nothing new.
+- **Request limits** count per IP or prefix (see [Request limits](configuration.md#request-limits)), so a slow, distributed attack is limited only by the time it takes.
 
 ## Two-factor authentication
 

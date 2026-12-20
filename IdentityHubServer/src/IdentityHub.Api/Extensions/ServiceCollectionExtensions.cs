@@ -33,6 +33,8 @@ public static class ServiceCollectionExtensions
     public const string OidcKeyRotationPolicy = "oidc-key-rotation";
     public const string BackupPolicy = "backup";
     public const string RevokeAllSessionsPolicy = "revoke-all-sessions";
+    public const string ConfirmEmailPolicy = "confirm-email";
+    public const string ResendConfirmationPolicy = "resend-confirmation";
     public const int ApiKeyRequestsPerMinute = 60;
     public const int UserRequestsPerMinute = 10;
     public const int AuditVerificationsPerMinute = 2;
@@ -207,36 +209,41 @@ public static class ServiceCollectionExtensions
                 var apiKeyId = context.User.FindFirst(ApiKeyAuthenticationDefaults.ApiKeyIdClaim)?.Value;
 
                 return apiKeyId is null
-                    ? CreatePartition(settings, $"ip:{ClientKey(context)}", settings.GlobalAnonymous)
+                    ? CreatePartition(settings, $"ip:{ClientKey(context, settings)}", settings.GlobalAnonymous)
                     : CreatePartition(settings, $"key:{apiKeyId}", PerMinute(ApiKeyRequestsPerMinute));
             });
 
             options.AddPolicy(RegisterPolicy, context =>
-                CreatePartition(settings, $"{context.Request.Method}:{ClientKey(context)}", settings.Register));
-            options.AddPolicy(LoginPolicy, context => CreatePartition(settings, ClientKey(context), settings.Login));
+                CreatePartition(settings, $"{context.Request.Method}:{ClientKey(context, settings)}", settings.Register));
+            options.AddPolicy(LoginPolicy, context =>
+                CreatePartition(settings, ClientKey(context, settings), settings.Login));
             options.AddPolicy(RefreshTokenPolicy, context =>
-                CreatePartition(settings, ClientKey(context), settings.RefreshToken));
+                CreatePartition(settings, ClientKey(context, settings), settings.RefreshToken));
             options.AddPolicy(ChangePasswordPolicy, context =>
-                CreatePartition(settings, UserKey(context), settings.ChangePassword));
+                CreatePartition(settings, UserKey(context, settings), settings.ChangePassword));
             options.AddPolicy(PasswordResetPolicy, context =>
-                CreatePartition(settings, ClientKey(context), settings.PasswordReset));
+                CreatePartition(settings, ClientKey(context, settings), settings.PasswordReset));
             options.AddPolicy(TwoFactorPolicy, context =>
-                CreatePartition(settings, ClientKey(context), settings.TwoFactor));
+                CreatePartition(settings, ClientKey(context, settings), settings.TwoFactor));
+            options.AddPolicy(ConfirmEmailPolicy, context =>
+                CreatePartition(settings, ClientKey(context, settings), settings.ConfirmEmail));
+            options.AddPolicy(ResendConfirmationPolicy, context =>
+                CreatePartition(settings, ClientKey(context, settings), settings.ResendConfirmation));
 
             options.AddPolicy(AuditVerifyPolicy, context =>
-                CreatePartition(settings, UserKey(context), PerMinute(AuditVerificationsPerMinute)));
+                CreatePartition(settings, UserKey(context, settings), PerMinute(AuditVerificationsPerMinute)));
 
             options.AddPolicy(OidcKeyRotationPolicy, context =>
-                CreatePartition(settings, UserKey(context), PerMinute(1)));
+                CreatePartition(settings, UserKey(context, settings), PerMinute(1)));
             options.AddPolicy(BackupPolicy, context =>
-                CreatePartition(settings, UserKey(context), new RateLimitRule(1, 300)));
+                CreatePartition(settings, UserKey(context, settings), new RateLimitRule(1, 300)));
             options.AddPolicy(RevokeAllSessionsPolicy, context =>
-                CreatePartition(settings, UserKey(context), new RateLimitRule(1, 600)));
+                CreatePartition(settings, UserKey(context, settings), new RateLimitRule(1, 600)));
 
             foreach (var policy in new[] { AssistantPolicy, AvatarPolicy, AccessRequestsPolicy })
             {
                 options.AddPolicy(policy, context =>
-                    CreatePartition(settings, UserKey(context), PerMinute(UserRequestsPerMinute)));
+                    CreatePartition(settings, UserKey(context, settings), PerMinute(UserRequestsPerMinute)));
             }
         });
 
@@ -249,7 +256,7 @@ public static class ServiceCollectionExtensions
         {
             RejectionStatusCode = StatusCodes.Status429TooManyRequests,
             GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
-                CreatePartition(settings, ClientKey(context), settings.ConnectToken)),
+                CreatePartition(settings, ClientKey(context, settings), settings.ConnectToken)),
             OnRejected = WriteRejectionAsync
         };
     }
@@ -259,9 +266,11 @@ public static class ServiceCollectionExtensions
         .Where(value => !string.IsNullOrWhiteSpace(value))
         .ToArray();
 
-    private static string ClientKey(HttpContext context) => context.GetClientIp() ?? "unknown";
+    private static string ClientKey(HttpContext context, RateLimitingSettings settings) =>
+        ClientPartitionKey.From(context.Connection.RemoteIpAddress, settings.Ipv6PrefixLength);
 
-    private static string UserKey(HttpContext context) => context.User.FindFirst("sub")?.Value ?? ClientKey(context);
+    private static string UserKey(HttpContext context, RateLimitingSettings settings) =>
+        context.User.FindFirst("sub")?.Value ?? ClientKey(context, settings);
 
     private static RateLimitRule PerMinute(int permitLimit) => new(permitLimit, 60);
 

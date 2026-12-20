@@ -7,7 +7,7 @@ using IdentityHub.Domain.Enums;
 
 namespace IdentityHub.Application.Features.Auth.Handler;
 
-public class ForgotPasswordCommandHandler(IIdentityService identity, IEmailService email, IAuditService audit)
+public class ForgotPasswordCommandHandler(IIdentityService identity, IEmailDispatcher emails, IAuditService audit)
     : ICommandHandler<ForgotPasswordCommand, MessageResponse>
 {
     private const string GenericMessage = "If the email is registered, a password reset link has been sent.";
@@ -23,7 +23,7 @@ public class ForgotPasswordCommandHandler(IIdentityService identity, IEmailServi
 
             if (token is not null)
             {
-                await email.SendPasswordResetAsync(user.Email, token, command.Language, cancellationToken);
+                emails.Enqueue(EmailMessage.PasswordReset(user.Email, token, command.Language));
                 sent = true;
             }
         }

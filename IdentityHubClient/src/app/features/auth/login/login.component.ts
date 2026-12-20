@@ -5,8 +5,10 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { finalize } from 'rxjs';
 import { PermissionNames } from '../../../core/models/role.models';
 import { AuthService } from '../../../core/services/auth.service';
+import { LanguageService } from '../../../core/services/language.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { PermissionService } from '../../../core/services/permission.service';
+import { hasErrorCode } from '../../../core/utils/api-error';
 import { LanguageSwitcherComponent } from '../../../shared/language-switcher/language-switcher.component';
 import { ThemeToggleComponent } from '../../../shared/theme-toggle/theme-toggle.component';
 
@@ -24,6 +26,7 @@ export class LoginComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly notifications = inject(NotificationService);
+  private readonly language = inject(LanguageService);
 
   protected readonly form = this.fb.group({
     email: ['', [Validators.required, Validators.email]],
@@ -31,6 +34,8 @@ export class LoginComponent implements OnInit {
   });
 
   protected readonly loading = signal(false);
+  protected readonly unconfirmedEmail = signal<string | null>(null);
+  protected readonly resending = signal(false);
 
   ngOnInit(): void {
     const query = this.route.snapshot.queryParamMap;
@@ -70,6 +75,7 @@ export class LoginComponent implements OnInit {
     }
 
     this.loading.set(true);
+    this.unconfirmedEmail.set(null);
 
     this.auth
       .login(this.form.getRawValue())
@@ -87,6 +93,31 @@ export class LoginComponent implements OnInit {
 
           this.redirectAfterLogin(returnUrl);
         },
+        error: (error) => {
+          if (hasErrorCode(error, 'email_not_confirmed')) {
+            this.unconfirmedEmail.set(this.form.getRawValue().email);
+            return;
+          }
+
+          this.notifications.fromError(error);
+        },
+      });
+  }
+
+  protected resendConfirmation(): void {
+    const email = this.unconfirmedEmail();
+
+    if (!email || this.resending()) {
+      return;
+    }
+
+    this.resending.set(true);
+
+    this.auth
+      .resendConfirmation(email, this.language.current())
+      .pipe(finalize(() => this.resending.set(false)))
+      .subscribe({
+        next: () => this.notifications.success('auth.login.resendConfirmation.sent'),
         error: (error) => this.notifications.fromError(error),
       });
   }

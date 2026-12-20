@@ -161,7 +161,12 @@
       "submitting": "Signing in...",
       "noAccount": "Don't have an account?",
       "createAccount": "Create one",
-      "forgotPassword": "Forgot password?"
+      "forgotPassword": "Forgot password?",
+      "resendConfirmation": {
+        "button": "Resend confirmation email",
+        "sending": "Sending...",
+        "sent": "If the account is waiting for confirmation, we sent a new link."
+      }
     },
     "register": {
       "title": "Create your account",
@@ -175,7 +180,8 @@
       "submit": "Create account",
       "submitting": "Creating account...",
       "hasAccount": "Already have an account?",
-      "signIn": "Sign in"
+      "signIn": "Sign in",
+      "neutralMessage": "If the email can be used, we sent instructions to it. Check your inbox."
     },
     "forgot": {
       "title": "Forgot your password?",
@@ -210,6 +216,14 @@
       "useRecoveryCode": "Use a recovery code",
       "useAuthenticator": "Use the authenticator app",
       "backToLogin": "Back to login"
+    },
+    "confirmEmail": {
+      "title": "Email confirmation",
+      "confirming": "Confirming your email...",
+      "confirmed": "Email confirmed. You can sign in now.",
+      "invalidLink": "This confirmation link is invalid or incomplete.",
+      "failedHint": "Sign in with your email and password to request a new confirmation link.",
+      "goToLogin": "Go to sign in"
     }
   },
   "changePassword": {
@@ -486,12 +500,15 @@
       "AuditVerified": "Audit integrity verified",
       "OidcKeysRotated": "OIDC keys rotated",
       "BackupStarted": "Backup started",
-      "AllSessionsRevoked": "All sessions revoked"
+      "AllSessionsRevoked": "All sessions revoked",
+      "EmailConfirmed": "Email confirmed",
+      "RegistrationAttemptExistingEmail": "Registration attempt with an existing email"
     },
     "reasons": {
       "invalid_credentials": "Invalid credentials",
       "account_deactivated": "Account deactivated",
-      "locked_out": "Account temporarily locked"
+      "locked_out": "Account temporarily locked",
+      "email_not_confirmed": "Email not confirmed"
     },
     "states": {
       "loading": "Loading entries...",
@@ -631,8 +648,10 @@
       "self_review": "You cannot review your own request.",
       "insufficient_privileges": "You need every permission of this role to approve it.",
       "role_not_requestable": "This role cannot be requested temporarily.",
-      "password_unchanged": "The new password must be different from the current one."
-    }
+      "password_unchanged": "The new password must be different from the current one.",
+      "invalid_confirmation_token": "This confirmation link is invalid or has expired."
+    },
+    "emailNotConfirmed": "Confirm your email before signing in. Look for the link we sent to your inbox."
   },
   "apiKeys": {
     "title": "API keys",

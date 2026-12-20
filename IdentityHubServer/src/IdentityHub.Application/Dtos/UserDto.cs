@@ -12,4 +12,5 @@ public record UserDto(
     bool HasAvatar = false,
     long? AvatarVersion = null,
     [property: JsonIgnore] bool MustChangePassword = false,
-    [property: JsonIgnore] int TokenVersion = 0);
+    [property: JsonIgnore] int TokenVersion = 0,
+    [property: JsonIgnore] bool EmailConfirmed = false);
