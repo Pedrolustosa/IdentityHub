@@ -92,7 +92,8 @@ public class AuditSecretsTests
             TestData.TokenService().Object, refreshTokens.Object, TimeProvider.System);
 
         await new LoginCommandHandler(
-                identity.Object, TestData.TokenService().Object, issuer, refreshTokens.Object, audit.Object).HandleAsync(
+                identity.Object, TestData.TokenService().Object, issuer, refreshTokens.Object, audit.Object,
+                Mock.Of<IRegistrationPolicy>()).HandleAsync(
             new LoginCommand(user.Email, NewPassword, null, null), CancellationToken.None);
 
         AssertNoSecrets();

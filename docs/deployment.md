@@ -48,6 +48,7 @@ Sessions, the audit log, API keys and rate limits record the client's IP address
 
 - IPv4 addresses received over IPv6 (`::ffff:203.0.113.7`) are saved as plain IPv4 (`203.0.113.7`), and local requests (`::1`) as `127.0.0.1`.
 - Behind a reverse proxy, the API reads the client address from `X-Forwarded-For` only when the request comes from a trusted proxy. From anyone else the header is ignored, so clients cannot fake their IP.
+- Rate limits count IPv4 clients by full address and IPv6 clients by their network prefix (`RateLimiting:Ipv6PrefixLength`, default `/64`), because one IPv6 host usually controls a whole `/64` and could otherwise rotate addresses to escape the limits. See [Request limits](configuration.md#request-limits).
 - Trusted proxies are the addresses in `ForwardedHeaders:KnownProxies` (for example `ForwardedHeaders__KnownProxies__0=10.0.0.5`) and the networks in `ForwardedHeaders:KnownNetworks`, in CIDR notation (for example `ForwardedHeaders__KnownNetworks__0=10.0.0.0/24`). The same machine (loopback) is trusted automatically only in Development.
 
 ## Client runtime configuration
@@ -237,14 +238,36 @@ Any environment other than `Development` follows these rules, besides the ones f
 | Key | Rule |
 |---|---|
 | `Email` | `Provider` is `Smtp`, with `Host`, `Port` and a valid `FromAddress` |
-| `AllowedHosts` | Lists the accepted host names; empty or `*` is refused |
-| `Cors:Origins` | At least one origin, all `https`, without wildcards or `localhost` |
+| `Email:Smtp:SecurityMode` | `StartTls` or `SslOnConnect`; `None` is refused (see [SMTP security](#smtp-security)) |
+| `AllowedHosts` | Lists the accepted host names, separated by `;`. Each entry is checked: empty entries, `*`, other wildcards and local hosts are refused; a leading subdomain wildcard such as `*.example.com` is accepted |
+| `Cors:Origins` | At least one origin, all `https`, without wildcards or local hosts |
+| `App:ClientBaseUrl`, `Oidc:LoginUiUrl` | Absolute `https` URLs on a host that is not local |
+| `RateLimiting:Enabled` | Cannot be `false` |
 | `Backup:Enabled` | May be `false`, but the API logs the warning `BACKUP_DISABLED` on startup |
-| `Oidc:Issuer` | `https` URL that is not `localhost` |
+| `Oidc:Issuer` | `https` URL on a host that is not local |
 | `SeedAdmin:RequirePasswordChange` | Cannot be `false` |
 | `SessionValidation:Enabled` | Cannot be `false` |
 | `Audit:IntegrityKey` | Required, with the same strength rules as `Jwt:Key` ([how to set it](configuration.md#audit-integrity-key)) |
 | `DataProtection:ProtectionMode` | Must not be `None` unless `DataProtection:AllowUnprotectedKeys` is `true` (accepted risk; logs `DATA_PROTECTION_KEYS_UNPROTECTED`) |
+
+A local host is `localhost`, any `*.localhost` or `*.local` name, `127.0.0.0/8`, `::1`, `0.0.0.0` and `[::]`. The same definition is used for `AllowedHosts`, `Cors:Origins`, `Oidc:Issuer`, `App:ClientBaseUrl` and `Oidc:LoginUiUrl`. When several rules are broken, the API reports all of them at once, naming only the keys, never their values.
+
+### SMTP security
+
+`Email:Smtp:SecurityMode` sets how the API protects the connection to the SMTP server (environment variable `Email__Smtp__SecurityMode`):
+
+| Value | Meaning | Usual port |
+|---|---|---|
+| `StartTls` (default) | Connects in plain text and requires the server to upgrade to TLS before anything else. Fails if the server does not offer it | `587` |
+| `SslOnConnect` | TLS from the first byte | `465` |
+| `None` | No encryption. Accepted only in Development, for a local test server | `25` or a local port |
+
+- The server certificate is always validated, including revocation; there is no setting to accept any certificate.
+- The username and password are sent only after the channel is encrypted. With `None` and a username set, the send fails instead of sending them in plain text.
+- `StartTls` with port `465`, or `SslOnConnect` with `587` or `25`, usually means a configuration mistake. Outside Development the API starts but logs `SMTP_SECURITY_MODE_PORT_MISMATCH`.
+- Values are read by name only (`StartTls`, `SslOnConnect`, `None`); numbers and other text stop the startup.
+
+Migrating from `Email:UseSsl`: that key no longer exists and is ignored, so remove it and set `Email:Smtp:SecurityMode`. `UseSsl = true` let the client pick the mode from the port, and could fall back to plain text on a server without STARTTLS; use `SslOnConnect` on port 465 and `StartTls` otherwise. `UseSsl = false` sent everything in plain text; use `StartTls` if the server supports it, or `None` in Development only. An installation that changes nothing gets `StartTls`: if its server has no TLS, emails now fail (and `EMAIL_DELIVERY_FAILED` is logged) instead of travelling unencrypted.
 
 ### Data Protection keys
 

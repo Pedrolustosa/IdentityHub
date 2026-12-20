@@ -37,6 +37,11 @@ export const routes: Routes = [
       import('./features/auth/reset-password/reset-password.component').then((m) => m.ResetPasswordComponent),
   },
   {
+    path: 'confirm-email',
+    loadComponent: () =>
+      import('./features/auth/confirm-email/confirm-email.component').then((m) => m.ConfirmEmailComponent),
+  },
+  {
     path: 'change-password',
     canActivate: [authGuard],
     loadComponent: () =>

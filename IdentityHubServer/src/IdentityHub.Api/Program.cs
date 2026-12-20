@@ -7,6 +7,7 @@ using IdentityHub.Api.Observability;
 using IdentityHub.Api.Security;
 using IdentityHub.Application;
 using IdentityHub.Infrastructure;
+using IdentityHub.Infrastructure.Identity;
 using IdentityHub.Infrastructure.Oidc;
 using IdentityHub.Infrastructure.Persistence;
 using IdentityHub.Infrastructure.Security;
@@ -38,7 +39,13 @@ var app = builder.Build();
 
 await StartupSecurityValidator.ValidateAsync(app.Services);
 _ = app.Services.GetRequiredService<OidcKeyStore>().Keys;
+_ = app.Services.GetRequiredService<PasswordDecoy>().Hash;
 await DatabaseInitializer.InitializeAsync(app.Services);
+
+foreach (var warning in StartupWarnings.Collect(app.Configuration, app.Environment.IsDevelopment()))
+{
+    app.Logger.LogWarning("{StartupWarning}", warning);
+}
 
 if (!app.Environment.IsDevelopment() && !app.Services.GetRequiredService<IOptions<BackupSettings>>().Value.Enabled)
 {

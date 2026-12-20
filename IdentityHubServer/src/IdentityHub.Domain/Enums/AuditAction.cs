@@ -55,5 +55,7 @@ public enum AuditAction
     PasswordVerificationFailed,
     TwoFactorVerificationFailed,
     AccountLocked,
-    RefreshTokenReuseDetected
+    RefreshTokenReuseDetected,
+    EmailConfirmed,
+    RegistrationAttemptExistingEmail
 }

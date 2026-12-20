@@ -133,6 +133,7 @@ describe('AuthService', () => {
       phoneNumber: null,
       password: VALID_PASSWORD,
       role: 'User',
+      language: 'en' as const,
     };
     auth.register(body).subscribe();
 
@@ -146,6 +147,36 @@ describe('AuthService', () => {
     expectRequest('GET', '/api/auth/registration-roles').flush(['User', 'Guest']);
 
     expect(onRoles).toHaveBeenCalledWith(['User', 'Guest']);
+  });
+
+  it('registrationOptions_ReturnsTheOptionsFromTheApi', () => {
+    const onOptions = vi.fn();
+    auth.registrationOptions().subscribe(onOptions);
+
+    expectRequest('GET', '/api/auth/registration-options').flush({
+      roles: ['User'],
+      requireEmailConfirmation: true,
+    });
+
+    expect(onOptions).toHaveBeenCalledWith({ roles: ['User'], requireEmailConfirmation: true });
+  });
+
+  it('confirmEmail_PostsTheLinkData', () => {
+    auth.confirmEmail('user-1', 'token+/=').subscribe();
+
+    expect(expectRequest('POST', '/api/auth/confirm-email').request.body).toEqual({
+      userId: 'user-1',
+      token: 'token+/=',
+    });
+  });
+
+  it('resendConfirmation_PostsTheEmailAndLanguage', () => {
+    auth.resendConfirmation('ana@example.test', 'en').subscribe();
+
+    expect(expectRequest('POST', '/api/auth/resend-confirmation').request.body).toEqual({
+      email: 'ana@example.test',
+      language: 'en',
+    });
   });
 
   it('changePassword_PostsTheForm', () => {

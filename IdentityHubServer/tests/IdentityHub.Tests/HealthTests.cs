@@ -311,7 +311,7 @@ public sealed class HealthTests : IDisposable
         using var factory = new ApiTestFactory(
             "Production", new() { ["ForwardedHeaders:KnownProxies:0"] = "10.0.0.5", ["https_port"] = "443" });
         using var client = factory.CreateClient(
-            new WebApplicationFactoryClientOptions { BaseAddress = new Uri("http://localhost"), AllowAutoRedirect = false });
+            new WebApplicationFactoryClientOptions { BaseAddress = new Uri($"http://{factory.Host}"), AllowAutoRedirect = false });
 
         var (status, _) = await GetAsync(
             client, "/health/ready", null,

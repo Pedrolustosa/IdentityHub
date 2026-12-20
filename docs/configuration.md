@@ -33,8 +33,11 @@ The API validates its configuration before accepting requests. If something is m
 | `Audit:IntegrityKey` | Outside Development. Same strength rules as `Jwt:Key`; use a different value | `<generated key>` |
 | `Ai:ApiKey` | All environments, when `Ai:Provider` is not `Disabled` | `<api key>` |
 | `Email:Provider`, `Email:Host`, `Email:Port`, `Email:FromAddress` | Outside Development | `Smtp`, `smtp.example.com`, `587`, `no-reply@example.com` |
+| `Email:Smtp:SecurityMode` | All environments (default `StartTls`; `None` only in Development) | `StartTls`, `SslOnConnect` |
 | `Email:Username`, `Email:Password` | When the SMTP server requires sign-in | `<username>`, `<password>` |
-| `AllowedHosts` | Outside Development | `id.example.com` |
+| `AllowedHosts` | Outside Development. Host names separated by `;`, without `*`, empty or local entries; `*.example.com` is accepted | `id.example.com` |
+| `App:ClientBaseUrl`, `Oidc:LoginUiUrl` | Outside Development. `https` on a non-local host | `https://app.example.com` |
+| `RateLimiting:Enabled` | Must be `true` outside Development | `true` |
 | `Cors:Origins` | Outside Development | `https://app.example.com` |
 
 Secrets for development, run from `IdentityHubServer/src/IdentityHub.Api`:
@@ -77,10 +80,10 @@ In production, use the `Audit__IntegrityKey` environment variable. In Developmen
 |---|---|---|
 | `Jwt` | Signing key and its identifier (`KeyId`, up to 32 letters, digits, `-` or `_`), keys that only validate (`PreviousKeys`, each with `KeyId` and `Key`), issuer, audience and token lifetimes | [Generating the JWT key](#generating-the-jwt-key) |
 | `SeedAdmin` | First Admin account | [Admin first access](#admin-first-access) |
-| `Registration` | Roles a person can choose when registering (`SelfAssignableRoles`) | [Authentication](authentication.md#authentication-and-password-reset) |
-| `RateLimiting` | Limits per policy | [Request limits](#request-limits) |
-| `App` | Client app URL used in password reset links (`ClientBaseUrl`) | [Production](deployment.md#production) |
-| `Email` | Password reset delivery (`Log` or `Smtp`) | [Password reset](authentication.md#password-reset) |
+| `Registration` | Roles a person can choose when registering (`SelfAssignableRoles`) and whether new accounts must confirm their email (`RequireEmailConfirmation`, default `false`) | [Authentication](authentication.md#authentication-and-password-reset), [Email confirmation](authentication.md#email-confirmation) |
+| `RateLimiting` | Limits per policy and the IPv6 prefix used to count (`Ipv6PrefixLength`) | [Request limits](#request-limits) |
+| `App` | Client app URL used in password reset and confirmation links (`ClientBaseUrl`) | [Production](deployment.md#production) |
+| `Email` | Delivery of password reset and confirmation emails (`Log` or `Smtp`) and the SMTP channel security (`Smtp:SecurityMode`) | [Email delivery](authentication.md#email-delivery), [SMTP security](deployment.md#smtp-security) |
 | `SessionValidation` | Check of the session on each request (`Enabled`, `CacheSeconds`) | [Session revocation](authentication.md#session-revocation) |
 | `TwoFactor` | Issuer name shown in authenticator apps | [Two-factor authentication](authentication.md#two-factor-authentication) |
 | `Audit` | Integrity key and its identifier (`IntegrityKeyId`), old keys (`PreviousIntegrityKeys`), interval between checks (`VerifyIntervalMinutes`) and maximum wait to write an entry (`ChainLockTimeoutSeconds`) | [Integrity](administration.md#integrity) |
@@ -108,20 +111,22 @@ Once an Admin exists, `SeedAdmin:Email` and `SeedAdmin:Password` are no longer r
 
 ## Request limits
 
-Requests are limited per IP address, user or API key:
+Requests are limited per IP address, user or API key. "IP" means the client partition: a full IPv4 address (IPv4 received over IPv6 counts as IPv4), or the IPv6 network prefix of `RateLimiting:Ipv6PrefixLength` bits (default `64`, allowed `48`–`128`). The same key is used by every IP policy and by `GlobalAnonymous`; requests without an address share the `unknown` partition.
 
 | Policy (`RateLimiting:<Policy>`) | Applies to | Default | Counted by |
 |---|---|---|---|
 | `GlobalAnonymous` | Every request without an API key | 300 per minute | IP |
-| `Register` | `register` and `registration-roles` (counted separately) | 5 per 10 minutes | IP |
+| `Register` | `register`, and `registration-roles` with `registration-options` (the two reads share one counter, separate from `register`) | 5 per 10 minutes | IP |
 | `Login` | `login` | 10 per minute | IP |
 | `RefreshToken` | `refresh-token` | 30 per minute | IP |
 | `ChangePassword` | `change-password` | 5 per 15 minutes | User |
 | `PasswordReset` | `forgot-password`, `reset-password` | 5 per minute | IP |
+| `ConfirmEmail` | `confirm-email` | 10 per minute | IP |
+| `ResendConfirmation` | `resend-confirmation` | 3 per 10 minutes | IP |
 | `TwoFactor` | `login/two-factor`, `two-factor/enable` | 5 per minute | IP |
 | `ConnectToken` | `/connect/token` | 30 per minute | IP |
 
-Each policy has `PermitLimit` and `WindowSeconds`, for example `RateLimiting__Login__PermitLimit=20`. `RateLimiting:Enabled` turns these policies on or off. These limits are fixed in code: API keys (60 per minute per key), the assistant, temporary access and profile picture (10 per minute per user), the audit integrity check (2 per minute per user), OIDC key rotation (1 per minute per user), manual backups (1 per 5 minutes per user) and the revocation of all sessions (1 per 10 minutes per user). Health checks are not limited.
+Each policy has `PermitLimit` and `WindowSeconds`, for example `RateLimiting__Login__PermitLimit=20`. `RateLimiting:Enabled` turns these policies on or off; outside Development the API does not start with `false`. These limits are fixed in code: API keys (60 per minute per key), the assistant, temporary access and profile picture (10 per minute per user), the audit integrity check (2 per minute per user), OIDC key rotation (1 per minute per user), manual backups (1 per 5 minutes per user) and the revocation of all sessions (1 per 10 minutes per user). Health checks are not limited.
 
 Above the limit, the API answers `429` with a `Retry-After` header (seconds to wait) and this body:
 

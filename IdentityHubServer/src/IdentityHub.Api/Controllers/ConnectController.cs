@@ -161,7 +161,7 @@ public class ConnectController(
         if (User.HasScope(Scopes.Email))
         {
             claims[Claims.Email] = user.Email ?? string.Empty;
-            claims[Claims.EmailVerified] = false;
+            claims[Claims.EmailVerified] = user.EmailConfirmed;
         }
 
         if (User.HasScope(Scopes.Roles))

@@ -10,7 +10,7 @@ public class ForgotPasswordCommandHandlerTests
 {
     private readonly Mock<IIdentityService> identity = new();
     private readonly Mock<IAuditService> audit = new();
-    private readonly Mock<IEmailService> email = new();
+    private readonly Mock<IEmailDispatcher> email = new();
 
     private ForgotPasswordCommandHandler CreateHandler() => new(identity.Object, email.Object, audit.Object);
 
@@ -24,10 +24,7 @@ public class ForgotPasswordCommandHandlerTests
 
         Assert.True(result.IsSuccess);
         identity.Verify(service => service.GeneratePasswordResetTokenAsync(It.IsAny<string>()), Times.Never);
-        email.Verify(
-            service => service.SendPasswordResetAsync(
-                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
-            Times.Never);
+        email.Verify(service => service.Enqueue(It.IsAny<EmailMessage>()), Times.Never);
     }
 
     [Fact]
@@ -41,7 +38,6 @@ public class ForgotPasswordCommandHandlerTests
 
         Assert.True(result.IsSuccess);
         email.Verify(
-            service => service.SendPasswordResetAsync(user.Email, "reset-token", "pt", It.IsAny<CancellationToken>()),
-            Times.Once);
+            service => service.Enqueue(EmailMessage.PasswordReset(user.Email, "reset-token", "pt")), Times.Once);
     }
 }

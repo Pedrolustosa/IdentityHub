@@ -37,6 +37,7 @@ public class SeedAdminSettings
 public class RegistrationSettings
 {
     public List<string> SelfAssignableRoles { get; set; } = [];
+    public bool RequireEmailConfirmation { get; set; }
 }
 
 public class RateLimitRule
@@ -58,6 +59,7 @@ public class RateLimitRule
 public class RateLimitingSettings
 {
     public bool Enabled { get; set; } = true;
+    public int Ipv6PrefixLength { get; set; } = 64;
     public RateLimitRule GlobalAnonymous { get; set; } = new(300, 60);
     public RateLimitRule Register { get; set; } = new(5, 600);
     public RateLimitRule Login { get; set; } = new(10, 60);
@@ -66,6 +68,8 @@ public class RateLimitingSettings
     public RateLimitRule PasswordReset { get; set; } = new(5, 60);
     public RateLimitRule TwoFactor { get; set; } = new(5, 60);
     public RateLimitRule ConnectToken { get; set; } = new(30, 60);
+    public RateLimitRule ConfirmEmail { get; set; } = new(10, 60);
+    public RateLimitRule ResendConfirmation { get; set; } = new(3, 600);
 }
 
 public class SessionValidationSettings
@@ -93,11 +97,23 @@ public class EmailSettings
     public string Provider { get; set; } = "Log";
     public string Host { get; set; } = string.Empty;
     public int Port { get; set; } = 587;
-    public bool UseSsl { get; set; } = true;
+    public SmtpSettings Smtp { get; set; } = new();
     public string Username { get; set; } = string.Empty;
     public string Password { get; set; } = string.Empty;
     public string FromAddress { get; set; } = string.Empty;
     public string FromName { get; set; } = string.Empty;
+}
+
+public enum SmtpSecurityMode
+{
+    StartTls,
+    SslOnConnect,
+    None
+}
+
+public class SmtpSettings
+{
+    public SmtpSecurityMode SecurityMode { get; set; } = SmtpSecurityMode.StartTls;
 }
 
 public class AiSettings

@@ -3,6 +3,7 @@ using IdentityHub.Application.Common;
 using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Responses;
 using IdentityHub.Application.Features.Auth.Commands;
+using IdentityHub.Domain.Constants;
 using IdentityHub.Domain.Enums;
 
 namespace IdentityHub.Application.Features.Auth.Handler;
@@ -12,30 +13,30 @@ public class LoginCommandHandler(
     ITokenService tokens,
     AuthTokenIssuer tokenIssuer,
     IRefreshTokenRepository refreshTokens,
-    IAuditService audit)
+    IAuditService audit,
+    IRegistrationPolicy registration)
     : ICommandHandler<LoginCommand, LoginResponse>
 {
-    private const string InvalidCredentials = "invalid_credentials";
-    private const string LockedOut = "locked_out";
-
     public async Task<Result<LoginResponse>> HandleAsync(LoginCommand command, CancellationToken cancellationToken)
     {
         var user = await identity.FindByEmailAsync(command.Email);
 
         if (user is null)
         {
-            return await RejectAsync(command, null, InvalidCredentials, cancellationToken);
+            identity.VerifyDecoyPassword(command.Password);
+            return await RejectAsync(command, null, ErrorCodes.InvalidCredentials, cancellationToken);
         }
 
         if (await identity.IsLockedOutAsync(user.Id))
         {
-            return await RejectAsync(command, user, LockedOut, cancellationToken);
+            identity.VerifyDecoyPassword(command.Password);
+            return await RejectAsync(command, user, ErrorCodes.LockedOut, cancellationToken);
         }
 
         if (!await identity.CheckPasswordAsync(user.Id, command.Password))
         {
             await identity.RecordAccessFailedAsync(user.Id);
-            return await RejectAsync(command, user, InvalidCredentials, cancellationToken);
+            return await RejectAsync(command, user, ErrorCodes.InvalidCredentials, cancellationToken);
         }
 
         if (!await identity.IsActiveAsync(user.Id))
@@ -43,6 +44,13 @@ public class LoginCommandHandler(
             await RecordAsync(command, user.Id, user.Email, ErrorCodes.AccountDeactivated, false, cancellationToken);
             return Result<LoginResponse>.Failure(
                 ErrorKind.Forbidden, "Account is deactivated.", ErrorCodes.AccountDeactivated);
+        }
+
+        if (MustConfirmEmail(user))
+        {
+            await RecordAsync(command, user.Id, user.Email, ErrorCodes.EmailNotConfirmed, false, cancellationToken);
+            return Result<LoginResponse>.Failure(
+                ErrorKind.Forbidden, "The email address has not been confirmed.", ErrorCodes.EmailNotConfirmed);
         }
 
         if (user.TwoFactorEnabled)
@@ -65,8 +73,14 @@ public class LoginCommandHandler(
         LoginCommand command, UserDto? user, string reason, CancellationToken cancellationToken)
     {
         await RecordAsync(command, user?.Id, user?.Email ?? command.Email, reason, false, cancellationToken);
-        return Result<LoginResponse>.Failure(ErrorKind.Unauthorized, "Invalid email or password.");
+        return Result<LoginResponse>.Failure(
+            ErrorKind.Unauthorized, "Invalid email or password.", ErrorCodes.InvalidCredentials);
     }
+
+    private bool MustConfirmEmail(UserDto user) =>
+        registration.RequireEmailConfirmation
+        && !user.EmailConfirmed
+        && !user.Roles.Contains(Roles.Admin, StringComparer.OrdinalIgnoreCase);
 
     private Task RecordAsync(
         LoginCommand command, string? userId, string? email, string? details, bool succeeded, CancellationToken cancellationToken)

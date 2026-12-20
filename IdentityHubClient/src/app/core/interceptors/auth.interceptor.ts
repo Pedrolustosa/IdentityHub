@@ -12,7 +12,8 @@ import {
   isSessionEndingRefreshFailure,
 } from '../utils/refresh-error';
 
-const PUBLIC_ENDPOINTS = /\/api\/auth\/(login\/two-factor|login|register|registration-roles|refresh-token|forgot-password|reset-password)/;
+const PUBLIC_ENDPOINTS =
+  /\/api\/auth\/(login\/two-factor|login|register|registration-roles|registration-options|refresh-token|forgot-password|reset-password|confirm-email|resend-confirmation)/;
 
 function withToken(request: HttpRequest<unknown>, token: string): HttpRequest<unknown> {
   return request.clone({ setHeaders: { Authorization: `Bearer ${token}` } });

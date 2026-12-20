@@ -361,6 +361,158 @@ public class StartupSecurityValidatorTests
     }
 
     [Fact]
+    public void RateLimitingEnabled_FalseIsRejectedOutsideDevelopment()
+    {
+        var settings = Valid(production: true);
+        settings["RateLimiting:Enabled"] = "false";
+
+        Assert.Equal(
+            "RateLimiting:Enabled can be false only in Development.",
+            Assert.Single(StartupSecurityValidator.Validate(Context(settings, production: true))));
+        Assert.Empty(StartupSecurityValidator.Validate(Context(settings)));
+    }
+
+    [Theory]
+    [InlineData("App:ClientBaseUrl", "http://app.identityhub.test")]
+    [InlineData("App:ClientBaseUrl", "https://localhost:4200")]
+    [InlineData("App:ClientBaseUrl", "https://127.0.0.2")]
+    [InlineData("App:ClientBaseUrl", "https://[::1]:4200")]
+    [InlineData("App:ClientBaseUrl", "https://0.0.0.0")]
+    [InlineData("App:ClientBaseUrl", "https://app.localhost")]
+    [InlineData("App:ClientBaseUrl", "https://intranet.local")]
+    [InlineData("App:ClientBaseUrl", "app.identityhub.test")]
+    [InlineData("App:ClientBaseUrl", "")]
+    [InlineData("Oidc:LoginUiUrl", "https://localhost:4200")]
+    [InlineData("Oidc:LoginUiUrl", "http://app.identityhub.test")]
+    [InlineData("Oidc:LoginUiUrl", "https://login.local")]
+    [InlineData("AllowedHosts", "localhost")]
+    [InlineData("AllowedHosts", "api.identityhub.test;localhost")]
+    [InlineData("AllowedHosts", "api.identityhub.test;;app.identityhub.test")]
+    [InlineData("AllowedHosts", "api.identityhub.test;*")]
+    [InlineData("AllowedHosts", "api*.identityhub.test")]
+    [InlineData("AllowedHosts", "*.*.identityhub.test")]
+    [InlineData("AllowedHosts", "127.0.0.1")]
+    [InlineData("AllowedHosts", "[::1]")]
+    [InlineData("AllowedHosts", "0.0.0.0")]
+    [InlineData("AllowedHosts", "[::]")]
+    [InlineData("AllowedHosts", "*.localhost")]
+    [InlineData("AllowedHosts", "printer.local")]
+    [InlineData("AllowedHosts", "localhost:5001")]
+    [InlineData("Cors:Origins:0", "https://app.local")]
+    [InlineData("Oidc:Issuer", "https://id.localhost")]
+    [InlineData("Oidc:Issuer", "https://127.0.0.5")]
+    public void LocalOrUnsafeAddresses_FailOnlyOutsideDevelopment(string key, string value)
+    {
+        var settings = Valid(production: true);
+        settings[key] = value;
+
+        var problem = Assert.Single(StartupSecurityValidator.Validate(Context(settings, production: true)));
+
+        Assert.StartsWith(key.Replace(":0", string.Empty), problem);
+        Assert.True(value.Length < 3 || !problem.Contains(value), problem);
+        Assert.Empty(StartupSecurityValidator.Validate(Context(settings)));
+    }
+
+    [Theory]
+    [InlineData("api.identityhub.test")]
+    [InlineData("*.identityhub.test")]
+    [InlineData("api.identityhub.test;*.identityhub.test")]
+    [InlineData("api.identityhub.test; app.identityhub.test")]
+    [InlineData("203.0.113.10")]
+    public void PublicHosts_AndSubdomainWildcards_AreAccepted(string hosts)
+    {
+        var settings = Valid(production: true);
+        settings["AllowedHosts"] = hosts;
+
+        Assert.Empty(StartupSecurityValidator.Validate(Context(settings, production: true)));
+    }
+
+    [Fact]
+    public void MixedHostList_ReportsEachRuleOnceWithoutValues()
+    {
+        var settings = Valid(production: true);
+        settings["AllowedHosts"] = "api.identityhub.test;;localhost;*;printer.local";
+
+        var problems = StartupSecurityValidator.Validate(Context(settings, production: true));
+
+        Assert.Equal(3, problems.Count);
+        Assert.All(problems, problem => Assert.StartsWith("AllowedHosts must not contain", problem));
+        Assert.All(problems, problem => Assert.DoesNotContain("printer", problem));
+    }
+
+    [Fact]
+    public void DeploymentProblems_AreListedInOneExceptionWithoutValues()
+    {
+        var settings = Valid(production: true);
+        settings["RateLimiting:Enabled"] = "false";
+        settings["App:ClientBaseUrl"] = "http://localhost:4200";
+        settings["Oidc:LoginUiUrl"] = "http://127.0.0.1:4200";
+        settings["AllowedHosts"] = "localhost";
+        settings["RateLimiting:Ipv6PrefixLength"] = "32";
+
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => StartupSecurityValidator.EnsureValid(Context(settings, production: true)));
+
+        foreach (var key in new[]
+                 {
+                     "RateLimiting:Enabled", "App:ClientBaseUrl", "Oidc:LoginUiUrl", "AllowedHosts",
+                     "RateLimiting:Ipv6PrefixLength"
+                 })
+        {
+            Assert.Contains(key, exception.Message);
+        }
+
+        Assert.DoesNotContain("localhost:4200", exception.Message);
+        Assert.DoesNotContain("127.0.0.1", exception.Message);
+    }
+
+    [Theory]
+    [InlineData("47")]
+    [InlineData("129")]
+    [InlineData("wide")]
+    public void Ipv6PrefixLength_OutOfRange_IsRejectedInEveryEnvironment(string value)
+    {
+        var settings = Valid();
+        settings["RateLimiting:Ipv6PrefixLength"] = value;
+
+        Assert.StartsWith("RateLimiting:Ipv6PrefixLength", Assert.Single(StartupSecurityValidator.Validate(Context(settings))));
+    }
+
+    [Fact]
+    public void RequireEmailConfirmation_MustBeABoolean()
+    {
+        var settings = Valid();
+        settings["Registration:RequireEmailConfirmation"] = "maybe";
+
+        Assert.StartsWith(
+            "Registration:RequireEmailConfirmation", Assert.Single(StartupSecurityValidator.Validate(Context(settings))));
+    }
+
+    [Theory]
+    [InlineData("localhost", true)]
+    [InlineData("LOCALHOST.", true)]
+    [InlineData("app.localhost", true)]
+    [InlineData("printer.local", true)]
+    [InlineData("127.0.0.1", true)]
+    [InlineData("127.10.20.30", true)]
+    [InlineData("::1", true)]
+    [InlineData("[::1]", true)]
+    [InlineData("::ffff:127.0.0.1", true)]
+    [InlineData("0.0.0.0", true)]
+    [InlineData("[::]", true)]
+    [InlineData("::", true)]
+    [InlineData("app.identityhub.test", false)]
+    [InlineData("localhost.identityhub.test", false)]
+    [InlineData("local", false)]
+    [InlineData("203.0.113.10", false)]
+    [InlineData("2001:db8::1", false)]
+    [InlineData("", false)]
+    public void LocalHost_FollowsOneDefinition(string host, bool expected)
+    {
+        Assert.Equal(expected, LocalHost.IsLocal(host));
+    }
+
+    [Fact]
     public void Application_WithoutJwtKey_DoesNotStart()
     {
         using var factory = new ApiTestFactory(overrides: new() { ["Jwt:Key"] = "" });

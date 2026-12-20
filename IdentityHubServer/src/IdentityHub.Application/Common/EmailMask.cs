@@ -1,4 +1,4 @@
-namespace IdentityHub.Infrastructure.Email;
+namespace IdentityHub.Application.Common;
 
 public static class EmailMask
 {

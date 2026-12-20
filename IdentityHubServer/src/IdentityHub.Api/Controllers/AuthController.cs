@@ -17,7 +17,7 @@ namespace IdentityHub.Api.Controllers;
 [ApiController]
 [Route("api/auth")]
 public class AuthController(
-    ICommandHandler<RegisterCommand, UserDto> register,
+    ICommandHandler<RegisterCommand, RegistrationOutcome> register,
     ICommandHandler<LoginCommand, LoginResponse> login,
     ICommandHandler<TwoFactorLoginCommand, AuthResponse> twoFactorLogin,
     ICommandHandler<RefreshTokenCommand, AuthResponse> refreshToken,
@@ -25,7 +25,10 @@ public class AuthController(
     ICommandHandler<ForgotPasswordCommand, MessageResponse> forgotPassword,
     ICommandHandler<ResetPasswordCommand, MessageResponse> resetPassword,
     ICommandHandler<ChangePasswordCommand, Unit> changePassword,
-    IQueryHandler<GetRegistrationRolesQuery, IReadOnlyList<string>> getRegistrationRoles) : ControllerBase
+    ICommandHandler<ConfirmEmailCommand, Unit> confirmEmail,
+    ICommandHandler<ResendConfirmationCommand, MessageResponse> resendConfirmation,
+    IQueryHandler<GetRegistrationRolesQuery, IReadOnlyList<string>> getRegistrationRoles,
+    IQueryHandler<GetRegistrationOptionsQuery, RegistrationOptionsResponse> getRegistrationOptions) : ControllerBase
 {
     [HttpGet("registration-roles")]
     [AllowAnonymous]
@@ -33,6 +36,16 @@ public class AuthController(
     public async Task<IActionResult> RegistrationRoles(CancellationToken cancellationToken)
     {
         var result = await getRegistrationRoles.HandleAsync(new GetRegistrationRolesQuery(), cancellationToken);
+
+        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+    }
+
+    [HttpGet("registration-options")]
+    [AllowAnonymous]
+    [EnableRateLimiting(ServiceCollectionExtensions.RegisterPolicy)]
+    public async Task<IActionResult> RegistrationOptions(CancellationToken cancellationToken)
+    {
+        var result = await getRegistrationOptions.HandleAsync(new GetRegistrationOptionsQuery(), cancellationToken);
 
         return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
     }
@@ -45,10 +58,42 @@ public class AuthController(
         var result = await register.HandleAsync(
             new RegisterCommand(
                 request.FullName, request.Email, request.PhoneNumber, request.Password, request.Role,
-                this.GetUserAgent(), this.GetIpAddress()),
+                this.GetUserAgent(), this.GetIpAddress(), request.Language),
             cancellationToken);
 
-        return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : this.ToProblem(result);
+        if (!result.IsSuccess)
+        {
+            return this.ToProblem(result);
+        }
+
+        return result.Value!.User is { } user
+            ? StatusCode(StatusCodes.Status201Created, user)
+            : StatusCode(StatusCodes.Status202Accepted, result.Value.Pending);
+    }
+
+    [HttpPost("confirm-email")]
+    [AllowAnonymous]
+    [EnableRateLimiting(ServiceCollectionExtensions.ConfirmEmailPolicy)]
+    public async Task<IActionResult> ConfirmEmail(ConfirmEmailRequest request, CancellationToken cancellationToken)
+    {
+        var result = await confirmEmail.HandleAsync(
+            new ConfirmEmailCommand(request.UserId, request.Token, this.GetUserAgent(), this.GetIpAddress()),
+            cancellationToken);
+
+        return result.IsSuccess ? NoContent() : this.ToProblem(result);
+    }
+
+    [HttpPost("resend-confirmation")]
+    [AllowAnonymous]
+    [EnableRateLimiting(ServiceCollectionExtensions.ResendConfirmationPolicy)]
+    public async Task<IActionResult> ResendConfirmation(
+        ResendConfirmationRequest request, CancellationToken cancellationToken)
+    {
+        var result = await resendConfirmation.HandleAsync(
+            new ResendConfirmationCommand(request.Email, request.Language, this.GetUserAgent(), this.GetIpAddress()),
+            cancellationToken);
+
+        return result.IsSuccess ? Accepted(result.Value) : this.ToProblem(result);
     }
 
     [HttpPost("login")]

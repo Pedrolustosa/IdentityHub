@@ -60,7 +60,9 @@ public static class AuditActionCatalog
             [AuditAction.PasswordVerificationFailed] = AuditCriticality.BestEffort,
             [AuditAction.TwoFactorVerificationFailed] = AuditCriticality.BestEffort,
             [AuditAction.AccountLocked] = AuditCriticality.BestEffort,
-            [AuditAction.RefreshTokenReuseDetected] = AuditCriticality.Critical
+            [AuditAction.RefreshTokenReuseDetected] = AuditCriticality.Critical,
+            [AuditAction.EmailConfirmed] = AuditCriticality.BestEffort,
+            [AuditAction.RegistrationAttemptExistingEmail] = AuditCriticality.BestEffort
         };
 
     public static AuditCriticality GetCriticality(this AuditAction action) => Criticality[action];

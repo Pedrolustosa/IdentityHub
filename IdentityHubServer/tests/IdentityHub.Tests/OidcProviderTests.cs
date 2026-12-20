@@ -152,6 +152,29 @@ public class OidcProviderTests
         Assert.Contains("invalid_grant", await rejected.Content.ReadAsStringAsync());
     }
 
+    [Fact]
+    public async Task EmailVerified_FollowsTheConfirmedEmail()
+    {
+        using var factory = new OidcTestFactory();
+        await factory.CreatePublicClientAsync();
+        var userId = await factory.CreateUserAsync("verified@identityhub.dev", Password);
+        await factory.ConfirmEmailAsync(userId);
+        using var client = factory.CreateBrowser();
+
+        await StartSessionAndConsentAsync(client, "verified@identityhub.dev");
+        var verifier = NewVerifier();
+        var code = await AuthorizeAsync(client, verifier);
+        using var json = JsonDocument.Parse(await (await ExchangeAsync(client, code, verifier)).Content.ReadAsStringAsync());
+
+        using var userInfoRequest = new HttpRequestMessage(HttpMethod.Get, "/connect/userinfo");
+        userInfoRequest.Headers.Authorization = new AuthenticationHeaderValue(
+            "Bearer", json.RootElement.GetProperty("access_token").GetString());
+        using var userInfo = JsonDocument.Parse(await (await client.SendAsync(userInfoRequest)).Content.ReadAsStringAsync());
+
+        Assert.True(userInfo.RootElement.GetProperty("email_verified").GetBoolean());
+        Assert.Contains("\"email_verified\":true", DecodePayload(json.RootElement.GetProperty("id_token").GetString()!));
+    }
+
     [Theory]
     [InlineData(null, "access_denied")]
     [InlineData("none", "interaction_required")]

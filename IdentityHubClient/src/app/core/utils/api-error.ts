@@ -12,6 +12,7 @@ const CODE_KEYS: Readonly<Record<string, string>> = {
   refresh_token_reused: 'errors.sessionCompromised',
   privilege_escalation: 'errors.privilegeEscalation',
   admin_account_restricted: 'errors.adminAccountRestricted',
+  email_not_confirmed: 'errors.emailNotConfirmed',
 };
 
 export function hasErrorCode(error: unknown, code: string): boolean {

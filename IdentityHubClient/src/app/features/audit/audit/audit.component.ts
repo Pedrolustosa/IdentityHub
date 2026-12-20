@@ -13,7 +13,12 @@ type ResultFilter = 'all' | 'success' | 'failure';
 
 const SHORT_HASH_LENGTH = 12;
 
-const TRANSLATED_REASONS = new Set(['invalid_credentials', 'account_deactivated', 'locked_out']);
+const TRANSLATED_REASONS = new Set([
+  'invalid_credentials',
+  'account_deactivated',
+  'locked_out',
+  'email_not_confirmed',
+]);
 
 @Component({
   selector: 'app-audit',

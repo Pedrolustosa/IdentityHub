@@ -54,6 +54,22 @@ export interface RegisterRequest {
   phoneNumber: string | null;
   password: string;
   role: RoleName;
+  language: AppLanguage;
+}
+
+export interface RegistrationOptions {
+  roles: RoleName[];
+  requireEmailConfirmation: boolean;
+}
+
+export interface ConfirmEmailRequest {
+  userId: string;
+  token: string;
+}
+
+export interface ResendConfirmationRequest {
+  email: string;
+  language: AppLanguage;
 }
 
 export interface UpdateProfileRequest {

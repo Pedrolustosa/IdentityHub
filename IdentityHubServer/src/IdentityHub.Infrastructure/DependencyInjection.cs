@@ -77,6 +77,7 @@ public static class DependencyInjection
         services.Configure<OidcSettings>(configuration.GetSection("Oidc"));
         services.Configure<AccessRequestSettings>(configuration.GetSection("AccessRequests"));
 
+        services.AddSingleton<PasswordDecoy>();
         services.AddScoped<IIdentityService, IdentityService>();
         services.AddSingleton<IRegistrationPolicy, RegistrationPolicy>();
         services.AddScoped<ITokenService, TokenService>();
@@ -138,6 +139,11 @@ public static class DependencyInjection
         {
             services.AddScoped<IEmailService, LogEmailService>();
         }
+
+        services.TryAddSingleton<EmailDeliveryPolicy>();
+        services.AddSingleton<EmailQueue>();
+        services.AddSingleton<IEmailDispatcher>(provider => provider.GetRequiredService<EmailQueue>());
+        services.AddHostedService<EmailDispatchService>();
 
         return services;
     }

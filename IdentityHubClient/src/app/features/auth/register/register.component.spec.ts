@@ -6,6 +6,7 @@ import {
   failWith,
   fill,
   get,
+  query,
   render,
   respond,
   setupComponentTest,
@@ -25,10 +26,10 @@ const FORM = {
 describe('RegisterComponent', () => {
   useTestEnvironment();
 
-  function setup(roles: string[] = ['User']) {
+  function setup(roles: string[] = ['User'], requireEmailConfirmation = false) {
     const context = setupComponentTest();
     const fixture = render(RegisterComponent);
-    respond(fixture, 'GET', '/api/auth/registration-roles', roles);
+    respond(fixture, 'GET', '/api/auth/registration-options', { roles, requireEmailConfirmation });
     return { ...context, fixture };
   }
 
@@ -83,7 +84,7 @@ describe('RegisterComponent', () => {
     setupComponentTest();
     const fixture = render(RegisterComponent);
 
-    failWith(expectRequest('GET', '/api/auth/registration-roles'), 500);
+    failWith(expectRequest('GET', '/api/auth/registration-options'), 500);
     fixture.detectChanges();
 
     expect(roleOptions(fixture)).toEqual(['User']);
@@ -101,12 +102,43 @@ describe('RegisterComponent', () => {
       phoneNumber: null,
       password: VALID_PASSWORD,
       role: 'Guest',
+      language: 'pt',
     });
     request.flush(buildUser());
 
     expect(navigation.navigate).toHaveBeenCalledExactlyOnceWith(['/login'], {
       queryParams: { registered: 1 },
     });
+    expect(textOf(fixture)).not.toContain('auth.register.neutralMessage');
+  });
+
+  it('submit_WhenConfirmationIsRequired_ShowsTheNeutralMessageAndStays', () => {
+    const { fixture, navigation, toastr } = setup(['User'], true);
+    fill(fixture, FORM);
+    submit(fixture);
+
+    expectRequest('POST', '/api/auth/register').flush({ message: 'accepted' }, { status: 202, statusText: 'Accepted' });
+    fixture.detectChanges();
+
+    expect(textOf(fixture)).toContain('auth.register.neutralMessage');
+    expect(query(fixture, 'form')).toBeNull();
+    expect(navigation.navigate).not.toHaveBeenCalled();
+    expect(toastr.success).not.toHaveBeenCalled();
+  });
+
+  it('submit_WhenTheServerAcceptsWithoutAnAccount_StaysNeutralEvenIfTheOptionsFailed', () => {
+    const { navigation } = setupComponentTest();
+    const fixture = render(RegisterComponent);
+    failWith(expectRequest('GET', '/api/auth/registration-options'), 500);
+    fixture.detectChanges();
+    fill(fixture, FORM);
+    submit(fixture);
+
+    expectRequest('POST', '/api/auth/register').flush({ message: 'accepted' }, { status: 202, statusText: 'Accepted' });
+    fixture.detectChanges();
+
+    expect(textOf(fixture)).toContain('auth.register.neutralMessage');
+    expect(navigation.navigate).not.toHaveBeenCalled();
   });
 
   it('submit_WithRoleNotAllowed_ShowsTheError', () => {

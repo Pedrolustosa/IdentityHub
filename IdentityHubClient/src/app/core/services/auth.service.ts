@@ -14,11 +14,14 @@ import {
 import {
   AuthResponse,
   ChangePasswordRequest,
+  ConfirmEmailRequest,
   ForgotPasswordRequest,
   LoginRequest,
   LoginResponse,
   MessageResponse,
   RegisterRequest,
+  RegistrationOptions,
+  ResendConfirmationRequest,
   ResetPasswordRequest,
   RoleName,
   TwoFactorLoginCode,
@@ -91,12 +94,26 @@ export class AuthService {
     this.challengeToken.set(null);
   }
 
-  register(request: RegisterRequest): Observable<User> {
-    return this.http.post<User>(`${this.baseUrl}/register`, request);
+  register(request: RegisterRequest): Observable<User | MessageResponse> {
+    return this.http.post<User | MessageResponse>(`${this.baseUrl}/register`, request);
   }
 
   registrationRoles(): Observable<RoleName[]> {
     return this.http.get<RoleName[]>(`${this.baseUrl}/registration-roles`);
+  }
+
+  registrationOptions(): Observable<RegistrationOptions> {
+    return this.http.get<RegistrationOptions>(`${this.baseUrl}/registration-options`);
+  }
+
+  confirmEmail(userId: string, token: string): Observable<void> {
+    const request: ConfirmEmailRequest = { userId, token };
+    return this.http.post<void>(`${this.baseUrl}/confirm-email`, request);
+  }
+
+  resendConfirmation(email: string, language: AppLanguage): Observable<MessageResponse> {
+    const request: ResendConfirmationRequest = { email, language };
+    return this.http.post<MessageResponse>(`${this.baseUrl}/resend-confirmation`, request);
   }
 
   changePassword(request: ChangePasswordRequest): Observable<void> {

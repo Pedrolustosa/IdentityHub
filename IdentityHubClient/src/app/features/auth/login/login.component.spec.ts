@@ -6,6 +6,8 @@ import { TokenStorageService } from '../../../core/services/token-storage.servic
 import { VALID_PASSWORD, buildAuthResponse } from '../../../../testing/fixtures';
 import { provideQueryParams, useTestEnvironment } from '../../../../testing/test-base';
 import {
+  buttons,
+  clickButton,
   expectNoRequest,
   expectRequest,
   failWith,
@@ -21,6 +23,7 @@ import {
 import { LoginComponent } from './login.component';
 
 const LOGIN = '/api/auth/login';
+const RESEND = '/api/auth/resend-confirmation';
 const CREDENTIALS = { email: 'ana@example.test', password: VALID_PASSWORD };
 
 function success(mustChangePassword = false): LoginResponse {
@@ -160,6 +163,59 @@ describe('LoginComponent', () => {
       queryParams: { returnUrl: '/users' },
     });
     expect(TestBed.inject(TokenStorageService).user()).toBeNull();
+  });
+
+  it('submit_WithUnconfirmedEmail_ExplainsAndOffersToResend', () => {
+    const { fixture, toastr, navigation } = setup();
+    fill(fixture, CREDENTIALS);
+    submit(fixture);
+
+    failWith(expectRequest('POST', LOGIN), 403, { code: 'email_not_confirmed' });
+    fixture.detectChanges();
+
+    expect(textOf(fixture)).toContain('errors.emailNotConfirmed');
+    expect(buttons(fixture, 'auth.login.resendConfirmation.button')).toHaveLength(1);
+    expect(toastr.error).not.toHaveBeenCalled();
+    expect(navigation.navigateByUrl).not.toHaveBeenCalled();
+
+    clickButton(fixture, 'auth.login.resendConfirmation.button');
+    const resend = expectRequest('POST', RESEND);
+    expect(resend.request.body).toEqual({ email: CREDENTIALS.email, language: 'pt' });
+    expect(buttons(fixture, 'auth.login.resendConfirmation.sending')[0].disabled).toBe(true);
+    resend.flush({ message: 'neutral' }, { status: 202, statusText: 'Accepted' });
+    fixture.detectChanges();
+
+    expect(toastr.success).toHaveBeenCalledOnce();
+    expect(toastr.success.mock.calls[0][0]).toBe('auth.login.resendConfirmation.sent');
+    expect(buttons(fixture, 'auth.login.resendConfirmation.button')[0].disabled).toBe(false);
+  });
+
+  it('resend_WhenRateLimited_ShowsTheWaitTime', () => {
+    const { fixture, toastr } = setup();
+    fill(fixture, CREDENTIALS);
+    submit(fixture);
+    failWith(expectRequest('POST', LOGIN), 403, { code: 'email_not_confirmed' });
+    fixture.detectChanges();
+
+    clickButton(fixture, 'auth.login.resendConfirmation.button');
+    failWith(expectRequest('POST', RESEND), 429, { code: 'rate_limited' }, { 'Retry-After': '30' });
+    fixture.detectChanges();
+
+    expect(toastr.error.mock.calls[0][0]).toBe('Aguarde 30 segundos');
+    expect(toastr.success).not.toHaveBeenCalled();
+  });
+
+  it('submit_AfterAnUnconfirmedEmail_HidesTheResendOptionAgain', () => {
+    const { fixture } = setup();
+    fill(fixture, CREDENTIALS);
+    submit(fixture);
+    failWith(expectRequest('POST', LOGIN), 403, { code: 'email_not_confirmed' });
+    fixture.detectChanges();
+
+    submit(fixture);
+
+    expect(buttons(fixture, 'auth.login.resendConfirmation.button')).toHaveLength(0);
+    failWith(expectRequest('POST', LOGIN), 401);
   });
 
   it.each([

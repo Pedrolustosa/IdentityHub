@@ -83,6 +83,14 @@ public sealed class OidcTestFactory : WebApplicationFactory<Program>
         await identity.SetActiveAsync(userId, isActive);
     }
 
+    public async Task ConfirmEmailAsync(string userId)
+    {
+        using var scope = Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await context.Users.Where(user => user.Id == userId)
+            .ExecuteUpdateAsync(update => update.SetProperty(user => user.EmailConfirmed, true));
+    }
+
     public async Task RequirePasswordChangeAsync(string userId)
     {
         using var scope = Services.CreateScope();

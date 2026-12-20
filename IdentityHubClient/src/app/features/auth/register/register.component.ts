@@ -4,8 +4,16 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { catchError, finalize, of } from 'rxjs';
-import { RoleName, Roles, isSystemRole } from '../../../core/models/auth.models';
+import {
+  MessageResponse,
+  RegistrationOptions,
+  RoleName,
+  Roles,
+  User,
+  isSystemRole,
+} from '../../../core/models/auth.models';
 import { AuthService } from '../../../core/services/auth.service';
+import { LanguageService } from '../../../core/services/language.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { matchFields, strongPassword } from '../../../core/validators/form.validators';
 import { LanguageSwitcherComponent } from '../../../shared/language-switcher/language-switcher.component';
@@ -23,8 +31,11 @@ export class RegisterComponent {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly notifications = inject(NotificationService);
+  private readonly language = inject(LanguageService);
 
   protected readonly roles = signal<RoleName[]>([Roles.User]);
+  protected readonly requireEmailConfirmation = signal(false);
+  protected readonly pending = signal(false);
   protected readonly isSystemRole = isSystemRole;
 
   protected readonly form = this.fb.group(
@@ -43,12 +54,15 @@ export class RegisterComponent {
 
   constructor() {
     this.auth
-      .registrationRoles()
+      .registrationOptions()
       .pipe(
-        catchError(() => of<RoleName[]>([])),
+        catchError(() => of<RegistrationOptions>({ roles: [], requireEmailConfirmation: false })),
         takeUntilDestroyed(),
       )
-      .subscribe((roles) => this.applyRoles(roles));
+      .subscribe((options) => {
+        this.requireEmailConfirmation.set(options.requireEmailConfirmation);
+        this.applyRoles(options.roles);
+      });
   }
 
   protected submit(): void {
@@ -62,12 +76,28 @@ export class RegisterComponent {
     this.loading.set(true);
 
     this.auth
-      .register({ fullName, email, phoneNumber: phoneNumber.trim() || null, password, role })
+      .register({
+        fullName,
+        email,
+        phoneNumber: phoneNumber.trim() || null,
+        password,
+        role,
+        language: this.language.current(),
+      })
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
-        next: () => void this.router.navigate(['/login'], { queryParams: { registered: 1 } }),
+        next: (response) => this.onRegistered(response),
         error: (error) => this.notifications.fromError(error),
       });
+  }
+
+  private onRegistered(response: User | MessageResponse | null): void {
+    if (this.requireEmailConfirmation() || !isUser(response)) {
+      this.pending.set(true);
+      return;
+    }
+
+    void this.router.navigate(['/login'], { queryParams: { registered: 1 } });
   }
 
   private applyRoles(roles: RoleName[]): void {
@@ -87,4 +117,8 @@ export class RegisterComponent {
       role.enable();
     }
   }
+}
+
+function isUser(response: User | MessageResponse | null): response is User {
+  return !!response && 'id' in response;
 }

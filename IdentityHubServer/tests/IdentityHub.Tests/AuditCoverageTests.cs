@@ -42,7 +42,11 @@ public class AuditCoverageTests
         ["ApiKeysController.Revoke"] = Coverage.By<RevokeApiKeyCommandHandler>(AuditAction.ApiKeyRevoked),
         ["AssistantController.Chat"] = Coverage.By<AssistantChatCommandHandler>(AuditAction.AssistantQuery),
         ["AuditLogsController.Verify"] = Coverage.By<VerifyAuditCommandHandler>(AuditAction.AuditVerified),
-        ["AuthController.Register"] = Coverage.By<RegisterCommandHandler>(AuditAction.Register),
+        ["AuthController.Register"] =
+            Coverage.By<RegisterCommandHandler>(AuditAction.Register, AuditAction.RegistrationAttemptExistingEmail),
+        ["AuthController.ConfirmEmail"] = Coverage.By<ConfirmEmailCommandHandler>(AuditAction.EmailConfirmed),
+        ["AuthController.ResendConfirmation"] =
+            Coverage.Exempt("Only queues a confirmation email; the confirmation itself is audited."),
         ["AuthController.Login"] = Coverage.By<LoginCommandHandler>(AuditAction.LoginSuccess, AuditAction.LoginFailed),
         ["AuthController.LoginTwoFactor"] =
             Coverage.By<TwoFactorLoginCommandHandler>(AuditAction.LoginSuccess, AuditAction.TwoFactorLoginFailed),
