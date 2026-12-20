@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -62,7 +70,9 @@ export class UserAccessTabComponent {
     return this.groups()
       .map((group) => ({
         resource: group.resource,
-        permissions: effective.permissions.filter((item) => group.permissions.includes(item.permission)),
+        permissions: effective.permissions.filter((item) =>
+          group.permissions.includes(item.permission),
+        ),
       }))
       .filter((group) => group.permissions.length > 0);
   });

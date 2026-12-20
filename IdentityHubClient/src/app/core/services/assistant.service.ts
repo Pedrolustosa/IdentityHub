@@ -2,7 +2,11 @@ import { HttpClient } from '@angular/common/http';
 import { AppConfigService } from './app-config.service';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { AssistantChatRequest, AssistantChatResponse, ChatMessage } from '../models/assistant.models';
+import {
+  AssistantChatRequest,
+  AssistantChatResponse,
+  ChatMessage,
+} from '../models/assistant.models';
 import { AppLanguage, LanguageService } from './language.service';
 
 const MAX_HISTORY = 20;
@@ -17,12 +21,17 @@ export class AssistantService {
     return this.config.apiUrl('/api/assistant');
   }
 
-  chat(messages: ChatMessage[], language: AppLanguage = this.language.current()): Observable<AssistantChatResponse> {
+  chat(
+    messages: ChatMessage[],
+    language: AppLanguage = this.language.current(),
+  ): Observable<AssistantChatResponse> {
     const history = messages.slice(-MAX_HISTORY);
     const firstUser = history.findIndex((message) => message.role === 'user');
 
     const request: AssistantChatRequest = {
-      messages: history.slice(Math.max(firstUser, 0)).map(({ role, content }) => ({ role, content })),
+      messages: history
+        .slice(Math.max(firstUser, 0))
+        .map(({ role, content }) => ({ role, content })),
       language,
     };
 

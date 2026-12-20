@@ -1,14 +1,24 @@
 <div class="mx-auto max-w-7xl space-y-6">
   <header>
-    <h1 class="text-2xl font-semibold text-slate-900 dark:text-slate-100">{{ 'audit.title' | translate }}</h1>
-    <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ 'audit.subtitle' | translate }}</p>
+    <h1 class="text-2xl font-semibold text-slate-900 dark:text-slate-100">
+      {{ 'audit.title' | translate }}
+    </h1>
+    <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+      {{ 'audit.subtitle' | translate }}
+    </p>
   </header>
 
   <app-audit-status (verified)="retry()" />
 
-  <section class="grid gap-4 rounded-2xl bg-white dark:bg-slate-900 p-4 shadow-sm ring-1 ring-slate-200 dark:ring-slate-800 sm:grid-cols-2 lg:grid-cols-6">
+  <section
+    class="grid gap-4 rounded-2xl bg-white dark:bg-slate-900 p-4 shadow-sm ring-1 ring-slate-200 dark:ring-slate-800 sm:grid-cols-2 lg:grid-cols-6"
+  >
     <div class="sm:col-span-2">
-      <label for="audit-search" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">{{ 'audit.filters.search' | translate }}</label>
+      <label
+        for="audit-search"
+        class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300"
+        >{{ 'audit.filters.search' | translate }}</label
+      >
       <input
         id="audit-search"
         type="search"
@@ -21,38 +31,60 @@
     </div>
 
     <div>
-      <label for="audit-action" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">{{ 'audit.filters.action' | translate }}</label>
+      <label
+        for="audit-action"
+        class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300"
+        >{{ 'audit.filters.action' | translate }}</label
+      >
       <select
         id="audit-action"
         #actionSelect
         (change)="onActionChange(actionSelect.value)"
         class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40"
       >
-        <option value="" [selected]="action() === null">{{ 'audit.filters.allActions' | translate }}</option>
+        <option value="" [selected]="action() === null">
+          {{ 'audit.filters.allActions' | translate }}
+        </option>
         @for (option of actions(); track option) {
           @let optionKey = 'audit.actions.' + option;
           @let optionLabel = optionKey | translate;
-          <option [value]="option" [selected]="action() === option">{{ optionLabel === optionKey ? option : optionLabel }}</option>
+          <option [value]="option" [selected]="action() === option">
+            {{ optionLabel === optionKey ? option : optionLabel }}
+          </option>
         }
       </select>
     </div>
 
     <div>
-      <label for="audit-result" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">{{ 'audit.filters.result' | translate }}</label>
+      <label
+        for="audit-result"
+        class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300"
+        >{{ 'audit.filters.result' | translate }}</label
+      >
       <select
         id="audit-result"
         #resultSelect
         (change)="onResultChange(resultSelect.value)"
         class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40"
       >
-        <option value="all" [selected]="resultFilter() === 'all'">{{ 'audit.filters.allResults' | translate }}</option>
-        <option value="success" [selected]="resultFilter() === 'success'">{{ 'audit.results.success' | translate }}</option>
-        <option value="failure" [selected]="resultFilter() === 'failure'">{{ 'audit.results.failure' | translate }}</option>
+        <option value="all" [selected]="resultFilter() === 'all'">
+          {{ 'audit.filters.allResults' | translate }}
+        </option>
+        <option value="success" [selected]="resultFilter() === 'success'">
+          {{ 'audit.results.success' | translate }}
+        </option>
+        <option value="failure" [selected]="resultFilter() === 'failure'">
+          {{ 'audit.results.failure' | translate }}
+        </option>
       </select>
     </div>
 
     <div>
-      <label for="audit-from" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">{{ 'audit.filters.from' | translate }}</label>
+      <label
+        for="audit-from"
+        class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300"
+        >{{ 'audit.filters.from' | translate }}</label
+      >
       <input
         id="audit-from"
         type="date"
@@ -65,7 +97,11 @@
     </div>
 
     <div>
-      <label for="audit-to" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">{{ 'audit.filters.to' | translate }}</label>
+      <label
+        for="audit-to"
+        class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300"
+        >{{ 'audit.filters.to' | translate }}</label
+      >
       <input
         id="audit-to"
         type="date"
@@ -89,9 +125,13 @@
     </div>
   </section>
 
-  <section class="overflow-hidden rounded-2xl bg-white dark:bg-slate-900 shadow-sm ring-1 ring-slate-200 dark:ring-slate-800">
+  <section
+    class="overflow-hidden rounded-2xl bg-white dark:bg-slate-900 shadow-sm ring-1 ring-slate-200 dark:ring-slate-800"
+  >
     @if (loading() && !result()) {
-      <p class="px-6 py-10 text-center text-sm text-slate-500 dark:text-slate-400">{{ 'audit.states.loading' | translate }}</p>
+      <p class="px-6 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+        {{ 'audit.states.loading' | translate }}
+      </p>
     } @else if (error(); as message) {
       <div class="px-6 py-10 text-center">
         <p class="text-sm text-red-700 dark:text-red-300">{{ message }}</p>
@@ -104,18 +144,34 @@
         </button>
       </div>
     } @else if (logs().length === 0) {
-      <p class="px-6 py-10 text-center text-sm text-slate-500 dark:text-slate-400">{{ 'audit.states.empty' | translate }}</p>
+      <p class="px-6 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+        {{ 'audit.states.empty' | translate }}
+      </p>
     } @else {
       <div class="hidden overflow-x-auto md:block" [class.opacity-60]="loading()">
         <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-700 text-left text-sm">
-          <thead class="bg-slate-50 dark:bg-slate-800/50 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+          <thead
+            class="bg-slate-50 dark:bg-slate-800/50 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400"
+          >
             <tr>
-              <th scope="col" class="whitespace-nowrap px-4 py-3">{{ 'audit.columns.date' | translate }}</th>
-              <th scope="col" class="whitespace-nowrap px-4 py-3">{{ 'audit.columns.action' | translate }}</th>
-              <th scope="col" class="whitespace-nowrap px-4 py-3">{{ 'audit.columns.actor' | translate }}</th>
-              <th scope="col" class="whitespace-nowrap px-4 py-3">{{ 'audit.columns.target' | translate }}</th>
-              <th scope="col" class="whitespace-nowrap px-4 py-3">{{ 'audit.columns.ip' | translate }}</th>
-              <th scope="col" class="whitespace-nowrap px-4 py-3">{{ 'audit.columns.details' | translate }}</th>
+              <th scope="col" class="whitespace-nowrap px-4 py-3">
+                {{ 'audit.columns.date' | translate }}
+              </th>
+              <th scope="col" class="whitespace-nowrap px-4 py-3">
+                {{ 'audit.columns.action' | translate }}
+              </th>
+              <th scope="col" class="whitespace-nowrap px-4 py-3">
+                {{ 'audit.columns.actor' | translate }}
+              </th>
+              <th scope="col" class="whitespace-nowrap px-4 py-3">
+                {{ 'audit.columns.target' | translate }}
+              </th>
+              <th scope="col" class="whitespace-nowrap px-4 py-3">
+                {{ 'audit.columns.ip' | translate }}
+              </th>
+              <th scope="col" class="whitespace-nowrap px-4 py-3">
+                {{ 'audit.columns.details' | translate }}
+              </th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
@@ -124,23 +180,45 @@
               @let actionLabel = actionKey | translate;
               @let reason = reasonKey(log.details);
               <tr class="hover:bg-slate-50 dark:hover:bg-slate-800">
-                <td class="whitespace-nowrap px-4 py-3 text-slate-600 dark:text-slate-400">{{ formatDate(log.occurredAt) }}</td>
+                <td class="whitespace-nowrap px-4 py-3 text-slate-600 dark:text-slate-400">
+                  {{ formatDate(log.occurredAt) }}
+                </td>
                 <td class="whitespace-nowrap px-4 py-3">
                   <span
                     class="rounded-full px-2.5 py-0.5 text-xs font-medium"
-                    [class]="log.succeeded ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300' : 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300'"
-                    [title]="(log.succeeded ? 'audit.results.success' : 'audit.results.failure') | translate"
+                    [class]="
+                      log.succeeded
+                        ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
+                        : 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300'
+                    "
+                    [title]="
+                      (log.succeeded ? 'audit.results.success' : 'audit.results.failure')
+                        | translate
+                    "
                   >
                     {{ actionLabel === actionKey ? log.action : actionLabel }}
                   </span>
                 </td>
-                <td class="whitespace-nowrap px-4 py-3 text-slate-900 dark:text-slate-100">{{ log.actorEmail || '—' }}</td>
-                <td class="whitespace-nowrap px-4 py-3 text-slate-600 dark:text-slate-400">{{ log.targetEmail || '—' }}</td>
-                <td class="whitespace-nowrap px-4 py-3 font-mono text-xs text-slate-600 dark:text-slate-400" [title]="log.userAgent || ''">{{ log.ipAddress || '—' }}</td>
+                <td class="whitespace-nowrap px-4 py-3 text-slate-900 dark:text-slate-100">
+                  {{ log.actorEmail || '—' }}
+                </td>
+                <td class="whitespace-nowrap px-4 py-3 text-slate-600 dark:text-slate-400">
+                  {{ log.targetEmail || '—' }}
+                </td>
+                <td
+                  class="whitespace-nowrap px-4 py-3 font-mono text-xs text-slate-600 dark:text-slate-400"
+                  [title]="log.userAgent || ''"
+                >
+                  {{ log.ipAddress || '—' }}
+                </td>
                 <td class="max-w-xs px-4 py-3 text-slate-600 dark:text-slate-400">
-                  <p class="truncate" [title]="log.details || ''">{{ reason ? (reason | translate) : log.details || '—' }}</p>
+                  <p class="truncate" [title]="log.details || ''">
+                    {{ reason ? (reason | translate) : log.details || '—' }}
+                  </p>
                   @if (log.sequence !== null && log.hash) {
-                    <p class="mt-0.5 whitespace-nowrap font-mono text-xs text-slate-400 dark:text-slate-500">
+                    <p
+                      class="mt-0.5 whitespace-nowrap font-mono text-xs text-slate-400 dark:text-slate-500"
+                    >
                       <span class="sr-only">{{ 'audit.integrity.sequence' | translate }}</span>
                       <span>#{{ log.sequence }}</span>
                       <span aria-hidden="true"> · </span>
@@ -155,7 +233,10 @@
         </table>
       </div>
 
-      <ul class="divide-y divide-slate-100 dark:divide-slate-800 md:hidden" [class.opacity-60]="loading()">
+      <ul
+        class="divide-y divide-slate-100 dark:divide-slate-800 md:hidden"
+        [class.opacity-60]="loading()"
+      >
         @for (log of logs(); track log.id) {
           @let actionKey = 'audit.actions.' + log.action;
           @let actionLabel = actionKey | translate;
@@ -164,25 +245,49 @@
             <div class="flex items-start justify-between gap-3">
               <span
                 class="rounded-full px-2.5 py-0.5 text-xs font-medium"
-                [class]="log.succeeded ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300' : 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300'"
+                [class]="
+                  log.succeeded
+                    ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
+                    : 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300'
+                "
               >
                 {{ actionLabel === actionKey ? log.action : actionLabel }}
               </span>
-              <span class="text-xs text-slate-500 dark:text-slate-400">{{ formatDate(log.occurredAt) }}</span>
+              <span class="text-xs text-slate-500 dark:text-slate-400">{{
+                formatDate(log.occurredAt)
+              }}</span>
             </div>
-            <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-slate-600 dark:text-slate-400">
-              <dt class="text-slate-400 dark:text-slate-500">{{ 'audit.columns.actor' | translate }}</dt>
-              <dd class="break-all text-slate-900 dark:text-slate-100">{{ log.actorEmail || '—' }}</dd>
-              <dt class="text-slate-400 dark:text-slate-500">{{ 'audit.columns.target' | translate }}</dt>
+            <dl
+              class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-slate-600 dark:text-slate-400"
+            >
+              <dt class="text-slate-400 dark:text-slate-500">
+                {{ 'audit.columns.actor' | translate }}
+              </dt>
+              <dd class="break-all text-slate-900 dark:text-slate-100">
+                {{ log.actorEmail || '—' }}
+              </dd>
+              <dt class="text-slate-400 dark:text-slate-500">
+                {{ 'audit.columns.target' | translate }}
+              </dt>
               <dd class="break-all">{{ log.targetEmail || '—' }}</dd>
-              <dt class="text-slate-400 dark:text-slate-500">{{ 'audit.columns.ip' | translate }}</dt>
-              <dd class="font-mono text-xs" [title]="log.userAgent || ''">{{ log.ipAddress || '—' }}</dd>
-              <dt class="text-slate-400 dark:text-slate-500">{{ 'audit.columns.details' | translate }}</dt>
+              <dt class="text-slate-400 dark:text-slate-500">
+                {{ 'audit.columns.ip' | translate }}
+              </dt>
+              <dd class="font-mono text-xs" [title]="log.userAgent || ''">
+                {{ log.ipAddress || '—' }}
+              </dd>
+              <dt class="text-slate-400 dark:text-slate-500">
+                {{ 'audit.columns.details' | translate }}
+              </dt>
               <dd class="break-words">{{ reason ? (reason | translate) : log.details || '—' }}</dd>
               @if (log.sequence !== null && log.hash) {
-                <dt class="text-slate-400 dark:text-slate-500">{{ 'audit.integrity.sequence' | translate }}</dt>
+                <dt class="text-slate-400 dark:text-slate-500">
+                  {{ 'audit.integrity.sequence' | translate }}
+                </dt>
                 <dd class="font-mono text-xs">{{ log.sequence }}</dd>
-                <dt class="text-slate-400 dark:text-slate-500">{{ 'audit.integrity.hash' | translate }}</dt>
+                <dt class="text-slate-400 dark:text-slate-500">
+                  {{ 'audit.integrity.hash' | translate }}
+                </dt>
                 <dd class="font-mono text-xs">{{ shortHash(log.hash) }}</dd>
               }
             </dl>
@@ -191,10 +296,14 @@
       </ul>
     }
 
-    <footer class="flex flex-col gap-3 border-t border-slate-200 dark:border-slate-700 px-4 py-3 text-sm text-slate-600 dark:text-slate-400 sm:flex-row sm:items-center sm:justify-between">
+    <footer
+      class="flex flex-col gap-3 border-t border-slate-200 dark:border-slate-700 px-4 py-3 text-sm text-slate-600 dark:text-slate-400 sm:flex-row sm:items-center sm:justify-between"
+    >
       <div class="flex items-center gap-3">
         <span>{{ 'audit.pagination.total' | translate: { count: totalCount() } }}</span>
-        <label for="audit-page-size" class="sr-only">{{ 'audit.pagination.pageSize' | translate }}</label>
+        <label for="audit-page-size" class="sr-only">{{
+          'audit.pagination.pageSize' | translate
+        }}</label>
         <select
           id="audit-page-size"
           #pageSizeSelect
@@ -202,7 +311,9 @@
           class="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-1 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40"
         >
           @for (size of pageSizeOptions; track size) {
-            <option [value]="size" [selected]="pageSize() === size">{{ 'audit.pagination.perPage' | translate: { size: size } }}</option>
+            <option [value]="size" [selected]="pageSize() === size">
+              {{ 'audit.pagination.perPage' | translate: { size: size } }}
+            </option>
           }
         </select>
       </div>
@@ -216,7 +327,9 @@
         >
           {{ 'audit.pagination.previous' | translate }}
         </button>
-        <span>{{ 'audit.pagination.page' | translate: { page: page(), total: totalPages() } }}</span>
+        <span>{{
+          'audit.pagination.page' | translate: { page: page(), total: totalPages() }
+        }}</span>
         <button
           type="button"
           [disabled]="loading() || page() >= totalPages()"

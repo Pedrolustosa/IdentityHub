@@ -4,6 +4,7 @@
 
 HTTPS, production rules, reverse proxies and probes. For the steps of a deploy, a rollback or an incident, see the [operations runbook](operacao.md) (in Portuguese).
 
+- [Requirements](#requirements)
 - [HTTPS](#https)
   - [In development](#in-development)
   - [In production](#in-production)
@@ -13,6 +14,12 @@ HTTPS, production rules, reverse proxies and probes. For the steps of a deploy, 
 - [Production](#production)
   - [Trusted proxies](#trusted-proxies)
   - [Health checks](#health-checks)
+
+## Requirements
+
+- **.NET 10 SDK**, the latest `10.0.x` patch. CI installs `10.0.x` too. The repository has no `global.json`, by choice, so a machine with a newer SDK also builds it; to reproduce CI exactly, use a `10.0.x` SDK. The API runs on the ASP.NET Core 10 runtime.
+- **Node.js** 22.22.3+, 24.15+ or 26+ with npm, only to build the client.
+- **Locked restores.** NuGet packages are restored from the versioned `packages.lock.json` of each project, and the client from `package-lock.json` with `npm ci`. Build from a clean checkout with `dotnet restore --locked-mode` and `npm ci`, so the published artifacts use exactly the versions that passed CI.
 
 ## HTTPS
 

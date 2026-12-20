@@ -1,17 +1,29 @@
-<div class="relative flex min-h-screen items-center justify-center bg-slate-100 dark:bg-slate-950 px-4 py-12">
+<div
+  class="relative flex min-h-screen items-center justify-center bg-slate-100 dark:bg-slate-950 px-4 py-12"
+>
   <div class="absolute right-4 top-4 flex items-center gap-1">
     <app-theme-toggle />
     <app-language-switcher />
   </div>
 
-  <div class="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 p-8 shadow-sm ring-1 ring-slate-200 dark:ring-slate-800">
+  <div
+    class="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 p-8 shadow-sm ring-1 ring-slate-200 dark:ring-slate-800"
+  >
     <div class="mb-6 text-center">
-      <img src="android-chrome-192x192.png" alt="IdentityHub" class="mx-auto mb-4 h-12 w-12" width="48" height="48" />
+      <img
+        src="android-chrome-192x192.png"
+        alt="IdentityHub"
+        class="mx-auto mb-4 h-12 w-12"
+        width="48"
+        height="48"
+      />
     </div>
 
     @switch (state()) {
       @case ('loading') {
-        <p class="text-center text-sm text-slate-500 dark:text-slate-400" role="status">{{ 'oidc.authorize.loading' | translate }}</p>
+        <p class="text-center text-sm text-slate-500 dark:text-slate-400" role="status">
+          {{ 'oidc.authorize.loading' | translate }}
+        </p>
       }
       @case ('redirecting') {
         <p class="text-center text-sm text-slate-500 dark:text-slate-400" role="status">
@@ -33,7 +45,9 @@
       }
       @case ('error') {
         <div class="text-center" role="alert">
-          <h1 class="text-lg font-semibold text-slate-900 dark:text-slate-100">{{ 'oidc.authorize.errorTitle' | translate }}</h1>
+          <h1 class="text-lg font-semibold text-slate-900 dark:text-slate-100">
+            {{ 'oidc.authorize.errorTitle' | translate }}
+          </h1>
           <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">{{ error() }}</p>
           <a
             routerLink="/profile"

@@ -1,4 +1,4 @@
-@use "tailwindcss";
+@use 'tailwindcss';
 
 /* Dark mode follows the `dark` class on <html> (set by ThemeService), not only the OS setting. */
 @custom-variant dark (&:where(.dark, .dark *));

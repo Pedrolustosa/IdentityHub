@@ -1,5 +1,9 @@
 @if (open()) {
-  <div class="fixed inset-0 z-30 bg-slate-900/40 dark:bg-black/60 lg:hidden" (click)="closed.emit()"></div>
+  <div
+    class="fixed inset-0 z-30 bg-slate-900/40 dark:bg-black/60 lg:hidden"
+    role="presentation"
+    (click)="closed.emit()"
+  ></div>
 }
 
 <aside
@@ -20,14 +24,23 @@
         (click)="onNavigate()"
         class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 dark:text-slate-400 transition hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100"
       >
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5">
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke-width="1.5"
+          stroke="currentColor"
+          class="h-5 w-5"
+        >
           <path stroke-linecap="round" stroke-linejoin="round" [attr.d]="item.icon" />
         </svg>
         <span class="flex-1">{{ item.labelKey | translate }}</span>
         @if (item.showPendingBadge && pendingTotal() > 0) {
           <span
             class="min-w-5 rounded-full bg-amber-500 px-1.5 py-0.5 text-center text-xs font-semibold tabular-nums text-white"
-            [attr.aria-label]="'accessRequests.review.pendingBadge' | translate: { count: pendingTotal() }"
+            [attr.aria-label]="
+              'accessRequests.review.pendingBadge' | translate: { count: pendingTotal() }
+            "
           >
             {{ pendingTotal() > 99 ? '99+' : pendingTotal() }}
           </span>

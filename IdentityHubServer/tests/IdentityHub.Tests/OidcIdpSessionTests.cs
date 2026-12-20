@@ -169,7 +169,7 @@ public class OidcIdpSessionTests
             item => item.Log(
                 Microsoft.Extensions.Logging.LogLevel.Error,
                 Moq.It.IsAny<Microsoft.Extensions.Logging.EventId>(),
-                Moq.It.Is<Moq.It.IsAnyType>((state, _) => state.ToString()!.Contains("OIDC_SESSION_REVOKE_FAILED")),
+                Moq.It.Is<Moq.It.IsAnyType>((state, _) => state != null && state.ToString()!.Contains("OIDC_SESSION_REVOKE_FAILED")),
                 Moq.It.IsAny<Exception?>(),
                 Moq.It.IsAny<Func<Moq.It.IsAnyType, Exception?, string>>()),
             Moq.Times.Once);

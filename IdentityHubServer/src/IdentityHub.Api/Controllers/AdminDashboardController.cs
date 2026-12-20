@@ -16,6 +16,8 @@ public class AdminDashboardController(
     IQueryHandler<GetDashboardQuery, DashboardResponse> getDashboard) : ControllerBase
 {
     [HttpGet]
+    [EndpointSummary("Get the admin dashboard")]
+    [ProducesResponseType<DashboardResponse>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Get([FromQuery] DashboardRequest request, CancellationToken cancellationToken)
     {
         var result = await getDashboard.HandleAsync(new GetDashboardQuery(request.Days), cancellationToken);

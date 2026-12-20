@@ -30,7 +30,9 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const accessToken = storage.getAccessToken();
 
   const apiRequest = isApiRequest
-    ? request.clone({ setHeaders: { 'ngsw-bypass': 'true', [CORRELATION_HEADER]: createCorrelationId() } })
+    ? request.clone({
+        setHeaders: { 'ngsw-bypass': 'true', [CORRELATION_HEADER]: createCorrelationId() },
+      })
     : request;
   const outgoing = isProtected && accessToken ? withToken(apiRequest, accessToken) : apiRequest;
 

@@ -1,16 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import {
-  Observable,
-  Subscription,
-  defer,
-  finalize,
-  of,
-  shareReplay,
-  tap,
-  throwError,
-} from 'rxjs';
+import { Observable, Subscription, defer, finalize, of, shareReplay, tap, throwError } from 'rxjs';
 import {
   AuthResponse,
   ChangePasswordRequest,
@@ -152,9 +143,7 @@ export class AuthService {
   }
 
   refreshToken(rejectedAccessToken?: string | null): Observable<AuthResponse> {
-    this.refreshInFlight$ ??= defer(() =>
-      this.createRefresh$(rejectedAccessToken ?? null),
-    ).pipe(
+    this.refreshInFlight$ ??= defer(() => this.createRefresh$(rejectedAccessToken ?? null)).pipe(
       finalize(() => (this.refreshInFlight$ = null)),
       shareReplay(1),
     );

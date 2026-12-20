@@ -39,7 +39,9 @@ export class SessionsComponent {
   protected readonly revokingAll = signal(false);
   protected readonly isAdmin = inject(PermissionService).isAdmin;
 
-  protected readonly hasOthers = computed(() => this.sessions().some((session) => !session.isCurrent));
+  protected readonly hasOthers = computed(() =>
+    this.sessions().some((session) => !session.isCurrent),
+  );
 
   private readonly dateFormat = computed(
     () =>
@@ -82,7 +84,9 @@ export class SessionsComponent {
   }
 
   protected deviceLabel(session: Session): string {
-    return this.isUnknownDevice(session) ? this.translate.instant('sessions.unknownDevice') : session.deviceName;
+    return this.isUnknownDevice(session)
+      ? this.translate.instant('sessions.unknownDevice')
+      : session.deviceName;
   }
 
   protected askRevoke(session: Session): void {
@@ -105,14 +109,18 @@ export class SessionsComponent {
     }
 
     const request =
-      target.kind === 'one' ? this.sessionService.revoke(target.session.sessionId) : this.sessionService.revokeOthers();
+      target.kind === 'one'
+        ? this.sessionService.revoke(target.session.sessionId)
+        : this.sessionService.revokeOthers();
 
     this.busy.set(true);
 
     request.pipe(finalize(() => this.busy.set(false))).subscribe({
       next: () => {
         this.confirmTarget.set(null);
-        this.notifications.success(target.kind === 'one' ? 'toast.sessionRevoked' : 'toast.otherSessionsRevoked');
+        this.notifications.success(
+          target.kind === 'one' ? 'toast.sessionRevoked' : 'toast.otherSessionsRevoked',
+        );
         this.load();
       },
       error: (error) => {

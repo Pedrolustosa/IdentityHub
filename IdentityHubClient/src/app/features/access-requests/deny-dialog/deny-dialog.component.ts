@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -35,7 +43,10 @@ export class DenyDialogComponent {
   protected readonly saving = signal(false);
 
   protected readonly form = this.fb.group({
-    note: ['', [Validators.required, trimmedLength(ACCESS_REQUEST_NOTE_MIN, ACCESS_REQUEST_NOTE_MAX)]],
+    note: [
+      '',
+      [Validators.required, trimmedLength(ACCESS_REQUEST_NOTE_MIN, ACCESS_REQUEST_NOTE_MAX)],
+    ],
   });
 
   protected hasError(): boolean {

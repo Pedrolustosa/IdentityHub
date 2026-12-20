@@ -17,9 +17,7 @@ export function isTemporaryRefreshFailure(error: unknown): boolean {
 }
 
 export function isRefreshUnavailable(error: unknown): boolean {
-  return (
-    error instanceof HttpErrorResponse && error.error?.code === REFRESH_UNAVAILABLE_CODE
-  );
+  return error instanceof HttpErrorResponse && error.error?.code === REFRESH_UNAVAILABLE_CODE;
 }
 
 export function createRefreshUnavailableError(cause: unknown): HttpErrorResponse {

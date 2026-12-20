@@ -1,12 +1,21 @@
 <section aria-labelledby="consent-title">
-  <h1 id="consent-title" class="text-center text-xl font-semibold text-slate-900 dark:text-slate-100">
+  <h1
+    id="consent-title"
+    class="text-center text-xl font-semibold text-slate-900 dark:text-slate-100"
+  >
     {{ 'oidc.consent.title' | translate: { app: info().clientName } }}
   </h1>
-  <p class="mt-1 text-center text-sm text-slate-500 dark:text-slate-400">{{ 'oidc.consent.subtitle' | translate }}</p>
+  <p class="mt-1 text-center text-sm text-slate-500 dark:text-slate-400">
+    {{ 'oidc.consent.subtitle' | translate }}
+  </p>
 
-  <div class="mt-6 flex items-center justify-between gap-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 px-4 py-3 ring-1 ring-slate-200 dark:ring-slate-800">
+  <div
+    class="mt-6 flex items-center justify-between gap-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 px-4 py-3 ring-1 ring-slate-200 dark:ring-slate-800"
+  >
     <div class="min-w-0">
-      <p class="truncate text-sm font-medium text-slate-900 dark:text-slate-100">{{ userName() }}</p>
+      <p class="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
+        {{ userName() }}
+      </p>
       <p class="truncate text-xs text-slate-500 dark:text-slate-400">{{ userEmail() }}</p>
     </div>
     <button
@@ -19,17 +28,25 @@
     </button>
   </div>
 
-  <h2 class="mt-6 text-sm font-medium text-slate-700 dark:text-slate-300">{{ 'oidc.consent.requested' | translate }}</h2>
+  <h2 class="mt-6 text-sm font-medium text-slate-700 dark:text-slate-300">
+    {{ 'oidc.consent.requested' | translate }}
+  </h2>
   <ul class="mt-2 space-y-2">
     @for (scope of info().scopes; track scope.name) {
       <li class="rounded-lg px-3 py-2 ring-1 ring-slate-200 dark:ring-slate-800">
-        <p class="text-sm font-medium text-slate-900 dark:text-slate-100">{{ 'oidc.scopes.' + scope.name + '.name' | translate }}</p>
-        <p class="text-xs text-slate-500 dark:text-slate-400">{{ 'oidc.scopes.' + scope.name + '.description' | translate }}</p>
+        <p class="text-sm font-medium text-slate-900 dark:text-slate-100">
+          {{ 'oidc.scopes.' + scope.name + '.name' | translate }}
+        </p>
+        <p class="text-xs text-slate-500 dark:text-slate-400">
+          {{ 'oidc.scopes.' + scope.name + '.description' | translate }}
+        </p>
       </li>
     }
   </ul>
 
-  <p class="mt-4 text-xs text-slate-500 dark:text-slate-400">{{ 'oidc.consent.revokeHint' | translate }}</p>
+  <p class="mt-4 text-xs text-slate-500 dark:text-slate-400">
+    {{ 'oidc.consent.revokeHint' | translate }}
+  </p>
 
   <div class="mt-6 flex gap-3">
     <button

@@ -25,7 +25,9 @@ export class RoleService {
   }
 
   setPermissions(id: string, permissions: Permission[]): Observable<Role> {
-    return this.http.put<Role>(`${this.baseUrl}/${encodeURIComponent(id)}/permissions`, { permissions });
+    return this.http.put<Role>(`${this.baseUrl}/${encodeURIComponent(id)}/permissions`, {
+      permissions,
+    });
   }
 
   remove(id: string): Observable<void> {

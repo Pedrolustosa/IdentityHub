@@ -1,19 +1,28 @@
-<div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-black/60 p-4" (click)="cancel()">
+<div
+  class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-black/60 p-4"
+  role="presentation"
+  (click)="$event.target === $event.currentTarget ? cancel() : undefined"
+>
   <div
     role="dialog"
     aria-modal="true"
     aria-labelledby="role-form-title"
     class="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-xl ring-1 ring-slate-200 dark:ring-slate-800"
-    (click)="$event.stopPropagation()"
   >
     <h2 id="role-form-title" class="text-lg font-semibold text-slate-900 dark:text-slate-100">
       {{ (role() ? 'roles.form.editTitle' : 'roles.form.createTitle') | translate }}
     </h2>
-    <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ (isSystem() ? 'roles.form.systemSubtitle' : 'roles.form.subtitle') | translate }}</p>
+    <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+      {{ (isSystem() ? 'roles.form.systemSubtitle' : 'roles.form.subtitle') | translate }}
+    </p>
 
     <form [formGroup]="form" (ngSubmit)="submit()" class="mt-5 space-y-4" novalidate>
       <div>
-        <label for="role-name" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">{{ 'roles.form.name' | translate }}</label>
+        <label
+          for="role-name"
+          class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300"
+          >{{ 'roles.form.name' | translate }}</label
+        >
         <input
           id="role-name"
           type="text"
@@ -24,18 +33,30 @@
           class="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40"
         />
         @if (hasError('name', 'required')) {
-          <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ 'roles.form.errors.nameRequired' | translate }}</p>
+          <p class="mt-1 text-xs text-red-600 dark:text-red-400">
+            {{ 'roles.form.errors.nameRequired' | translate }}
+          </p>
         } @else if (hasError('name', 'minlength') || hasError('name', 'maxlength')) {
-          <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ 'roles.form.errors.nameLength' | translate }}</p>
+          <p class="mt-1 text-xs text-red-600 dark:text-red-400">
+            {{ 'roles.form.errors.nameLength' | translate }}
+          </p>
         } @else if (hasError('name', 'pattern')) {
-          <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ 'roles.form.errors.namePattern' | translate }}</p>
+          <p class="mt-1 text-xs text-red-600 dark:text-red-400">
+            {{ 'roles.form.errors.namePattern' | translate }}
+          </p>
         } @else {
-          <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ 'roles.form.nameHint' | translate }}</p>
+          <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            {{ 'roles.form.nameHint' | translate }}
+          </p>
         }
       </div>
 
       <div>
-        <label for="role-description" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">{{ 'roles.form.description' | translate }}</label>
+        <label
+          for="role-description"
+          class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300"
+          >{{ 'roles.form.description' | translate }}</label
+        >
         <textarea
           id="role-description"
           formControlName="description"
@@ -44,7 +65,9 @@
           class="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40"
         ></textarea>
         @if (hasError('description', 'maxlength')) {
-          <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ 'roles.form.errors.descriptionLength' | translate }}</p>
+          <p class="mt-1 text-xs text-red-600 dark:text-red-400">
+            {{ 'roles.form.errors.descriptionLength' | translate }}
+          </p>
         }
       </div>
 
@@ -56,27 +79,48 @@
             class="mt-0.5 h-4 w-4 rounded border-slate-300 dark:border-slate-600 text-indigo-600 focus:ring-indigo-500"
           />
           <span>
-            <span class="block text-sm font-medium text-slate-700 dark:text-slate-300">{{ 'roles.form.requestable' | translate }}</span>
+            <span class="block text-sm font-medium text-slate-700 dark:text-slate-300">{{
+              'roles.form.requestable' | translate
+            }}</span>
             <span class="block text-xs text-slate-500 dark:text-slate-400">
-              {{ (canBeRequestable() ? 'roles.form.requestableHint' : 'roles.form.requestableBlocked') | translate }}
+              {{
+                (canBeRequestable()
+                  ? 'roles.form.requestableHint'
+                  : 'roles.form.requestableBlocked'
+                ) | translate
+              }}
             </span>
           </span>
         </label>
 
         @if (requestable()) {
           <div class="mt-3">
-            <label for="role-max-hours" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">{{ 'roles.form.maxGrantHours' | translate }}</label>
+            <label
+              for="role-max-hours"
+              class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300"
+              >{{ 'roles.form.maxGrantHours' | translate }}</label
+            >
             <input
               id="role-max-hours"
               type="number"
               formControlName="maxGrantHours"
               [min]="minHours"
               [max]="maxHours"
-              [attr.aria-invalid]="form.controls.maxGrantHours.touched && form.controls.maxGrantHours.invalid"
+              [attr.aria-invalid]="
+                form.controls.maxGrantHours.touched && form.controls.maxGrantHours.invalid
+              "
               class="w-28 rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40"
             />
-            @if (hasError('maxGrantHours', 'required') || hasError('maxGrantHours', 'min') || hasError('maxGrantHours', 'max')) {
-              <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ 'roles.form.errors.maxGrantHours' | translate: { min: minHours, max: maxHours } }}</p>
+            @if (
+              hasError('maxGrantHours', 'required') ||
+              hasError('maxGrantHours', 'min') ||
+              hasError('maxGrantHours', 'max')
+            ) {
+              <p class="mt-1 text-xs text-red-600 dark:text-red-400">
+                {{
+                  'roles.form.errors.maxGrantHours' | translate: { min: minHours, max: maxHours }
+                }}
+              </p>
             }
           </div>
         }

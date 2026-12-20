@@ -19,6 +19,10 @@ public class AssistantController(
     [HttpPost("chat")]
     [RequestSizeLimit(65536)]
     [EnableRateLimiting(ServiceCollectionExtensions.AssistantPolicy)]
+    [EndpointSummary("Ask the AI assistant")]
+    [ProducesResponseType<AssistantChatResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status502BadGateway)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> Chat(AssistantChatRequest request, CancellationToken cancellationToken)
     {
         var command = new AssistantChatCommand(

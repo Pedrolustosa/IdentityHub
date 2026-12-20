@@ -1,4 +1,9 @@
-import { HttpClient, HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
+import {
+  HttpClient,
+  HttpErrorResponse,
+  provideHttpClient,
+  withInterceptors,
+} from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -392,7 +397,9 @@ describe('authInterceptor', () => {
     const { error } = getProtected();
 
     failWith(expectRequest('GET', '/api/sessions'), 401);
-    failWith(expectRequest('POST', '/api/auth/refresh-token'), 401, { code: 'refresh_token_reused' });
+    failWith(expectRequest('POST', '/api/auth/refresh-token'), 401, {
+      code: 'refresh_token_reused',
+    });
 
     expect(error).toHaveBeenCalledOnce();
     expect(auth.isAuthenticated()).toBe(false);

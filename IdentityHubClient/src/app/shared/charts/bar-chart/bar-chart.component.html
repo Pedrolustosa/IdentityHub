@@ -7,15 +7,34 @@
       [attr.aria-label]="ariaLabel()"
     >
       <defs>
-        <pattern [attr.id]="patternId" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <pattern
+          [attr.id]="patternId"
+          width="6"
+          height="6"
+          patternUnits="userSpaceOnUse"
+          patternTransform="rotate(45)"
+        >
           <rect width="6" height="6" fill="currentColor" />
           <line x1="0" y1="0" x2="0" y2="6" stroke="white" stroke-width="2" stroke-opacity="0.45" />
         </pattern>
       </defs>
 
       @for (tick of yTicks(); track tick.y) {
-        <line [attr.x1]="padding.left" [attr.x2]="width - padding.right" [attr.y1]="tick.y" [attr.y2]="tick.y" class="stroke-slate-200 dark:stroke-slate-700" stroke-width="1" />
-        <text [attr.x]="padding.left - 6" [attr.y]="tick.y" text-anchor="end" dominant-baseline="middle" class="fill-slate-500 dark:fill-slate-400 text-[11px]">
+        <line
+          [attr.x1]="padding.left"
+          [attr.x2]="width - padding.right"
+          [attr.y1]="tick.y"
+          [attr.y2]="tick.y"
+          class="stroke-slate-200 dark:stroke-slate-700"
+          stroke-width="1"
+        />
+        <text
+          [attr.x]="padding.left - 6"
+          [attr.y]="tick.y"
+          text-anchor="end"
+          dominant-baseline="middle"
+          class="fill-slate-500 dark:fill-slate-400 text-[11px]"
+        >
           {{ tick.label }}
         </text>
       }
@@ -23,7 +42,13 @@
       @for (group of shapes(); track group.index) {
         <g>
           @if (active() === group.index) {
-            <rect [attr.x]="group.x" [attr.y]="padding.top" [attr.width]="group.width" [attr.height]="plotBottom - padding.top" class="fill-slate-100 dark:fill-slate-800" />
+            <rect
+              [attr.x]="group.x"
+              [attr.y]="padding.top"
+              [attr.width]="group.width"
+              [attr.height]="plotBottom - padding.top"
+              class="fill-slate-100 dark:fill-slate-800"
+            />
           }
           @for (bar of group.bars; track $index) {
             <rect
@@ -37,7 +62,14 @@
             />
           }
           @if (group.label) {
-            <text [attr.x]="group.center" [attr.y]="height - 8" text-anchor="middle" class="fill-slate-500 dark:fill-slate-400 text-[11px]">{{ group.label }}</text>
+            <text
+              [attr.x]="group.center"
+              [attr.y]="height - 8"
+              text-anchor="middle"
+              class="fill-slate-500 dark:fill-slate-400 text-[11px]"
+            >
+              {{ group.label }}
+            </text>
           }
           <rect
             [attr.x]="group.x"
@@ -56,7 +88,14 @@
         </g>
       }
 
-      <line [attr.x1]="padding.left" [attr.x2]="width - padding.right" [attr.y1]="plotBottom" [attr.y2]="plotBottom" class="stroke-slate-300 dark:stroke-slate-600" stroke-width="1" />
+      <line
+        [attr.x1]="padding.left"
+        [attr.x2]="width - padding.right"
+        [attr.y1]="plotBottom"
+        [attr.y2]="plotBottom"
+        class="stroke-slate-300 dark:stroke-slate-600"
+        stroke-width="1"
+      />
     </svg>
 
     @if (tooltip(); as tip) {
@@ -69,7 +108,11 @@
         @for (row of tip.rows; track row.label) {
           <p class="flex items-center justify-between gap-3">
             <span class="flex items-center gap-1.5">
-              <span class="swatch" [class.swatch--striped]="row.striped" [style.background-color]="row.color"></span>
+              <span
+                class="swatch"
+                [class.swatch--striped]="row.striped"
+                [style.background-color]="row.color"
+              ></span>
               {{ row.label }}
             </span>
             <span class="font-semibold tabular-nums">{{ row.value }}</span>
@@ -82,7 +125,11 @@
   <ul class="flex flex-wrap items-center gap-4 text-xs text-slate-600 dark:text-slate-400">
     @for (item of series(); track item.label) {
       <li class="flex items-center gap-1.5">
-        <span class="swatch" [class.swatch--striped]="item.striped" [style.background-color]="item.color"></span>
+        <span
+          class="swatch"
+          [class.swatch--striped]="item.striped"
+          [style.background-color]="item.color"
+        ></span>
         {{ item.label }}
       </li>
     }

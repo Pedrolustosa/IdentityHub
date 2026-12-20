@@ -12,8 +12,14 @@ import { DashboardService } from '../../../core/services/dashboard.service';
 import { LanguageService } from '../../../core/services/language.service';
 import { PermissionService } from '../../../core/services/permission.service';
 import { getErrorMessage } from '../../../core/utils/api-error';
-import { BarChartComponent, BarChartGroup } from '../../../shared/charts/bar-chart/bar-chart.component';
-import { DonutChartComponent, DonutChartSegment } from '../../../shared/charts/donut-chart/donut-chart.component';
+import {
+  BarChartComponent,
+  BarChartGroup,
+} from '../../../shared/charts/bar-chart/bar-chart.component';
+import {
+  DonutChartComponent,
+  DonutChartSegment,
+} from '../../../shared/charts/donut-chart/donut-chart.component';
 import { HealthCardComponent } from '../health-card/health-card.component';
 
 type SummaryKey = keyof DashboardSummary;
@@ -76,11 +82,14 @@ export class DashboardComponent {
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
 
-  protected readonly locale = computed(() => (this.language.current() === 'pt' ? 'pt-BR' : 'en-US'));
+  protected readonly locale = computed(() =>
+    this.language.current() === 'pt' ? 'pt-BR' : 'en-US',
+  );
 
   private readonly numberFormat = computed(() => new Intl.NumberFormat(this.locale()));
   private readonly percentFormat = computed(
-    () => new Intl.NumberFormat(this.locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+    () =>
+      new Intl.NumberFormat(this.locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
   );
   private readonly timeFormat = computed(
     () => new Intl.DateTimeFormat(this.locale(), { hour: '2-digit', minute: '2-digit' }),
@@ -89,7 +98,8 @@ export class DashboardComponent {
     () => new Intl.DateTimeFormat(this.locale(), { dateStyle: 'short', timeStyle: 'short' }),
   );
   private readonly shortDayFormat = computed(
-    () => new Intl.DateTimeFormat(this.locale(), { day: '2-digit', month: '2-digit', timeZone: 'UTC' }),
+    () =>
+      new Intl.DateTimeFormat(this.locale(), { day: '2-digit', month: '2-digit', timeZone: 'UTC' }),
   );
   private readonly longDayFormat = computed(
     () => new Intl.DateTimeFormat(this.locale(), { dateStyle: 'medium', timeZone: 'UTC' }),
@@ -113,7 +123,9 @@ export class DashboardComponent {
       }
 
       const formatted =
-        key === 'twoFactorEnabledPercent' ? `${this.percentFormat().format(value)}%` : this.numberFormat().format(value);
+        key === 'twoFactorEnabledPercent'
+          ? `${this.percentFormat().format(value)}%`
+          : this.numberFormat().format(value);
 
       return [{ key, value: formatted }];
     });

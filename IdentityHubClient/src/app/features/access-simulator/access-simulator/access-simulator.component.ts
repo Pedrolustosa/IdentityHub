@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { finalize, forkJoin } from 'rxjs';
@@ -32,7 +39,9 @@ export class AccessSimulatorComponent {
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
 
-  protected readonly canSearchUsers = computed(() => this.permissions.can(PermissionNames.UsersRead));
+  protected readonly canSearchUsers = computed(() =>
+    this.permissions.can(PermissionNames.UsersRead),
+  );
   protected readonly canReadRoles = computed(() => this.permissions.can(PermissionNames.RolesRead));
 
   constructor() {

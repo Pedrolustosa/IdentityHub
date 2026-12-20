@@ -21,6 +21,8 @@ public class OidcSessionController(
     TimeProvider timeProvider) : ControllerBase
 {
     [HttpPost]
+    [EndpointSummary("Start the identity provider session")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Create()
     {
         var userId = User.GetUserId();
@@ -57,6 +59,8 @@ public class OidcSessionController(
 
     [HttpDelete]
     [AllowAnonymous]
+    [EndpointSummary("End the identity provider session")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Delete()
     {
         await HttpContext.SignOutAsync(OidcSessionDefaults.Scheme);

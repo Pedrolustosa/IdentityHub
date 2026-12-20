@@ -21,7 +21,7 @@ cd IdentityHubServer
 dotnet test
 ```
 
-The server has more than 700 xUnit tests covering handlers, startup validation, rate limits, authentication, session revocation, authorization, the audit log, API keys, 2FA, the OIDC provider, key rotation, health checks, backups, logs, the access simulator and the AI assistant tools. They use Moq and `Microsoft.AspNetCore.Mvc.Testing`.
+The server has xUnit tests covering handlers, startup validation, rate limits, authentication, session revocation, authorization, the audit log, API keys, 2FA, the OIDC provider, key rotation, health checks, backups, logs, the access simulator, the AI assistant tools and the OpenAPI contract. They use Moq and `Microsoft.AspNetCore.Mvc.Testing`.
 
 ### Frontend tests
 
@@ -60,8 +60,8 @@ Two GitHub Actions workflows run on every push and pull request to `master`, and
 
 | Workflow | Job | What it does |
 |---|---|---|
-| `ci.yml` | `backend` | Restores, builds and tests the server in Release, fails on packages with High or Critical vulnerabilities, and checks formatting (informative only) |
-| `ci.yml` | `frontend` | Installs with `npm ci`, builds, runs the tests, and fails on High or Critical vulnerabilities in production dependencies (informative only for development ones) |
+| `ci.yml` | `backend` | Restores in locked mode, checks formatting, builds in Release with warnings as errors, runs the tests (including the OpenAPI snapshot) with coverage, checks the coverage floors, and fails on packages with High or Critical vulnerabilities |
+| `ci.yml` | `frontend` | Installs with `npm ci`, runs ESLint and the Prettier check, runs the tests with coverage, builds, rejects local API addresses in the build, checks the coverage floors, and fails on High or Critical vulnerabilities in production dependencies (informative only for development ones) |
 | `security.yml` | `codeql` | Static analysis of the C# and TypeScript code. Also runs every Monday |
 | `security.yml` | `dependency-review` | On pull requests, refuses new dependencies with High or Critical vulnerabilities |
 | `security.yml` | `secret-scan` | Looks for secrets in the pushed or proposed commits with Gitleaks |
@@ -73,6 +73,7 @@ Artifacts, kept for 7 days:
 | Artifact | Content | When |
 |---|---|---|
 | `backend-test-results` | Test results (`.trx`) | Every run, even when tests fail |
+| `backend-coverage` | Server coverage (Cobertura XML) | Every run, even when tests fail |
 | `identityhub-api` | Published API | Push to `master` |
 | `identityhub-client` | Client build (`dist`) | Push to `master` |
 
@@ -81,11 +82,12 @@ Artifacts, kept for 7 days:
 To reproduce the `backend` job, run in `IdentityHubServer`:
 
 ```bash
-dotnet restore
-dotnet build --no-restore -c Release
-dotnet test --no-build -c Release --logger "trx;LogFileName=test-results.trx"
-dotnet list package --vulnerable --include-transitive
+dotnet restore --locked-mode
 dotnet format --verify-no-changes --no-restore
+dotnet build -c Release --no-restore
+dotnet test -c Release --no-build --collect "Code Coverage" --settings coverage.runsettings --results-directory ./coverage
+node ../.github/scripts/check-coverage.mjs --floors ../.github/coverage-floors.json --server coverage
+dotnet list package --vulnerable --include-transitive
 dotnet publish src/IdentityHub.Api --no-build -c Release -o publish
 ```
 
@@ -93,13 +95,16 @@ To reproduce the `frontend` job, run in `IdentityHubClient`:
 
 ```bash
 npm ci
+npm run lint
+npm run format:check
+npm run test:coverage
 npm run build
-npm test -- --watch=false
+node ../.github/scripts/check-coverage.mjs --floors ../.github/coverage-floors.json --client coverage/IdentityHubClient/coverage-summary.json
 npm audit --omit=dev --audit-level=high
 npm audit --audit-level=high
 ```
 
-A `lint` script in `package.json` is picked up automatically if one is added.
+Coverage floors, the OpenAPI snapshot, lockfiles and pinned Actions are explained in [Quality](qualidade.md) (in Portuguese).
 
 ## Dependency management
 
@@ -108,10 +113,12 @@ A `lint` script in `package.json` is picked up automatically if one is added.
 - `MicrosoftPackagesVersion` sets the version of the whole Microsoft family (`Microsoft.AspNetCore.*`, `Microsoft.EntityFrameworkCore.*`, `Microsoft.Extensions.*`). Always update the family together by changing this property, never a single package.
 - Transitive pinning is on, so a `PackageVersion` entry also applies to indirect dependencies. `Microsoft.Bcl.Cryptography` is there for that reason: the version that comes with the token libraries has a known vulnerability.
 - Keep `System.IdentityModel.Tokens.Jwt` on the same version as the `Microsoft.IdentityModel.*` packages brought by OpenIddict.
+- Restores are locked: each project has a versioned `packages.lock.json`, and CI runs `dotnet restore --locked-mode`, which fails if a lockfile is out of date. After changing a version, run `dotnet restore` and commit the updated lockfiles.
+- The build treats warnings as errors (`Directory.Build.props`), except package vulnerability warnings (`NU1901`–`NU1904`), which the Dependency Review and Dependabot handle.
 
 **Client.** Versions live in `package.json` and `package-lock.json`, both versioned. Keep all `@angular/*` packages on the same minor version. The framework and the tooling (`@angular/cli`, `@angular/build`) are released separately, so their patch numbers can differ.
 
-**Dependabot** opens weekly pull requests for NuGet, npm and GitHub Actions, with the Microsoft and Angular packages grouped. Major versions of those two groups are ignored and must be updated by hand.
+**Dependabot** opens weekly pull requests for NuGet, npm and GitHub Actions, with the Microsoft and Angular packages grouped. Major versions of those two groups are ignored and must be updated by hand. Actions are pinned by commit SHA with the version in a comment; Dependabot updates both.
 
 ## Manual GitHub settings
 

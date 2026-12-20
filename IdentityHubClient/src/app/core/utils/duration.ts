@@ -46,7 +46,9 @@ export function formatElapsed(since: string, now: number, translate: TranslateSe
     return translate.instant('accessRequests.duration.justNow');
   }
 
-  return translate.instant('accessRequests.duration.ago', { duration: formatRemaining(seconds, translate) });
+  return translate.instant('accessRequests.duration.ago', {
+    duration: formatRemaining(seconds, translate),
+  });
 }
 
 export function formatHours(hours: number, translate: TranslateService): string {

@@ -58,10 +58,7 @@
                 "output": "/"
               }
             ],
-            "styles": [
-              "node_modules/ngx-toastr/toastr.css",
-              "src/styles.scss"
-            ]
+            "styles": ["node_modules/ngx-toastr/toastr.css", "src/styles.scss"]
           },
           "configurations": {
             "production": {
@@ -124,7 +121,14 @@
           "options": {
             "buildTarget": "IdentityHubClient:build:development",
             "tsConfig": "tsconfig.spec.json",
-            "runner": "vitest"
+            "runner": "vitest",
+            "coverageReporters": ["text", "json-summary"],
+            "coverageExclude": [
+              "src/**/*.spec.ts",
+              "src/main.ts",
+              "src/testing/**",
+              "src/**/*.config.ts"
+            ]
           }
         }
       }

@@ -72,7 +72,9 @@ export class AuditService {
       return null;
     }
 
-    const date = endOfDay ? new Date(year, month - 1, day, 23, 59, 59, 999) : new Date(year, month - 1, day);
+    const date = endOfDay
+      ? new Date(year, month - 1, day, 23, 59, 59, 999)
+      : new Date(year, month - 1, day);
     return date.toISOString();
   }
 }

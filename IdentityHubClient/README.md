@@ -1,59 +1,46 @@
-# IdentityHubClient
+# IdentityHub client
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.1.
+[← Back to the README](../README.md)
 
-## Development server
+Angular 22 single-page app for IdentityHub: sign-in, profile, sessions, two-factor authentication, API keys, temporary access and the admin screens. It talks only to the IdentityHub API; see the [main README](../README.md) for the whole project and [docs/](../docs) for the guides.
 
-To start a local development server, run:
+## Requirements
 
-```bash
-ng serve
+- [Node.js](https://nodejs.org/) 22.22.3+, 24.15+ or 26+ (the range Angular 22 supports), with npm.
+- The IdentityHub API running locally for `npm start` (see the [Quick start](../README.md#quick-start)). Tests and builds do not need it.
+
+## Commands
+
+Run them in `IdentityHubClient`:
+
+| Command                     | What it does                                                          |
+| --------------------------- | --------------------------------------------------------------------- |
+| `npm ci`                    | Installs the exact versions from `package-lock.json`                  |
+| `npm start`                 | Serves the app at `http://localhost:4200` and reloads on every change |
+| `npm test`                  | Runs the Vitest unit and component tests, again on every change       |
+| `npm test -- --watch=false` | Runs the tests once                                                   |
+| `npm run test:coverage`     | Runs the tests once and writes the coverage report to `coverage/`     |
+| `npm run lint`              | ESLint with the angular-eslint rules; fails on any error or warning   |
+| `npm run format:check`      | Checks Prettier formatting; `npm run format` fixes it                 |
+| `npm run build`             | Production build in `dist/`                                           |
+
+CI runs `npm ci`, `lint`, `format:check`, `test:coverage` and `build`, then checks the coverage floors. See [Quality](../docs/qualidade.md) (in Portuguese).
+
+## Runtime configuration
+
+The API address is not compiled into the build. The app reads `config.json` from the site root at startup:
+
+```json
+{ "apiUrl": "" }
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+- Development builds use `src/config/development/config.json`, which points at the local API.
+- Production builds use `src/config/production/config.json`, with an empty `apiUrl`: the app calls the API on the same origin, through a reverse proxy.
+- To deploy, edit only the `config.json` of the built artifact. The same build can be promoted between environments.
 
-## Code scaffolding
+Details, including CORS and caching rules: [Client runtime configuration](../docs/deployment.md#client-runtime-configuration).
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+## More
 
-```bash
-ng generate component component-name
-```
-
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
-
-```bash
-ng generate --help
-```
-
-## Building
-
-To build the project run:
-
-```bash
-ng build
-```
-
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+- [Client app](../docs/client-app.md): profile picture, PWA, notifications, theme and languages.
+- [Development](../docs/development.md#frontend-tests): test helpers and conventions.

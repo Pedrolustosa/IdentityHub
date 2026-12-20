@@ -16,6 +16,8 @@ public class PermissionsController(
     IQueryHandler<ListPermissionsQuery, IReadOnlyList<PermissionGroupDto>> listPermissions) : ControllerBase
 {
     [HttpGet]
+    [EndpointSummary("List all permissions by group")]
+    [ProducesResponseType<IReadOnlyList<PermissionGroupDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
     {
         var result = await listPermissions.HandleAsync(new ListPermissionsQuery(), cancellationToken);

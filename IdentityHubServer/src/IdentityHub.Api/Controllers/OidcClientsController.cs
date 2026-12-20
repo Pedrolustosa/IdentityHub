@@ -27,6 +27,8 @@ public class OidcClientsController(
 {
     [HttpGet]
     [HasPermission(Permissions.OidcClientsRead)]
+    [EndpointSummary("List OIDC client applications")]
+    [ProducesResponseType<IReadOnlyList<OidcClientDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
     {
         var result = await listClients.HandleAsync(new ListClientsQuery(), cancellationToken);
@@ -36,6 +38,9 @@ public class OidcClientsController(
 
     [HttpGet("{id}")]
     [HasPermission(Permissions.OidcClientsRead)]
+    [EndpointSummary("Get an OIDC client application")]
+    [ProducesResponseType<OidcClientDetailResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Get(string id, CancellationToken cancellationToken)
     {
         var result = await getClient.HandleAsync(new GetClientQuery(id), cancellationToken);
@@ -45,6 +50,10 @@ public class OidcClientsController(
 
     [HttpPost]
     [HasPermission(Permissions.OidcClientsManage)]
+    [EndpointSummary("Register an OIDC client application")]
+    [ProducesResponseType<OidcClientSecretResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> Create(CreateOidcClientRequest request, CancellationToken cancellationToken)
     {
         var result = await createClient.HandleAsync(
@@ -68,6 +77,10 @@ public class OidcClientsController(
 
     [HttpPut("{id}")]
     [HasPermission(Permissions.OidcClientsManage)]
+    [EndpointSummary("Update an OIDC client application")]
+    [ProducesResponseType<OidcClientDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> Update(string id, UpdateOidcClientRequest request, CancellationToken cancellationToken)
     {
         var result = await updateClient.HandleAsync(
@@ -88,6 +101,11 @@ public class OidcClientsController(
 
     [HttpPost("{id}/rotate-secret")]
     [HasPermission(Permissions.OidcClientsManage)]
+    [EndpointSummary("Generate a new client secret")]
+    [ProducesResponseType<OidcClientSecretResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> RotateSecret(string id, CancellationToken cancellationToken)
     {
         var result = await rotateSecret.HandleAsync(
@@ -98,6 +116,10 @@ public class OidcClientsController(
 
     [HttpDelete("{id}")]
     [HasPermission(Permissions.OidcClientsManage)]
+    [EndpointSummary("Delete an OIDC client application")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> Delete(string id, CancellationToken cancellationToken)
     {
         var result = await deleteClient.HandleAsync(

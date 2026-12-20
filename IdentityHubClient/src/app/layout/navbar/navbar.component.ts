@@ -38,7 +38,10 @@ export class NavbarComponent {
       .temporaryGrants()
       .map((grant) => ({ role: grant.roleName, seconds: remainingSeconds(grant.expiresAt, now) }))
       .filter((grant) => grant.seconds > 0)
-      .map((grant) => ({ role: grant.role, remaining: formatRemaining(grant.seconds, this.translate) }));
+      .map((grant) => ({
+        role: grant.role,
+        remaining: formatRemaining(grant.seconds, this.translate),
+      }));
   });
 
   protected install(): void {

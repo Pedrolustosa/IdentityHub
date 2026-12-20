@@ -21,6 +21,8 @@ public class OidcKeysController(
 {
     [HttpGet]
     [HasPermission(Permissions.OidcClientsRead)]
+    [EndpointSummary("List the OIDC signing and encryption keys")]
+    [ProducesResponseType<OidcKeysResponse>(StatusCodes.Status200OK)]
     public async Task<IActionResult> List(CancellationToken cancellationToken)
     {
         var result = await listKeys.HandleAsync(new ListOidcKeysQuery(), cancellationToken);
@@ -31,6 +33,9 @@ public class OidcKeysController(
     [HttpPost("rotate")]
     [HasPermission(Permissions.OidcClientsManage)]
     [EnableRateLimiting(ServiceCollectionExtensions.OidcKeyRotationPolicy)]
+    [EndpointSummary("Rotate the OIDC keys")]
+    [ProducesResponseType<OidcKeysResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> Rotate(CancellationToken cancellationToken)
     {
         var result = await rotateKeys.HandleAsync(

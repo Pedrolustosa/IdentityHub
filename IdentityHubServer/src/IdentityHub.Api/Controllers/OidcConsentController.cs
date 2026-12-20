@@ -23,6 +23,10 @@ public class OidcConsentController(
     ICommandHandler<RevokeAuthorizationCommand, Unit> revokeAuthorization) : ControllerBase
 {
     [HttpGet("authorize-info")]
+    [EndpointSummary("Describe a pending authorization request")]
+    [ProducesResponseType<AuthorizeInfoResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetAuthorizeInfo(CancellationToken cancellationToken)
     {
         var result = await getAuthorizeInfo.HandleAsync(
@@ -32,6 +36,10 @@ public class OidcConsentController(
     }
 
     [HttpPost("consents")]
+    [EndpointSummary("Grant consent to a client application")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> Grant(GrantConsentRequest request, CancellationToken cancellationToken)
     {
         var result = await grantConsent.HandleAsync(
@@ -42,6 +50,10 @@ public class OidcConsentController(
     }
 
     [HttpPost("consents/deny")]
+    [EndpointSummary("Deny consent to a client application")]
+    [ProducesResponseType<DenyConsentResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Deny(CancellationToken cancellationToken)
     {
         var result = await denyConsent.HandleAsync(
@@ -53,6 +65,8 @@ public class OidcConsentController(
     }
 
     [HttpGet("my-authorizations")]
+    [EndpointSummary("List the applications the current user has authorized")]
+    [ProducesResponseType<IReadOnlyList<OidcAuthorizationDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> ListMine(CancellationToken cancellationToken)
     {
         var result = await listMyAuthorizations.HandleAsync(new ListMyAuthorizationsQuery(User.GetUserId()), cancellationToken);
@@ -61,6 +75,10 @@ public class OidcConsentController(
     }
 
     [HttpDelete("my-authorizations/{id}")]
+    [EndpointSummary("Revoke an application authorization")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> Revoke(string id, CancellationToken cancellationToken)
     {
         var result = await revokeAuthorization.HandleAsync(

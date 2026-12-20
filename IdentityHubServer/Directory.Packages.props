@@ -20,7 +20,7 @@
   </ItemGroup>
 
   <ItemGroup Label="Third-party">
-    <PackageVersion Include="MailKit" Version="5.1.0" />
+    <PackageVersion Include="MailKit" Version="5.1.1" />
     <PackageVersion Include="OpenIddict.AspNetCore" Version="$(OpenIddictVersion)" />
     <PackageVersion Include="OpenIddict.EntityFrameworkCore" Version="$(OpenIddictVersion)" />
     <PackageVersion Include="Swashbuckle.AspNetCore" Version="11.0.1" />

@@ -6,13 +6,23 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { finalize } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
-import { differentFields, matchFields, strongPassword } from '../../../core/validators/form.validators';
+import {
+  differentFields,
+  matchFields,
+  strongPassword,
+} from '../../../core/validators/form.validators';
 import { LanguageSwitcherComponent } from '../../../shared/language-switcher/language-switcher.component';
 import { ThemeToggleComponent } from '../../../shared/theme-toggle/theme-toggle.component';
 
 @Component({
   selector: 'app-change-password',
-  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, LanguageSwitcherComponent, ThemeToggleComponent],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    TranslatePipe,
+    LanguageSwitcherComponent,
+    ThemeToggleComponent,
+  ],
   templateUrl: './change-password.component.html',
   styleUrl: './change-password.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -56,7 +66,10 @@ export class ChangePasswordComponent {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        next: () => this.auth.endSessionAfterPasswordChange(this.route.snapshot.queryParamMap.get('returnUrl')),
+        next: () =>
+          this.auth.endSessionAfterPasswordChange(
+            this.route.snapshot.queryParamMap.get('returnUrl'),
+          ),
         error: (error) => this.notifications.fromError(error),
       });
   }

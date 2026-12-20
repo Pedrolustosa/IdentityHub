@@ -27,24 +27,35 @@ jobs:
       DOTNET_CLI_TELEMETRY_OPTOUT: true
       DOTNET_NOLOGO: true
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
           cache: true
-          cache-dependency-path: |
-            IdentityHubServer/Directory.Packages.props
-            IdentityHubServer/**/*.csproj
+          cache-dependency-path: IdentityHubServer/**/packages.lock.json
 
-      - name: Restore
-        run: dotnet restore
+      - name: Restore (locked)
+        run: dotnet restore --locked-mode
+
+      - name: Check formatting
+        run: dotnet format --verify-no-changes --no-restore
 
       - name: Build
-        run: dotnet build --no-restore -c Release
+        run: dotnet build -c Release --no-restore
 
-      - name: Test
-        run: dotnet test --no-build -c Release --logger "trx;LogFileName=test-results.trx"
+      - name: Test with coverage
+        run: >-
+          dotnet test -c Release --no-build
+          --logger "trx;LogFileName=test-results.trx"
+          --collect "Code Coverage"
+          --settings coverage.runsettings
+          --results-directory ./coverage
+
+      - name: Check coverage floors
+        run: node ../.github/scripts/check-coverage.mjs --floors ../.github/coverage-floors.json --server coverage
 
       - name: Check vulnerable packages
         run: |
@@ -54,16 +65,21 @@ jobs:
             exit 1
           fi
 
-      - name: Check formatting (informative)
-        continue-on-error: true
-        run: dotnet format --verify-no-changes --no-restore
-
       - name: Upload test results
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: backend-test-results
-          path: IdentityHubServer/tests/**/TestResults/*.trx
+          path: IdentityHubServer/coverage/**/*.trx
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Upload coverage
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend-coverage
+          path: IdentityHubServer/coverage/**/*.cobertura.xml
           if-no-files-found: warn
           retention-days: 7
 
@@ -73,7 +89,7 @@ jobs:
 
       - name: Upload API
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: identityhub-api
           path: IdentityHubServer/publish
@@ -90,9 +106,11 @@ jobs:
     env:
       NG_CLI_ANALYTICS: 'false'
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # Supported range of Angular 22: ^22.22.3 || ^24.15.0 || >=26.0.0
           node-version: ^24.15.0
@@ -102,8 +120,14 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Lint (only if the script exists)
-        run: npm run lint --if-present
+      - name: Lint
+        run: npm run lint
+
+      - name: Check formatting
+        run: npm run format:check
+
+      - name: Test with coverage
+        run: npm run test:coverage
 
       - name: Build
         run: npm run build
@@ -134,9 +158,8 @@ jobs:
             exit 1
           fi
 
-      - name: Test (only if there are spec files)
-        if: hashFiles('IdentityHubClient/src/**/*.spec.ts') != ''
-        run: npm test -- --watch=false
+      - name: Check coverage floors
+        run: node ../.github/scripts/check-coverage.mjs --floors ../.github/coverage-floors.json --client coverage/IdentityHubClient/coverage-summary.json
 
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
@@ -147,7 +170,7 @@ jobs:
 
       - name: Upload build
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: identityhub-client
           path: IdentityHubClient/dist

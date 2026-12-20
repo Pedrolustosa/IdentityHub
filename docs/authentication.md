@@ -12,6 +12,7 @@ Sign-in, password reset, two-factor authentication, sessions and API keys.
 - [Two-factor authentication](#two-factor-authentication)
 - [Sessions](#sessions)
   - [Session revocation](#session-revocation)
+  - [Provider session and relying-party tokens](#provider-session-and-relying-party-tokens)
 - [Armazenamento de tokens no cliente](#armazenamento-de-tokens-no-cliente)
 - [API keys](#api-keys)
 
@@ -173,12 +174,10 @@ A JWT is valid until it expires unless something checks it. IdentityHub checks e
 | Deactivating the user | Every API session ends; the IdP cookie is rejected; OpenIddict tokens and authorizations for that user are revoked |
 | Emergency revoke-all sessions | Every API session ends (optional keep current); IdP cookies rejected via `tv`; OpenIddict tokens revoked for all users |
 | Assigning or removing a role | The user's API sessions renew their tokens, with the new roles; the IdP cookie is rejected via `tv`; app OIDC tokens are **not** revoked |
-
-### Provider session and relying-party tokens
-
-The `IdentityHub.Idp` cookie stores the user id, sign-in time and the token version claim `tv`. It is validated centrally on every cookie use. Relying-party access tokens are JWTs valid until expiry (`Oidc:AccessTokenLifetimeMinutes`, default 15) unless the app uses introspection. Client logout also calls `DELETE /api/oidc/session` to clear the IdP cookie.
 | Renaming or deleting a role, or changing its permissions | The same, for every member of the role |
 | Temporary access approved, revoked or expired | The same, for the user who requested it |
+
+Role changes do not revoke refresh tokens: the session stays open and its next renewal carries the new roles.
 
 **How it works**
 
@@ -206,6 +205,10 @@ The client app already handles the three. Both `401` responses carry `WWW-Authen
 - The check covers the tokens of the IdentityHub API. Tokens issued to other apps through [OpenID Connect](openid-connect.md#token-lifetimes) are not affected and follow their own lifetimes.
 - [API keys](#api-keys) do not use this cache: the key and its owner are read from the database on every request, so revoking a key or deactivating its owner is also immediate.
 - Access tokens issued before this check existed have no `tv` claim. They are refused as `token_outdated` and renewed once, without a new sign-in.
+
+### Provider session and relying-party tokens
+
+The `IdentityHub.Idp` cookie stores the user id, sign-in time and the token version claim `tv`. It is validated centrally on every cookie use. Relying-party access tokens are JWTs valid until expiry (`Oidc:AccessTokenLifetimeMinutes`, default 15) unless the app uses introspection. Client logout also calls `DELETE /api/oidc/session` to clear the IdP cookie.
 
 ## Armazenamento de tokens no cliente
 

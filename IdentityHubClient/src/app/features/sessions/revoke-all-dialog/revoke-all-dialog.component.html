@@ -1,13 +1,13 @@
 <div
   class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-black/60 p-4"
-  (click)="cancel()"
+  role="presentation"
+  (click)="$event.target === $event.currentTarget ? cancel() : undefined"
 >
   <form
     role="dialog"
     aria-modal="true"
     aria-labelledby="revoke-all-title"
     class="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-xl ring-1 ring-slate-200 dark:ring-slate-800"
-    (click)="$event.stopPropagation()"
     (submit)="submit($event)"
   >
     <h2 id="revoke-all-title" class="text-lg font-semibold text-slate-900 dark:text-slate-100">

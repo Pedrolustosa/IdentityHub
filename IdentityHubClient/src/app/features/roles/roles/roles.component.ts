@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { finalize, forkJoin } from 'rxjs';
@@ -16,7 +23,12 @@ type FormTarget = { mode: 'create' } | { mode: 'edit'; role: Role };
 
 @Component({
   selector: 'app-roles',
-  imports: [TranslatePipe, ConfirmDialogComponent, RoleFormDialogComponent, RolePermissionsComponent],
+  imports: [
+    TranslatePipe,
+    ConfirmDialogComponent,
+    RoleFormDialogComponent,
+    RolePermissionsComponent,
+  ],
   templateUrl: './roles.component.html',
   styleUrl: './roles.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -104,7 +116,11 @@ export class RolesComponent {
   }
 
   protected onPermissionsSaved(role: Role): void {
-    this.roles.update((roles) => roles.map((item) => (item.id === role.id ? { ...item, permissions: role.permissions } : item)));
+    this.roles.update((roles) =>
+      roles.map((item) =>
+        item.id === role.id ? { ...item, permissions: role.permissions } : item,
+      ),
+    );
     this.refreshRoles();
   }
 

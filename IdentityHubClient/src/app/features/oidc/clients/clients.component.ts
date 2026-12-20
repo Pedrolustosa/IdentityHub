@@ -1,8 +1,19 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { finalize } from 'rxjs';
-import { OidcClient, OidcClientDetail, OidcClientSecretResponse } from '../../../core/models/oidc.models';
+import {
+  OidcClient,
+  OidcClientDetail,
+  OidcClientSecretResponse,
+} from '../../../core/models/oidc.models';
 import { PermissionNames } from '../../../core/models/role.models';
 import { OidcClientService } from '../../../core/services/oidc-client.service';
 import { PermissionService } from '../../../core/services/permission.service';
@@ -171,7 +182,10 @@ export class OidcClientsComponent {
       .subscribe({
         next: (response) => {
           if (response.secret) {
-            this.revealedSecret.set({ clientId: response.client.clientId, secret: response.secret });
+            this.revealedSecret.set({
+              clientId: response.client.clientId,
+              secret: response.secret,
+            });
           }
 
           this.notifications.success('toast.oidcClientSecretRotated');

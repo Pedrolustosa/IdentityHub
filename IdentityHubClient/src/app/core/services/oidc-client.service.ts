@@ -35,7 +35,10 @@ export class OidcClientService {
   }
 
   rotateSecret(id: string): Observable<OidcClientSecretResponse> {
-    return this.http.post<OidcClientSecretResponse>(`${this.baseUrl}/${encodeURIComponent(id)}/rotate-secret`, {});
+    return this.http.post<OidcClientSecretResponse>(
+      `${this.baseUrl}/${encodeURIComponent(id)}/rotate-secret`,
+      {},
+    );
   }
 
   remove(id: string): Observable<void> {

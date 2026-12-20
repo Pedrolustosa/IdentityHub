@@ -46,7 +46,8 @@ public class ListSessionsQueryHandlerTests
         var result = await CreateHandler().HandleAsync(new ListSessionsQuery("user-1", current), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
-        Assert.Equal([current, recent, older], result.Value!.Select(session => session.SessionId));
+        Assert.NotNull(result.Value);
+        Assert.Equal([current, recent, older], result.Value.Select(session => session.SessionId));
         Assert.True(result.Value[0].IsCurrent);
         Assert.All(result.Value.Skip(1), session => Assert.False(session.IsCurrent));
         Assert.Equal("Chrome · Windows", result.Value[0].DeviceName);

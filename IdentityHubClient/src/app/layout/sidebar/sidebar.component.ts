@@ -123,7 +123,9 @@ export class SidebarComponent {
 
   protected readonly items = computed(() => {
     this.permissions.loaded();
-    return this.allItems.filter((item) => !item.permission || this.permissions.can(item.permission));
+    return this.allItems.filter(
+      (item) => !item.permission || this.permissions.can(item.permission),
+    );
   });
 
   constructor() {
@@ -162,7 +164,10 @@ export class SidebarComponent {
 
     if (this.pendingPoll === null) {
       this.accessRequests.refreshPendingCount();
-      this.pendingPoll = setInterval(() => this.accessRequests.refreshPendingCount(), PENDING_POLL_MS);
+      this.pendingPoll = setInterval(
+        () => this.accessRequests.refreshPendingCount(),
+        PENDING_POLL_MS,
+      );
     }
   }
 

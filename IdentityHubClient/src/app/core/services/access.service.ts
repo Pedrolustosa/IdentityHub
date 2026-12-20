@@ -27,14 +27,20 @@ export class AccessService {
   readonly aiAvailable = this.aiEnabled.asReadonly();
 
   effective(userId: string): Observable<EffectiveAccess> {
-    return this.http.get<EffectiveAccess>(`${this.baseUrl}/users/${encodeURIComponent(userId)}/effective`);
+    return this.http.get<EffectiveAccess>(
+      `${this.baseUrl}/users/${encodeURIComponent(userId)}/effective`,
+    );
   }
 
   check(request: CheckAccessRequest): Observable<CheckAccessResponse> {
     return this.http.post<CheckAccessResponse>(`${this.baseUrl}/check`, request);
   }
 
-  holders(permission: Permission, page: number, pageSize: number): Observable<PagedResponse<PermissionHolder>> {
+  holders(
+    permission: Permission,
+    page: number,
+    pageSize: number,
+  ): Observable<PagedResponse<PermissionHolder>> {
     const params = new HttpParams().set('page', page).set('pageSize', pageSize);
 
     return this.http.get<PagedResponse<PermissionHolder>>(
@@ -50,7 +56,11 @@ export class AccessService {
   explain(request: ExplainRequest): Observable<ExplainResponse> {
     return this.http.post<ExplainResponse>(`${this.baseUrl}/explain`, request).pipe(
       catchError((error: unknown) => {
-        if (error instanceof HttpErrorResponse && error.status === 503 && error.error?.code === 'ai_disabled') {
+        if (
+          error instanceof HttpErrorResponse &&
+          error.status === 503 &&
+          error.error?.code === 'ai_disabled'
+        ) {
           this.aiEnabled.set(false);
         }
 

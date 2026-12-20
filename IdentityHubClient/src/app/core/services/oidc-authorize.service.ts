@@ -25,11 +25,19 @@ export class OidcAuthorizeService {
   }
 
   grant(clientId: string, scopes: string[]): Observable<void> {
-    return this.http.post<void>(`${this.baseUrl}/consents`, { clientId, scopes }, { withCredentials: true });
+    return this.http.post<void>(
+      `${this.baseUrl}/consents`,
+      { clientId, scopes },
+      { withCredentials: true },
+    );
   }
 
   deny(query: string): Observable<{ redirectUrl: string }> {
-    return this.http.post<{ redirectUrl: string }>(`${this.baseUrl}/consents/deny${query}`, {}, { withCredentials: true });
+    return this.http.post<{ redirectUrl: string }>(
+      `${this.baseUrl}/consents/deny${query}`,
+      {},
+      { withCredentials: true },
+    );
   }
 
   connectUrl(query: string): string {

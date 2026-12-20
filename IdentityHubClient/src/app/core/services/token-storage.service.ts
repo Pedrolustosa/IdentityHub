@@ -54,10 +54,7 @@ export class TokenStorageService {
 
   isOurStorageKey(key: string | null): boolean {
     return (
-      key === null ||
-      key === ACCESS_TOKEN_KEY ||
-      key === REFRESH_TOKEN_KEY ||
-      key === USER_KEY
+      key === null || key === ACCESS_TOKEN_KEY || key === REFRESH_TOKEN_KEY || key === USER_KEY
     );
   }
 

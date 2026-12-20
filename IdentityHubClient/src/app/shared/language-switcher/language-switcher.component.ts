@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, linkedSignal, viewChildren } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  computed,
+  inject,
+  linkedSignal,
+  viewChildren,
+} from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 import { LANGUAGE_OPTIONS, LanguageOption } from '../../core/models/language.models';
 import { LanguageService } from '../../core/services/language.service';

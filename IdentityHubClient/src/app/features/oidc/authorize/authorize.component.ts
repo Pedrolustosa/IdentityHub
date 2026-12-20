@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { finalize, switchMap } from 'rxjs';
+import { switchMap } from 'rxjs';
 import { AuthorizeInfo } from '../../../core/models/oidc.models';
 import { AuthService } from '../../../core/services/auth.service';
 import { OidcAuthorizeService } from '../../../core/services/oidc-authorize.service';
@@ -15,7 +15,13 @@ type AuthorizeState = 'loading' | 'redirecting' | 'consent' | 'error';
 
 @Component({
   selector: 'app-oidc-authorize',
-  imports: [TranslatePipe, RouterLink, LanguageSwitcherComponent, ThemeToggleComponent, ConsentCardComponent],
+  imports: [
+    TranslatePipe,
+    RouterLink,
+    LanguageSwitcherComponent,
+    ThemeToggleComponent,
+    ConsentCardComponent,
+  ],
   templateUrl: './authorize.component.html',
   styleUrl: './authorize.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

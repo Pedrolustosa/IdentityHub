@@ -24,6 +24,8 @@ public class AuditLogsController(
 {
     [HttpGet]
     [HasPermission(Permissions.AuditRead)]
+    [EndpointSummary("List audit log entries")]
+    [ProducesResponseType<PagedResponse<AuditLogDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> List([FromQuery] ListAuditLogsRequest request, CancellationToken cancellationToken)
     {
         var query = new ListAuditLogsQuery(
@@ -36,6 +38,8 @@ public class AuditLogsController(
 
     [HttpGet("status")]
     [HasPermission(Permissions.AuditRead)]
+    [EndpointSummary("Get the audit integrity status")]
+    [ProducesResponseType<AuditStatusResponse>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Status(CancellationToken cancellationToken)
     {
         var result = await getAuditStatus.HandleAsync(new GetAuditStatusQuery(), cancellationToken);
@@ -46,6 +50,8 @@ public class AuditLogsController(
     [HttpPost("verify")]
     [HasPermission(Permissions.AuditVerify)]
     [EnableRateLimiting(ServiceCollectionExtensions.AuditVerifyPolicy)]
+    [EndpointSummary("Verify the audit hash chain now")]
+    [ProducesResponseType<AuditVerificationResponse>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Verify(CancellationToken cancellationToken)
     {
         var result = await verifyAudit.HandleAsync(
@@ -56,6 +62,8 @@ public class AuditLogsController(
 
     [HttpGet("actions")]
     [HasPermission(Permissions.AuditRead)]
+    [EndpointSummary("List the audit action names")]
+    [ProducesResponseType<IReadOnlyList<string>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Actions(CancellationToken cancellationToken)
     {
         var result = await listAuditActions.HandleAsync(new ListAuditActionsQuery(), cancellationToken);
