@@ -17,6 +17,12 @@ public static class ToolJson
         return new ToolResult(JsonSerializer.Serialize(new { error = message }, Options), true);
     }
 
+    public static ToolResult Denied(string permission)
+    {
+        return new ToolResult(
+            JsonSerializer.Serialize(new { error = "permission_denied", permission }, Options), true, permission);
+    }
+
     public static AiToolDefinition Define(string name, string description, string schema)
     {
         using var document = JsonDocument.Parse(schema);

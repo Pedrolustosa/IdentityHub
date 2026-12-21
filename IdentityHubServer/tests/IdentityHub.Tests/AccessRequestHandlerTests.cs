@@ -1,6 +1,7 @@
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Common;
 using IdentityHub.Application.Dtos;
+using IdentityHub.Domain.Constants;
 using IdentityHub.Domain.Enums;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
@@ -167,15 +168,65 @@ public sealed class AccessRequestHandlerTests : IDisposable
     }
 
     [Fact]
-    public async Task Approve_ReviewerWithoutAllRolePermissions_ReturnsInsufficientPrivileges()
+    public async Task Approve_ReviewerWithoutAllRolePermissions_IsForbiddenAsPrivilegeEscalation()
     {
         var request = await test.RequestAsync(SupportRole);
 
         var weak = await test.ApproveHandler().HandleAsync(ApproveCommand(request.Id, 4, WeakReviewer), CancellationToken.None);
-        Assert.Equal(ErrorCodes.InsufficientPrivileges, weak.Code);
+        Assert.Equal(ErrorKind.Forbidden, weak.Kind);
+        Assert.Equal(ErrorCodes.PrivilegeEscalation, weak.Code);
+        Assert.Equal(AccessRequestStatus.Pending, (await test.ReloadAsync(request.Id)).Status);
 
         var admin = await test.ApproveHandler().HandleAsync(ApproveCommand(request.Id, 4, AdminUser), CancellationToken.None);
         Assert.True(admin.IsSuccess);
+    }
+
+    [Fact]
+    public async Task Approve_WithPermissionHeldOnlyThroughATemporaryGrant_IsForbidden()
+    {
+        await test.GrantAsync(AuditorRole, requester: WeakReviewer);
+        Assert.Contains(Permissions.AuditRead, (await test.PermissionsOfAsync(WeakReviewer)).Permissions);
+        var request = await test.RequestAsync(AuditorRole);
+
+        var result = await test.ApproveHandler().HandleAsync(
+            ApproveCommand(request.Id, 4, WeakReviewer), CancellationToken.None);
+
+        Assert.Equal(ErrorCodes.PrivilegeEscalation, result.Code);
+        Assert.Equal(AccessRequestStatus.Pending, (await test.ReloadAsync(request.Id)).Status);
+        test.Audit.Verify(
+            audit => audit.RecordAsync(
+                It.Is<AuditEntry>(entry =>
+                    entry.Action == AuditAction.PrivilegeEscalationBlocked
+                    && entry.ActorUserId == WeakReviewer
+                    && entry.TargetUserId == Requester
+                    && entry.Details == "operation access_request.approve; missing audit.read"
+                    && !entry.Succeeded),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task Approve_WithAnExpiredTemporaryGrant_IsForbidden()
+    {
+        await test.GrantAsync(AuditorRole, 1, requester: WeakReviewer);
+        test.Clock.Advance(TimeSpan.FromHours(2));
+        var request = await test.RequestAsync(AuditorRole);
+
+        var result = await test.ApproveHandler().HandleAsync(
+            ApproveCommand(request.Id, 4, WeakReviewer), CancellationToken.None);
+
+        Assert.Equal(ErrorCodes.PrivilegeEscalation, result.Code);
+    }
+
+    [Fact]
+    public async Task Approve_ByAPermanentHolderOfEveryPermission_Succeeds()
+    {
+        await test.GrantAsync(AuditorRole, requester: WeakReviewer);
+        var request = await test.RequestAsync(AuditorRole);
+
+        var result = await test.ApproveHandler().HandleAsync(ApproveCommand(request.Id, 4), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
     }
 
     [Fact]

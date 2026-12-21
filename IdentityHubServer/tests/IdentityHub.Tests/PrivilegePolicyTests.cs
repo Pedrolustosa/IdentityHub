@@ -2,6 +2,7 @@ using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Common;
 using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Responses;
+using IdentityHub.Application.Telemetry;
 using IdentityHub.Domain.Constants;
 using Moq;
 using IdentityHub.Infrastructure.Telemetry;
@@ -15,8 +16,10 @@ public class PrivilegePolicyTests : IDisposable
     private readonly Mock<IPermissionService> permissions = new();
     private readonly Mock<IIdentityService> identity = new();
     private readonly Mock<IAuditService> audit = new();
+    private readonly Mock<IRegistrationPolicy> registration = new();
 
-    private PrivilegePolicy Create() => new(permissions.Object, identity.Object, audit.Object, telemetry.Metrics);
+    private PrivilegePolicy Create() =>
+        new(permissions.Object, identity.Object, registration.Object, audit.Object, telemetry.Metrics);
 
     [Fact]
     public async Task CanGrant_WithAllOwnedPermissions_Allows()
@@ -160,6 +163,93 @@ public class PrivilegePolicyTests : IDisposable
             "actor", ["Manager"], [Permissions.UsersManage], PrivilegePossession.PermanentRoles));
 
         Assert.Empty(telemetry.Of(MetricNames.PrivilegeEscalationBlocked));
+    }
+
+    private static PrivilegeActor Actor(params string[] roles) => new("actor", roles, null, null);
+
+    [Fact]
+    public async Task EnsureOwns_MissingPermanentPermission_IsForbiddenWithTheOperation()
+    {
+        permissions.Setup(service => service.GetPermissionsAsync(It.IsAny<IEnumerable<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([Permissions.UsersRead]);
+
+        var result = await Create().EnsureOwnsAsync(
+            Actor("Manager"), [Permissions.UsersRead, Permissions.AuditRead], PrivilegeOperation.DeleteRole, null);
+
+        Assert.Equal(ErrorKind.Forbidden, result.Kind);
+        Assert.Equal(ErrorCodes.PrivilegeEscalation, result.Code);
+        Assert.Equal("delete_role", telemetry.Single(MetricNames.PrivilegeEscalationBlocked).Tag(MetricNames.OperationTag));
+        audit.Verify(
+            service => service.RecordAsync(
+                It.Is<AuditEntry>(entry => entry.Details == "operation role.delete; missing audit.read" && !entry.Succeeded),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task EnsureOwns_AdminOrEmptySet_IsAllowedWithoutLookingUpPermissions()
+    {
+        Assert.True((await Create().EnsureOwnsAsync(
+            Actor(Roles.Admin), [Permissions.AuditRead], PrivilegeOperation.DeleteRole, null)).IsSuccess);
+        Assert.True((await Create().EnsureOwnsAsync(Actor("Manager"), [], PrivilegeOperation.DeleteRole, null)).IsSuccess);
+
+        permissions.Verify(
+            service => service.GetPermissionsAsync(It.IsAny<IEnumerable<string>>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task EnsureCanManageUser_ComparesThePermanentPermissionsOfTheTarget()
+    {
+        identity.Setup(service => service.FindByIdAsync("user-2"))
+            .ReturnsAsync(new UserDto("user-2", "Member", "m@test", null, ["Operators"]));
+        permissions.Setup(service => service.GetPermissionsAsync(
+                It.Is<IEnumerable<string>>(roles => roles.Contains("Operators")), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([Permissions.RolesManage]);
+        permissions.Setup(service => service.GetPermissionsAsync(
+                It.Is<IEnumerable<string>>(roles => roles.Contains("Manager")), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([Permissions.UsersManage]);
+
+        var result = await Create().EnsureCanManageUserAsync(Actor("Manager"), "user-2", PrivilegeOperation.SetUserStatus);
+        var missing = await Create().EnsureCanManageUserAsync(Actor("Manager"), "missing", PrivilegeOperation.SetUserStatus);
+
+        Assert.Equal(ErrorCodes.PrivilegeEscalation, result.Code);
+        Assert.True(missing.IsSuccess);
+    }
+
+    [Theory]
+    [InlineData("customer", true)]
+    [InlineData("Customer", true)]
+    [InlineData("Support", false)]
+    [InlineData(null, false)]
+    public void IsPublicRole_UsesTheRegistrationRoles(string? name, bool expected)
+    {
+        registration.Setup(policy => policy.SelfAssignableRoles).Returns(["Customer"]);
+
+        Assert.Equal(expected, Create().IsPublicRole(name));
+    }
+
+    [Fact]
+    public async Task EnsureCanChangeRole_PublicRoleByNonAdmin_IsRestrictedAndAudited()
+    {
+        registration.Setup(policy => policy.SelfAssignableRoles).Returns(["Customer"]);
+
+        var blocked = await Create().EnsureCanChangeRoleAsync(Actor("Manager"), ["Support", "customer"], RoleOperations.Rename);
+        var admin = await Create().EnsureCanChangeRoleAsync(Actor(Roles.Admin), ["Customer"], RoleOperations.Rename);
+        var other = await Create().EnsureCanChangeRoleAsync(Actor("Manager"), ["Support"], RoleOperations.Rename);
+
+        Assert.Equal(ErrorKind.Forbidden, blocked.Kind);
+        Assert.Equal(ErrorCodes.PublicRoleRestricted, blocked.Code);
+        Assert.True(admin.IsSuccess);
+        Assert.True(other.IsSuccess);
+        Assert.Equal(
+            "change_public_role", telemetry.Single(MetricNames.PrivilegeEscalationBlocked).Tag(MetricNames.OperationTag));
+        audit.Verify(
+            service => service.RecordAsync(
+                It.Is<AuditEntry>(entry =>
+                    entry.Action == Domain.Enums.AuditAction.PublicRoleProtected
+                    && entry.Details == "role Customer; operation role.rename"),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
     }
 
     public void Dispose() => telemetry.Dispose();

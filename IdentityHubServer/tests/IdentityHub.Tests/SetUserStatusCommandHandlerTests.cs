@@ -3,6 +3,7 @@ using IdentityHub.Application.Common;
 using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Features.Users.Commands;
 using IdentityHub.Application.Features.Users.Handler;
+using IdentityHub.Application.Telemetry;
 using Moq;
 
 namespace IdentityHub.Tests;
@@ -20,10 +21,13 @@ public class SetUserStatusCommandHandlerTests
                 It.IsAny<string>(), It.IsAny<IEnumerable<string>>(), It.IsAny<string>(),
                 It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success());
+        privilege.Setup(policy => policy.EnsureCanManageUserAsync(
+                It.IsAny<PrivilegeActor>(), It.IsAny<string>(), It.IsAny<PrivilegeOperation>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success());
     }
 
     private SetUserStatusCommandHandler CreateHandler() => new(
-        identity.Object, privilege.Object, refreshTokens.Object, new SessionFakes(), new SessionFakes(), new SessionFakes(),
+        identity.Object, privilege.Object, refreshTokens.Object, new SessionFakes(), new SessionFakes(), new SessionFakes(), new SessionFakes(),
         new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object));
 
     private static SetUserStatusCommand Command(string userId, bool isActive, string actor) =>

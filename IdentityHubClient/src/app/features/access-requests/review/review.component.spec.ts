@@ -89,6 +89,20 @@ describe('AccessReviewComponent', () => {
     expectNoRequest(`${BASE}/request-1/approve`);
   });
 
+  it('approve_WithoutPermanentPossession_ShowsTheSpecificMessageAndKeepsTheDialog', () => {
+    const { fixture, toastr } = setup(buildAccessRequest());
+    clickButton(fixture, APPROVE);
+    submit(fixture);
+
+    failWith(expectRequest('POST', `${BASE}/request-1/approve`), 403, {
+      code: 'privilege_escalation',
+    });
+    fixture.detectChanges();
+
+    expect(toastr.error.mock.calls[0][0]).toBe('accessRequests.approve.permanentOnly');
+    expect(query(fixture, DIALOG)).not.toBeNull();
+  });
+
   it('deny_RequiresANote', () => {
     const { fixture } = setup(buildAccessRequest());
     clickButton(fixture, DENY);

@@ -2,6 +2,7 @@ using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Common;
 using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Features.Users.Commands;
+using IdentityHub.Application.Telemetry;
 using IdentityHub.Domain.Constants;
 using IdentityHub.Domain.Enums;
 
@@ -11,6 +12,7 @@ public class SetUserStatusCommandHandler(
     IIdentityService identity,
     IPrivilegePolicy privilege,
     IRefreshTokenRepository refreshTokens,
+    IApiKeyRevoker apiKeys,
     ITokenVersionService versions,
     ISessionInvalidator sessions,
     IOidcSessionRevoker oidcSessions,
@@ -33,16 +35,35 @@ public class SetUserStatusCommandHandler(
             command.IsActive ? "activate" : "deactivate",
             cancellationToken);
 
+        if (modify.IsSuccess)
+        {
+            modify = await privilege.EnsureCanManageUserAsync(
+                new PrivilegeActor(command.CurrentUserId, command.ActorRoles, command.IpAddress, command.UserAgent),
+                command.UserId,
+                PrivilegeOperation.SetUserStatus,
+                cancellationToken);
+        }
+
         if (!modify.IsSuccess)
         {
             return Result<UserListItemDto>.Failure(modify.Kind!.Value, modify.Error!, modify.Code);
         }
 
-        var result = await transaction.ExecuteAsync(
-            token => ExecuteAsync(command, token), user => entry with { TargetEmail = user.Email }, cancellationToken);
+        var changed = await transaction.ExecuteWithEntriesAsync(
+            token => ExecuteAsync(command, token),
+            change =>
+            [
+                entry with { TargetEmail = change.User.Email },
+                .. change.Revocation.ToAuditEntries(command.CurrentUserId, command.IpAddress, command.UserAgent)
+            ],
+            cancellationToken);
+        var result = changed.IsSuccess
+            ? Result<UserListItemDto>.Success(changed.Value!.User)
+            : Result<UserListItemDto>.Failure(changed.Kind!.Value, changed.Error!, changed.Code);
 
         if (result.IsSuccess)
         {
+            apiKeys.Completed(changed.Value!.Revocation);
             sessions.InvalidateUser(command.UserId);
 
             if (!command.IsActive)
@@ -56,13 +77,13 @@ public class SetUserStatusCommandHandler(
         return result;
     }
 
-    private async Task<Result<UserListItemDto>> ExecuteAsync(SetUserStatusCommand command, CancellationToken cancellationToken)
+    private async Task<Result<StatusChange>> ExecuteAsync(SetUserStatusCommand command, CancellationToken cancellationToken)
     {
         if (!command.IsActive)
         {
             if (command.UserId == command.CurrentUserId)
             {
-                return Result<UserListItemDto>.Failure(
+                return Result<StatusChange>.Failure(
                     ErrorKind.Conflict, "You cannot deactivate your own account.", ErrorCodes.SelfDeactivation);
             }
 
@@ -70,12 +91,12 @@ public class SetUserStatusCommandHandler(
 
             if (user is null)
             {
-                return Result<UserListItemDto>.Failure(ErrorKind.NotFound, "User not found.");
+                return Result<StatusChange>.Failure(ErrorKind.NotFound, "User not found.");
             }
 
             if (user.Roles.Contains(Roles.Admin) && await identity.CountActiveAdminsAsync(command.UserId) == 0)
             {
-                return Result<UserListItemDto>.Failure(
+                return Result<StatusChange>.Failure(
                     ErrorKind.Conflict, "The last active admin cannot be deactivated.", ErrorCodes.LastAdmin);
             }
         }
@@ -84,17 +105,22 @@ public class SetUserStatusCommandHandler(
 
         if (!result.IsSuccess)
         {
-            return result;
+            return Result<StatusChange>.Failure(result.Kind!.Value, result.Error!, result.Code);
         }
 
         await versions.IncrementForUserAsync(command.UserId, cancellationToken);
+        var revocation = new ApiKeyRevocation(command.UserId, ApiKeyRevocationReason.UserDeactivated, 0);
 
         if (!command.IsActive)
         {
             await refreshTokens.RevokeAllForUserAsync(command.UserId, cancellationToken);
             await refreshTokens.SaveChangesAsync(cancellationToken);
+            revocation = await apiKeys.RevokeForUserAsync(
+                command.UserId, ApiKeyRevocationReason.UserDeactivated, cancellationToken);
         }
 
-        return result;
+        return Result<StatusChange>.Success(new StatusChange(result.Value!, revocation));
     }
+
+    private sealed record StatusChange(UserListItemDto User, ApiKeyRevocation Revocation);
 }

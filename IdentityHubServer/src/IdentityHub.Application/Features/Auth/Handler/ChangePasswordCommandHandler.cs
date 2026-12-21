@@ -10,6 +10,7 @@ namespace IdentityHub.Application.Features.Auth.Handler;
 public class ChangePasswordCommandHandler(
     IIdentityService identity,
     IRefreshTokenRepository refreshTokens,
+    IApiKeyRevoker apiKeys,
     ITokenVersionService versions,
     ISessionInvalidator sessions,
     IOidcSessionRevoker oidcSessions,
@@ -50,11 +51,17 @@ public class ChangePasswordCommandHandler(
             return failed;
         }
 
-        var result = await transaction.ExecuteAsync(
-            token => ExecuteAsync(command, token), _ => entry, cancellationToken);
+        var revoked = await transaction.ExecuteWithEntriesAsync(
+            token => ExecuteAsync(command, token),
+            revocation => [entry, .. revocation.ToAuditEntries(command.UserId, command.IpAddress, command.UserAgent)],
+            cancellationToken);
+        var result = revoked.IsSuccess
+            ? Result<Unit>.Success(Unit.Value)
+            : Result<Unit>.Failure(revoked.Kind!.Value, revoked.Error!, revoked.Code);
 
         if (result.IsSuccess)
         {
+            apiKeys.Completed(revoked.Value!);
             sessions.InvalidateUser(command.UserId);
             metrics.PasswordChanged(PasswordChangeSource.Change);
             await oidcSessions.RevokeUserAsync(command.UserId, cancellationToken);
@@ -65,19 +72,22 @@ public class ChangePasswordCommandHandler(
         return result;
     }
 
-    private async Task<Result<Unit>> ExecuteAsync(ChangePasswordCommand command, CancellationToken cancellationToken)
+    private async Task<Result<ApiKeyRevocation>> ExecuteAsync(
+        ChangePasswordCommand command, CancellationToken cancellationToken)
     {
         var changed = await identity.ChangePasswordAsync(command.UserId, command.CurrentPassword, command.NewPassword);
 
         if (!changed.IsSuccess)
         {
-            return Result<Unit>.Failure(changed.Kind!.Value, changed.Error!, changed.Code);
+            return Result<ApiKeyRevocation>.Failure(changed.Kind!.Value, changed.Error!, changed.Code);
         }
 
         await refreshTokens.RevokeAllForUserAsync(command.UserId, cancellationToken);
         await versions.IncrementForUserAsync(command.UserId, cancellationToken);
         await refreshTokens.SaveChangesAsync(cancellationToken);
+        var revocation = await apiKeys.RevokeForUserAsync(
+            command.UserId, ApiKeyRevocationReason.PasswordChanged, cancellationToken);
 
-        return Result<Unit>.Success(Unit.Value);
+        return Result<ApiKeyRevocation>.Success(revocation);
     }
 }

@@ -3,6 +3,7 @@ using IdentityHub.Application.Common;
 using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Features.Users.Commands;
 using IdentityHub.Application.Features.Users.Handler;
+using IdentityHub.Application.Telemetry;
 using Moq;
 
 namespace IdentityHub.Tests;
@@ -19,10 +20,14 @@ public class RemoveRoleCommandHandlerTests
                 It.IsAny<string>(), It.IsAny<IEnumerable<string>>(), It.IsAny<string>(),
                 It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success());
+        privilege.Setup(policy => policy.EnsureOwnsAsync(
+                It.IsAny<PrivilegeActor>(), It.IsAny<IEnumerable<string>>(), It.IsAny<PrivilegeOperation>(),
+                It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success());
     }
 
     private RemoveRoleCommandHandler CreateHandler() => new(
-        identity.Object, privilege.Object, new SessionFakes(), new SessionFakes(),
+        identity.Object, Mock.Of<IPermissionService>(), privilege.Object, new SessionFakes(), new SessionFakes(),
         new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object));
 
     private static RemoveRoleCommand Command(

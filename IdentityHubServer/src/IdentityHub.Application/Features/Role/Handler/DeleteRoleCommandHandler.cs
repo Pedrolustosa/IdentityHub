@@ -2,6 +2,7 @@ using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Common;
 using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Features.Role.Commands;
+using IdentityHub.Application.Telemetry;
 using IdentityHub.Domain.Enums;
 
 namespace IdentityHub.Application.Features.Role.Handler;
@@ -9,6 +10,7 @@ namespace IdentityHub.Application.Features.Role.Handler;
 public class DeleteRoleCommandHandler(
     IIdentityService identity,
     IPermissionService permissions,
+    IPrivilegePolicy privilege,
     ITokenVersionService versions,
     ISessionInvalidator sessions,
     IAuditedTransaction transaction,
@@ -25,6 +27,20 @@ public class DeleteRoleCommandHandler(
 
         var entry = new AuditEntry(
             AuditAction.RoleDeleted, command.ActorUserId, null, null, null, command.IpAddress, command.UserAgent, role.Name, true);
+
+        var actor = new PrivilegeActor(command.ActorUserId, command.ActorRoles, command.IpAddress, command.UserAgent);
+        var allowed = await privilege.EnsureCanChangeRoleAsync(actor, [role.Name], RoleOperations.Delete, cancellationToken);
+
+        if (allowed.IsSuccess)
+        {
+            allowed = await privilege.EnsureOwnsAsync(
+                actor, role.Permissions, PrivilegeOperation.DeleteRole, null, cancellationToken);
+        }
+
+        if (!allowed.IsSuccess)
+        {
+            return Result<Unit>.Failure(allowed.Kind!.Value, allowed.Error!, allowed.Code);
+        }
 
         IReadOnlyList<string> affected = [];
 

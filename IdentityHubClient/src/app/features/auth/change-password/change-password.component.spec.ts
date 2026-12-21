@@ -33,6 +33,14 @@ describe('ChangePasswordComponent', () => {
     return { ...context, fixture: render(ChangePasswordComponent) };
   }
 
+  it('page_SaysThatApiKeysAreRevoked', () => {
+    const { fixture } = setup(false);
+
+    expect(
+      query(fixture, '[data-testid="change-password-api-keys-notice"]')?.textContent,
+    ).toContain('changePassword.apiKeys');
+  });
+
   it.each([
     [
       'empty values',

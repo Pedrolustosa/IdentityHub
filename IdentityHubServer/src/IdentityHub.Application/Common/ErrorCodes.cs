@@ -42,6 +42,7 @@ public static class ErrorCodes
     public const string SelfReview = "self_review";
     public const string InsufficientPrivileges = "insufficient_privileges";
     public const string PrivilegeEscalation = "privilege_escalation";
+    public const string PublicRoleRestricted = "public_role_restricted";
     public const string AdminAccountRestricted = "admin_account_restricted";
     public const string LockedOut = "locked_out";
     public const string RoleNotRequestable = "role_not_requestable";

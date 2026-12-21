@@ -26,7 +26,8 @@ public class AssistantController(
     public async Task<IActionResult> Chat(AssistantChatRequest request, CancellationToken cancellationToken)
     {
         var command = new AssistantChatCommand(
-            request.Messages, request.Language, User.GetUserId(), this.GetUserAgent(), this.GetIpAddress());
+            request.Messages, request.Language, User.GetUserId(), User.GetRoles(), this.GetUserAgent(),
+            this.GetIpAddress());
 
         var result = await chat.HandleAsync(command, cancellationToken);
 

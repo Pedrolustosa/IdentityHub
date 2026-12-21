@@ -1,3 +1,4 @@
+using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Common;
 using IdentityHub.Domain.Constants;
 using AccessRequestEntity = IdentityHub.Domain.Entities.AccessRequest;
@@ -9,6 +10,10 @@ internal static class RoleRules
     public static bool IsAdmin(string? role) => string.Equals(role?.Trim(), Roles.Admin, StringComparison.OrdinalIgnoreCase);
 
     public static bool ContainsAdmin(IEnumerable<string> roles) => roles.Any(IsAdmin);
+
+    public static string? FindPublicRole(IRegistrationPolicy registration, string? roleName) =>
+        registration.SelfAssignableRoles.FirstOrDefault(
+            name => string.Equals(name, roleName, StringComparison.OrdinalIgnoreCase));
 
     public static string? NormalizeDescription(string? description) =>
         string.IsNullOrWhiteSpace(description) ? null : description.Trim();

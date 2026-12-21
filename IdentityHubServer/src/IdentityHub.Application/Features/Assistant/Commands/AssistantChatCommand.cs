@@ -6,5 +6,6 @@ public record AssistantChatCommand(
     IReadOnlyList<AssistantMessageRequest> Messages,
     string Language,
     string UserId,
+    IReadOnlyList<string> Roles,
     string? UserAgent,
     string? IpAddress);

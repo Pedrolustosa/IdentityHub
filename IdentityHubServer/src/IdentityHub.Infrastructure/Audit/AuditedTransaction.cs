@@ -24,7 +24,7 @@ public class AuditedTransaction(
     {
         return RunAsync(
             operation,
-            _ => entry(),
+            _ => [entry()],
             () => Result.Failure(ErrorKind.Unavailable, UnavailableMessage, ErrorCodes.AuditUnavailable),
             cancellationToken);
     }
@@ -34,14 +34,26 @@ public class AuditedTransaction(
     {
         return RunAsync(
             operation,
-            result => entry(result.Value!),
+            result => [entry(result.Value!)],
+            () => Result<T>.Failure(ErrorKind.Unavailable, UnavailableMessage, ErrorCodes.AuditUnavailable),
+            cancellationToken);
+    }
+
+    public Task<Result<T>> ExecuteWithEntriesAsync<T>(
+        Func<CancellationToken, Task<Result<T>>> operation,
+        Func<T, IReadOnlyList<AuditEntry>> entries,
+        CancellationToken cancellationToken)
+    {
+        return RunAsync(
+            operation,
+            result => entries(result.Value!),
             () => Result<T>.Failure(ErrorKind.Unavailable, UnavailableMessage, ErrorCodes.AuditUnavailable),
             cancellationToken);
     }
 
     private async Task<TResult> RunAsync<TResult>(
         Func<CancellationToken, Task<TResult>> operation,
-        Func<TResult, AuditEntry> entry,
+        Func<TResult, IReadOnlyList<AuditEntry>> entry,
         Func<TResult> unavailable,
         CancellationToken cancellationToken)
         where TResult : Result
@@ -66,7 +78,7 @@ public class AuditedTransaction(
 
     private async Task<TResult> RunLockedAsync<TResult>(
         Func<CancellationToken, Task<TResult>> operation,
-        Func<TResult, AuditEntry> entry,
+        Func<TResult, IReadOnlyList<AuditEntry>> entry,
         Func<TResult> unavailable,
         CancellationToken cancellationToken)
         where TResult : Result
@@ -114,16 +126,19 @@ public class AuditedTransaction(
         }
     }
 
-    private async Task<bool> TrySealAsync(Func<AuditEntry> entry, IDbContextTransaction transaction)
+    private async Task<bool> TrySealAsync(Func<IReadOnlyList<AuditEntry>> entries, IDbContextTransaction transaction)
     {
         var eventName = AuditFailureReporter.UnknownEvent;
 
         try
         {
-            var value = entry();
-            eventName = value.Action.ToString();
+            foreach (var value in entries())
+            {
+                eventName = value.Action.ToString();
 
-            await writer.AppendAsync(value, CancellationToken.None);
+                await writer.AppendAsync(value, CancellationToken.None);
+            }
+
             await context.SaveChangesAsync(CancellationToken.None);
             await transaction.CommitAsync(CancellationToken.None);
 

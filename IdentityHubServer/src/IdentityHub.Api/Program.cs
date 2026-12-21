@@ -50,6 +50,12 @@ foreach (var warning in StartupWarnings.Collect(app.Configuration, app.Environme
     app.Logger.LogWarning("{StartupWarning}", warning);
 }
 
+foreach (var (role, count) in await StartupWarnings.CollectPublicRolesAsync(app.Services))
+{
+    app.Logger.LogWarning(
+        "{StartupWarning} role={Role} permissions={PermissionCount}", StartupWarnings.PublicRoleHasPermissions, role, count);
+}
+
 if (!app.Environment.IsDevelopment() && !app.Services.GetRequiredService<IOptions<BackupSettings>>().Value.Enabled)
 {
     app.Logger.LogWarning("BACKUP_DISABLED");

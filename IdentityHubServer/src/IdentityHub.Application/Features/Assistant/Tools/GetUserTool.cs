@@ -1,11 +1,14 @@
 using System.Text.Json;
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Dtos;
+using IdentityHub.Domain.Constants;
 
 namespace IdentityHub.Application.Features.Assistant.Tools;
 
 public class GetUserTool(IIdentityService identity) : IAssistantTool
 {
+    public string Permission => Permissions.UsersRead;
+
     public AiToolDefinition Definition { get; } = ToolJson.Define(
         "get_user",
         "Gets one user by exact email: name, email, phone number, roles and active status.",

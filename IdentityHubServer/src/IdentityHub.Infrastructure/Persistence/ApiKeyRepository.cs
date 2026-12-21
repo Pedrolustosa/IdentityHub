@@ -42,14 +42,33 @@ public class ApiKeyRepository(AppDbContext context) : IApiKeyRepository
         return ActiveFor(userId, now).AnyAsync(item => item.Name.ToLower() == normalized, cancellationToken);
     }
 
+    public Task<int> RevokeAllByUserAsync(string userId, DateTime now, CancellationToken cancellationToken)
+    {
+        return RevokeAsync(ActiveFor(userId, now), now, cancellationToken);
+    }
+
+    public Task<int> RevokeAllAsync(DateTime now, CancellationToken cancellationToken)
+    {
+        return RevokeAsync(Active(now), now, cancellationToken);
+    }
+
     public Task SaveChangesAsync(CancellationToken cancellationToken)
     {
         return context.SaveChangesAsync(cancellationToken);
     }
 
+    private static Task<int> RevokeAsync(IQueryable<ApiKey> keys, DateTime now, CancellationToken cancellationToken)
+    {
+        return keys.ExecuteUpdateAsync(setters => setters.SetProperty(item => item.RevokedAt, now), cancellationToken);
+    }
+
     private IQueryable<ApiKey> ActiveFor(string userId, DateTime now)
     {
-        return context.ApiKeys.Where(item =>
-            item.UserId == userId && item.RevokedAt == null && (item.ExpiresAt == null || item.ExpiresAt > now));
+        return Active(now).Where(item => item.UserId == userId);
+    }
+
+    private IQueryable<ApiKey> Active(DateTime now)
+    {
+        return context.ApiKeys.Where(item => item.RevokedAt == null && (item.ExpiresAt == null || item.ExpiresAt > now));
     }
 }

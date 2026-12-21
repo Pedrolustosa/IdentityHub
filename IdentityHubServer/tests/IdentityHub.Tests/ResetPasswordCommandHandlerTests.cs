@@ -16,7 +16,7 @@ public class ResetPasswordCommandHandlerTests : IDisposable
     private readonly Mock<IRefreshTokenRepository> refreshTokens = new();
 
     private ResetPasswordCommandHandler CreateHandler() => new(
-        identity.Object, refreshTokens.Object, new SessionFakes(), new SessionFakes(), new SessionFakes(),
+        identity.Object, refreshTokens.Object, new SessionFakes(), new SessionFakes(), new SessionFakes(), new SessionFakes(),
         new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object), telemetry.Metrics);
 
     [Fact]

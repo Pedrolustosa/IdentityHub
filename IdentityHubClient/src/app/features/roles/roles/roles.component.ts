@@ -8,9 +8,10 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { finalize, forkJoin } from 'rxjs';
-import { isSystemRole } from '../../../core/models/auth.models';
+import { catchError, finalize, forkJoin, of } from 'rxjs';
+import { RoleName, isSystemRole } from '../../../core/models/auth.models';
 import { PermissionGroup, PermissionNames, Role } from '../../../core/models/role.models';
+import { AuthService } from '../../../core/services/auth.service';
 import { PermissionService } from '../../../core/services/permission.service';
 import { RoleService } from '../../../core/services/role.service';
 import { getErrorMessage } from '../../../core/utils/api-error';
@@ -35,6 +36,7 @@ type FormTarget = { mode: 'create' } | { mode: 'edit'; role: Role };
 })
 export class RolesComponent {
   private readonly service = inject(RoleService);
+  private readonly auth = inject(AuthService);
   private readonly permissions = inject(PermissionService);
   private readonly translate = inject(TranslateService);
   private readonly notifications = inject(NotificationService);
@@ -43,6 +45,7 @@ export class RolesComponent {
   protected readonly isSystemRole = isSystemRole;
 
   protected readonly roles = signal<Role[]>([]);
+  protected readonly publicRoles = signal<RoleName[]>([]);
   protected readonly groups = signal<PermissionGroup[]>([]);
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
@@ -77,18 +80,28 @@ export class RolesComponent {
     this.loading.set(true);
     this.error.set(null);
 
-    forkJoin({ roles: this.service.list(), groups: this.service.permissions() })
+    forkJoin({
+      roles: this.service.list(),
+      groups: this.service.permissions(),
+      publicRoles: this.auth.registrationRoles().pipe(catchError(() => of<RoleName[]>([]))),
+    })
       .pipe(
         finalize(() => this.loading.set(false)),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        next: ({ roles, groups }) => {
+        next: ({ roles, groups, publicRoles }) => {
           this.roles.set(roles);
           this.groups.set(groups);
+          this.publicRoles.set(publicRoles);
         },
         error: (error) => this.error.set(getErrorMessage(error, this.translate)),
       });
+  }
+
+  protected isPublic(role: Role): boolean {
+    const name = role.name.toLowerCase();
+    return this.publicRoles().some((item) => item.toLowerCase() === name);
   }
 
   protected select(role: Role): void {

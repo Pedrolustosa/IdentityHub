@@ -7,9 +7,29 @@ using IdentityHub.Domain.Enums;
 namespace IdentityHub.Application.Common;
 
 public class PrivilegePolicy(
-    IPermissionService permissionService, IIdentityService identity, IAuditService audit, ISecurityMetrics metrics)
+    IPermissionService permissionService,
+    IIdentityService identity,
+    IRegistrationPolicy registration,
+    IAuditService audit,
+    ISecurityMetrics metrics)
     : IPrivilegePolicy
 {
+    public static string Label(PrivilegeOperation operation) => operation switch
+    {
+        PrivilegeOperation.GrantPermissions => "role.grant_permissions",
+        PrivilegeOperation.ModifyAdminAccount => "user.modify_admin",
+        PrivilegeOperation.ApproveAccessRequest => "access_request.approve",
+        PrivilegeOperation.SetUserStatus => "user.set_status",
+        PrivilegeOperation.RemoveUserRole => "user.remove_role",
+        PrivilegeOperation.RemoveRolePermissions => "role.remove_permissions",
+        PrivilegeOperation.MakeRoleRequestable => "role.make_requestable",
+        PrivilegeOperation.DeleteRole => "role.delete",
+        PrivilegeOperation.ChangePublicRole => "role.change_public",
+        _ => "unknown"
+    };
+
+    public bool IsPublicRole(string? roleName) => RoleRules.FindPublicRole(registration, roleName) is not null;
+
     public async Task<bool> CanGrantAsync(
         string actorUserId,
         IEnumerable<string> actorRoles,
@@ -131,6 +151,114 @@ public class PrivilegePolicy(
             ErrorKind.Forbidden,
             "Only admins can modify admin accounts.",
             ErrorCodes.AdminAccountRestricted);
+    }
+
+    public async Task<Result> EnsureOwnsAsync(
+        PrivilegeActor actor,
+        IEnumerable<string> permissions,
+        PrivilegeOperation operation,
+        string? targetUserId,
+        CancellationToken cancellationToken = default)
+    {
+        var required = Normalize(permissions);
+
+        if (required.Count == 0 || RoleRules.ContainsAdmin(actor.Roles))
+        {
+            return Result.Success();
+        }
+
+        var owned = (await permissionService.GetPermissionsAsync(actor.Roles, cancellationToken))
+            .ToHashSet(StringComparer.Ordinal);
+        var missing = required.Where(permission => !owned.Contains(permission)).ToList();
+
+        if (missing.Count == 0)
+        {
+            return Result.Success();
+        }
+
+        metrics.PrivilegeEscalationBlocked(operation);
+
+        await audit.TryRecordAsync(
+            new AuditEntry(
+                AuditAction.PrivilegeEscalationBlocked,
+                actor.UserId,
+                null,
+                targetUserId,
+                null,
+                actor.IpAddress,
+                actor.UserAgent,
+                $"operation {Label(operation)}; missing {string.Join(',', missing)}",
+                false),
+            cancellationToken);
+
+        return Result.Failure(
+            ErrorKind.Forbidden,
+            operation == PrivilegeOperation.ApproveAccessRequest
+                ? "You can only approve access to permissions you hold permanently."
+                : "You can only manage access you hold permanently.",
+            ErrorCodes.PrivilegeEscalation);
+    }
+
+    public async Task<Result> EnsureCanManageUserAsync(
+        PrivilegeActor actor,
+        string targetUserId,
+        PrivilegeOperation operation,
+        CancellationToken cancellationToken = default)
+    {
+        if (RoleRules.ContainsAdmin(actor.Roles))
+        {
+            return Result.Success();
+        }
+
+        var target = await identity.FindByIdAsync(targetUserId);
+
+        if (target is null)
+        {
+            return Result.Success();
+        }
+
+        var held = await permissionService.GetPermissionsAsync(target.Roles, cancellationToken);
+
+        return await EnsureOwnsAsync(actor, held, operation, targetUserId, cancellationToken);
+    }
+
+    public async Task<Result> EnsureCanChangeRoleAsync(
+        PrivilegeActor actor,
+        IEnumerable<string> roleNames,
+        string operation,
+        CancellationToken cancellationToken = default)
+    {
+        if (RoleRules.ContainsAdmin(actor.Roles))
+        {
+            return Result.Success();
+        }
+
+        var role = roleNames.Select(name => RoleRules.FindPublicRole(registration, name)).FirstOrDefault(name => name is not null);
+
+        if (role is null)
+        {
+            return Result.Success();
+        }
+
+        metrics.PrivilegeEscalationBlocked(PrivilegeOperation.ChangePublicRole);
+
+        await audit.TryRecordAsync(
+            new AuditEntry(
+                AuditAction.PublicRoleProtected,
+                actor.UserId,
+                null,
+                null,
+                null,
+                actor.IpAddress,
+                actor.UserAgent,
+                $"role {role}; operation {operation}",
+                false),
+            cancellationToken);
+
+        return Result.Failure(
+            ErrorKind.Forbidden,
+            "Only admins can change a role that is assigned at registration.",
+            ErrorCodes.PublicRoleRestricted);
     }
 
     private static List<string> Normalize(IEnumerable<string> permissions) =>

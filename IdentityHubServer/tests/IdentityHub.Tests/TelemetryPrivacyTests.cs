@@ -70,6 +70,7 @@ public sealed partial class TelemetryPrivacyTests
         metrics.BackupCompleted(false);
         metrics.CleanupCompleted(true);
         metrics.CleanupCompleted(false);
+        metrics.ApiKeysRevoked(ApiKeyRevocationReason.PasswordChanged, 1);
 
         var time = new ManualTimeProvider(new DateTime(2026, 3, 1, 10, 0, 0));
         var backup = new BackupState();
@@ -88,7 +89,7 @@ public sealed partial class TelemetryPrivacyTests
             .Select(field => (string)field.GetRawConstantValue()!)
             .ToHashSet();
 
-        Assert.Equal(19, names.Count);
+        Assert.Equal(20, names.Count);
         Assert.Equal(names, telemetry.All.Select(item => item.Instrument).ToHashSet());
         Assert.All(names, name => Assert.Matches(InstrumentName(), name));
         AssertSafeTags(telemetry.All);

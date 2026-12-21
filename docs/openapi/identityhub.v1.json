@@ -408,7 +408,10 @@
           "AccountLocked",
           "RefreshTokenReuseDetected",
           "EmailConfirmed",
-          "RegistrationAttemptExistingEmail"
+          "RegistrationAttemptExistingEmail",
+          "ApiKeysRevoked",
+          "PublicRoleProtected",
+          "AssistantToolDenied"
         ],
         "type": "string"
       },

@@ -114,10 +114,20 @@ Endpoint (permission `dashboard.read`): `GET /api/admin/dashboard?days=7`. `days
 
 ## AI assistant
 
-Admins can ask questions in natural language on the **Assistant** page (for example "who had a failed login in the last 24 hours?" or "how many active admins are there?"). The answers come from the system's real data.
+Users with the `assistant.use` permission can ask questions in natural language on the **Assistant** page (for example "who had a failed login in the last 24 hours?" or "how many active admins are there?"). The answers come from the system's real data.
 
 - The model never touches the database. It can only call read-only tools defined by the API: `count_users`, `search_users`, `get_user`, `list_audit_events` and `count_audit_events`. The API validates every parameter before running a tool.
-- Tool results never include passwords, hashes, tokens, security stamps or raw user agents. Each question is recorded in the audit log as `AssistantQuery` with only the names of the tools used.
+- Each tool needs the same permission as the equivalent endpoint, checked against the caller's effective permissions (permanent roles plus active temporary grants). The model is only offered the tools the caller may use, and a call to any other tool returns `permission_denied` without running it; the denial is audited as `AssistantToolDenied` with the tool name and the missing permission.
+
+  | Tool | Permission | Equivalent endpoint |
+  |---|---|---|
+  | `count_users` | `users.read` | `GET /api/users` |
+  | `search_users` | `users.read` | `GET /api/users` (query up to 100 characters, at most 20 results) |
+  | `get_user` | `users.read` | `GET /api/users` |
+  | `list_audit_events` | `audit.read` | `GET /api/audit-logs` (at most 25 events) |
+  | `count_audit_events` | `audit.read` | `GET /api/audit-logs` |
+
+- Tool results never include passwords, hashes, tokens, security stamps, IDs, IP addresses or user agents, and never more fields than the equivalent endpoint. Each question is recorded in the audit log as `AssistantQuery` with only the names of the tools used.
 - No conversation is stored on the server. The history lives only in the browser tab and is lost on "New conversation" or reload.
 - `POST /api/assistant/chat` requires the `assistant.use` permission and is limited to 10 requests per minute per user.
 

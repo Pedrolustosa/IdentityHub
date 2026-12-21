@@ -15,6 +15,8 @@ public sealed class FakeAiClient : IAiClient
 
     public List<IReadOnlyList<AiMessage>> Calls { get; } = [];
 
+    public List<IReadOnlyList<string>> OfferedTools { get; } = [];
+
     public FakeAiClient Returns(Func<Result<AiResponse>> response)
     {
         responses.Enqueue(response);
@@ -38,6 +40,7 @@ public sealed class FakeAiClient : IAiClient
         CancellationToken cancellationToken)
     {
         Calls.Add(messages.ToList());
+        OfferedTools.Add(tools.Select(tool => tool.Name).ToList());
         var next = responses.Count > 1 ? responses.Dequeue() : responses.Peek();
         return Task.FromResult(next());
     }

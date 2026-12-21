@@ -32,7 +32,7 @@ public class ChangePasswordCommandHandlerTests : IDisposable
 
     private Task<Result<Unit>> HandleAsync(string current, string next) =>
         new ChangePasswordCommandHandler(
-            identity.Object, refreshTokens.Object, new SessionFakes(), new SessionFakes(), new SessionFakes(),
+            identity.Object, refreshTokens.Object, new SessionFakes(), new SessionFakes(), new SessionFakes(), new SessionFakes(),
             new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object), telemetry.Metrics).HandleAsync(
             new ChangePasswordCommand("user-1", current, next, null, null), CancellationToken.None);
 

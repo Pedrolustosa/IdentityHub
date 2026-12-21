@@ -67,7 +67,7 @@ public sealed class AccessRequestMetricsTests : IDisposable
         var result = await test.ApproveHandler().HandleAsync(
             ApproveCommand(request.Id, 4, WeakReviewer), CancellationToken.None);
 
-        Assert.Equal(ErrorCodes.InsufficientPrivileges, result.Code);
+        Assert.Equal(ErrorCodes.PrivilegeEscalation, result.Code);
         Assert.Equal(["created"], Events());
         Assert.Equal(
             "approve_access_request",

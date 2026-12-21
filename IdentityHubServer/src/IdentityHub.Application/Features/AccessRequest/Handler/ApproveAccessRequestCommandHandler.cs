@@ -32,6 +32,13 @@ public class ApproveAccessRequestCommandHandler(
         var entry = AccessRequestRules.ReviewEntry(
             AuditAction.AccessApproved, command.ActorUserId, request, command.Hours, command.IpAddress, command.UserAgent);
 
+        var owns = await EnsureOwnsAsync(command, request, cancellationToken);
+
+        if (!owns.IsSuccess)
+        {
+            return Result<AccessRequestDto>.Failure(owns.Kind!.Value, owns.Error!, owns.Code);
+        }
+
         var result = await transaction.ExecuteAsync(
             token => ExecuteAsync(command, request, token), _ => entry, cancellationToken);
 
@@ -41,7 +48,7 @@ public class ApproveAccessRequestCommandHandler(
             sessions.InvalidateUser(request.RequesterId);
             metrics.AccessRequestChanged(AccessRequestEvent.Approved);
         }
-        else if (result.Code == ErrorCodes.InsufficientPrivileges)
+        else if (result.Code == ErrorCodes.PrivilegeEscalation)
         {
             metrics.PrivilegeEscalationBlocked(PrivilegeOperation.ApproveAccessRequest);
         }
@@ -49,6 +56,29 @@ public class ApproveAccessRequestCommandHandler(
         await failures.RecordAsync(result, entry, cancellationToken);
 
         return result;
+    }
+
+    private async Task<Result> EnsureOwnsAsync(
+        ApproveAccessRequestCommand command, Entity request, CancellationToken cancellationToken)
+    {
+        if (request.RequesterId == command.ActorUserId)
+        {
+            return Result.Success();
+        }
+
+        var role = await identity.FindRoleByIdAsync(request.RoleId, cancellationToken);
+
+        if (role is null || !AccessRequestRules.IsRequestable(role))
+        {
+            return Result.Success();
+        }
+
+        return await privilege.EnsureOwnsAsync(
+            new PrivilegeActor(command.ActorUserId, command.ActorRoles, command.IpAddress, command.UserAgent),
+            role.Permissions,
+            PrivilegeOperation.ApproveAccessRequest,
+            request.RequesterId,
+            cancellationToken);
     }
 
     private async Task<Result<AccessRequestDto>> ExecuteAsync(
@@ -90,13 +120,13 @@ public class ApproveAccessRequestCommandHandler(
                 command.ActorUserId,
                 command.ActorRoles,
                 role.Permissions,
-                PrivilegePossession.Effective,
+                PrivilegePossession.PermanentRoles,
                 cancellationToken))
         {
             return Result<AccessRequestDto>.Failure(
-                ErrorKind.Conflict,
-                "You can only approve roles whose permissions you already have.",
-                ErrorCodes.InsufficientPrivileges);
+                ErrorKind.Forbidden,
+                "You can only approve access to permissions you hold permanently.",
+                ErrorCodes.PrivilegeEscalation);
         }
 
         var decider = await identity.FindByIdAsync(command.ActorUserId);

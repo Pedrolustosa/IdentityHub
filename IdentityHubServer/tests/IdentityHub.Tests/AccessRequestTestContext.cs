@@ -156,7 +156,9 @@ public sealed class AccessRequestTestContext : IDisposable
             RepositoryOf(services),
             IdentityOf(services),
             PermissionsOf(services),
-            new PrivilegePolicy(PermissionsOf(services), IdentityOf(services), Audit.Object, Telemetry.Metrics),
+            new PrivilegePolicy(
+                PermissionsOf(services), IdentityOf(services), Mock.Of<IRegistrationPolicy>(), Audit.Object,
+                Telemetry.Metrics),
             Sessions,
             Sessions,
             new FakeAuditedTransaction(Audit.Object),

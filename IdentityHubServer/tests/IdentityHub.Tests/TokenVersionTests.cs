@@ -97,7 +97,7 @@ public sealed class TokenVersionTests : IDisposable
         var fakes = new SessionFakes(seen.Add);
 
         await new ChangePasswordCommandHandler(
-            identity.Object, Mock.Of<IRefreshTokenRepository>(), fakes, fakes, fakes,
+            identity.Object, Mock.Of<IRefreshTokenRepository>(), fakes, fakes, fakes, fakes,
             new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object), TestMetrics.None)
             .HandleAsync(new ChangePasswordCommand("user-1", "old", "new", null, null), CancellationToken.None);
 

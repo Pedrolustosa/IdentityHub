@@ -37,10 +37,11 @@ public class AuditCoverageTests
         ["AccessRequestsController.Revoke"] = Coverage.By<RevokeAccessGrantCommandHandler>(AuditAction.AccessRevoked),
         ["AdminOperationsController.StartBackup"] = Coverage.By<StartBackupCommandHandler>(AuditAction.BackupStarted),
         ["AdminOperationsController.RevokeAllSessions"] =
-            Coverage.By<RevokeAllSessionsCommandHandler>(AuditAction.AllSessionsRevoked),
+            Coverage.By<RevokeAllSessionsCommandHandler>(AuditAction.AllSessionsRevoked, AuditAction.ApiKeysRevoked),
         ["ApiKeysController.Create"] = Coverage.By<CreateApiKeyCommandHandler>(AuditAction.ApiKeyCreated),
         ["ApiKeysController.Revoke"] = Coverage.By<RevokeApiKeyCommandHandler>(AuditAction.ApiKeyRevoked),
-        ["AssistantController.Chat"] = Coverage.By<AssistantChatCommandHandler>(AuditAction.AssistantQuery),
+        ["AssistantController.Chat"] =
+            Coverage.By<AssistantChatCommandHandler>(AuditAction.AssistantQuery, AuditAction.AssistantToolDenied),
         ["AuditLogsController.Verify"] = Coverage.By<VerifyAuditCommandHandler>(AuditAction.AuditVerified),
         ["AuthController.Register"] =
             Coverage.By<RegisterCommandHandler>(AuditAction.Register, AuditAction.RegistrationAttemptExistingEmail),
@@ -51,10 +52,12 @@ public class AuditCoverageTests
         ["AuthController.LoginTwoFactor"] =
             Coverage.By<TwoFactorLoginCommandHandler>(AuditAction.LoginSuccess, AuditAction.TwoFactorLoginFailed),
         ["AuthController.RefreshToken"] = Coverage.By<RefreshTokenCommandHandler>(AuditAction.TokenRefreshed),
-        ["AuthController.ChangePassword"] = Coverage.By<ChangePasswordCommandHandler>(AuditAction.PasswordChanged),
+        ["AuthController.ChangePassword"] = Coverage.By<ChangePasswordCommandHandler>(
+            AuditAction.PasswordChanged, AuditAction.ApiKeysRevoked),
         ["AuthController.Logout"] = Coverage.By<LogoutCommandHandler>(AuditAction.Logout),
         ["AuthController.ForgotPassword"] = Coverage.By<ForgotPasswordCommandHandler>(AuditAction.PasswordResetRequested),
-        ["AuthController.ResetPassword"] = Coverage.By<ResetPasswordCommandHandler>(AuditAction.PasswordReset),
+        ["AuthController.ResetPassword"] = Coverage.By<ResetPasswordCommandHandler>(
+            AuditAction.PasswordReset, AuditAction.ApiKeysRevoked),
         ["ConnectController.Authorize"] = Coverage.Exempt("OpenID Connect protocol: the consent is audited when it is granted."),
         ["ConnectController.Exchange"] = Coverage.Exempt("OpenID Connect protocol: issued tokens are stored by OpenIddict."),
         ["ConnectController.UserInfo"] = Coverage.Exempt("OpenID Connect protocol: read only."),
@@ -84,7 +87,8 @@ public class AuditCoverageTests
             Coverage.By<RegenerateRecoveryCodesCommandHandler>(AuditAction.TwoFactorRecoveryCodesRegenerated),
         ["UsersController.UpdateMe"] = Coverage.By<UpdateProfileCommandHandler>(AuditAction.ProfileUpdated),
         ["UsersController.UpdateStatus"] =
-            Coverage.By<SetUserStatusCommandHandler>(AuditAction.UserActivated, AuditAction.UserDeactivated),
+            Coverage.By<SetUserStatusCommandHandler>(
+                AuditAction.UserActivated, AuditAction.UserDeactivated, AuditAction.ApiKeysRevoked),
         ["UsersController.AssignRole"] = Coverage.By<AssignRoleCommandHandler>(AuditAction.RoleAssigned),
         ["UsersController.RemoveRole"] = Coverage.By<RemoveRoleCommandHandler>(AuditAction.RoleRemoved),
         ["UsersController.UploadAvatar"] = Coverage.By<UploadAvatarCommandHandler>(AuditAction.AvatarUpdated),
@@ -101,7 +105,8 @@ public class AuditCoverageTests
         AuditAction.PasswordVerificationFailed,
         AuditAction.TwoFactorVerificationFailed,
         AuditAction.AccountLocked,
-        AuditAction.RefreshTokenReuseDetected
+        AuditAction.RefreshTokenReuseDetected,
+        AuditAction.PublicRoleProtected
     ];
 
     private static IEnumerable<string> WriteActions() => typeof(AuditLogsController).Assembly.GetTypes()

@@ -1,4 +1,5 @@
 using System.Diagnostics.Metrics;
+using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Telemetry;
 
 namespace IdentityHub.Infrastructure.Telemetry;
@@ -16,6 +17,7 @@ public sealed class IdentityHubMetrics : IAuthMetrics, ISecurityMetrics, IOperat
     private readonly Counter<long> passwordChanges;
     private readonly Counter<long> refreshReuse;
     private readonly Counter<long> privilegeEscalation;
+    private readonly Counter<long> apiKeysRevoked;
     private readonly Counter<long> accessRequests;
     private readonly Counter<long> auditWriteFailures;
     private readonly Counter<long> auditIntegrityBroken;
@@ -42,6 +44,8 @@ public sealed class IdentityHubMetrics : IAuthMetrics, ISecurityMetrics, IOperat
             MetricNames.RefreshReuseDetected, "{event}", "Rotated refresh tokens presented again.");
         privilegeEscalation = meter.CreateCounter<long>(
             MetricNames.PrivilegeEscalationBlocked, "{event}", "Operations denied by the privilege policy.");
+        apiKeysRevoked = meter.CreateCounter<long>(
+            MetricNames.ApiKeysRevoked, "{key}", "API keys revoked together with other credentials.");
         accessRequests = meter.CreateCounter<long>(
             MetricNames.AccessRequests, "{event}", "Temporary access request transitions.");
         auditWriteFailures = meter.CreateCounter<long>(
@@ -82,6 +86,9 @@ public sealed class IdentityHubMetrics : IAuthMetrics, ISecurityMetrics, IOperat
 
     public void PrivilegeEscalationBlocked(PrivilegeOperation operation) =>
         privilegeEscalation.Add(1, new KeyValuePair<string, object?>(MetricNames.OperationTag, Value(operation)));
+
+    public void ApiKeysRevoked(ApiKeyRevocationReason reason, int count) =>
+        apiKeysRevoked.Add(count, new KeyValuePair<string, object?>(MetricNames.ReasonTag, ApiKeyRevocation.Label(reason)));
 
     public void AccessRequestChanged(AccessRequestEvent change) =>
         accessRequests.Add(1, new KeyValuePair<string, object?>(MetricNames.EventTag, Value(change)));
@@ -138,6 +145,12 @@ public sealed class IdentityHubMetrics : IAuthMetrics, ISecurityMetrics, IOperat
         PrivilegeOperation.GrantPermissions => "grant_permissions",
         PrivilegeOperation.ModifyAdminAccount => "modify_admin_account",
         PrivilegeOperation.ApproveAccessRequest => "approve_access_request",
+        PrivilegeOperation.SetUserStatus => "set_user_status",
+        PrivilegeOperation.RemoveUserRole => "remove_user_role",
+        PrivilegeOperation.RemoveRolePermissions => "remove_role_permissions",
+        PrivilegeOperation.MakeRoleRequestable => "make_role_requestable",
+        PrivilegeOperation.DeleteRole => "delete_role",
+        PrivilegeOperation.ChangePublicRole => "change_public_role",
         _ => "unknown"
     };
 

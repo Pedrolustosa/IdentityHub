@@ -88,7 +88,7 @@ public sealed class AuditEndpointTests : IDisposable
         return await query(scope.ServiceProvider.GetRequiredService<AppDbContext>());
     }
 
-    private static string Totp(string sharedKey)
+    internal static string Totp(string sharedKey)
     {
         const string alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
         var bits = string.Concat(
@@ -276,6 +276,8 @@ public sealed class AuditEndpointTests : IDisposable
         var user = (await LoginAsync(UserEmail, userPassword)).GetProperty("accessToken").GetString()!;
         var changed = TestSecrets.NewPassword();
         var reset = TestSecrets.NewPassword();
+        var apiKey = await SendAsync(HttpMethod.Post, "/api/api-keys", user, new { name = "Automation" });
+        secrets.Add(apiKey.GetProperty("key").GetString()!);
 
         await SendAsync(
             HttpMethod.Post, "/api/auth/change-password", user,

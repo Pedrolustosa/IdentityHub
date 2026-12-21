@@ -2,6 +2,7 @@ using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Common;
 using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Features.Auth.Commands;
+using IdentityHub.Application.Features.Role;
 using IdentityHub.Application.Responses;
 using IdentityHub.Domain.Enums;
 
@@ -15,8 +16,7 @@ public class RegisterCommandHandler(
 
     public async Task<Result<RegistrationOutcome>> HandleAsync(RegisterCommand command, CancellationToken cancellationToken)
     {
-        var role = policy.SelfAssignableRoles.FirstOrDefault(
-            name => string.Equals(name, command.Role, StringComparison.OrdinalIgnoreCase));
+        var role = RoleRules.FindPublicRole(policy, command.Role);
 
         if (role is null)
         {
