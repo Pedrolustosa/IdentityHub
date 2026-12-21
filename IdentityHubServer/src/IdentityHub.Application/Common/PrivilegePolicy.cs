@@ -1,11 +1,13 @@
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Features.Role;
+using IdentityHub.Application.Telemetry;
 using IdentityHub.Domain.Enums;
 
 namespace IdentityHub.Application.Common;
 
-public class PrivilegePolicy(IPermissionService permissionService, IIdentityService identity, IAuditService audit)
+public class PrivilegePolicy(
+    IPermissionService permissionService, IIdentityService identity, IAuditService audit, ISecurityMetrics metrics)
     : IPrivilegePolicy
 {
     public async Task<bool> CanGrantAsync(
@@ -75,6 +77,8 @@ public class PrivilegePolicy(IPermissionService permissionService, IIdentityServ
             return Result.Success();
         }
 
+        metrics.PrivilegeEscalationBlocked(PrivilegeOperation.GrantPermissions);
+
         await audit.TryRecordAsync(
             new AuditEntry(
                 AuditAction.PrivilegeEscalationBlocked,
@@ -107,6 +111,8 @@ public class PrivilegePolicy(IPermissionService permissionService, IIdentityServ
         {
             return Result.Success();
         }
+
+        metrics.PrivilegeEscalationBlocked(PrivilegeOperation.ModifyAdminAccount);
 
         await audit.TryRecordAsync(
             new AuditEntry(

@@ -75,7 +75,7 @@ public class AuditSecretsTests
 
         await new ResetPasswordCommandHandler(
             identity.Object, refreshTokens.Object, new SessionFakes(), new SessionFakes(), new SessionFakes(),
-            new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object)).HandleAsync(
+            new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object), TestMetrics.None).HandleAsync(
             new ResetPasswordCommand(user.Email, ResetToken, NewPassword, null, null), CancellationToken.None);
 
         AssertNoSecrets();
@@ -93,7 +93,7 @@ public class AuditSecretsTests
 
         await new LoginCommandHandler(
                 identity.Object, TestData.TokenService().Object, issuer, refreshTokens.Object, audit.Object,
-                Mock.Of<IRegistrationPolicy>()).HandleAsync(
+                Mock.Of<IRegistrationPolicy>(), TestMetrics.None).HandleAsync(
             new LoginCommand(user.Email, NewPassword, null, null), CancellationToken.None);
 
         AssertNoSecrets();

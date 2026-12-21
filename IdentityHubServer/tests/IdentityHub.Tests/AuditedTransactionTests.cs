@@ -6,6 +6,7 @@ using IdentityHub.Infrastructure.Identity;
 using IdentityHub.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
+using IdentityHub.Infrastructure.Telemetry;
 
 namespace IdentityHub.Tests;
 
@@ -21,6 +22,8 @@ public sealed class AuditedTransactionTests : IDisposable
         Assert.Equal(ErrorCodes.AuditUnavailable, result.Code);
         Assert.Equal((1, eventName), (host.Health.GetStatus().WriteFailures, host.Health.GetStatus().LastWriteFailureEvent));
         Assert.Contains(host.Logs.Logs, log => log.Message.StartsWith($"AUDIT_WRITE_FAILED event={eventName}"));
+        host.Telemetry.Single(MetricNames.AuditWriteFailures);
+        host.Telemetry.Single(MetricNames.AuditWriteDuration);
     }
 
     [Fact]
@@ -32,6 +35,9 @@ public sealed class AuditedTransactionTests : IDisposable
         var log = Assert.Single(await host.LogsAsync());
         Assert.Equal((AuditAction.RoleCreated, "Support", 1L), (log.Action, log.Details, log.Sequence));
         Assert.True((await host.VerifyAsync()).Verified);
+        Assert.True(host.Telemetry.Single(MetricNames.AuditWriteDuration).Value >= 0);
+        Assert.Empty(host.Telemetry.Of(MetricNames.AuditWriteFailures));
+        Assert.Empty(host.Telemetry.Of(MetricNames.AuditIntegrityBroken));
     }
 
     [Fact]

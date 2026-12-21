@@ -2,6 +2,7 @@ using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Common;
 using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Features.AccessRequest.Commands;
+using IdentityHub.Application.Telemetry;
 using IdentityHub.Domain.Enums;
 using Entity = IdentityHub.Domain.Entities.AccessRequest;
 
@@ -10,6 +11,7 @@ namespace IdentityHub.Application.Features.AccessRequest.Handler;
 public class CancelAccessRequestCommandHandler(
     IAccessRequestRepository requests,
     IAuditService audit,
+    ISecurityMetrics metrics,
     TimeProvider timeProvider) : ICommandHandler<CancelAccessRequestCommand, AccessRequestDto>
 {
     public async Task<Result<AccessRequestDto>> HandleAsync(CancelAccessRequestCommand command, CancellationToken cancellationToken)
@@ -22,6 +24,11 @@ public class CancelAccessRequestCommandHandler(
         }
 
         var result = await ExecuteAsync(command, request, cancellationToken);
+
+        if (result.IsSuccess)
+        {
+            metrics.AccessRequestChanged(AccessRequestEvent.Cancelled);
+        }
 
         await AccessRequestRules.RecordAsync(
             audit,

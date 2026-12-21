@@ -3,6 +3,7 @@ using IdentityHub.Application.Abstractions;
 using IdentityHub.Infrastructure.Email;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using IdentityHub.Application.Telemetry;
 
 namespace IdentityHub.Tests;
 
@@ -42,7 +43,8 @@ public class ForgotPasswordQueueTests
         using var factory = CreateFactory(new BlockingEmailService(), services =>
         {
             services.AddSingleton<ILoggerProvider>(logs);
-            services.AddSingleton(provider => new EmailQueue(provider.GetRequiredService<ILogger<EmailQueue>>(), 1));
+            services.AddSingleton(provider => new EmailQueue(
+                provider.GetRequiredService<ILogger<EmailQueue>>(), provider.GetRequiredService<IOperationsMetrics>(), 1));
         });
         using var client = factory.CreateHttpsClient();
 

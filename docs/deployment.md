@@ -2,7 +2,7 @@
 
 [← Back to the README](../README.md)
 
-HTTPS, production rules, reverse proxies and probes. For the steps of a deploy, a rollback or an incident, see the [operations runbook](operacao.md) (in Portuguese).
+HTTPS, production rules, reverse proxies, probes and how releases are cut and installed. For the steps of a deploy, a rollback or an incident, see the [operations runbook](operacao.md) (in Portuguese).
 
 - [Requirements](#requirements)
 - [HTTPS](#https)
@@ -14,6 +14,7 @@ HTTPS, production rules, reverse proxies and probes. For the steps of a deploy, 
 - [Production](#production)
   - [Trusted proxies](#trusted-proxies)
   - [Health checks](#health-checks)
+- [Releases e implantação](#releases-e-implantação)
 
 ## Requirements
 
@@ -327,3 +328,125 @@ Both are public and return only `{"status": "..."}`. Admins get each check at `G
 
 - Probes go through the same host and HTTPS rules as any other request. A `Host` that is not in `AllowedHosts` gets `400`.
 - Plain HTTP is redirected to HTTPS, unless a trusted proxy sends `X-Forwarded-Proto: https`.
+
+## Releases e implantação
+
+Cada versão é uma tag `vMAJOR.MINOR.PATCH` em `master`. A tag dispara o workflow [Release](../.github/workflows/release.yml), que roda o CI inteiro, gera os pacotes, confere o conteúdo, emite o atestado de procedência e abre um release **em rascunho**. Um humano revisa e publica. A implantação no servidor continua manual, pelo roteiro abaixo.
+
+### Como lançar uma versão
+
+1. Atualize a `master` local e confirme que o CI do último commit está verde:
+
+   ```bash
+   git switch master
+   git pull --ff-only
+   ```
+
+2. Crie e envie a tag:
+
+   ```bash
+   git tag vX.Y.Z
+   git push origin vX.Y.Z
+   ```
+
+3. Aguarde o workflow **Release** em **Actions**. Ele falha se a tag não for SemVer, se o commit não estiver na `master`, se o CI falhar ou se o pacote tiver algo proibido. Nesses casos não há release.
+4. Em **Releases**, abra o rascunho e revise:
+   - as notas, agrupadas pelos rótulos dos PRs (`breaking-change`, `security`, `feature`, `bug`, `docs`, `dependencies`; PRs com `skip-changelog` ficam de fora);
+   - o bloco **Mudanças de contrato e de dados**: mudança no snapshot do OpenAPI, migrations novas e chaves novas ou removidas em `appsettings.json` desde a tag anterior (só os nomes, nunca valores);
+   - os anexos: `IdentityHub-Api-X.Y.Z.zip`, `IdentityHub-Client-X.Y.Z.zip` e `SHA256SUMS`.
+5. Publique o rascunho.
+
+Tags com sufixo (`v1.0.0-rc.1`, `v1.1.0-beta.2`) viram pré-release. Tags com metadados de build (`+...`) são recusadas. Para a primeira versão, recomenda-se uma pré-release `v1.0.0-rc.1` depois da terceira auditoria.
+
+**Ensaio sem release.** Em **Actions → Release → Run workflow**, rode na `master` com `publish` desmarcado. O workflow roda o CI, gera e confere os pacotes com a versão `0.0.0-dryrun.<número da execução>` e guarda os zips como artefato da execução por 7 dias, sem atestado e sem release. `publish` marcado só é aceito quando o workflow roda sobre uma tag.
+
+### Política de versão
+
+| Muda | Quando |
+|---|---|
+| MAJOR | Quebra do contrato do OpenAPI (rota, campo ou status removido ou com outro significado), remoção ou renomeação de chave de configuração, migration destrutiva (apaga dados, revoga sessões em massa, exige ação manual) |
+| MINOR | Funcionalidade nova, endpoint novo, chave de configuração nova com padrão seguro, migration que só acrescenta |
+| PATCH | Correção sem mudança de contrato nem de configuração |
+
+Antes da `1.0.0`, qualquer mudança pode quebrar compatibilidade. As notas do release dizem o que mudou.
+
+### Verificar o que baixou
+
+Baixe os três anexos para a mesma pasta e confira os hashes:
+
+```bash
+sha256sum --check SHA256SUMS
+```
+
+No Windows, compare a saída de `Get-FileHash -Algorithm SHA256 <arquivo>` com a linha do arquivo em `SHA256SUMS`.
+
+Confira a procedência, isto é, que o zip foi gerado pelo workflow deste repositório a partir do commit da tag:
+
+```bash
+gh attestation verify IdentityHub-Api-X.Y.Z.zip --repo <dono>/<repositório>
+gh attestation verify IdentityHub-Client-X.Y.Z.zip --repo <dono>/<repositório>
+```
+
+Os pacotes não são assinados com chave própria: o atestado cobre a verificação.
+
+### O que há em cada pacote
+
+- **API** (`IdentityHub-Api-X.Y.Z.zip`): saída de `dotnet publish` em Release, dependente do framework e portátil. Não há executável nativo: inicie com `dotnet IdentityHub.Api.dll`. Contém as DLLs, os `.pdb` (para stack traces legíveis; não contêm segredos), `appsettings.json` com todos os segredos vazios, `appsettings.Production.json` (só níveis de log), `web.config` para IIS, as bibliotecas nativas do SQLite em `runtimes/` e o arquivo `VERSION`.
+- **Cliente** (`IdentityHub-Client-X.Y.Z.zip`): só a pasta servível do build de produção (`index.html`, bundles, `config.json` com `apiUrl` vazio, service worker, ícones, traduções) e o arquivo `VERSION`.
+
+**Os pacotes nunca contêm** (o script [`check-package.mjs`](../.github/scripts/check-package.mjs) recusa o release se encontrar):
+
+- `appsettings.Development.json` ou qualquer `appsettings.*.json` além do de produção;
+- valor em `Jwt:Key`, `Jwt:PreviousKeys`, `Audit:IntegrityKey`, `Audit:PreviousIntegrityKeys`, `SeedAdmin:Password`, `Email:Password`, `DataProtection:CertificatePassword` ou `Ai:ApiKey`;
+- bancos SQLite e seus arquivos auxiliares (`*.db`, `*.sqlite`, `*.sqlite3`, `*-wal`, `*-shm`, `*-journal`);
+- as pastas `keys/` (chaves OIDC e do Data Protection), `uploads/` (avatares), `backups/` e `logs/`;
+- certificados e chaves (`*.pfx`, `*.p12`, `*.pem`, `*.key`), `.env`, `secrets.json`, `launchSettings.json`, `*.log` e `*.bak`;
+- no cliente, endereço local com porta (`localhost:<porta>`, `127.0.0.1:<porta>`) ou `apiUrl` preenchido.
+
+### Roteiro de implantação
+
+1. **Requisitos.** O servidor tem o runtime do ASP.NET Core 10 ([Requirements](#requirements)). Os dados ficam **fora** da pasta do pacote, com caminhos absolutos: `ConnectionStrings:Default`, as chaves OIDC (`Oidc:KeysPath` ou `Oidc:SigningKeyPath` e `Oidc:EncryptionKeyPath`), `DataProtection:KeysPath`, `Storage:AvatarsPath` e `Backup:Path`. A configuração do ambiente vem de variáveis de ambiente ou do cofre de segredos, não de arquivos editados dentro do pacote.
+2. **Verifique** os zips ([Verificar o que baixou](#verificar-o-que-baixou)) e leia o bloco **Mudanças de contrato e de dados** do release.
+3. **Faça o backup do banco antes de tudo.** Com `Backup:Enabled = true`, gere um e anote o nome do arquivo:
+
+   ```bash
+   curl -X POST -H "Authorization: Bearer <token>" <api>/api/admin/backups
+   ```
+
+   Sem o backup automático, pare a API (passo 4) e copie o banco e os arquivos `-wal` e `-shm`, se existirem, para outra pasta. Salve também as pastas de chaves, conforme [O que salvar](operacao.md#o-que-salvar).
+4. **Pare a API.** Só pode haver uma instância usando o banco.
+5. **Preserve** a pasta de dados, o banco, as chaves OIDC, as chaves do Data Protection, os avatares e a configuração do ambiente. Não apague nada disso ao trocar o pacote.
+6. **Substitua os arquivos da API.** O mais seguro é extrair o zip numa pasta nova por versão (por exemplo `releases/X.Y.Z`) e apontar o serviço para ela. A pasta da versão anterior fica intacta para a volta.
+7. **Publique o cliente.** Extraia o zip do cliente e reaplique o `config.json` do ambiente (o do pacote tem `apiUrl` vazio, ver [Client runtime configuration](#client-runtime-configuration)). Mantenha `Cache-Control: no-store` em `config.json` e `index.html`.
+8. **Confira as chaves novas** listadas no bloco do release e configure as que precisarem de valor no ambiente.
+9. **Inicie a API** com `dotnet IdentityHub.Api.dll`. As migrations pendentes são aplicadas na subida, pelo `DatabaseInitializer`. A API não inicia se alguma regra de configuração for violada e lista as chaves com problema.
+10. **Confirme a versão** no log de subida `APP_STARTED version=X.Y.Z build=<hash curto> environment=Production`.
+11. **Chame** `GET <api>/health/ready` e espere `200`.
+12. **Faça um login de teste.**
+
+### Volta (rollback)
+
+> [!WARNING]
+> **As migrations só andam para frente.** A versão anterior não conhece o banco migrado, e voltar apenas os binários depois de uma migration nova pode quebrar a aplicação.
+
+1. Pare a API.
+2. Se o release tinha migrations novas (veja o bloco do release), [restaure o backup](operacao.md#restaurar) feito **antes** do deploy. **Tudo o que foi gravado depois desse backup se perde**: contas, sessões, auditoria, solicitações de acesso.
+3. Sem migration nova, mantenha o banco.
+4. Volte para a pasta da versão anterior ou baixe o pacote dela em **Releases**: os releases anteriores continuam disponíveis. Faça o mesmo com o cliente.
+5. Inicie a API, confira a versão no `APP_STARTED`, `/health/ready` e um login.
+
+### Migrations que exigem cuidado
+
+Dois exemplos do motivo de o backup antes do deploy ser obrigatório:
+
+- `HashRefreshTokens` revoga todos os refresh tokens e incrementa o `TokenVersion` de todos os usuários: **todos precisam entrar de novo** ([detalhes](#hashrefreshtokens-migration)). Backups feitos antes dela ainda guardam refresh tokens em texto puro.
+- `AddAuditIntegrity` cria gatilhos que bloqueiam alteração e exclusão na auditoria. Voltar o binário sem restaurar o banco deixa uma versão antiga diante de um esquema que ela não conhece.
+
+Migrations que removem dados (por exemplo, limpeza de registros órfãos) seguem a mesma regra: sem o backup anterior, o que foi removido não volta.
+
+### O que não é automatizado
+
+- **O deploy no servidor.** O destino de hospedagem não está definido, e o SQLite roda em instância única, com o banco no disco da API. Não há janela de troca sem parada nem réplica para alternar.
+- **A publicação do release.** Ele nasce em rascunho e depende de revisão humana.
+- **Registros de pacote.** Nada é publicado em NuGet, npm ou registry de contêineres, e não há imagem Docker.
+- **Migrations fora da subida.** Não há script nem bundle de migration: o EF Core não gera script idempotente para SQLite, e a API aplica as migrations sozinha ao iniciar.

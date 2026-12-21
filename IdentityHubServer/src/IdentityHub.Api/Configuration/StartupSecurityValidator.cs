@@ -3,6 +3,7 @@ using System.Net.Mail;
 using System.Text;
 using System.Text.RegularExpressions;
 using IdentityHub.Api.Extensions;
+using IdentityHub.Api.Observability;
 using IdentityHub.Domain.Constants;
 using IdentityHub.Infrastructure.Persistence;
 using IdentityHub.Infrastructure.Settings;
@@ -95,6 +96,7 @@ public static partial class StartupSecurityValidator
         ValidateOidcKeys(configuration, problems);
         ValidateDataProtection(context, problems);
         ValidateBackup(context, problems);
+        ValidateTelemetry(configuration, context.IsDevelopment, problems);
 
         if (!context.IsDevelopment)
         {
@@ -335,6 +337,18 @@ public static partial class StartupSecurityValidator
             && !DirectoryProbe.IsWritable(Path.Combine(context.ContentRootPath, configuration["Backup:Path"]!)))
         {
             problems.Add("Backup:Path must be a writable directory when Backup:Enabled is true.");
+        }
+    }
+
+    private static void ValidateTelemetry(IConfiguration configuration, bool isDevelopment, List<string> problems)
+    {
+        var settings = TelemetrySettings.Read(configuration, problems);
+
+        if (settings.Enabled && !isDevelopment && settings.UsesInsecureRemoteEndpoint && !settings.AllowInsecureEndpoint)
+        {
+            problems.Add(
+                "Telemetry:Otlp:Endpoint must use https outside Development unless it is a local host "
+                + "or Telemetry:Otlp:AllowInsecureEndpoint is true.");
         }
     }
 

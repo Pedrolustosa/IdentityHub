@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.RegularExpressions;
+using IdentityHub.Application.Telemetry;
 
 namespace IdentityHub.Api.Observability;
 
@@ -19,6 +20,11 @@ public partial class CorrelationIdMiddleware(RequestDelegate next, ILogger<Corre
             : Guid.NewGuid().ToString();
 
         context.Items[ItemKey] = correlationId;
+
+        if (Activity.Current is { IsAllDataRequested: true } activity)
+        {
+            activity.SetTag(IdentityHubTelemetry.CorrelationIdTag, correlationId);
+        }
         context.Response.OnStarting(() =>
         {
             context.Response.Headers[HeaderName] = correlationId;

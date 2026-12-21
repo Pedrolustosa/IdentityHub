@@ -2,6 +2,7 @@ using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Common;
 using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Features.AccessRequest.Commands;
+using IdentityHub.Application.Telemetry;
 using IdentityHub.Domain.Enums;
 using Entity = IdentityHub.Domain.Entities.AccessRequest;
 
@@ -16,6 +17,7 @@ public class ApproveAccessRequestCommandHandler(
     ISessionInvalidator sessions,
     IAuditedTransaction transaction,
     IAuditFailureRecorder failures,
+    ISecurityMetrics metrics,
     TimeProvider timeProvider) : ICommandHandler<ApproveAccessRequestCommand, AccessRequestDto>
 {
     public async Task<Result<AccessRequestDto>> HandleAsync(ApproveAccessRequestCommand command, CancellationToken cancellationToken)
@@ -37,6 +39,11 @@ public class ApproveAccessRequestCommandHandler(
         {
             permissions.InvalidateUser(request.RequesterId);
             sessions.InvalidateUser(request.RequesterId);
+            metrics.AccessRequestChanged(AccessRequestEvent.Approved);
+        }
+        else if (result.Code == ErrorCodes.InsufficientPrivileges)
+        {
+            metrics.PrivilegeEscalationBlocked(PrivilegeOperation.ApproveAccessRequest);
         }
 
         await failures.RecordAsync(result, entry, cancellationToken);

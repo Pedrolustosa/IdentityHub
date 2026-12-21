@@ -3,18 +3,21 @@ using IdentityHub.Application.Common;
 using IdentityHub.Application.Features.Auth.Commands;
 using IdentityHub.Application.Features.Auth.Handler;
 using Moq;
+using IdentityHub.Infrastructure.Telemetry;
 
 namespace IdentityHub.Tests;
 
-public class ResetPasswordCommandHandlerTests
+public class ResetPasswordCommandHandlerTests : IDisposable
 {
+    private readonly MetricCollector telemetry = new();
+
     private readonly Mock<IIdentityService> identity = new();
     private readonly Mock<IAuditService> audit = new();
     private readonly Mock<IRefreshTokenRepository> refreshTokens = new();
 
     private ResetPasswordCommandHandler CreateHandler() => new(
         identity.Object, refreshTokens.Object, new SessionFakes(), new SessionFakes(), new SessionFakes(),
-        new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object));
+        new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object), telemetry.Metrics);
 
     [Fact]
     public async Task ResetPassword_WithValidToken_ChangesPasswordAndRevokesRefreshTokens()
@@ -32,6 +35,7 @@ public class ResetPasswordCommandHandlerTests
         refreshTokens.Verify(
             repository => repository.RevokeAllForUserAsync(user.Id, It.IsAny<CancellationToken>()), Times.Once);
         refreshTokens.Verify(repository => repository.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Equal("reset", telemetry.Single(MetricNames.PasswordChanges).Tag(MetricNames.SourceTag));
     }
 
     [Fact]
@@ -51,6 +55,7 @@ public class ResetPasswordCommandHandlerTests
             repository => repository.RevokeAllForUserAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()),
             Times.Never);
         refreshTokens.Verify(repository => repository.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+        Assert.Empty(telemetry.Of(MetricNames.PasswordChanges));
     }
 
     [Fact]
@@ -71,4 +76,6 @@ public class ResetPasswordCommandHandlerTests
             repository => repository.RevokeAllForUserAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }
+
+    public void Dispose() => telemetry.Dispose();
 }

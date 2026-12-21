@@ -3,6 +3,7 @@ using IdentityHub.Application.Common;
 using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Features.Auth.Commands;
 using IdentityHub.Application.Responses;
+using IdentityHub.Application.Telemetry;
 using IdentityHub.Domain.Enums;
 
 namespace IdentityHub.Application.Features.Auth.Handler;
@@ -12,7 +13,8 @@ public class TwoFactorLoginCommandHandler(
     ITokenService tokens,
     AuthTokenIssuer tokenIssuer,
     IRefreshTokenRepository refreshTokens,
-    IAuditService audit)
+    IAuditService audit,
+    IAuthMetrics metrics)
     : ICommandHandler<TwoFactorLoginCommand, AuthResponse>
 {
     public async Task<Result<AuthResponse>> HandleAsync(TwoFactorLoginCommand command, CancellationToken cancellationToken)
@@ -47,6 +49,7 @@ public class TwoFactorLoginCommandHandler(
         if (!valid)
         {
             await identity.RecordAccessFailedAsync(user.Id);
+            metrics.TwoFactorFailed();
             await RecordFailureAsync(command, user, ErrorCodes.InvalidTwoFactorCode, cancellationToken);
             return Result<AuthResponse>.Failure(
                 ErrorKind.Unauthorized, "Invalid verification code.", ErrorCodes.InvalidTwoFactorCode);

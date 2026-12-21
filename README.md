@@ -221,6 +221,10 @@ Before going to production, read [Deployment](docs/deployment.md).
 
 The [operations runbook](docs/operacao.md) (in Portuguese) has the steps for deploy, rollback, rotation, incidents, monitoring and restore.
 
+Versions are cut from `vX.Y.Z` tags: the release workflow runs CI, builds and checks the API and client packages, adds `SHA256SUMS` and a provenance attestation, and opens a draft release for review. [Releases e implantação](docs/deployment.md#releases-e-implantação) (in Portuguese) has the release steps, the version policy, the deploy checklist and the rollback.
+
+Metrics and traces can be pushed to an OpenTelemetry collector over OTLP. Telemetry is off by default; [Observabilidade](docs/operacao.md#observabilidade) (in Portuguese) lists the settings, metrics, spans and suggested alerts.
+
 ## Quality and API contract
 
 - Every pull request must pass the server build with warnings as errors, `dotnet format`, ESLint and Prettier on the client, and both test suites.
@@ -247,7 +251,7 @@ Each `*.spec.ts` sits next to the file it tests, shared helpers live in `src/tes
 | Guide | What it covers |
 |---|---|
 | [Configuration](docs/configuration.md) | Settings, secrets, first Admin, request limits |
-| [Deployment](docs/deployment.md) | HTTPS, production rules, reverse proxies |
+| [Deployment](docs/deployment.md) | HTTPS, production rules, reverse proxies, releases and deploy checklist |
 | [Operations](docs/operacao.md) (in Portuguese) | Deploy, rollback, key rotation, incidents, monitoring, backup and restore |
 | [Authentication](docs/authentication.md) | Sign-in, password reset, 2FA, sessions, API keys |
 | [Access control](docs/access-control.md) | Users, roles, permissions, access simulator, temporary access |

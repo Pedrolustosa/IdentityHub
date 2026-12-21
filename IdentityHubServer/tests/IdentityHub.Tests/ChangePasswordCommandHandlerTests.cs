@@ -5,11 +5,14 @@ using IdentityHub.Application.Features.Auth.Commands;
 using IdentityHub.Application.Features.Auth.Handler;
 using IdentityHub.Domain.Enums;
 using Moq;
+using IdentityHub.Infrastructure.Telemetry;
 
 namespace IdentityHub.Tests;
 
-public class ChangePasswordCommandHandlerTests
+public class ChangePasswordCommandHandlerTests : IDisposable
 {
+    private readonly MetricCollector telemetry = new();
+
     private const string Current = "Current-Value-1";
     private const string Next = "Another-Value-2";
 
@@ -30,7 +33,7 @@ public class ChangePasswordCommandHandlerTests
     private Task<Result<Unit>> HandleAsync(string current, string next) =>
         new ChangePasswordCommandHandler(
             identity.Object, refreshTokens.Object, new SessionFakes(), new SessionFakes(), new SessionFakes(),
-            new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object)).HandleAsync(
+            new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object), telemetry.Metrics).HandleAsync(
             new ChangePasswordCommand("user-1", current, next, null, null), CancellationToken.None);
 
     private void AssertAudited(bool succeeded)
@@ -52,6 +55,7 @@ public class ChangePasswordCommandHandlerTests
         refreshTokens.Verify(item => item.RevokeAllForUserAsync("user-1", It.IsAny<CancellationToken>()), Times.Once);
         refreshTokens.Verify(item => item.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
         AssertAudited(true);
+        Assert.Equal("change", telemetry.Single(MetricNames.PasswordChanges).Tag(MetricNames.SourceTag));
     }
 
     [Fact]
@@ -81,5 +85,8 @@ public class ChangePasswordCommandHandlerTests
 
         refreshTokens.VerifyNoOtherCalls();
         AssertAudited(false);
+        Assert.Empty(telemetry.Of(MetricNames.PasswordChanges));
     }
+
+    public void Dispose() => telemetry.Dispose();
 }

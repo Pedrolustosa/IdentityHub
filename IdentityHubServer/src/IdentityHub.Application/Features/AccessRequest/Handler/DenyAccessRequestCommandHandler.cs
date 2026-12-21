@@ -2,6 +2,7 @@ using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Common;
 using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Features.AccessRequest.Commands;
+using IdentityHub.Application.Telemetry;
 using IdentityHub.Domain.Enums;
 using Entity = IdentityHub.Domain.Entities.AccessRequest;
 
@@ -12,6 +13,7 @@ public class DenyAccessRequestCommandHandler(
     IIdentityService identity,
     IAuditedTransaction transaction,
     IAuditFailureRecorder failures,
+    ISecurityMetrics metrics,
     TimeProvider timeProvider) : ICommandHandler<DenyAccessRequestCommand, AccessRequestDto>
 {
     public async Task<Result<AccessRequestDto>> HandleAsync(DenyAccessRequestCommand command, CancellationToken cancellationToken)
@@ -28,6 +30,11 @@ public class DenyAccessRequestCommandHandler(
 
         var result = await transaction.ExecuteAsync(
             token => ExecuteAsync(command, request, token), _ => entry, cancellationToken);
+
+        if (result.IsSuccess)
+        {
+            metrics.AccessRequestChanged(AccessRequestEvent.Denied);
+        }
 
         await failures.RecordAsync(result, entry, cancellationToken);
 

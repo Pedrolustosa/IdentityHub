@@ -1,6 +1,8 @@
+using System.Diagnostics;
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Common;
 using IdentityHub.Application.Dtos;
+using IdentityHub.Application.Telemetry;
 using IdentityHub.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -8,7 +10,11 @@ using Microsoft.EntityFrameworkCore.Storage;
 namespace IdentityHub.Infrastructure.Audit;
 
 public class AuditedTransaction(
-    AppDbContext context, AuditChainLock chainLock, AuditLogWriter writer, AuditFailureReporter failures)
+    AppDbContext context,
+    AuditChainLock chainLock,
+    AuditLogWriter writer,
+    AuditFailureReporter failures,
+    IOperationsMetrics metrics)
     : IAuditedTransaction
 {
     private const string UnavailableMessage = "The audit event could not be recorded, so the operation was not performed.";
@@ -34,6 +40,31 @@ public class AuditedTransaction(
     }
 
     private async Task<TResult> RunAsync<TResult>(
+        Func<CancellationToken, Task<TResult>> operation,
+        Func<TResult, AuditEntry> entry,
+        Func<TResult> unavailable,
+        CancellationToken cancellationToken)
+        where TResult : Result
+    {
+        using var activity = IdentityHubTelemetry.StartActivity(SpanNames.AuditWrite);
+        var started = Stopwatch.GetTimestamp();
+
+        try
+        {
+            var result = await RunLockedAsync(operation, entry, unavailable, cancellationToken);
+
+            metrics.AuditWriteCompleted(Stopwatch.GetElapsedTime(started));
+            activity.SetResult(result);
+
+            return result;
+        }
+        catch (Exception exception) when (activity.RecordFailure(exception))
+        {
+            throw;
+        }
+    }
+
+    private async Task<TResult> RunLockedAsync<TResult>(
         Func<CancellationToken, Task<TResult>> operation,
         Func<TResult, AuditEntry> entry,
         Func<TResult> unavailable,

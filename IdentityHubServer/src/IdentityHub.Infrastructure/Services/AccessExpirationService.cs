@@ -1,6 +1,7 @@
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Common;
 using IdentityHub.Application.Dtos;
+using IdentityHub.Application.Telemetry;
 using IdentityHub.Domain.Enums;
 using IdentityHub.Infrastructure.Settings;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,11 +15,31 @@ public class AccessExpirationService(
     IServiceScopeFactory scopeFactory,
     IOptions<AccessRequestSettings> options,
     TimeProvider timeProvider,
+    ISecurityMetrics metrics,
     ILogger<AccessExpirationService> logger) : BackgroundService
 {
     public const int BatchSize = 200;
 
     public async Task<int> SweepAsync(CancellationToken cancellationToken)
+    {
+        using var activity = IdentityHubTelemetry.StartActivity(SpanNames.AccessRequestsExpire);
+
+        try
+        {
+            var expired = await ExpireAsync(cancellationToken);
+
+            activity?.SetTag(SpanNames.ExpiredCountTag, expired);
+            activity.SetOk();
+
+            return expired;
+        }
+        catch (Exception exception) when (activity.RecordFailure(exception))
+        {
+            throw;
+        }
+    }
+
+    private async Task<int> ExpireAsync(CancellationToken cancellationToken)
     {
         using var scope = scopeFactory.CreateScope();
 
@@ -45,6 +66,7 @@ public class AccessExpirationService(
                 }
 
                 expired++;
+                metrics.AccessRequestChanged(AccessRequestEvent.Expired);
 
                 if (wasGrant)
                 {

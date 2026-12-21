@@ -3,6 +3,7 @@ using IdentityHub.Application.Common;
 using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Features.Auth.Commands;
 using IdentityHub.Application.Responses;
+using IdentityHub.Application.Telemetry;
 using IdentityHub.Domain.Enums;
 
 namespace IdentityHub.Application.Features.Auth.Handler;
@@ -14,7 +15,8 @@ public class ResetPasswordCommandHandler(
     ISessionInvalidator sessions,
     IOidcSessionRevoker oidcSessions,
     IAuditedTransaction transaction,
-    IAuditFailureRecorder failures)
+    IAuditFailureRecorder failures,
+    IAuthMetrics metrics)
     : ICommandHandler<ResetPasswordCommand, MessageResponse>
 {
     public async Task<Result<MessageResponse>> HandleAsync(ResetPasswordCommand command, CancellationToken cancellationToken)
@@ -30,6 +32,7 @@ public class ResetPasswordCommandHandler(
         if (result.IsSuccess && user is not null)
         {
             sessions.InvalidateUser(user.Id);
+            metrics.PasswordChanged(PasswordChangeSource.Reset);
             await oidcSessions.RevokeUserAsync(user.Id, cancellationToken);
         }
 

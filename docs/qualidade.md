@@ -23,7 +23,11 @@ Como rodar e manter as verificações que o CI exige: formatação, lint, cobert
 | Cliente | `npm run lint` | Há qualquer erro ou aviso do ESLint |
 | Cliente | `npm run format:check` | Algum arquivo está fora do padrão do Prettier |
 | Cliente | `npm run test:coverage` | Um teste falha |
+| Cliente | `check-package.mjs --client` sobre o build de produção | Falta `index.html` ou `config.json`, `apiUrl` está preenchido ou há endereço local com porta |
 | Ambos | `check-coverage.mjs` | A cobertura de linhas ou de ramos fica abaixo do piso |
+| Scripts | `node --test` nos `*.test.mjs` de `.github/scripts` | Um teste dos scripts do pipeline falha |
+
+O workflow de release roda tudo isso e, sobre os dois pacotes, `check-package.mjs --api --client` (ver [Releases e implantação](deployment.md#releases-e-implantação)).
 
 Os avisos de vulnerabilidade de pacote (`NU1901` a `NU1904`) não derrubam o build: quem trata deles é o Dependency Review e o Dependabot.
 
@@ -47,6 +51,9 @@ npm run lint
 npm run format:check     # npm run format corrige
 npm run test:coverage
 node ../.github/scripts/check-coverage.mjs --floors ../.github/coverage-floors.json --client coverage/IdentityHubClient/coverage-summary.json
+npm run build
+node ../.github/scripts/check-package.mjs --client dist/IdentityHubClient/browser
+node --test "../.github/scripts/*.test.mjs"
 ```
 
 O CI usa o SDK `10.0.x`. Um SDK mais novo pode emitir avisos diferentes; na dúvida, confira com um SDK 10 antes do push (ver [Requirements](deployment.md#requirements)).

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using IdentityHub.Application.Abstractions;
+using IdentityHub.Application.Telemetry;
 using IdentityHub.Infrastructure.Settings;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -13,6 +14,7 @@ public class TokenCleanupHostedService(
     TokenCleanupState state,
     IOptions<CleanupSettings> options,
     TimeProvider timeProvider,
+    IOperationsMetrics metrics,
     ILogger<TokenCleanupHostedService> logger) : BackgroundService
 {
     private static readonly TimeSpan StartupDelay = TimeSpan.FromSeconds(15);
@@ -25,6 +27,8 @@ public class TokenCleanupHostedService(
         var refreshRemoved = 0;
         long oidcTokens = 0;
         long oidcAuthorizations = 0;
+        string? oidcFailure = null;
+        using var activity = IdentityHubTelemetry.StartActivity(SpanNames.CleanupRun);
 
         try
         {
@@ -49,6 +53,7 @@ public class TokenCleanupHostedService(
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
                 logger.LogError("CLEANUP_FAILED exception={ExceptionType}", exception.GetType().Name);
+                oidcFailure = exception.GetType().FullName ?? exception.GetType().Name;
             }
 
             stopwatch.Stop();
@@ -59,6 +64,20 @@ public class TokenCleanupHostedService(
                 oidcTokens,
                 oidcAuthorizations,
                 stopwatch.ElapsedMilliseconds);
+            metrics.CleanupDeleted(CleanupKind.RefreshTokens, refreshRemoved);
+            metrics.CleanupDeleted(CleanupKind.Oidc, oidcTokens + oidcAuthorizations);
+            metrics.CleanupCompleted(oidcFailure is null);
+            activity?.SetTag(SpanNames.CleanupRefreshTokensTag, refreshRemoved);
+            activity?.SetTag(SpanNames.CleanupOidcTag, oidcTokens + oidcAuthorizations);
+
+            if (oidcFailure is null)
+            {
+                activity.SetOk();
+            }
+            else
+            {
+                activity.SetFailed(oidcFailure);
+            }
 
             return new CleanupResult(refreshRemoved, oidcTokens, oidcAuthorizations, stopwatch.Elapsed);
         }
@@ -66,6 +85,8 @@ public class TokenCleanupHostedService(
         {
             state.RecordFailure(now.UtcDateTime);
             logger.LogError("CLEANUP_FAILED exception={ExceptionType}", exception.GetType().Name);
+            metrics.CleanupCompleted(false);
+            activity.RecordFailure(exception);
             throw;
         }
     }

@@ -12,6 +12,7 @@ using IdentityHub.Infrastructure.Oidc;
 using IdentityHub.Infrastructure.Persistence;
 using IdentityHub.Infrastructure.Security;
 using IdentityHub.Infrastructure.Settings;
+using IdentityHub.Infrastructure.Telemetry;
 using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -25,6 +26,7 @@ builder.Services.AddCorsPolicy(builder.Configuration);
 builder.Services.AddForwardedHeadersSupport(builder.Configuration, builder.Environment);
 builder.Services.AddSwagger();
 builder.Services.AddRateLimiting(builder.Configuration);
+builder.Services.AddIdentityHubTelemetry(builder.Configuration, builder.Environment);
 builder.Services.AddCorrelatedProblemDetails();
 builder.Services.AddControllers(options => options.Filters.Add<PasswordChangeRequiredFilter>())
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -40,6 +42,7 @@ var app = builder.Build();
 await StartupSecurityValidator.ValidateAsync(app.Services);
 _ = app.Services.GetRequiredService<OidcKeyStore>().Keys;
 _ = app.Services.GetRequiredService<PasswordDecoy>().Hash;
+_ = app.Services.GetRequiredService<IdentityHubGauges>();
 await DatabaseInitializer.InitializeAsync(app.Services);
 
 foreach (var warning in StartupWarnings.Collect(app.Configuration, app.Environment.IsDevelopment()))
@@ -105,6 +108,8 @@ app.UseMiddleware<ApiKeyReadOnlyMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
 app.MapHealthEndpoints();
+
+ApplicationVersion.Current.LogStarted(app.Logger, app.Environment);
 
 app.Run();
 
