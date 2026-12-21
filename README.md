@@ -231,6 +231,7 @@ Metrics and traces can be pushed to an OpenTelemetry collector over OTLP. Teleme
 - Line and branch coverage of the server and the client cannot drop below the floors in [`.github/coverage-floors.json`](.github/coverage-floors.json). Floors only go up.
 - The OpenAPI document is versioned in [`docs/openapi/identityhub.v1.json`](docs/openapi/identityhub.v1.json). A test fails when the API contract changes without updating it, so every contract change shows up in the pull request diff.
 - NuGet restores are locked by `packages.lock.json`, and every GitHub Action is pinned by commit SHA.
+- A Playwright end-to-end suite runs the production client build against the real API in Chromium on every pull request: `npm run e2e` in `IdentityHubClient`.
 - How to run each check, regenerate the snapshot and update locks: [Quality](docs/qualidade.md) (in Portuguese).
 
 ## Frontend tests

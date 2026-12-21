@@ -10,6 +10,7 @@ Como rodar e manter as verificações que o CI exige: formatação, lint, cobert
 - [Contrato OpenAPI](#contrato-openapi)
 - [Lockfiles](#lockfiles)
 - [Actions fixadas por SHA](#actions-fixadas-por-sha)
+- [Testes E2E](#testes-e2e)
 - [Dívidas conhecidas](#dívidas-conhecidas)
 
 ## O que o CI verifica
@@ -26,6 +27,7 @@ Como rodar e manter as verificações que o CI exige: formatação, lint, cobert
 | Cliente | `check-package.mjs --client` sobre o build de produção | Falta `index.html` ou `config.json`, `apiUrl` está preenchido ou há endereço local com porta |
 | Ambos | `check-coverage.mjs` | A cobertura de linhas ou de ramos fica abaixo do piso |
 | Scripts | `node --test` nos `*.test.mjs` de `.github/scripts` | Um teste dos scripts do pipeline falha |
+| E2E | `npm run e2e` (job `e2e`, depois de `backend` e `frontend`) | Um cenário Playwright falha, há violação de CSP ou erro inesperado no console |
 
 O workflow de release roda tudo isso e, sobre os dois pacotes, `check-package.mjs --api --client` (ver [Releases e implantação](deployment.md#releases-e-implantação)).
 
@@ -111,6 +113,69 @@ git ls-remote https://github.com/actions/checkout refs/tags/v7.0.1 'refs/tags/v7
 ```
 
 Se a tag for anotada, use o SHA da linha `^{}`, que é o do commit.
+
+## Testes E2E
+
+A suíte Playwright em `IdentityHubClient/e2e` exercita o sistema inteiro:
+
+- Chromium real;
+- o build de produção servido com a CSP documentada em [deployment.md](deployment.md);
+- a API compilada em Release;
+- um banco SQLite novo a cada execução.
+
+Comandos, em `IdentityHubClient`:
+
+```bash
+npx playwright install chromium          # uma vez
+dotnet build ../IdentityHubServer/src/IdentityHub.Api -c Release
+npm run build
+npm run e2e
+```
+
+`e2e/support/start-api.mjs` sobe a API em `127.0.0.1:5099` e grava banco, chaves e dados em `e2e/.tmp/`. Ele gera chaves e a senha do Admin semeado a cada execução e não as imprime. `e2e/support/static-server.mjs` serve `dist/` em `127.0.0.1:4300`. Os dois param ao fim da execução.
+
+Todo teste falha se o navegador relatar uma violação de CSP. Também falha num erro de console ou de página que o próprio teste não tenha declarado como esperado, com o motivo.
+
+### Cenários
+
+| Arquivo | O que protege | Achado |
+|---|---|---|
+| `boot-config.spec.ts` | `config.json` lido em tempo de execução, sem cache, e usado como URL da API; mensagem estática quando ele falha | CFG-01 |
+| `auth-login-logout.spec.ts` | Login, mensagem genérica de senha errada, logout, rota protegida e idioma persistido | — |
+| `register-profile-password.spec.ts` | Registro, perfil sem campo de senha, troca de senha só por `change-password`: a senha antiga deixa de valer e a outra sessão é encerrada | SEC-03 |
+| `session-refresh-resilience.spec.ts` | Renovação bem-sucedida; falha de rede, 429 e 503 mantêm a sessão; reuso do refresh token encerra a sessão como comprometida | FE-01, SEC-05 |
+| `session-multitab-lock.spec.ts` | Duas abas com 401 simultâneo fazem uma só renovação e não disparam detecção de reuso | FE-01, SEC-05 |
+| `admin-users-sessions.spec.ts` | Desativação pelo Admin encerra a sessão ativa do usuário, bloqueia o login e é auditada | SEC-03 |
+| `privilege-escalation.spec.ts` | Gestor limitado não concede permissão que não tem, não atribui perfil mais forte nem altera um Admin; os bloqueios são auditados | SEC-01 |
+| `two-factor.spec.ts` | Ativação do 2FA pela chave manual, códigos de recuperação exibidos uma vez, login exige o código e rejeita o errado | — |
+| `api-security-headers.spec.ts` | Cabeçalhos de segurança da API e `ProblemDetails` com `code` e `correlationId` | — |
+| `jit-access.spec.ts` | Acesso temporário aprovado passa a valer (após novo login); negado não concede nada | SEC-01 |
+| `support-contracts.spec.ts` | Vetores RFC 4226/6238 do helper TOTP e a CSP de `deployment.md` igual à servida nos testes | — |
+
+### Depurar
+
+- `npx playwright test --config e2e/playwright.config.ts --ui` abre o modo interativo.
+- `npm run e2e -- --trace on` grava o trace de todos os testes. `npx playwright show-trace <arquivo>` abre um trace.
+- O relatório HTML fica em `e2e/playwright-report` (`npx playwright show-report e2e/playwright-report`).
+- Para rodar um arquivo: `npm run e2e -- two-factor`.
+
+Traces e relatórios podem conter o cabeçalho `Authorization` e tokens de teste. O CI só os publica quando o job falha, com retenção de 7 dias. Os tokens valem apenas para o banco descartável daquela execução.
+
+### Regras
+
+- **Defeito encontrado**: o teste fica com `test.fixme` e um motivo curto que descreve o defeito. A correção vai num PR próprio, que remove o `fixme`.
+- **Sem mais tentativas**: no CI, `retries` é 1 e localmente 0. Não aumente para esconder instabilidade, nem use `continue-on-error`. Um teste instável é corrigido ou marcado `fixme` com motivo.
+- **Sem espera fixa**: nada de `waitForTimeout`. Espere por um elemento, uma URL ou uma requisição.
+- **Textos da interface**: os testes usam `t()`, que lê `public/i18n/pt.json`. Não repita textos no teste.
+- **Seletores**: papel e rótulo acessíveis. `data-testid` só onde não há papel nem rótulo (hoje, apenas a chave manual do 2FA).
+
+### Lacunas conhecidas
+
+- Recuperação de senha por e-mail.
+- Fluxo OIDC completo (autorização, consentimento e troca de código).
+- Acessibilidade automatizada.
+- Outros navegadores além do Chromium.
+- Carga e desempenho.
 
 ## Dívidas conhecidas
 

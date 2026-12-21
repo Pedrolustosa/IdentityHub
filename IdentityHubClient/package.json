@@ -10,7 +10,8 @@
     "test:coverage": "ng test --watch=false --coverage",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "lint": "eslint . --max-warnings 0"
+    "lint": "eslint . --max-warnings 0",
+    "e2e": "playwright test --config e2e/playwright.config.ts"
   },
   "private": true,
   "packageManager": "npm@10.9.9",
@@ -36,6 +37,7 @@
     "@angular/build": "^22.3.1",
     "@angular/cli": "^22.3.1",
     "@angular/compiler-cli": "^22.3.4",
+    "@playwright/test": "^1.66.1",
     "@types/qrcode": "^1.5.6",
     "@vitest/coverage-v8": "^5.1.2",
     "angular-eslint": "^22.8.0",
