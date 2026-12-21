@@ -2,6 +2,7 @@ using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Common;
 using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Features.Role.Commands;
+using IdentityHub.Application.Telemetry;
 using IdentityHub.Domain.Constants;
 using IdentityHub.Domain.Enums;
 
@@ -32,7 +33,8 @@ public class SetRolePermissionsCommandHandler(
             .ToList();
         var added = requested.Where(permission => !role.Permissions.Contains(permission)).ToList();
         var granted = added.Count;
-        var removed = role.Permissions.Count(permission => !requested.Contains(permission));
+        var revoked = role.Permissions.Where(permission => !requested.Contains(permission)).ToList();
+        var removed = revoked.Count;
         var entry = new AuditEntry(
             AuditAction.RolePermissionsChanged, command.ActorUserId, null, null, null, command.IpAddress, command.UserAgent, role.Name, true);
 
@@ -54,6 +56,15 @@ public class SetRolePermissionsCommandHandler(
             return invalid;
         }
 
+        var actor = new PrivilegeActor(command.ActorUserId, command.ActorRoles, command.IpAddress, command.UserAgent);
+        var allowed = await privilege.EnsureCanChangeRoleAsync(
+            actor, [role.Name], RoleOperations.SetPermissions, cancellationToken);
+
+        if (!allowed.IsSuccess)
+        {
+            return Result<RoleDto>.Failure(allowed.Kind!.Value, allowed.Error!, allowed.Code);
+        }
+
         var grant = await privilege.EnsureCanGrantPermanentlyAsync(
             command.ActorUserId,
             command.ActorRoles,
@@ -67,6 +78,14 @@ public class SetRolePermissionsCommandHandler(
         if (!grant.IsSuccess)
         {
             return Result<RoleDto>.Failure(grant.Kind!.Value, grant.Error!, grant.Code);
+        }
+
+        var owns = await privilege.EnsureOwnsAsync(
+            actor, revoked, PrivilegeOperation.RemoveRolePermissions, null, cancellationToken);
+
+        if (!owns.IsSuccess)
+        {
+            return Result<RoleDto>.Failure(owns.Kind!.Value, owns.Error!, owns.Code);
         }
 
         IReadOnlyList<string> affected = [];

@@ -57,5 +57,8 @@ public enum AuditAction
     AccountLocked,
     RefreshTokenReuseDetected,
     EmailConfirmed,
-    RegistrationAttemptExistingEmail
+    RegistrationAttemptExistingEmail,
+    ApiKeysRevoked,
+    PublicRoleProtected,
+    AssistantToolDenied
 }

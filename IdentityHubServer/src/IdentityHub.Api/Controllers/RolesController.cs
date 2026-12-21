@@ -44,7 +44,8 @@ public class RolesController(
     {
         var result = await createRole.HandleAsync(
             new CreateRoleCommand(
-                request.Name, request.Description, User.GetUserId(), this.GetUserAgent(), this.GetIpAddress(),
+                request.Name, request.Description, User.GetUserId(), User.GetRoles(), this.GetUserAgent(),
+                this.GetIpAddress(),
                 request.IsRequestable, request.MaxGrantHours),
             cancellationToken);
 
@@ -62,7 +63,8 @@ public class RolesController(
     {
         var result = await updateRole.HandleAsync(
             new UpdateRoleCommand(
-                id, request.Name, request.Description, User.GetUserId(), this.GetUserAgent(), this.GetIpAddress(),
+                id, request.Name, request.Description, User.GetUserId(), User.GetRoles(), this.GetUserAgent(),
+                this.GetIpAddress(),
                 request.IsRequestable, request.MaxGrantHours),
             cancellationToken);
 
@@ -97,7 +99,8 @@ public class RolesController(
     public async Task<IActionResult> Delete(string id, CancellationToken cancellationToken)
     {
         var result = await deleteRole.HandleAsync(
-            new DeleteRoleCommand(id, User.GetUserId(), this.GetUserAgent(), this.GetIpAddress()), cancellationToken);
+            new DeleteRoleCommand(id, User.GetUserId(), User.GetRoles(), this.GetUserAgent(), this.GetIpAddress()),
+            cancellationToken);
 
         return result.IsSuccess ? NoContent() : this.ToProblem(result);
     }

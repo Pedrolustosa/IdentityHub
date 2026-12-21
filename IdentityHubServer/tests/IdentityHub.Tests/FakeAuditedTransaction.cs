@@ -34,6 +34,24 @@ internal sealed class FakeAuditedTransaction(IAuditService audit) : IAuditedTran
         return result;
     }
 
+    public async Task<Result<T>> ExecuteWithEntriesAsync<T>(
+        Func<CancellationToken, Task<Result<T>>> operation,
+        Func<T, IReadOnlyList<AuditEntry>> entries,
+        CancellationToken cancellationToken)
+    {
+        var result = await operation(cancellationToken);
+
+        if (result.IsSuccess)
+        {
+            foreach (var entry in entries(result.Value!))
+            {
+                await RecordAsync(entry, cancellationToken);
+            }
+        }
+
+        return result;
+    }
+
     private Task RecordAsync(AuditEntry entry, CancellationToken cancellationToken)
     {
         Assert.True(entry.Succeeded);

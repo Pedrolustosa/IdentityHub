@@ -62,7 +62,10 @@ public static class AuditActionCatalog
             [AuditAction.AccountLocked] = AuditCriticality.BestEffort,
             [AuditAction.RefreshTokenReuseDetected] = AuditCriticality.Critical,
             [AuditAction.EmailConfirmed] = AuditCriticality.BestEffort,
-            [AuditAction.RegistrationAttemptExistingEmail] = AuditCriticality.BestEffort
+            [AuditAction.RegistrationAttemptExistingEmail] = AuditCriticality.BestEffort,
+            [AuditAction.ApiKeysRevoked] = AuditCriticality.Critical,
+            [AuditAction.PublicRoleProtected] = AuditCriticality.BestEffort,
+            [AuditAction.AssistantToolDenied] = AuditCriticality.BestEffort
         };
 
     public static AuditCriticality GetCriticality(this AuditAction action) => Criticality[action];

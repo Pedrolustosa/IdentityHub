@@ -4,6 +4,7 @@ public record CreateRoleCommand(
     string Name,
     string? Description,
     string ActorUserId,
+    IReadOnlyList<string> ActorRoles,
     string? UserAgent,
     string? IpAddress,
     bool IsRequestable = false,
@@ -14,6 +15,7 @@ public record UpdateRoleCommand(
     string Name,
     string? Description,
     string ActorUserId,
+    IReadOnlyList<string> ActorRoles,
     string? UserAgent,
     string? IpAddress,
     bool IsRequestable = false,
@@ -27,4 +29,5 @@ public record SetRolePermissionsCommand(
     string? UserAgent,
     string? IpAddress);
 
-public record DeleteRoleCommand(string RoleId, string ActorUserId, string? UserAgent, string? IpAddress);
+public record DeleteRoleCommand(
+    string RoleId, string ActorUserId, IReadOnlyList<string> ActorRoles, string? UserAgent, string? IpAddress);

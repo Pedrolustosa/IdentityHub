@@ -2,6 +2,7 @@ using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Common;
 using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Features.Users.Commands;
+using IdentityHub.Application.Telemetry;
 using IdentityHub.Domain.Constants;
 using IdentityHub.Domain.Enums;
 
@@ -9,6 +10,7 @@ namespace IdentityHub.Application.Features.Users.Handler;
 
 public class RemoveRoleCommandHandler(
     IIdentityService identity,
+    IPermissionService permissions,
     IPrivilegePolicy privilege,
     ITokenVersionService versions,
     ISessionInvalidator sessions,
@@ -35,6 +37,21 @@ public class RemoveRoleCommandHandler(
         if (!modify.IsSuccess)
         {
             return Result<Unit>.Failure(modify.Kind!.Value, modify.Error!, modify.Code);
+        }
+
+        if (!string.Equals(role, Roles.Admin, StringComparison.OrdinalIgnoreCase))
+        {
+            var owns = await privilege.EnsureOwnsAsync(
+                new PrivilegeActor(command.CurrentUserId, command.ActorRoles, command.IpAddress, command.UserAgent),
+                await permissions.GetPermissionsAsync([role], cancellationToken),
+                PrivilegeOperation.RemoveUserRole,
+                command.UserId,
+                cancellationToken);
+
+            if (!owns.IsSuccess)
+            {
+                return Result<Unit>.Failure(owns.Kind!.Value, owns.Error!, owns.Code);
+            }
         }
 
         var result = await transaction.ExecuteAsync(

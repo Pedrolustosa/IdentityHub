@@ -8,6 +8,7 @@ namespace IdentityHub.Application.Features.Operations.Handler;
 
 public class RevokeAllSessionsCommandHandler(
     IRefreshTokenRepository refreshTokens,
+    IApiKeyRevoker apiKeys,
     ITokenVersionService versions,
     ISessionInvalidator sessions,
     IOidcSessionRevoker oidcSessions,
@@ -21,21 +22,30 @@ public class RevokeAllSessionsCommandHandler(
             return Result<Unit>.Failure(ErrorKind.Unauthorized, "Current session could not be identified.");
         }
 
-        var result = await transaction.ExecuteAsync(
+        var revoked = await transaction.ExecuteWithEntriesAsync(
             async token =>
             {
                 await refreshTokens.RevokeAllAsync(command.KeepCurrentSession ? command.CurrentSessionId : null, token);
                 await versions.IncrementForAllAsync(token);
+                var revocation = await apiKeys.RevokeAllAsync(ApiKeyRevocationReason.AllSessionsRevoked, token);
 
-                return Result<Unit>.Success(Unit.Value);
+                return Result<ApiKeyRevocation>.Success(revocation);
             },
-            _ => new AuditEntry(
-                AuditAction.AllSessionsRevoked, command.UserId, null, null, null, command.IpAddress, command.UserAgent,
-                command.KeepCurrentSession ? "current session kept" : "current session included", true),
+            revocation =>
+            [
+                new AuditEntry(
+                    AuditAction.AllSessionsRevoked, command.UserId, null, null, null, command.IpAddress, command.UserAgent,
+                    command.KeepCurrentSession ? "current session kept" : "current session included", true),
+                .. revocation.ToAuditEntries(command.UserId, command.IpAddress, command.UserAgent)
+            ],
             cancellationToken);
+        var result = revoked.IsSuccess
+            ? Result<Unit>.Success(Unit.Value)
+            : Result<Unit>.Failure(revoked.Kind!.Value, revoked.Error!, revoked.Code);
 
         if (result.IsSuccess)
         {
+            apiKeys.Completed(revoked.Value!);
             sessions.InvalidateAll();
             await oidcSessions.RevokeAllUsersAsync(cancellationToken);
         }

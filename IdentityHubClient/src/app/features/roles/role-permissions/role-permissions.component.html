@@ -20,6 +20,14 @@
     >
       {{ 'roles.permissionsPanel.adminLocked' | translate }}
     </div>
+  } @else if (publicRole()) {
+    <div
+      class="mt-4 rounded-lg bg-amber-50 dark:bg-amber-950/40 px-4 py-3 text-sm text-amber-800 dark:text-amber-200"
+      data-testid="public-role-notice"
+      role="note"
+    >
+      {{ 'roles.permissionsPanel.publicRole' | translate }}
+    </div>
   } @else if (!canManage()) {
     <div
       class="mt-4 rounded-lg bg-slate-50 dark:bg-slate-800/50 px-4 py-3 text-sm text-slate-600 dark:text-slate-400"

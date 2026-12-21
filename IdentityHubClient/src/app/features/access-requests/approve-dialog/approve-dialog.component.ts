@@ -19,6 +19,7 @@ import {
 } from '../../../core/models/access-request.models';
 import { AccessRequestService } from '../../../core/services/access-request.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { hasErrorCode } from '../../../core/utils/api-error';
 
 @Component({
   selector: 'app-approve-dialog',
@@ -84,7 +85,10 @@ export class ApproveDialogComponent implements OnInit {
       )
       .subscribe({
         next: (result) => this.approved.emit(result),
-        error: (error) => this.notifications.fromError(error),
+        error: (error) =>
+          hasErrorCode(error, 'privilege_escalation')
+            ? this.notifications.error('accessRequests.approve.permanentOnly')
+            : this.notifications.fromError(error),
       });
   }
 

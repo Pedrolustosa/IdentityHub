@@ -179,6 +179,19 @@ A JWT is valid until it expires unless something checks it. IdentityHub checks e
 
 Role changes do not revoke refresh tokens: the session stays open and its next renewal carries the new roles.
 
+**API keys** follow the credential events, not the session events. In the same transaction as the event, every active key of the affected user is revoked; the audit log records one `ApiKeysRevoked` event with the reason and the number of keys (never the key, its prefix or its hash), and only when at least one key was revoked. The metric `identityhub.security.api_keys_revoked` counts them by `reason`.
+
+| Event | API keys revoked? | `reason` |
+|---|---|---|
+| Changing the password | Yes, the user's | `password_changed` |
+| Resetting the password | Yes, the user's | `password_reset` |
+| Deactivating the user | Yes, the user's; reactivating does not bring them back | `user_deactivated` |
+| Emergency revoke-all sessions | Yes, **every user's**, with one aggregated event | `all_sessions_revoked` |
+| Ending all other sessions (`DELETE /api/sessions/others`) | No: it ends browser sessions, not integrations | — |
+| Enabling or disabling 2FA, or regenerating recovery codes | No: the password did not change | — |
+
+There is no endpoint for an Admin to end the sessions of one user; deactivating the user is the per-user option. The emergency revoke-all is global: after it, every integration needs a new key, so use it only during an incident.
+
 **How it works**
 
 - Each user has a version number, stored in the database and copied to the `tv` claim of the access token. The changes above that affect the password, the account status, 2FA or the roles increase it in the same transaction, so every older token becomes outdated.
@@ -235,6 +248,7 @@ curl -H "X-Api-Key: ihk_xxxxxxxx" https://localhost:5001/api/users/me
 - Each user can have up to **10 active keys** (`409 api_key_limit_reached`). Names must be unique among active keys (`409 api_key_name_in_use`).
 - Each key is limited to **60 requests per minute** (`429`).
 - A revoked or expired key, or one whose owner is deactivated, gets `401` with a generic message.
+- Keys are also revoked automatically when the owner's password changes or is reset, when the owner is deactivated and on the emergency revoke-all (see [Session revocation](#session-revocation)).
 
 | Endpoint | Purpose |
 |---|---|

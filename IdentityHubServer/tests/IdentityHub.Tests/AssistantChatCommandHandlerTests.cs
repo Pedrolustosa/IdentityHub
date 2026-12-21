@@ -8,6 +8,7 @@ using IdentityHub.Application.Features.Assistant.Handler;
 using IdentityHub.Application.Features.Assistant.Tools;
 using IdentityHub.Application.Requests;
 using IdentityHub.Application.Responses;
+using IdentityHub.Domain.Constants;
 using IdentityHub.Domain.Enums;
 using Moq;
 
@@ -21,6 +22,15 @@ public class AssistantChatCommandHandlerTests
     private readonly Mock<IIdentityService> identity = new();
     private readonly Mock<IAuditLogRepository> auditLogs = new();
     private readonly Mock<IAuditService> audit = new();
+    private readonly Mock<IPermissionService> permissions = new();
+    private PermissionsResponse callerPermissions = new(true, Permissions.All, []);
+
+    public AssistantChatCommandHandlerTests()
+    {
+        permissions.Setup(service => service.GetUserPermissionsAsync(
+                "admin-1", It.IsAny<IEnumerable<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => callerPermissions);
+    }
 
     private AssistantChatCommandHandler CreateHandler()
     {
@@ -33,13 +43,13 @@ public class AssistantChatCommandHandlerTests
             new CountAuditEventsTool(auditLogs.Object)
         ]);
 
-        return new AssistantChatCommandHandler(ai, registry, audit.Object);
+        return new AssistantChatCommandHandler(ai, registry, permissions.Object, audit.Object);
     }
 
     private static AssistantChatCommand Command(string language = "en")
     {
         return new AssistantChatCommand(
-            [new AssistantMessageRequest("user", Question)], language, "admin-1", "agent", "127.0.0.1");
+            [new AssistantMessageRequest("user", Question)], language, "admin-1", ["Support"], "agent", "127.0.0.1");
     }
 
     private void SetupAdminCount(int count)
@@ -177,5 +187,61 @@ public class AssistantChatCommandHandlerTests
         Assert.True(result.IsSuccess);
         Assert.Equal("Hello.", result.Value!.Reply);
         Assert.Empty(result.Value.ToolsUsed);
+    }
+
+    [Fact]
+    public async Task Chat_OffersOnlyTheToolsTheCallerMayUse()
+    {
+        callerPermissions = new PermissionsResponse(false, [Permissions.UsersRead], []);
+        ai.ReturnsText("Hello.");
+
+        await CreateHandler().HandleAsync(Command(), CancellationToken.None);
+
+        Assert.Equal(["count_users", "search_users", "get_user"], ai.OfferedTools.Single());
+        permissions.Verify(
+            service => service.GetUserPermissionsAsync(
+                "admin-1", It.Is<IEnumerable<string>>(roles => roles.SequenceEqual(new[] { "Support" })),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task Chat_ForbiddenToolCall_IsDeniedAuditedAndNeverRun()
+    {
+        callerPermissions = new PermissionsResponse(false, [Permissions.UsersRead], []);
+        var recorded = new List<AuditEntry>();
+        audit.Setup(service => service.RecordAsync(It.IsAny<AuditEntry>(), It.IsAny<CancellationToken>()))
+            .Callback((AuditEntry entry, CancellationToken _) => recorded.Add(entry));
+        ai.ReturnsToolCall("toolu_1", "list_audit_events", "{}").ReturnsText("I cannot see the audit log.");
+
+        var result = await CreateHandler().HandleAsync(Command(), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Empty(result.Value!.ToolsUsed);
+        var toolResult = ai.Calls[1][2].Content[0];
+        Assert.True(toolResult.GetProperty("is_error").GetBoolean());
+        Assert.Equal(
+            """{"error":"permission_denied","permission":"audit.read"}""", toolResult.GetProperty("content").GetString());
+        auditLogs.VerifyNoOtherCalls();
+        var denied = Assert.Single(recorded, entry => entry.Action == AuditAction.AssistantToolDenied);
+        Assert.Equal("tool list_audit_events; missing audit.read", denied.Details);
+        Assert.False(denied.Succeeded);
+        Assert.Equal("admin-1", denied.ActorUserId);
+        Assert.Equal("none", Assert.Single(recorded, entry => entry.Action == AuditAction.AssistantQuery).Details);
+    }
+
+    [Fact]
+    public async Task Chat_EffectivePermissionsIncludingTemporaryGrants_AllowTheTool()
+    {
+        callerPermissions = new PermissionsResponse(false, [Permissions.AuditRead], []);
+        auditLogs.Setup(repository => repository.ListAsync(
+                null, null, null, null, null, 1, 1, It.IsAny<CancellationToken>(), null))
+            .ReturnsAsync(new PagedResponse<AuditLogDto>([], 1, 1, 4, 4));
+        ai.ReturnsToolCall("toolu_1", "count_audit_events", "{}").ReturnsText("Four events.");
+
+        var result = await CreateHandler().HandleAsync(Command(), CancellationToken.None);
+
+        Assert.Equal(["count_audit_events"], result.Value!.ToolsUsed);
+        Assert.Equal(["list_audit_events", "count_audit_events"], ai.OfferedTools[0]);
     }
 }

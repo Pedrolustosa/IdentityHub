@@ -11,6 +11,7 @@ namespace IdentityHub.Application.Features.Auth.Handler;
 public class ResetPasswordCommandHandler(
     IIdentityService identity,
     IRefreshTokenRepository refreshTokens,
+    IApiKeyRevoker apiKeys,
     ITokenVersionService versions,
     ISessionInvalidator sessions,
     IOidcSessionRevoker oidcSessions,
@@ -26,11 +27,17 @@ public class ResetPasswordCommandHandler(
             AuditAction.PasswordReset, user?.Id, user?.Email ?? command.Email, null, null,
             command.IpAddress, command.UserAgent, null, true);
 
-        var result = await transaction.ExecuteAsync(
-            token => ExecuteAsync(command, user?.Id, token), _ => entry, cancellationToken);
+        var revoked = await transaction.ExecuteWithEntriesAsync(
+            token => ExecuteAsync(command, user?.Id, token),
+            revocation => [entry, .. revocation.ToAuditEntries(user?.Id, command.IpAddress, command.UserAgent)],
+            cancellationToken);
+        var result = revoked.IsSuccess
+            ? Result<MessageResponse>.Success(new MessageResponse("Password reset successfully."))
+            : Result<MessageResponse>.Failure(revoked.Kind!.Value, revoked.Error!, revoked.Code);
 
         if (result.IsSuccess && user is not null)
         {
+            apiKeys.Completed(revoked.Value!);
             sessions.InvalidateUser(user.Id);
             metrics.PasswordChanged(PasswordChangeSource.Reset);
             await oidcSessions.RevokeUserAsync(user.Id, cancellationToken);
@@ -42,12 +49,12 @@ public class ResetPasswordCommandHandler(
         return result;
     }
 
-    private async Task<Result<MessageResponse>> ExecuteAsync(
+    private async Task<Result<ApiKeyRevocation>> ExecuteAsync(
         ResetPasswordCommand command, string? userId, CancellationToken cancellationToken)
     {
         if (userId is null)
         {
-            return Result<MessageResponse>.Failure(
+            return Result<ApiKeyRevocation>.Failure(
                 ErrorKind.Validation, "Invalid or expired token.", ErrorCodes.InvalidResetToken);
         }
 
@@ -55,13 +62,14 @@ public class ResetPasswordCommandHandler(
 
         if (!reset.IsSuccess)
         {
-            return Result<MessageResponse>.Failure(reset.Kind!.Value, reset.Error!, reset.Code);
+            return Result<ApiKeyRevocation>.Failure(reset.Kind!.Value, reset.Error!, reset.Code);
         }
 
         await refreshTokens.RevokeAllForUserAsync(userId, cancellationToken);
         await versions.IncrementForUserAsync(userId, cancellationToken);
         await refreshTokens.SaveChangesAsync(cancellationToken);
+        var revocation = await apiKeys.RevokeForUserAsync(userId, ApiKeyRevocationReason.PasswordReset, cancellationToken);
 
-        return Result<MessageResponse>.Success(new MessageResponse("Password reset successfully."));
+        return Result<ApiKeyRevocation>.Success(revocation);
     }
 }

@@ -21,12 +21,15 @@ public static class MetricNames
     public const string CleanupRuns = "identityhub.cleanup.runs";
     public const string CleanupDeleted = "identityhub.cleanup.deleted";
     public const string AccessRequests = "identityhub.access_requests";
+    public const string ApiKeysRevoked = "identityhub.security.api_keys_revoked";
 
     public const string ResultTag = "result";
     public const string SourceTag = "source";
     public const string OperationTag = "operation";
     public const string KindTag = "kind";
     public const string EventTag = "event";
+    public const string ReasonTag = "reason";
 
-    public static readonly IReadOnlyList<string> AllowedTags = [ResultTag, SourceTag, OperationTag, KindTag, EventTag];
+    public static readonly IReadOnlyList<string> AllowedTags =
+        [ResultTag, SourceTag, OperationTag, KindTag, EventTag, ReasonTag];
 }

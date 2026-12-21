@@ -45,6 +45,23 @@ Access to admin areas is decided by **permissions** (`resource.action`), not by 
 - To create a custom role, open **Roles**, choose **New role**, give it a name and an optional description, then select its permissions and save. Assign it to users from **Users** > **Manage roles**.
 - Custom roles cannot be deleted while they are assigned to users, and a change that would remove your own `roles.manage` is rejected.
 
+**Public roles.** The roles in `Registration:SelfAssignableRoles` (`User` when the list is empty) are given to anyone who signs up, so they are public. Only an Admin can change their permissions, rename them, make them requestable, delete them, or create or rename a role to one of those names. Anyone else gets `403 public_role_restricted` and the audit log records `PublicRoleProtected` with the role name and the operation (`role.set_permissions`, `role.rename`, `role.make_requestable`, `role.delete`, `role.create`). The **Roles** page shows a note on a public role and, for non-admins, locks its permissions. On startup the API logs `PUBLIC_ROLE_HAS_PERMISSIONS role=<name> permissions=<count>` once for each public role that grants any permission; the API still starts.
+
+**Only manage what you hold permanently.** A non-admin can only act on access they hold through their **permanent** roles (temporary grants do not count). Otherwise the API answers `403 privilege_escalation` and records `PrivilegeEscalationBlocked` with the operation and the missing permissions:
+
+| Operation | Rule | `operation` in the audit |
+|---|---|---|
+| Grant a permission to a role | Hold the permission | `role.grant_permissions` (details list the permissions) |
+| Remove a permission from a role | Hold the permission | `role.remove_permissions` |
+| Make a role requestable | Hold every permission of the role | `role.make_requestable` |
+| Delete a role | Hold every permission of the role | `role.delete` |
+| Activate or deactivate a user | Hold every permanent permission of the user | `user.set_status` |
+| Remove a role from a user | Hold every permission of the role | `user.remove_role` |
+| Assign a role to a user | Hold every permission of the role (unchanged) | details list the permissions |
+| Approve a temporary access request | Hold every permission of the role | `access_request.approve` |
+
+Admins are exempt, and the last-admin rules still apply.
+
 Permission catalog:
 
 | Permission | Grants |
@@ -101,7 +118,7 @@ Users do not need to carry high privileges all the time. On the **Access** page 
 
 - **Request**: only roles marked as requestable are offered, up to the role's maximum hours. A user cannot request a role they already have, cannot have two open requests or grants for the same role, and can have at most 3 pending requests. Pending requests can be cancelled by their owner and expire after 72 hours without a decision.
 - **Review** (permission `access.review`; Admins have it implicitly): the Pending, Active and History tabs show the requester, the role and its permissions, the hours requested, the reason and how long it has been waiting. The reviewer can approve the same or fewer hours, deny with a note (3 to 500 characters) or revoke an active grant. The sidebar shows how many requests are pending.
-- **Four eyes and no escalation**: nobody can review their own request (`self_review`), and a reviewer who is not Admin must hold every permission of the role to approve it (`insufficient_privileges`). The same “only grant what you hold” rule applies to permanent role and permission changes (`privilege_escalation`); temporary JIT grants do not count toward permanent grants. Admin accounts can only be changed by an Admin (`admin_account_restricted`). Two reviewers deciding at the same time cannot both succeed.
+- **Four eyes and no escalation**: nobody can review their own request (`self_review`), and a reviewer who is not Admin must hold every permission of the role **permanently** to approve it (`403 privilege_escalation`): a permission held only through another temporary grant does not count. The same “only grant what you hold” rule applies to permanent role and permission changes (`privilege_escalation`); temporary JIT grants do not count toward permanent grants. Admin accounts can only be changed by an Admin (`admin_account_restricted`). Two reviewers deciding at the same time cannot both succeed.
 - **Immediate effect**: the grant is never added to the user's roles, to the JWT or to the OIDC `role` claim. Effective permissions are the permanent roles plus the roles of active grants, checked against the server clock on every request, so access starts on approval and stops at the exact expiry or on revoke without signing in again. A background job marks finished grants and stale requests as expired, but security never depends on it. The navbar shows a countdown for each active grant, and the access simulator lists active grants as temporary sources with their expiry.
 - **Requestable roles**: on the **Roles** page, edit a role and check "Can be requested temporarily" with a maximum of 1 to 72 hours. Admin is never requestable unless `AccessRequests:AllowAdminRole` is `true`; in that case only these two fields of Admin can be changed.
 - **Audit**: requests, approvals, denials, cancellations, revocations and expirations are recorded with the role and the hours, never with the reason. The dashboard shows pending requests and active temporary access.

@@ -2,6 +2,7 @@ using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Common;
 using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Features.Role.Commands;
+using IdentityHub.Application.Telemetry;
 using IdentityHub.Domain.Enums;
 
 namespace IdentityHub.Application.Features.Role.Handler;
@@ -9,6 +10,7 @@ namespace IdentityHub.Application.Features.Role.Handler;
 public class UpdateRoleCommandHandler(
     IIdentityService identity,
     IPermissionService permissions,
+    IPrivilegePolicy privilege,
     ITokenVersionService versions,
     ISessionInvalidator sessions,
     IAuditedTransaction transaction,
@@ -20,6 +22,13 @@ public class UpdateRoleCommandHandler(
         var name = command.Name.Trim();
         var entry = new AuditEntry(
             AuditAction.RoleUpdated, command.ActorUserId, null, null, null, command.IpAddress, command.UserAgent, name, true);
+
+        var allowed = await EnsureAllowedAsync(command, name, cancellationToken);
+
+        if (!allowed.IsSuccess)
+        {
+            return Result<RoleDto>.Failure(allowed.Kind!.Value, allowed.Error!, allowed.Code);
+        }
 
         IReadOnlyList<string> affected = [];
 
@@ -52,6 +61,43 @@ public class UpdateRoleCommandHandler(
         await failures.RecordAsync(result, entry, cancellationToken);
 
         return result;
+    }
+
+    private async Task<Result> EnsureAllowedAsync(UpdateRoleCommand command, string name, CancellationToken cancellationToken)
+    {
+        var current = await identity.FindRoleByIdAsync(command.RoleId, cancellationToken);
+
+        if (current is null)
+        {
+            return Result.Success();
+        }
+
+        var actor = new PrivilegeActor(command.ActorUserId, command.ActorRoles, command.IpAddress, command.UserAgent);
+        var makesRequestable = command.IsRequestable && !current.IsRequestable;
+
+        if (!string.Equals(current.Name, name, StringComparison.Ordinal))
+        {
+            var rename = await privilege.EnsureCanChangeRoleAsync(
+                actor, [current.Name, name], RoleOperations.Rename, cancellationToken);
+
+            if (!rename.IsSuccess)
+            {
+                return rename;
+            }
+        }
+
+        if (!makesRequestable)
+        {
+            return Result.Success();
+        }
+
+        var requestable = await privilege.EnsureCanChangeRoleAsync(
+            actor, [current.Name], RoleOperations.MakeRequestable, cancellationToken);
+
+        return requestable.IsSuccess
+            ? await privilege.EnsureOwnsAsync(
+                actor, current.Permissions, PrivilegeOperation.MakeRoleRequestable, null, cancellationToken)
+            : requestable;
     }
 
     private async Task<Result<RoleDto>> ExecuteAsync(

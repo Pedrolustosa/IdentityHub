@@ -1,6 +1,7 @@
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Common;
 using IdentityHub.Application.Features.Access;
+using IdentityHub.Application.Features.ApiKey;
 using IdentityHub.Application.Features.Assistant.Tools;
 using IdentityHub.Application.Features.Auth;
 using Microsoft.Extensions.DependencyInjection;
@@ -33,6 +34,7 @@ public static class DependencyInjection
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<IAuditFailureRecorder, AuditFailureRecorder>();
         services.AddScoped<IPrivilegePolicy, PrivilegePolicy>();
+        services.AddScoped<IApiKeyRevoker, ApiKeyRevoker>();
         services.AddScoped<AuthTokenIssuer>();
         services.AddScoped<RefreshTokenReuseProtector>();
         services.AddScoped<AccessInspector>();

@@ -37,6 +37,14 @@ describe('RevokeAllDialogComponent', () => {
     return buttons(fixture, 'security.revokeAll.confirm')[0];
   }
 
+  it('firstStep_WarnsThatEveryApiKeyIsRevoked', () => {
+    const { fixture } = setup();
+
+    expect(query(fixture, '[data-testid="revoke-all-api-keys-warning"]')?.textContent).toContain(
+      'security.revokeAll.apiKeys',
+    );
+  });
+
   it('confirm_NeedsTheSecondStepAndTheExactWord', () => {
     const { fixture, confirmed } = setup();
     expect(query(fixture, WORD)).toBeNull();

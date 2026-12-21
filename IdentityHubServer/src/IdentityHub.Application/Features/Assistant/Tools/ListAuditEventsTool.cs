@@ -1,12 +1,15 @@
 using System.Text.Json;
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Dtos;
+using IdentityHub.Domain.Constants;
 
 namespace IdentityHub.Application.Features.Assistant.Tools;
 
 public class ListAuditEventsTool(IAuditLogRepository auditLogs) : IAssistantTool
 {
     public const int MaxLimit = 25;
+
+    public string Permission => Permissions.AuditRead;
 
     public AiToolDefinition Definition { get; } = ToolJson.Define(
         "list_audit_events",

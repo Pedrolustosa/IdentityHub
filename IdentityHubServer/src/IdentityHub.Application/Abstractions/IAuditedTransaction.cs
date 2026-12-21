@@ -10,4 +10,9 @@ public interface IAuditedTransaction
 
     Task<Result<T>> ExecuteAsync<T>(
         Func<CancellationToken, Task<Result<T>>> operation, Func<T, AuditEntry> entry, CancellationToken cancellationToken);
+
+    Task<Result<T>> ExecuteWithEntriesAsync<T>(
+        Func<CancellationToken, Task<Result<T>>> operation,
+        Func<T, IReadOnlyList<AuditEntry>> entries,
+        CancellationToken cancellationToken);
 }

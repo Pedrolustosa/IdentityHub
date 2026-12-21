@@ -29,7 +29,13 @@ public enum PrivilegeOperation
 {
     GrantPermissions,
     ModifyAdminAccount,
-    ApproveAccessRequest
+    ApproveAccessRequest,
+    SetUserStatus,
+    RemoveUserRole,
+    RemoveRolePermissions,
+    MakeRoleRequestable,
+    DeleteRole,
+    ChangePublicRole
 }
 
 public enum AccessRequestEvent

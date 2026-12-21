@@ -77,7 +77,8 @@
       "saving": "Salvando...",
       "confirmTitle": "Remover permissões?",
       "confirmMessage": "Você está removendo {{removed}} permissão(ões) de \"{{name}}\", que está atribuída a {{users}} usuário(s). Eles perdem o acesso imediatamente.",
-      "notOwned": "Você não possui esta permissão, então não pode concedê-la."
+      "notOwned": "Você não possui esta permissão, então não pode concedê-la nem removê-la.",
+      "publicRole": "Este perfil é atribuído a qualquer pessoa que se cadastra. Somente administradores podem alterá-lo."
     }
   },
   "permissions": {
@@ -229,6 +230,7 @@
   "changePassword": {
     "title": "Alterar senha",
     "subtitle": "Após a alteração, todas as sessões são encerradas e você entra novamente.",
+    "apiKeys": "As suas chaves de API também são revogadas; crie novas depois da alteração.",
     "required": "Por segurança, escolha uma nova senha antes de continuar.",
     "currentPassword": "Senha atual",
     "newPassword": "Nova senha",
@@ -502,7 +504,10 @@
       "BackupStarted": "Backup iniciado",
       "AllSessionsRevoked": "Todas as sessões revogadas",
       "EmailConfirmed": "E-mail confirmado",
-      "RegistrationAttemptExistingEmail": "Tentativa de cadastro com e-mail existente"
+      "RegistrationAttemptExistingEmail": "Tentativa de cadastro com e-mail existente",
+      "ApiKeysRevoked": "Chaves de API revogadas",
+      "PublicRoleProtected": "Alteração de perfil público bloqueada",
+      "AssistantToolDenied": "Ferramenta do assistente negada"
     },
     "reasons": {
       "invalid_credentials": "Credenciais inválidas",
@@ -602,7 +607,7 @@
     "sessionCompromised": "Sua sessão foi encerrada por segurança. Entre novamente.",
     "sessionValidationUnavailable": "Não foi possível validar sua sessão agora. Tente novamente em instantes.",
     "sessionRefreshUnavailable": "Conexão instável. Sua sessão foi mantida; tente novamente em instantes.",
-    "privilegeEscalation": "Você não pode conceder permissões que não possui.",
+    "privilegeEscalation": "Você só pode conceder ou gerenciar acessos que possui de forma permanente.",
     "adminAccountRestricted": "Somente administradores podem alterar contas de administrador.",
     "invalidRole": "Este perfil não existe.",
     "codes": {
@@ -628,7 +633,8 @@
       "would_lock_out": "Esta alteração removeria sua própria permissão de gerenciar roles.",
       "role_in_use": "Esta role está atribuída a usuários. Remova-a deles antes de excluir.",
       "admin_role_restricted": "Somente administradores podem atribuir ou remover a role Admin.",
-      "privilege_escalation": "Você não pode conceder permissões que não possui.",
+      "privilege_escalation": "Você só pode conceder ou gerenciar acessos que possui de forma permanente.",
+      "public_role_restricted": "Este perfil é atribuído a qualquer pessoa que se cadastra. Somente administradores podem alterá-lo.",
       "admin_account_restricted": "Somente administradores podem alterar contas de administrador.",
       "avatar_too_large": "A imagem excede o limite de 2 MB.",
       "avatar_invalid_type": "Formato de imagem não suportado. Use PNG, JPEG ou WebP.",
@@ -1165,7 +1171,8 @@
       "subtitle": "{{email}} pediu {{role}}.",
       "hours": "Horas a conceder",
       "hoursHint": "Até as {{count}} h pedidas.",
-      "note": "Nota (opcional)"
+      "note": "Nota (opcional)",
+      "permanentOnly": "Você só pode aprovar acesso a permissões que possui de forma permanente."
     },
     "deny": {
       "title": "Negar solicitação",
@@ -1230,7 +1237,8 @@
       "title": "Revogar todas as sessões",
       "description": "Desconecta todos os usuários do sistema. Use em caso de incidente de segurança.",
       "open": "Revogar todas",
-      "message": "Todos os usuários serão desconectados imediatamente e precisarão entrar de novo. Chaves de API e tokens de aplicativos OIDC não são afetados.",
+      "message": "Todos os usuários serão desconectados imediatamente e precisarão entrar de novo. Tokens de aplicativos OIDC não são afetados.",
+      "apiKeys": "As chaves de API de todos os usuários também são revogadas e precisarão ser criadas de novo.",
       "keepCurrent": "Manter a minha sessão atual",
       "continue": "Continuar",
       "typeWord": "Para confirmar, digite {{word}}.",

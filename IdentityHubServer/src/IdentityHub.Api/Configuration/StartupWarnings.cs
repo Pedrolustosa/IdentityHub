@@ -1,4 +1,5 @@
 using IdentityHub.Api.Observability;
+using IdentityHub.Application.Abstractions;
 using IdentityHub.Infrastructure.Email;
 
 namespace IdentityHub.Api.Configuration;
@@ -8,6 +9,27 @@ public static class StartupWarnings
     public const string RegistrationEnumerationOpen = "REGISTRATION_ENUMERATION_OPEN";
     public const string SmtpSecurityModePortMismatch = "SMTP_SECURITY_MODE_PORT_MISMATCH";
     public const string TelemetryInsecureEndpoint = "TELEMETRY_INSECURE_ENDPOINT";
+    public const string PublicRoleHasPermissions = "PUBLIC_ROLE_HAS_PERMISSIONS";
+
+    public static async Task<IReadOnlyList<(string Role, int Permissions)>> CollectPublicRolesAsync(IServiceProvider services)
+    {
+        using var scope = services.CreateScope();
+        var registration = scope.ServiceProvider.GetRequiredService<IRegistrationPolicy>();
+        var permissions = scope.ServiceProvider.GetRequiredService<IPermissionService>();
+        var found = new List<(string Role, int Permissions)>();
+
+        foreach (var role in registration.SelfAssignableRoles)
+        {
+            var granted = await permissions.GetPermissionsAsync([role]);
+
+            if (granted.Count > 0)
+            {
+                found.Add((role, granted.Count));
+            }
+        }
+
+        return found;
+    }
 
     public static IReadOnlyList<string> Collect(IConfiguration configuration, bool isDevelopment)
     {

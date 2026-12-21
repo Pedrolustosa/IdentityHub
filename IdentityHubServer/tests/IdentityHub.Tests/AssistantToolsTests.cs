@@ -1,8 +1,10 @@
 using System.Text.Json;
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Dtos;
+using IdentityHub.Application.Features.Assistant;
 using IdentityHub.Application.Features.Assistant.Tools;
 using IdentityHub.Application.Responses;
+using IdentityHub.Domain.Constants;
 using IdentityHub.Domain.Enums;
 using Moq;
 
@@ -14,6 +16,8 @@ public class AssistantToolsTests
 
     private readonly Mock<IIdentityService> identity = new();
     private readonly Mock<IAuditLogRepository> auditLogs = new();
+
+    private static readonly AssistantCaller Admin = new("admin-1", true, new HashSet<string>());
 
     private ToolRegistry CreateRegistry()
     {
@@ -45,7 +49,7 @@ public class AssistantToolsTests
     [InlineData("delete_user", """{}""")]
     public async Task InvalidArguments_ReturnToolError(string tool, string input)
     {
-        var result = await CreateRegistry().ExecuteAsync(tool, Json(input), CancellationToken.None);
+        var result = await CreateRegistry().ExecuteAsync(Admin, tool, Json(input), CancellationToken.None);
 
         Assert.True(result.IsError);
         Assert.Contains("error", result.Content);
@@ -59,7 +63,7 @@ public class AssistantToolsTests
                 [new UserListItemDto("user-1", "Alice", "alice@identityhub.dev", "+5581", ["Admin"], true)], 1, 5, 1, 1));
 
         var result = await CreateRegistry().ExecuteAsync(
-            "search_users", Json("""{"query":"ali","isActive":true,"limit":5}"""), CancellationToken.None);
+            Admin, "search_users", Json("""{"query":"ali","isActive":true,"limit":5}"""), CancellationToken.None);
 
         Assert.False(result.IsError);
         Assert.Contains("alice@identityhub.dev", result.Content);
@@ -76,7 +80,7 @@ public class AssistantToolsTests
         identity.Setup(service => service.IsActiveAsync("user-1")).ReturnsAsync(false);
 
         var result = await CreateRegistry().ExecuteAsync(
-            "get_user", Json("""{"email":"alice@identityhub.dev"}"""), CancellationToken.None);
+            Admin, "get_user", Json("""{"email":"alice@identityhub.dev"}"""), CancellationToken.None);
 
         Assert.False(result.IsError);
         Assert.Contains("\"isActive\":false", result.Content);
@@ -88,7 +92,7 @@ public class AssistantToolsTests
     public async Task GetUser_WhenNotFound_ReturnsFoundFalse()
     {
         var result = await CreateRegistry().ExecuteAsync(
-            "get_user", Json("""{"email":"nobody@identityhub.dev"}"""), CancellationToken.None);
+            Admin, "get_user", Json("""{"email":"nobody@identityhub.dev"}"""), CancellationToken.None);
 
         Assert.False(result.IsError);
         Assert.Equal("""{"found":false}""", result.Content);
@@ -107,7 +111,7 @@ public class AssistantToolsTests
             ], 1, 25, 1, 1));
 
         var result = await CreateRegistry().ExecuteAsync(
-            "list_audit_events",
+            Admin, "list_audit_events",
             Json("""{"action":"loginfailed","succeeded":false,"from":"2026-12-09T00:00:00Z","actorEmail":"carol@identityhub.dev","limit":25}"""),
             CancellationToken.None);
 
@@ -125,7 +129,7 @@ public class AssistantToolsTests
             .ReturnsAsync(new PagedResponse<AuditLogDto>([], 1, 1, 7, 7));
 
         var result = await CreateRegistry().ExecuteAsync(
-            "count_audit_events", Json("""{"action":"LoginSuccess"}"""), CancellationToken.None);
+            Admin, "count_audit_events", Json("""{"action":"LoginSuccess"}"""), CancellationToken.None);
 
         Assert.False(result.IsError);
         Assert.Equal("""{"count":7}""", result.Content);
@@ -139,5 +143,54 @@ public class AssistantToolsTests
         {
             Assert.DoesNotContain(field, lower);
         }
+    }
+
+    [Fact]
+    public void EveryTool_DeclaresAKnownPermission()
+    {
+        var registry = CreateRegistry();
+        var none = new AssistantCaller("user-1", false, new HashSet<string>());
+
+        Assert.Empty(registry.DefinitionsFor(none));
+        Assert.Equal(5, registry.DefinitionsFor(Admin).Count);
+        Assert.All(
+            new IAssistantTool[]
+            {
+                new CountUsersTool(identity.Object), new SearchUsersTool(identity.Object), new GetUserTool(identity.Object),
+                new ListAuditEventsTool(auditLogs.Object), new CountAuditEventsTool(auditLogs.Object)
+            },
+            tool => Assert.Contains(tool.Permission, Permissions.All));
+    }
+
+    [Theory]
+    [InlineData("count_users", "users.read")]
+    [InlineData("search_users", "users.read")]
+    [InlineData("get_user", "users.read")]
+    [InlineData("list_audit_events", "audit.read")]
+    [InlineData("count_audit_events", "audit.read")]
+    public async Task Execute_WithoutThePermission_ReturnsPermissionDeniedWithoutCallingTheService(
+        string tool, string permission)
+    {
+        var other = permission == Permissions.UsersRead ? Permissions.AuditRead : Permissions.UsersRead;
+        var caller = new AssistantCaller("user-1", false, new HashSet<string> { other });
+
+        var result = await CreateRegistry().ExecuteAsync(caller, tool, Json("{}"), CancellationToken.None);
+
+        Assert.True(result.IsError);
+        Assert.Equal(permission, result.DeniedPermission);
+        Assert.Contains("permission_denied", result.Content);
+        identity.VerifyNoOtherCalls();
+        auditLogs.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task SearchUsers_QueryLongerThanTheUsersEndpointAllows_IsRejected()
+    {
+        var input = Json($$"""{"query":"{{new string('a', 101)}}"}""");
+
+        var result = await CreateRegistry().ExecuteAsync(Admin, "search_users", input, CancellationToken.None);
+
+        Assert.True(result.IsError);
+        identity.VerifyNoOtherCalls();
     }
 }

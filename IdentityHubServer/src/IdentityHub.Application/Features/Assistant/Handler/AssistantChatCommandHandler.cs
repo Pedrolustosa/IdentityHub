@@ -9,7 +9,8 @@ using IdentityHub.Domain.Enums;
 
 namespace IdentityHub.Application.Features.Assistant.Handler;
 
-public class AssistantChatCommandHandler(IAiClient ai, ToolRegistry tools, IAuditService audit)
+public class AssistantChatCommandHandler(
+    IAiClient ai, ToolRegistry tools, IPermissionService permissions, IAuditService audit)
     : ICommandHandler<AssistantChatCommand, AssistantChatResponse>
 {
     public async Task<Result<AssistantChatResponse>> HandleAsync(
@@ -22,7 +23,9 @@ public class AssistantChatCommandHandler(IAiClient ai, ToolRegistry tools, IAudi
         }
 
         var system = AssistantPrompt.Build(command.Language, DateTime.UtcNow);
-        var definitions = tools.Definitions;
+        var caller = AssistantCaller.From(
+            command.UserId, await permissions.GetUserPermissionsAsync(command.UserId, command.Roles, cancellationToken));
+        var definitions = tools.DefinitionsFor(caller);
         var messages = command.Messages.Select(message => AiMessage.FromText(message.Role, message.Content)).ToList();
         var toolsUsed = new List<string>();
         var texts = new List<string>();
@@ -59,7 +62,8 @@ public class AssistantChatCommandHandler(IAiClient ai, ToolRegistry tools, IAudi
 
             rounds++;
             messages.Add(new AiMessage("assistant", response.Content));
-            messages.Add(new AiMessage("user", await RunToolsAsync(response.ToolCalls, toolsUsed, cancellationToken)));
+            var results = await RunToolsAsync(command, caller, response.ToolCalls, toolsUsed, cancellationToken);
+            messages.Add(new AiMessage("user", results));
         }
 
         await audit.TryRecordAsync(new AuditEntry(
@@ -98,15 +102,32 @@ public class AssistantChatCommandHandler(IAiClient ai, ToolRegistry tools, IAudi
     }
 
     private async Task<JsonElement> RunToolsAsync(
-        IReadOnlyList<AiToolCall> calls, List<string> toolsUsed, CancellationToken cancellationToken)
+        AssistantChatCommand command,
+        AssistantCaller caller,
+        IReadOnlyList<AiToolCall> calls,
+        List<string> toolsUsed,
+        CancellationToken cancellationToken)
     {
         var results = new List<object>();
 
         foreach (var call in calls)
         {
-            var result = await tools.ExecuteAsync(call.Name, call.Input, cancellationToken);
+            var result = await tools.ExecuteAsync(caller, call.Name, call.Input, cancellationToken);
 
-            if (tools.Contains(call.Name) && !toolsUsed.Contains(call.Name))
+            if (result.DeniedPermission is not null)
+            {
+                await audit.TryRecordAsync(new AuditEntry(
+                    AuditAction.AssistantToolDenied,
+                    command.UserId,
+                    null,
+                    null,
+                    null,
+                    command.IpAddress,
+                    command.UserAgent,
+                    $"tool {call.Name}; missing {result.DeniedPermission}",
+                    false), cancellationToken);
+            }
+            else if (tools.Contains(call.Name) && !toolsUsed.Contains(call.Name))
             {
                 toolsUsed.Add(call.Name);
             }

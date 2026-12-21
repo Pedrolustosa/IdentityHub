@@ -1,11 +1,14 @@
 using System.Text.Json;
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Dtos;
+using IdentityHub.Domain.Constants;
 
 namespace IdentityHub.Application.Features.Assistant.Tools;
 
 public class CountAuditEventsTool(IAuditLogRepository auditLogs) : IAssistantTool
 {
+    public string Permission => Permissions.AuditRead;
+
     public AiToolDefinition Definition { get; } = ToolJson.Define(
         "count_audit_events",
         "Counts audit events, optionally filtered by action, result and period.",

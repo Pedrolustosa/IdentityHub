@@ -146,7 +146,8 @@ Todo teste falha se o navegador relatar uma violação de CSP. Também falha num
 | `session-refresh-resilience.spec.ts` | Renovação bem-sucedida; falha de rede, 429 e 503 mantêm a sessão; reuso do refresh token encerra a sessão como comprometida | FE-01, SEC-05 |
 | `session-multitab-lock.spec.ts` | Duas abas com 401 simultâneo fazem uma só renovação e não disparam detecção de reuso | FE-01, SEC-05 |
 | `admin-users-sessions.spec.ts` | Desativação pelo Admin encerra a sessão ativa do usuário, bloqueia o login e é auditada | SEC-03 |
-| `privilege-escalation.spec.ts` | Gestor limitado não concede permissão que não tem, não atribui perfil mais forte nem altera um Admin; os bloqueios são auditados | SEC-01 |
+| `privilege-escalation.spec.ts` | Gestor limitado não concede permissão que não tem, não atribui perfil mais forte nem altera um Admin; não altera o perfil público `User` (aviso na tela e `public_role_restricted`); não desativa usuário com mais permissões; aprovador com a permissão só temporária não aprova; os bloqueios são auditados | SEC-01, SEC-11, SEC-12, SEC-13 |
+| `api-key-revocation.spec.ts` | Troca de senha (com aviso na tela) e desativação revogam as chaves de API do usuário (401), sem afetar as de outro usuário; o evento `ApiKeysRevoked` traz motivo e quantidade | SEC-14 |
 | `two-factor.spec.ts` | Ativação do 2FA pela chave manual, códigos de recuperação exibidos uma vez, login exige o código e rejeita o errado | — |
 | `api-security-headers.spec.ts` | Cabeçalhos de segurança da API e `ProblemDetails` com `code` e `correlationId` | — |
 | `jit-access.spec.ts` | Acesso temporário aprovado passa a valer (após novo login); negado não concede nada | SEC-01 |

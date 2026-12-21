@@ -7,5 +7,7 @@ public interface IAssistantTool
 {
     AiToolDefinition Definition { get; }
 
+    string Permission { get; }
+
     Task<ToolResult> ExecuteAsync(JsonElement input, CancellationToken cancellationToken);
 }

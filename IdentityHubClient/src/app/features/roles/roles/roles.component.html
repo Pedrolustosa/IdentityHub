@@ -125,6 +125,7 @@
             [role]="role"
             [groups]="groups()"
             [canManage]="canManage()"
+            [publicRole]="isPublic(role)"
             (saved)="onPermissionsSaved($event)"
           />
         }

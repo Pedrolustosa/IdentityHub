@@ -30,6 +30,7 @@ export class RolePermissionsComponent {
   readonly role = input.required<Role>();
   readonly groups = input.required<PermissionGroup[]>();
   readonly canManage = input(false);
+  readonly publicRole = input(false);
   readonly saved = output<Role>();
 
   private readonly roles = inject(RoleService);
@@ -44,7 +45,12 @@ export class RolePermissionsComponent {
   protected readonly confirmOpen = signal(false);
 
   protected readonly isAdminRole = computed(() => this.role().name === Roles.Admin);
-  protected readonly readOnly = computed(() => this.isAdminRole() || !this.canManage());
+  protected readonly publicLocked = computed(
+    () => this.publicRole() && !this.permissions.isAdmin(),
+  );
+  protected readonly readOnly = computed(
+    () => this.isAdminRole() || !this.canManage() || this.publicLocked(),
+  );
 
   protected readonly removedCount = computed(() => {
     const selected = this.selected();
@@ -68,7 +74,7 @@ export class RolePermissionsComponent {
       return false;
     }
 
-    return !this.role().permissions.includes(permission) && !this.permissions.can(permission);
+    return !this.permissions.can(permission);
   }
 
   protected isPermissionDisabled(permission: Permission): boolean {
@@ -81,7 +87,7 @@ export class RolePermissionsComponent {
   }
 
   protected toggle(permission: Permission, checked: boolean): void {
-    if (this.isGrantBlocked(permission) && checked) {
+    if (this.isGrantBlocked(permission)) {
       return;
     }
 
@@ -103,10 +109,12 @@ export class RolePermissionsComponent {
       const next = new Set(current);
 
       for (const permission of group.permissions) {
+        if (this.isGrantBlocked(permission)) {
+          continue;
+        }
+
         if (checked) {
-          if (!this.isGrantBlocked(permission)) {
-            next.add(permission);
-          }
+          next.add(permission);
         } else {
           next.delete(permission);
         }
