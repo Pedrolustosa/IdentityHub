@@ -4,16 +4,19 @@ using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Responses;
 using IdentityHub.Domain.Constants;
 using Moq;
+using IdentityHub.Infrastructure.Telemetry;
 
 namespace IdentityHub.Tests;
 
-public class PrivilegePolicyTests
+public class PrivilegePolicyTests : IDisposable
 {
+    private readonly MetricCollector telemetry = new();
+
     private readonly Mock<IPermissionService> permissions = new();
     private readonly Mock<IIdentityService> identity = new();
     private readonly Mock<IAuditService> audit = new();
 
-    private PrivilegePolicy Create() => new(permissions.Object, identity.Object, audit.Object);
+    private PrivilegePolicy Create() => new(permissions.Object, identity.Object, audit.Object, telemetry.Metrics);
 
     [Fact]
     public async Task CanGrant_WithAllOwnedPermissions_Allows()
@@ -114,4 +117,50 @@ public class PrivilegePolicyTests
 
         Assert.True(await Create().CanModifyUserAsync("actor", [Roles.Admin], "admin-2"));
     }
+
+    [Fact]
+    public async Task EnsureCanGrantPermanently_WhenDenied_RecordsOneBlockedEscalation()
+    {
+        permissions.Setup(service => service.GetPermissionsAsync(It.IsAny<IEnumerable<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([Permissions.UsersRead]);
+
+        var result = await Create().EnsureCanGrantPermanentlyAsync(
+            "actor", ["Manager"], [Permissions.UsersManage], "target", null, null, null);
+
+        Assert.Equal(ErrorCodes.PrivilegeEscalation, result.Code);
+        Assert.Equal(
+            "grant_permissions",
+            telemetry.Single(MetricNames.PrivilegeEscalationBlocked).Tag(MetricNames.OperationTag));
+    }
+
+    [Fact]
+    public async Task EnsureCanModifyUser_AdminTargetByNonAdmin_RecordsOneBlockedEscalation()
+    {
+        identity.Setup(service => service.FindByIdAsync("admin-2"))
+            .ReturnsAsync(new UserDto("admin-2", "Admin", "a@test", null, [Roles.Admin]));
+
+        var result = await Create().EnsureCanModifyUserAsync("actor", ["User"], "admin-2", null, null, null);
+
+        Assert.Equal(ErrorCodes.AdminAccountRestricted, result.Code);
+        Assert.Equal(
+            "modify_admin_account",
+            telemetry.Single(MetricNames.PrivilegeEscalationBlocked).Tag(MetricNames.OperationTag));
+    }
+
+    [Fact]
+    public async Task AllowedOperations_RecordNoBlockedEscalation()
+    {
+        permissions.Setup(service => service.GetPermissionsAsync(It.IsAny<IEnumerable<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([Permissions.UsersRead]);
+
+        Assert.True((await Create().EnsureCanGrantPermanentlyAsync(
+            "actor", ["Manager"], [Permissions.UsersRead], "target", null, null, null)).IsSuccess);
+        Assert.True((await Create().EnsureCanModifyUserAsync("actor", ["User"], "user-2", null, null, null)).IsSuccess);
+        Assert.False(await Create().CanGrantAsync(
+            "actor", ["Manager"], [Permissions.UsersManage], PrivilegePossession.PermanentRoles));
+
+        Assert.Empty(telemetry.Of(MetricNames.PrivilegeEscalationBlocked));
+    }
+
+    public void Dispose() => telemetry.Dispose();
 }

@@ -1,6 +1,7 @@
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Features.Oidc.Commands;
 using IdentityHub.Application.Responses;
+using IdentityHub.Application.Telemetry;
 using IdentityHub.Domain.Enums;
 using IdentityHub.Infrastructure.Settings;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,6 +22,8 @@ public class OidcKeyMaintenanceService(
 
     public async Task RunAsync(CancellationToken cancellationToken)
     {
+        using var activity = IdentityHubTelemetry.StartActivity(SpanNames.OidcKeysMaintenance);
+
         try
         {
             if (IsRotationDue())
@@ -33,10 +36,12 @@ public class OidcKeyMaintenanceService(
             }
 
             await store.RemoveExpiredAsync(cancellationToken);
+            activity.SetOk();
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
             logger.LogError("OIDC_KEY_MAINTENANCE_FAILED exception={ExceptionType}", exception.GetType().Name);
+            activity.RecordFailure(exception);
         }
     }
 

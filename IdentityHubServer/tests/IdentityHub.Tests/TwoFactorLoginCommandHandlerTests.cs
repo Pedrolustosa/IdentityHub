@@ -7,11 +7,14 @@ using IdentityHub.Application.Features.Auth.Handler;
 using IdentityHub.Domain.Entities;
 using IdentityHub.Domain.Enums;
 using Moq;
+using IdentityHub.Infrastructure.Telemetry;
 
 namespace IdentityHub.Tests;
 
-public class TwoFactorLoginCommandHandlerTests
+public class TwoFactorLoginCommandHandlerTests : IDisposable
 {
+    private readonly MetricCollector telemetry = new();
+
     private const string ValidCode = "123456";
     private const string RecoveryCode = "ABCDE-12345";
 
@@ -35,7 +38,8 @@ public class TwoFactorLoginCommandHandlerTests
     private TwoFactorLoginCommandHandler CreateHandler()
     {
         var issuer = new AuthTokenIssuer(tokens.Object, refreshTokens.Object, TimeProvider.System);
-        return new TwoFactorLoginCommandHandler(identity.Object, tokens.Object, issuer, refreshTokens.Object, audit.Object);
+        return new TwoFactorLoginCommandHandler(
+            identity.Object, tokens.Object, issuer, refreshTokens.Object, audit.Object, telemetry.Metrics);
     }
 
     private static TwoFactorLoginCommand Command(string? code = ValidCode, string? recoveryCode = null, string challenge = TestData.ChallengeToken)
@@ -70,6 +74,7 @@ public class TwoFactorLoginCommandHandlerTests
         var entry = Assert.Single(recorded);
         Assert.Equal(AuditAction.TwoFactorLoginFailed, entry.Action);
         Assert.DoesNotContain("654321", entry.ToString());
+        telemetry.Single(MetricNames.TwoFactorFailures);
     }
 
     [Theory]
@@ -131,4 +136,15 @@ public class TwoFactorLoginCommandHandlerTests
         Assert.Equal(ErrorCodes.AccountDeactivated, result.Code);
         identity.Verify(service => service.VerifyAuthenticatorCodeAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
     }
+
+    [Fact]
+    public async Task ValidCode_RecordsNoTwoFactorFailure()
+    {
+        Assert.True((await CreateHandler().HandleAsync(Command(), CancellationToken.None)).IsSuccess);
+
+        Assert.Empty(telemetry.Of(MetricNames.TwoFactorFailures));
+        Assert.Empty(telemetry.Of(MetricNames.Logins));
+    }
+
+    public void Dispose() => telemetry.Dispose();
 }

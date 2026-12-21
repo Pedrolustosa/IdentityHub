@@ -10,6 +10,7 @@ Runbook para quem mantém o IdentityHub em produção: deploy, rotação de chav
 - [Rotação planejada](#rotação-planejada)
 - [Incidentes](#incidentes)
 - [Monitoramento](#monitoramento)
+- [Observabilidade](#observabilidade)
 - [Backup e restore](#backup-e-restore)
 - [Retenção de tokens](#retenção-de-tokens)
 - [Limitações conhecidas](#limitações-conhecidas)
@@ -289,6 +290,137 @@ Fora de Development, cada linha de log é um JSON, com horário em UTC. Toda req
 - Em um erro do servidor, o usuário vê um **código de suporte**. Esse é o `correlationId`.
 - Busque por ele para ver todas as linhas daquela requisição. Nos escopos há também `TraceId`, `UserId` e `SessionId` (os 8 primeiros caracteres).
 
+## Observabilidade
+
+A API pode enviar métricas e traces para um coletor OpenTelemetry por OTLP. A telemetria vem **desligada**. Ligada, ela só envia dados: não cria endpoint `/metrics` nem outro endpoint, não muda rotas, respostas ou cabeçalhos, e um coletor fora do ar não afeta as requisições nem os health checks (não há verificação de saúde para o coletor). Os logs continuam saindo só pelo `ILogger`, como descrito em [Correlação de logs](#correlação-de-logs).
+
+### Como ligar
+
+| Chave | Padrão | Produção |
+|---|---|---|
+| `Telemetry:Enabled` | `false` | `true` |
+| `Telemetry:ServiceName` | `identityhub-api` | Manter, ou o nome usado nos painéis |
+| `Telemetry:Otlp:Endpoint` | vazio | URL `https` do coletor, por exemplo `https://otel.exemplo.com:4318` |
+| `Telemetry:Otlp:Protocol` | `HttpProtobuf` | `HttpProtobuf` (porta 4318) ou `Grpc` (porta 4317) |
+| `Telemetry:Otlp:AllowInsecureEndpoint` | `false` | `false` |
+| `Telemetry:TraceSampleRatio` | `0.1` | De `0` a `1`. `0.1` guarda 1 trace em cada 10 |
+| `Telemetry:MetricExportIntervalSeconds` | `60` | De `5` a `300` |
+
+- **Endereço.** Informe a base do coletor. Com `HttpProtobuf`, a API acrescenta `/v1/traces` e `/v1/metrics`, mantendo um caminho base (coletor atrás de proxy, como `https://proxy/otlp`). Um endereço que já termina em `/v1/traces` ou `/v1/metrics` é reduzido à base. Com `Grpc`, o endereço é usado como está.
+- **HTTPS.** Fora de Development, o endereço precisa ser `https`. A exceção é um coletor local (`localhost`, `127.0.0.1`, `::1`, `*.localhost`, `*.local`, a mesma regra de host local do resto da validação), aceito em `http` em qualquer ambiente. `AllowInsecureEndpoint = true` libera `http` para um coletor remoto e gera o aviso `TELEMETRY_INSECURE_ENDPOINT` na inicialização, sem o endereço.
+- **Credenciais do coletor.** Chaves de API de provedores vão na variável de ambiente padrão `OTEL_EXPORTER_OTLP_HEADERS` (`nome=valor`, vários separados por vírgula) ou em user-secrets, nunca em `appsettings`. A API não registra esse valor. Um endereço com usuário e senha na URL é recusado.
+- **Validação.** Endereço ausente ou inválido, protocolo desconhecido, razão de amostragem ou intervalo fora da faixa impedem a subida, como as demais regras de configuração. Com `Telemetry:Enabled = false`, nada é validado e o SDK não é registrado.
+- **Recurso.** Cada sinal leva `service.name`, `service.version` (versão do assembly, sem hash de commit) e `deployment.environment`. Nenhum nome de máquina ou outro atributo do host.
+- **Amostragem.** `ParentBased(TraceIdRatioBased(TraceSampleRatio))`: se quem chama já decidiu (cabeçalho `traceparent`), a decisão é mantida.
+
+### Métricas
+
+Instrumentos próprios, no meter `IdentityHub`:
+
+| Instrumento | Tipo | Tags | O que indica |
+|---|---|---|---|
+| `identityhub.auth.logins` | Contador | `result`: `success`, `invalid_credentials`, `inactive`, `locked`, `two_factor_required`, `email_not_confirmed` | Resultado final de cada `POST /api/auth/login`. E-mail inexistente conta como `invalid_credentials` |
+| `identityhub.auth.login.duration` | Histograma (s) | `result` | Duração do caso de uso de login |
+| `identityhub.auth.refresh` | Contador | `result`: `success`, `expired`, `invalid`, `reused`, `unavailable` | Uma medição por pedido de renovação. `invalid` inclui token desconhecido, revogado e usuário inativo |
+| `identityhub.auth.lockouts` | Contador | — | Contas bloqueadas depois de tentativas erradas (senha ou código) |
+| `identityhub.auth.two_factor_failures` | Contador | — | Códigos de dois fatores ou de recuperação errados, no login e nas rotas que pedem o código |
+| `identityhub.auth.password_changes` | Contador | `source`: `change`, `reset` | Trocas e redefinições concluídas |
+| `identityhub.security.refresh_reuse_detected` | Contador | — | Reuso de refresh token fora da tolerância (sessão revogada) |
+| `identityhub.security.privilege_escalation_blocked` | Contador | `operation`: `grant_permissions`, `modify_admin_account`, `approve_access_request` | Operações negadas pela política de privilégio |
+| `identityhub.access_requests` | Contador | `event`: `created`, `approved`, `denied`, `cancelled`, `revoked`, `expired` | Transições das solicitações de acesso temporário |
+| `identityhub.audit.write_failures` | Contador | — | Eventos de auditoria que não foram gravados |
+| `identityhub.audit.integrity_broken` | Contador | — | Verificações que encontraram a cadeia quebrada |
+| `identityhub.audit.write.duration` | Histograma (s) | — | Duração de cada transação auditada, incluindo a espera pelo lock da cadeia |
+| `identityhub.email.queue.length` | Gauge | — | E-mails esperando na fila |
+| `identityhub.email.delivery_failures` | Contador | — | E-mails descartados depois da última tentativa |
+| `identityhub.email.queue_full` | Contador | — | E-mails recusados com a fila cheia |
+| `identityhub.backup.runs` | Contador | `result`: `success`, `failure` | Cada backup executado (agendado ou pelo endpoint) |
+| `identityhub.backup.last_success_age` | Gauge (s) | — | Idade do último backup bem-sucedido. Sem valor com o backup desligado ou antes do primeiro |
+| `identityhub.cleanup.runs` | Contador | `result`: `success`, `failure` | Cada limpeza de tokens. Uma falha só na parte OIDC conta como `failure` |
+| `identityhub.cleanup.deleted` | Contador | `kind`: `refresh_tokens`, `oidc` | Itens removidos pela limpeza |
+
+Também são exportados os meters do próprio .NET, sem instrumentação extra:
+
+| Meter | Para que serve |
+|---|---|
+| `Microsoft.AspNetCore.Hosting` | `http.server.request.duration` por rota, método e status: latência e taxa de `5xx` |
+| `Microsoft.AspNetCore.RateLimiting` | `aspnetcore.rate_limiting.requests`, por política. `aspnetcore.rate_limiting.result` diferente de `acquired` é uma rejeição (`429`) |
+| `Microsoft.AspNetCore.Authentication` | Autenticações e desafios por esquema |
+| `Microsoft.AspNetCore.Server.Kestrel` | Conexões abertas e duração |
+| `System.Net.Http` | Chamadas de saída, como a do assistente de IA |
+| `System.Runtime` | Memória, GC, threads e CPU |
+
+### Spans
+
+| Span | Onde | Tags próprias |
+|---|---|---|
+| Requisição HTTP | Instrumentação do ASP.NET Core | `identityhub.correlation_id`, o mesmo `correlationId` dos logs e do `ProblemDetails` |
+| Chamada HTTP de saída | Instrumentação do `HttpClient` | Padrão do pacote |
+| `auth.refresh` | Renovação de token | Resultado |
+| `audit.write` | Transação auditada | Resultado e código de erro |
+| `audit.verify` | Verificação da cadeia (periódica ou pelo endpoint) | `identityhub.audit.checked` |
+| `email.send` | Entrega de um e-mail pela fila | `identityhub.email.kind`, `identityhub.email.attempts` |
+| `cleanup.run` | Limpeza de tokens | `identityhub.cleanup.refresh_tokens`, `identityhub.cleanup.oidc` |
+| `backup.run` | Backup do SQLite | Resultado |
+| `oidc_keys.maintenance` | Rotação e remoção diária de chaves OIDC | Resultado |
+| `access_requests.expire` | Expiração de acessos temporários | `identityhub.access_requests.expired` |
+
+- Todo span próprio leva `identityhub.result` (`ok` ou `error`). Numa falha, o status é `Error` sem descrição, com o código estável em `identityhub.error_code` ou o tipo da exceção em `error.type`. A mensagem da exceção nunca é registrada.
+- Consultas ao banco não viram spans (não há instrumentação do EF Core, que registraria o SQL).
+- Não geram trace: `/health/live`, `/health/ready`, preflight de CORS (`OPTIONS` com `Access-Control-Request-Method`) e pedidos do service worker (cabeçalho `Service-Worker`, `ngsw.json`, `ngsw-worker.js`).
+- Redação nas requisições, com `OpenTelemetry.Instrumentation.AspNetCore` 1.20.2: `RecordException = false`, e `EnrichWithHttpRequest` remove `url.query`, `user_agent.original`, `client.address` e `client.port`. Nas chamadas de saída, com `OpenTelemetry.Instrumentation.Http` 1.20.2: `RecordException = false`, e a query string em `url.full` fica redigida pelo padrão do pacote.
+
+### Alertas recomendados
+
+Os números são pontos de partida. Calibre cada um com a linha de base real, depois de algumas semanas em produção.
+
+| Instrumento | Condição sugerida | O que fazer |
+|---|---|---|
+| `identityhub.audit.write_failures` | Qualquer aumento (crítico) | Igual a `AUDIT_WRITE_FAILED`: verificar disco e banco. As operações críticas estão sendo recusadas com `503` |
+| `identityhub.audit.integrity_broken` | Qualquer aumento (crítico) | Seguir [Suspeita de adulteração](#suspeita-de-adulteração-da-auditoria) |
+| `identityhub.security.refresh_reuse_detected` | Mais de 3 vezes a média horária dos últimos 7 dias | Igual a `REFRESH_TOKEN_REUSE_DETECTED`: verificar as sessões na auditoria e considerar [revogação total](#revogação-total) |
+| `identityhub.backup.last_success_age` | Acima de `2 × Backup:IntervalHours × 3600`, ou sem valor com o backup ligado | Igual a `BACKUP_FAILED`: espaço e permissão em `Backup:Path` |
+| `identityhub.email.queue_full` | Qualquer aumento | Igual a `EMAIL_QUEUE_FULL`: SMTP lento ou fora do ar, ou volume anormal de pedidos |
+| `identityhub.email.delivery_failures` | Mais de 5 em 15 minutos | Igual a `EMAIL_DELIVERY_FAILED`: servidor SMTP, credencial e `Email:Smtp:SecurityMode` |
+| `identityhub.email.queue.length` | Acima de 500 por 10 minutos | A fila não está sendo esvaziada; ver o SMTP antes que ela encha |
+| `identityhub.cleanup.runs{result=failure}` | Duas execuções seguidas com falha | Igual a `CLEANUP_FAILED`: disco, banco e logs |
+| `identityhub.auth.logins{result=invalid_credentials}` ou `{result=locked}`, e `identityhub.auth.lockouts` | Mais de 3 vezes a média do mesmo horário na semana anterior, por 15 minutos | Indício de força bruta ou de credential stuffing. Ver os eventos `LoginFailed` e `AccountLocked` na auditoria e os `429` abaixo |
+| `identityhub.security.privilege_escalation_blocked` | Qualquer aumento | Ver na auditoria os eventos `PrivilegeEscalationBlocked` e `AdminAccountProtected` e quem os gerou |
+| `identityhub.auth.refresh{result=unavailable}` | Qualquer aumento | A auditoria recusou a revogação de um reuso. Mesma ação de `AUDIT_WRITE_FAILED` |
+| `aspnetcore.rate_limiting.requests` com resultado diferente de `acquired` | Mais de 5% das requisições por 10 minutos | Mesma análise dos [picos de `429`](#alertas): força bruta, cliente em loop ou proxy fora de `KnownProxies` |
+| `http.server.request.duration` com `http.response.status_code` ≥ 500 | Mais de 1% das requisições por 5 minutos | Buscar o `correlationId` dos erros nos logs. Um span com `identityhub.correlation_id` leva ao trace |
+
+### Verificar localmente sem coletor
+
+Os instrumentos próprios existem mesmo com `Telemetry:Enabled = false`. Para vê-los sem coletor, use a ferramenta externa [`dotnet-counters`](https://learn.microsoft.com/dotnet/core/diagnostics/dotnet-counters), que não faz parte do projeto:
+
+```bash
+dotnet-counters monitor --name IdentityHub.Api --counters IdentityHub
+```
+
+Para testar o envio, suba um coletor local e use `Telemetry:Otlp:Endpoint = http://localhost:4318`. O coletor e os painéis ficam com quem opera: o projeto não traz Docker, compose nem painéis.
+
+### Privacidade
+
+A telemetria **nunca** contém: e-mail, nome, id de usuário ou de sessão, endereço IP, user agent, token, hash, chave, senha, corpo ou cabeçalhos de requisição (inclusive `Authorization`), query string, texto de consulta SQL ou mensagem de exceção.
+
+- As tags das métricas aceitam só as chaves `result`, `source`, `operation`, `kind` e `event`, com valores fixos do código. Um teste falha se surgir outra chave, ou um valor com `@`, endereço IP ou GUID.
+- O correlation id aparece só nos traces, nunca nas métricas. Ele é gerado pela API ou enviado pelo cliente, aceito só com letras, números, `_`, `.` e `-`, até 64 caracteres.
+
+### Logs estáveis e métricas
+
+| Mensagem | Instrumento | Onde é contado |
+|---|---|---|
+| `AUDIT_WRITE_FAILED` | `identityhub.audit.write_failures` | `AuditFailureReporter.Report`, a única origem da mensagem (gravação avulsa, transação auditada e espera do lock esgotada) |
+| `AUDIT_INTEGRITY_BROKEN` | `identityhub.audit.integrity_broken` | `AuditIntegrityVerifier.VerifyAsync` |
+| `BACKUP_FAILED` | `identityhub.backup.runs{result=failure}` | `SqliteBackupService.RunAsync`. A mesma mensagem, na leitura do último backup ao iniciar, não é uma execução e não conta |
+| `BACKUP_COMPLETED` | `identityhub.backup.runs{result=success}` | `SqliteBackupService.RunAsync` |
+| `REFRESH_TOKEN_REUSE_DETECTED` | `identityhub.security.refresh_reuse_detected` | `RefreshTokenReuseProtector.ConfirmAsync`, depois da revogação auditada |
+| `CLEANUP_COMPLETED` | `identityhub.cleanup.runs`, `identityhub.cleanup.deleted` | `TokenCleanupHostedService.RunOnceAsync`, uma vez por execução |
+| `CLEANUP_FAILED` | `identityhub.cleanup.runs{result=failure}` | `TokenCleanupHostedService.RunOnceAsync`, uma vez por execução |
+| `EMAIL_DELIVERY_FAILED` | `identityhub.email.delivery_failures` | `EmailDispatchService`, uma vez por e-mail, depois da última tentativa. Novas tentativas não contam |
+| `EMAIL_QUEUE_FULL` | `identityhub.email.queue_full` | `EmailQueue.Enqueue` |
+
 ## Backup e restore
 
 ### O que salvar
@@ -356,7 +488,7 @@ A tarefa `TokenCleanupHostedService` remove periodicamente o que já não serve 
 
 - **Uma única instância.** A ordem da auditoria, os limites de requisições, o cache de sessões e o estado das verificações ficam na memória do processo. Ver [Retention and limitations](administration.md#retention-and-limitations).
 - **SQLite.** Há um escritor por vez e o banco fica no disco da API. Serve bem a um volume moderado; para mais que isso, é preciso outro banco.
-- **Sem métricas exportáveis.** O acompanhamento é feito por logs e health checks. OpenTelemetry pode ser adotado no futuro.
+- **Métricas e traces só por envio OTLP.** Não há endpoint de scrape nem painéis prontos, e os logs não são exportados por OpenTelemetry. Ver [Observabilidade](#observabilidade).
 - **Rotação de JWT e de integridade exige reinício.** Só as chaves OIDC são trocadas com a API em uso.
 - **O intervalo entre dois backups pode ser perdido.** Não há réplica nem recuperação para um instante específico.
 - **A fila de e-mails fica na memória.** No desligamento normal, a API tenta entregar o que falta por até 10 segundos. Se o processo morrer (falha, `kill -9`, falta de memória) ou o prazo acabar, os e-mails ainda na fila se perdem sem registro individual, e o usuário precisa pedir de novo (esqueci a senha ou reenviar confirmação).

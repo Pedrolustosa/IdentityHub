@@ -2,6 +2,7 @@ using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Common;
 using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Features.Auth.Commands;
+using IdentityHub.Application.Telemetry;
 using IdentityHub.Domain.Enums;
 
 namespace IdentityHub.Application.Features.Auth.Handler;
@@ -13,7 +14,8 @@ public class ChangePasswordCommandHandler(
     ISessionInvalidator sessions,
     IOidcSessionRevoker oidcSessions,
     IAuditedTransaction transaction,
-    IAuditFailureRecorder failures)
+    IAuditFailureRecorder failures,
+    IAuthMetrics metrics)
     : ICommandHandler<ChangePasswordCommand, Unit>
 {
     private const string Route = "POST /api/auth/change-password";
@@ -54,6 +56,7 @@ public class ChangePasswordCommandHandler(
         if (result.IsSuccess)
         {
             sessions.InvalidateUser(command.UserId);
+            metrics.PasswordChanged(PasswordChangeSource.Change);
             await oidcSessions.RevokeUserAsync(command.UserId, cancellationToken);
         }
 

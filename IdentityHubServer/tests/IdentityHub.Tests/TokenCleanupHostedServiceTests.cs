@@ -7,11 +7,14 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Moq;
+using IdentityHub.Infrastructure.Telemetry;
 
 namespace IdentityHub.Tests;
 
-public class TokenCleanupHostedServiceTests
+public class TokenCleanupHostedServiceTests : IDisposable
 {
+    private readonly MetricCollector telemetry = new();
+
     private readonly FakeTimeProvider time = new(new DateTimeOffset(2030, 1, 15, 12, 0, 0, TimeSpan.Zero));
     private readonly TokenCleanupState state = new();
     private readonly Mock<IRefreshTokenRepository> refreshTokens = new();
@@ -29,6 +32,7 @@ public class TokenCleanupHostedServiceTests
             state,
             Options.Create(settings),
             time,
+            telemetry.Metrics,
             loggerFactory.CreateLogger<TokenCleanupHostedService>());
     }
 
@@ -73,6 +77,10 @@ public class TokenCleanupHostedServiceTests
             Times.Exactly(2));
         Assert.Contains(logs.Logs, log => log.Message.StartsWith("CLEANUP_COMPLETED", StringComparison.Ordinal));
         Assert.NotNull(state.LastSuccessAtUtc);
+        Assert.Equal("success", telemetry.Single(MetricNames.CleanupRuns).Tag(MetricNames.ResultTag));
+        Assert.Equal(
+            [("refresh_tokens", 3d), ("oidc", 7d)],
+            telemetry.Of(MetricNames.CleanupDeleted).Select(item => (item.Tag(MetricNames.KindTag), item.Value)).ToList());
     }
 
     [Fact]
@@ -92,6 +100,7 @@ public class TokenCleanupHostedServiceTests
         Assert.Contains(logs.Logs, log => log.Message.StartsWith("CLEANUP_FAILED", StringComparison.Ordinal));
         Assert.Contains(logs.Logs, log => log.Message.StartsWith("CLEANUP_COMPLETED", StringComparison.Ordinal));
         Assert.NotNull(state.LastSuccessAtUtc);
+        Assert.Equal("failure", telemetry.Single(MetricNames.CleanupRuns).Tag(MetricNames.ResultTag));
     }
 
     [Fact]
@@ -108,6 +117,8 @@ public class TokenCleanupHostedServiceTests
 
         Assert.Contains(logs.Logs, log => log.Message.StartsWith("CLEANUP_FAILED", StringComparison.Ordinal));
         Assert.NotNull(state.LastFailureAtUtc);
+        Assert.Equal("failure", telemetry.Single(MetricNames.CleanupRuns).Tag(MetricNames.ResultTag));
+        Assert.Empty(telemetry.Of(MetricNames.CleanupDeleted));
     }
 
     [Fact]
@@ -134,4 +145,6 @@ public class TokenCleanupHostedServiceTests
             state, Options.Create(new CleanupSettings { Enabled = false }), time);
         Assert.Equal(HealthStatus.Healthy, (await CheckAsync(disabled)).Status);
     }
+
+    public void Dispose() => telemetry.Dispose();
 }

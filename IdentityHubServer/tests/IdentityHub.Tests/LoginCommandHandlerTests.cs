@@ -7,11 +7,14 @@ using IdentityHub.Application.Features.Auth.Handler;
 using IdentityHub.Domain.Entities;
 using IdentityHub.Domain.Enums;
 using Moq;
+using IdentityHub.Infrastructure.Telemetry;
 
 namespace IdentityHub.Tests;
 
-public class LoginCommandHandlerTests
+public class LoginCommandHandlerTests : IDisposable
 {
+    private readonly MetricCollector telemetry = new();
+
     private readonly Mock<IIdentityService> identity = new();
     private readonly Mock<IAuditService> audit = new();
     private const string UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0 Safari/537.36";
@@ -25,7 +28,8 @@ public class LoginCommandHandlerTests
     {
         var issuer = new AuthTokenIssuer(tokens.Object, refreshTokens.Object, TimeProvider.System);
         return new LoginCommandHandler(
-            identity.Object, tokens.Object, issuer, refreshTokens.Object, audit.Object, registration.Object);
+            identity.Object, tokens.Object, issuer, refreshTokens.Object, audit.Object, registration.Object,
+            telemetry.Metrics);
     }
 
     [Fact]
@@ -237,4 +241,38 @@ public class LoginCommandHandlerTests
         Assert.True(result.IsSuccess);
         Assert.Equal("access-token", result.Value!.Auth!.AccessToken);
     }
+
+    [Theory]
+    [InlineData("success")]
+    [InlineData("unknown_email")]
+    [InlineData("invalid_credentials")]
+    [InlineData("locked")]
+    [InlineData("inactive")]
+    [InlineData("two_factor_required")]
+    [InlineData("email_not_confirmed")]
+    public async Task Login_RecordsExactlyOneMeasurementWithTheFinalResult(string scenario)
+    {
+        var user = TestData.User() with { TwoFactorEnabled = scenario == "two_factor_required" };
+        identity.Setup(service => service.FindByEmailAsync(user.Email))
+            .ReturnsAsync(scenario == "unknown_email" ? null : user);
+        identity.Setup(service => service.IsLockedOutAsync(user.Id)).ReturnsAsync(scenario == "locked");
+        identity.Setup(service => service.CheckPasswordAsync(user.Id, "Password1"))
+            .ReturnsAsync(scenario != "invalid_credentials");
+        identity.Setup(service => service.IsActiveAsync(user.Id)).ReturnsAsync(scenario != "inactive");
+        registration.SetupGet(policy => policy.RequireEmailConfirmation).Returns(scenario == "email_not_confirmed");
+
+        await CreateHandler().HandleAsync(
+            new LoginCommand(user.Email, "Password1", UserAgent, IpAddress), CancellationToken.None);
+
+        var expected = scenario == "unknown_email" ? "invalid_credentials" : scenario;
+        Assert.Equal(expected, telemetry.Single(MetricNames.Logins).Tag(MetricNames.ResultTag));
+        var duration = telemetry.Single(MetricNames.LoginDuration);
+        Assert.Equal(expected, duration.Tag(MetricNames.ResultTag));
+        Assert.True(duration.Value >= 0);
+        identity.Verify(
+            service => service.VerifyDecoyPassword(It.IsAny<string>()),
+            scenario is "unknown_email" or "locked" ? Times.Once() : Times.Never());
+    }
+
+    public void Dispose() => telemetry.Dispose();
 }

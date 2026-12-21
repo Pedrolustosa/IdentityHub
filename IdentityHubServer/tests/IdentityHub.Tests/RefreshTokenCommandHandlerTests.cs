@@ -11,11 +11,14 @@ using IdentityHub.Domain.Security;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
+using IdentityHub.Infrastructure.Telemetry;
 
 namespace IdentityHub.Tests;
 
-public class RefreshTokenCommandHandlerTests
+public class RefreshTokenCommandHandlerTests : IDisposable
 {
+    private readonly MetricCollector telemetry = new();
+
     private readonly Mock<IIdentityService> identity = new();
     private readonly Mock<IRefreshTokenRepository> refreshTokens = new();
     private readonly Mock<IAuditService> audit = new();
@@ -30,7 +33,12 @@ public class RefreshTokenCommandHandlerTests
     }
 
     private RefreshTokenReuseProtector CreateReuseProtector() =>
-        new(refreshTokens.Object, transaction.Object, sessions.Object, NullLogger<RefreshTokenReuseProtector>.Instance);
+        new(
+            refreshTokens.Object,
+            transaction.Object,
+            sessions.Object,
+            telemetry.Metrics,
+            NullLogger<RefreshTokenReuseProtector>.Instance);
 
     private RefreshTokenCommandHandler CreateHandler(int graceSeconds = 10)
     {
@@ -43,6 +51,7 @@ public class RefreshTokenCommandHandlerTests
             CreateReuseProtector(),
             Options.Create(new AuthOptions { RefreshTokenReuseGraceSeconds = graceSeconds }),
             time,
+            telemetry.Metrics,
             NullLogger<RefreshTokenCommandHandler>.Instance);
     }
 
@@ -75,6 +84,7 @@ public class RefreshTokenCommandHandlerTests
         var result = await CreateHandler().HandleAsync(new RefreshTokenCommand("missing", null, null), CancellationToken.None);
 
         Assert.Equal(ErrorKind.Unauthorized, result.Kind);
+        Assert.Equal("invalid", telemetry.Single(MetricNames.Refresh).Tag(MetricNames.ResultTag));
     }
 
     [Fact]
@@ -88,6 +98,7 @@ public class RefreshTokenCommandHandlerTests
 
         Assert.Equal(ErrorKind.Unauthorized, result.Kind);
         transaction.VerifyNoOtherCalls();
+        Assert.Equal("invalid", telemetry.Single(MetricNames.Refresh).Tag(MetricNames.ResultTag));
     }
 
     [Fact]
@@ -109,6 +120,7 @@ public class RefreshTokenCommandHandlerTests
             It.Is<AuditEntry>(entry => entry.Action == AuditAction.TokenRefreshed),
             It.IsAny<CancellationToken>()), Times.Once);
         refreshTokens.Verify(repository => repository.TrySaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Equal("success", telemetry.Single(MetricNames.Refresh).Tag(MetricNames.ResultTag));
     }
 
     [Theory]
@@ -127,6 +139,7 @@ public class RefreshTokenCommandHandlerTests
 
         Assert.Equal(ErrorKind.Unauthorized, result.Kind);
         audit.VerifyNoOtherCalls();
+        Assert.Equal("invalid", telemetry.Single(MetricNames.Refresh).Tag(MetricNames.ResultTag));
     }
 
     [Fact]
@@ -196,6 +209,8 @@ public class RefreshTokenCommandHandlerTests
         Assert.Contains(stored.Id.ToString("N"), entry.Details!, StringComparison.Ordinal);
         Assert.DoesNotContain(plaintext, entry.Details!);
         Assert.DoesNotContain(stored.TokenHash, entry.Details!);
+        Assert.Equal("reused", telemetry.Single(MetricNames.Refresh).Tag(MetricNames.ResultTag));
+        telemetry.Single(MetricNames.RefreshReuseDetected);
     }
 
     [Fact]
@@ -231,6 +246,8 @@ public class RefreshTokenCommandHandlerTests
             Times.Never);
         sessions.Verify(service => service.InvalidateSession(It.IsAny<Guid>()), Times.Never);
         transaction.VerifyNoOtherCalls();
+        Assert.Equal("success", telemetry.Single(MetricNames.Refresh).Tag(MetricNames.ResultTag));
+        Assert.Empty(telemetry.Of(MetricNames.RefreshReuseDetected));
     }
 
     [Fact]
@@ -312,6 +329,7 @@ public class RefreshTokenCommandHandlerTests
         Assert.Null(result.Code);
         transaction.VerifyNoOtherCalls();
         sessions.VerifyNoOtherCalls();
+        Assert.Equal("expired", telemetry.Single(MetricNames.Refresh).Tag(MetricNames.ResultTag));
     }
 
     [Fact]
@@ -334,5 +352,9 @@ public class RefreshTokenCommandHandlerTests
         Assert.Equal(ErrorKind.Unavailable, result.Kind);
         Assert.Equal(ErrorCodes.AuditUnavailable, result.Code);
         sessions.Verify(service => service.InvalidateSession(It.IsAny<Guid>()), Times.Never);
+        Assert.Equal("unavailable", telemetry.Single(MetricNames.Refresh).Tag(MetricNames.ResultTag));
+        Assert.Empty(telemetry.Of(MetricNames.RefreshReuseDetected));
     }
+
+    public void Dispose() => telemetry.Dispose();
 }

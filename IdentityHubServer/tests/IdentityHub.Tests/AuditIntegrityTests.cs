@@ -12,6 +12,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
+using IdentityHub.Infrastructure.Telemetry;
 
 namespace IdentityHub.Tests;
 
@@ -45,6 +46,7 @@ public sealed class AuditIntegrityTests : IDisposable
 
         var integrity = host.Health.GetStatus().Integrity;
         Assert.Equal((false, sequence, reason), (integrity.Verified, integrity.FirstBrokenSequence, integrity.Reason));
+        host.Telemetry.Single(MetricNames.AuditIntegrityBroken);
 
         var log = Assert.Single(host.Logs.Logs, log => log.Message.StartsWith("AUDIT_INTEGRITY_BROKEN"));
         Assert.Equal(LogLevel.Error, log.Level);

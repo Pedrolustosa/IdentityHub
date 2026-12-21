@@ -1,5 +1,6 @@
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Options;
+using IdentityHub.Application.Telemetry;
 using IdentityHub.Infrastructure.Audit;
 using IdentityHub.Infrastructure.Backup;
 using IdentityHub.Infrastructure.Cleanup;
@@ -13,6 +14,7 @@ using IdentityHub.Infrastructure.Services;
 using IdentityHub.Infrastructure.Sessions;
 using IdentityHub.Infrastructure.Settings;
 using IdentityHub.Infrastructure.Storage;
+using IdentityHub.Infrastructure.Telemetry;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -109,6 +111,7 @@ public static class DependencyInjection
         services.AddScoped<IAccessRequestRepository, AccessRequestRepository>();
         services.AddMemoryCache();
         services.TryAddSingleton(TimeProvider.System);
+        services.AddIdentityHubMetrics();
         services.AddScoped<IPermissionService, PermissionService>();
         services.AddHostedService<AccessExpirationService>();
         services.AddHostedService<AuditIntegrityHostedService>();
@@ -144,6 +147,18 @@ public static class DependencyInjection
         services.AddSingleton<EmailQueue>();
         services.AddSingleton<IEmailDispatcher>(provider => provider.GetRequiredService<EmailQueue>());
         services.AddHostedService<EmailDispatchService>();
+
+        return services;
+    }
+
+    public static IServiceCollection AddIdentityHubMetrics(this IServiceCollection services)
+    {
+        services.AddMetrics();
+        services.TryAddSingleton<IdentityHubMetrics>();
+        services.TryAddSingleton<IAuthMetrics>(provider => provider.GetRequiredService<IdentityHubMetrics>());
+        services.TryAddSingleton<ISecurityMetrics>(provider => provider.GetRequiredService<IdentityHubMetrics>());
+        services.TryAddSingleton<IOperationsMetrics>(provider => provider.GetRequiredService<IdentityHubMetrics>());
+        services.TryAddSingleton<IdentityHubGauges>();
 
         return services;
     }

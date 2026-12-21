@@ -2,6 +2,7 @@ using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Common;
 using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Features.AccessRequest.Commands;
+using IdentityHub.Application.Telemetry;
 using IdentityHub.Domain.Enums;
 using Entity = IdentityHub.Domain.Entities.AccessRequest;
 
@@ -11,6 +12,7 @@ public class CreateAccessRequestCommandHandler(
     IAccessRequestRepository requests,
     IIdentityService identity,
     IAuditService audit,
+    ISecurityMetrics metrics,
     TimeProvider timeProvider) : ICommandHandler<CreateAccessRequestCommand, AccessRequestDto>
 {
     public async Task<Result<AccessRequestDto>> HandleAsync(CreateAccessRequestCommand command, CancellationToken cancellationToken)
@@ -20,6 +22,11 @@ public class CreateAccessRequestCommandHandler(
             : await identity.FindRoleByIdAsync(command.RoleId.Trim(), cancellationToken);
 
         var (result, request) = await ExecuteAsync(command, role, cancellationToken);
+
+        if (result.IsSuccess)
+        {
+            metrics.AccessRequestChanged(AccessRequestEvent.Created);
+        }
 
         await AccessRequestRules.RecordAsync(
             audit,

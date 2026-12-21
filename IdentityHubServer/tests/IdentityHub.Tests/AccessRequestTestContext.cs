@@ -17,6 +17,7 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using Entity = IdentityHub.Domain.Entities.AccessRequest;
+using IdentityHub.Application.Telemetry;
 
 namespace IdentityHub.Tests;
 
@@ -76,6 +77,9 @@ public sealed class AccessRequestTestContext : IDisposable
         services.AddScoped<IPermissionService, PermissionService>();
         services.AddSingleton<ISessionInvalidator>(Sessions);
         services.AddScoped<IAccessRequestRepository, AccessRequestRepository>();
+        services.AddSingleton<IAuthMetrics>(Telemetry.Metrics);
+        services.AddSingleton<ISecurityMetrics>(Telemetry.Metrics);
+        services.AddSingleton<IOperationsMetrics>(Telemetry.Metrics);
         configure?.Invoke(services);
 
         provider = services.BuildServiceProvider();
@@ -103,6 +107,8 @@ public sealed class AccessRequestTestContext : IDisposable
     }
 
     public ManualTimeProvider Clock { get; } = new(Start);
+
+    public MetricCollector Telemetry { get; } = new();
 
     public Mock<IAuditService> Audit { get; } = new();
 
@@ -136,31 +142,39 @@ public sealed class AccessRequestTestContext : IDisposable
         provider.Dispose();
         Cache.Dispose();
         connection.Dispose();
+        Telemetry.Dispose();
     }
 
     public CreateAccessRequestCommandHandler CreateHandler(IServiceProvider? services = null) =>
-        new(RepositoryOf(services), IdentityOf(services), Audit.Object, Clock);
+        new(RepositoryOf(services), IdentityOf(services), Audit.Object, Telemetry.Metrics, Clock);
 
     public CancelAccessRequestCommandHandler CancelHandler(IServiceProvider? services = null) =>
-        new(RepositoryOf(services), Audit.Object, Clock);
+        new(RepositoryOf(services), Audit.Object, Telemetry.Metrics, Clock);
 
     public ApproveAccessRequestCommandHandler ApproveHandler(IServiceProvider? services = null) =>
         new(
             RepositoryOf(services),
             IdentityOf(services),
             PermissionsOf(services),
-            new PrivilegePolicy(PermissionsOf(services), IdentityOf(services), Audit.Object),
+            new PrivilegePolicy(PermissionsOf(services), IdentityOf(services), Audit.Object, Telemetry.Metrics),
             Sessions,
             Sessions,
             new FakeAuditedTransaction(Audit.Object),
             new AuditFailureRecorder(Audit.Object),
+            Telemetry.Metrics,
             Clock);
 
     public DenyAccessRequestCommandHandler DenyHandler(IServiceProvider? services = null) =>
-        new(RepositoryOf(services), IdentityOf(services), new FakeAuditedTransaction(Audit.Object), new AuditFailureRecorder(Audit.Object), Clock);
+        new(
+            RepositoryOf(services),
+            IdentityOf(services),
+            new FakeAuditedTransaction(Audit.Object),
+            new AuditFailureRecorder(Audit.Object),
+            Telemetry.Metrics,
+            Clock);
 
     public RevokeAccessGrantCommandHandler RevokeHandler(IServiceProvider? services = null) =>
-        new(RepositoryOf(services), PermissionsOf(services), Sessions, Sessions, new FakeAuditedTransaction(Audit.Object), new AuditFailureRecorder(Audit.Object), Clock);
+        new(RepositoryOf(services), PermissionsOf(services), Sessions, Sessions, new FakeAuditedTransaction(Audit.Object), new AuditFailureRecorder(Audit.Object), Telemetry.Metrics, Clock);
 
     public static CreateAccessRequestCommand CreateCommand(
         string roleId, int hours = 4, string reason = "Investigating incident 42", string requester = Requester) =>
