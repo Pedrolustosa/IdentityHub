@@ -3,6 +3,7 @@ using System.Globalization;
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Common;
 using IdentityHub.Application.Responses;
+using IdentityHub.Application.Telemetry;
 using IdentityHub.Infrastructure.Settings;
 using IdentityHub.Infrastructure.Storage;
 using Microsoft.Data.Sqlite;
@@ -19,6 +20,7 @@ public sealed class SqliteBackupService(
     IOptions<BackupSettings> options,
     BackupState state,
     TimeProvider timeProvider,
+    IOperationsMetrics metrics,
     ILogger<SqliteBackupService> logger) : IBackupService
 {
     private const string Prefix = "identityhub-";
@@ -45,6 +47,8 @@ public sealed class SqliteBackupService(
                 ErrorKind.Conflict, "A backup is already running.", ErrorCodes.BackupInProgress);
         }
 
+        using var activity = IdentityHubTelemetry.StartActivity(SpanNames.BackupRun);
+
         try
         {
             var stopwatch = Stopwatch.StartNew();
@@ -55,6 +59,8 @@ public sealed class SqliteBackupService(
             logger.LogInformation(
                 "BACKUP_COMPLETED file={FileName} sizeBytes={SizeBytes} durationMs={DurationMs}",
                 backup.FileName, backup.SizeBytes, stopwatch.ElapsedMilliseconds);
+            metrics.BackupCompleted(true);
+            activity.SetOk();
 
             return Result<BackupResponse>.Success(backup);
         }
@@ -62,6 +68,8 @@ public sealed class SqliteBackupService(
         {
             state.RecordFailure(Now());
             logger.LogError("BACKUP_FAILED exception={ExceptionType}", exception.GetType().Name);
+            metrics.BackupCompleted(false);
+            activity.RecordFailure(exception);
 
             return Result<BackupResponse>.Failure(
                 ErrorKind.Unavailable, "The backup could not be completed.", ErrorCodes.BackupFailed);

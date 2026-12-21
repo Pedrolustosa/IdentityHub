@@ -113,12 +113,13 @@ Coverage floors, the OpenAPI snapshot, lockfiles and pinned Actions are explaine
 - `MicrosoftPackagesVersion` sets the version of the whole Microsoft family (`Microsoft.AspNetCore.*`, `Microsoft.EntityFrameworkCore.*`, `Microsoft.Extensions.*`). Always update the family together by changing this property, never a single package.
 - Transitive pinning is on, so a `PackageVersion` entry also applies to indirect dependencies. `Microsoft.Bcl.Cryptography` is there for that reason: the version that comes with the token libraries has a known vulnerability.
 - Keep `System.IdentityModel.Tokens.Jwt` on the same version as the `Microsoft.IdentityModel.*` packages brought by OpenIddict.
+- Keep the `OpenTelemetry.*` packages (Api project only) on 1.20.x and update them together. From 1.21.0 on, `OpenTelemetry.Api` requires `System.Diagnostics.DiagnosticSource` 11.0.0, which takes that package off the 10.0 family. After an update, check `packages.lock.json` and confirm that nothing resolves to 11.x.
 - Restores are locked: each project has a versioned `packages.lock.json`, and CI runs `dotnet restore --locked-mode`, which fails if a lockfile is out of date. After changing a version, run `dotnet restore` and commit the updated lockfiles.
 - The build treats warnings as errors (`Directory.Build.props`), except package vulnerability warnings (`NU1901`–`NU1904`), which the Dependency Review and Dependabot handle.
 
 **Client.** Versions live in `package.json` and `package-lock.json`, both versioned. Keep all `@angular/*` packages on the same minor version. The framework and the tooling (`@angular/cli`, `@angular/build`) are released separately, so their patch numbers can differ.
 
-**Dependabot** opens weekly pull requests for NuGet, npm and GitHub Actions, with the Microsoft and Angular packages grouped. Major versions of those two groups are ignored and must be updated by hand. Actions are pinned by commit SHA with the version in a comment; Dependabot updates both.
+**Dependabot** opens weekly pull requests for NuGet, npm and GitHub Actions, with the Microsoft, OpenTelemetry and Angular packages grouped. Major versions of those two groups are ignored and must be updated by hand. Actions are pinned by commit SHA with the version in a comment; Dependabot updates both.
 
 ## Manual GitHub settings
 

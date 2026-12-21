@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
 using static IdentityHub.Tests.AccessRequestTestContext;
+using IdentityHub.Infrastructure.Telemetry;
 
 namespace IdentityHub.Tests;
 
@@ -19,6 +20,7 @@ public sealed class AccessExpirationServiceTests
             test.Root.GetRequiredService<IServiceScopeFactory>(),
             Options.Create(new AccessRequestSettings { PendingExpirationHours = PendingHours }),
             test.Clock,
+            test.Telemetry.Metrics,
             NullLogger<AccessExpirationService>.Instance);
 
     [Fact]
@@ -84,6 +86,7 @@ public sealed class AccessExpirationServiceTests
 
         Assert.Equal(1, await service.SweepAsync(CancellationToken.None));
         Assert.Equal(0, await service.SweepAsync(CancellationToken.None));
+        Assert.Equal("expired", test.Telemetry.Single(MetricNames.AccessRequests).Tag(MetricNames.EventTag));
     }
 
     [Fact]

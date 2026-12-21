@@ -1,6 +1,7 @@
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Common;
 using IdentityHub.Application.Responses;
+using IdentityHub.Application.Telemetry;
 using IdentityHub.Domain.Entities;
 using IdentityHub.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -9,24 +10,44 @@ using Microsoft.Extensions.Logging;
 namespace IdentityHub.Infrastructure.Audit;
 
 public class AuditIntegrityVerifier(
-    AppDbContext context, AuditKeyProvider keys, AuditHealth health, ILogger<AuditIntegrityVerifier> logger)
+    AppDbContext context,
+    AuditKeyProvider keys,
+    AuditHealth health,
+    IOperationsMetrics metrics,
+    ILogger<AuditIntegrityVerifier> logger)
     : IAuditIntegrityVerifier
 {
     public const int BatchSize = 1000;
 
     public async Task<AuditVerificationResponse> VerifyAsync(CancellationToken cancellationToken)
     {
-        var verification = await VerifyChainAsync(cancellationToken);
-        health.RecordVerification(verification);
+        using var activity = IdentityHubTelemetry.StartActivity(SpanNames.AuditVerify);
 
-        if (!verification.Verified)
+        try
         {
-            logger.LogError(
-                "AUDIT_INTEGRITY_BROKEN sequence={FirstBrokenSequence} reason={Reason}",
-                verification.FirstBrokenSequence, verification.Reason);
-        }
+            var verification = await VerifyChainAsync(cancellationToken);
+            health.RecordVerification(verification);
+            activity?.SetTag(SpanNames.AuditCheckedCountTag, verification.Checked);
 
-        return verification;
+            if (!verification.Verified)
+            {
+                logger.LogError(
+                    "AUDIT_INTEGRITY_BROKEN sequence={FirstBrokenSequence} reason={Reason}",
+                    verification.FirstBrokenSequence, verification.Reason);
+                metrics.AuditIntegrityBroken();
+                activity.SetError(verification.Reason);
+            }
+            else
+            {
+                activity.SetOk();
+            }
+
+            return verification;
+        }
+        catch (Exception exception) when (activity.RecordFailure(exception))
+        {
+            throw;
+        }
     }
 
     private async Task<AuditVerificationResponse> VerifyChainAsync(CancellationToken cancellationToken)

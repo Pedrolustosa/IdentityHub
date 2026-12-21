@@ -5,6 +5,7 @@ using IdentityHub.Infrastructure.Identity;
 using IdentityHub.Infrastructure.Persistence;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using IdentityHub.Infrastructure.Telemetry;
 
 namespace IdentityHub.Tests;
 
@@ -62,6 +63,7 @@ public sealed class AuditServiceTests : IDisposable
 
         var status = host.Health.GetStatus();
         Assert.Equal(1, status.WriteFailures);
+        host.Telemetry.Single(MetricNames.AuditWriteFailures);
         Assert.Equal(nameof(AuditAction.LoginFailed), status.LastWriteFailureEvent);
         Assert.NotNull(status.LastWriteFailureAtUtc);
 

@@ -221,6 +221,8 @@ Before going to production, read [Deployment](docs/deployment.md).
 
 The [operations runbook](docs/operacao.md) (in Portuguese) has the steps for deploy, rollback, rotation, incidents, monitoring and restore.
 
+Metrics and traces can be pushed to an OpenTelemetry collector over OTLP. Telemetry is off by default; [Observabilidade](docs/operacao.md#observabilidade) (in Portuguese) lists the settings, metrics, spans and suggested alerts.
+
 ## Quality and API contract
 
 - Every pull request must pass the server build with warnings as errors, `dotnet format`, ESLint and Prettier on the client, and both test suites.

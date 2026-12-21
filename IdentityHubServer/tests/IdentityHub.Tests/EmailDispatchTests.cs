@@ -3,11 +3,16 @@ using IdentityHub.Application.Dtos;
 using IdentityHub.Infrastructure.Email;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using IdentityHub.Infrastructure.Telemetry;
+using IdentityHub.Infrastructure.Backup;
+using IdentityHub.Infrastructure.Settings;
+using Microsoft.Extensions.Options;
 
 namespace IdentityHub.Tests;
 
 public sealed class EmailDispatchTests : IDisposable
 {
+    private readonly MetricCollector telemetry = new();
     private const string Token = "CfDJ8-confirmation-token-value";
     private const string Recipient = "pedro@identityhub.test";
 
@@ -20,11 +25,12 @@ public sealed class EmailDispatchTests : IDisposable
         IEmailService transport, EmailDeliveryPolicy? policy = null, int capacity = EmailQueue.DefaultCapacity)
     {
         var provider = new ServiceCollection().AddSingleton(transport).BuildServiceProvider();
-        var queue = new EmailQueue(loggerFactory.CreateLogger<EmailQueue>(), capacity);
+        var queue = new EmailQueue(loggerFactory.CreateLogger<EmailQueue>(), telemetry.Metrics, capacity);
         var service = new EmailDispatchService(
             queue,
             provider.GetRequiredService<IServiceScopeFactory>(),
             policy ?? new EmailDeliveryPolicy { Delay = (_, _) => Task.CompletedTask },
+            telemetry.Metrics,
             loggerFactory.CreateLogger<EmailDispatchService>());
 
         return (queue, service);
@@ -71,6 +77,7 @@ public sealed class EmailDispatchTests : IDisposable
         Assert.Equal([TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30)], waits);
         var failure = Assert.Single(Messages("EMAIL_DELIVERY_FAILED"));
         Assert.Equal("EMAIL_DELIVERY_FAILED kind=confirmation recipient=p***@identityhub.test exception=IOException", failure);
+        telemetry.Single(MetricNames.EmailDeliveryFailures);
         Assert.DoesNotContain(logs.Logs, log => log.Message.Contains(Token) || log.Message.Contains(Recipient));
     }
 
@@ -88,6 +95,7 @@ public sealed class EmailDispatchTests : IDisposable
         Assert.Equal(3, transport.Calls);
         Assert.Single(transport.Sent);
         Assert.Empty(Messages("EMAIL_DELIVERY_FAILED"));
+        Assert.Empty(telemetry.Of(MetricNames.EmailDeliveryFailures));
     }
 
     [Fact]
@@ -99,6 +107,7 @@ public sealed class EmailDispatchTests : IDisposable
         queue.Enqueue(EmailMessage.PasswordReset(Recipient, Token, "en"));
 
         Assert.Equal(["EMAIL_QUEUE_FULL kind=reset capacity=1"], Messages("EMAIL_QUEUE_FULL"));
+        telemetry.Single(MetricNames.EmailQueueFull);
         Assert.DoesNotContain(logs.Logs, log => log.Message.Contains(Token) || log.Message.Contains(Recipient));
     }
 
@@ -136,6 +145,7 @@ public sealed class EmailDispatchTests : IDisposable
         await service.StopAsync(CancellationToken.None);
 
         Assert.Equal(2, Messages("EMAIL_DELIVERY_FAILED").Count);
+        Assert.Equal(2, telemetry.Of(MetricNames.EmailDeliveryFailures).Count);
         Assert.All(Messages("EMAIL_DELIVERY_FAILED"), message => Assert.EndsWith("exception=OperationCanceledException", message));
     }
 
@@ -157,9 +167,26 @@ public sealed class EmailDispatchTests : IDisposable
             Enum.GetValues<EmailKind>().Select(kind => new EmailMessage(kind, Recipient, "en").LogName));
     }
 
+    [Fact]
+    public void QueueLengthGauge_ReportsTheMessagesWaiting()
+    {
+        var (queue, _) = Create(new BlockingEmailService(), capacity: 5);
+        var time = new ManualTimeProvider(new DateTime(2026, 3, 1, 10, 0, 0));
+        _ = new IdentityHubGauges(
+            telemetry.Factory, queue, new BackupState(), Options.Create(new BackupSettings()), time);
+
+        queue.Enqueue(Confirmation());
+        queue.Enqueue(Confirmation());
+        telemetry.ObserveGauges();
+
+        Assert.Equal(2, telemetry.Single(MetricNames.EmailQueueLength).Value);
+        Assert.Empty(telemetry.Of(MetricNames.BackupLastSuccessAge));
+    }
+
     public void Dispose()
     {
         loggerFactory.Dispose();
         logs.Dispose();
+        telemetry.Dispose();
     }
 }

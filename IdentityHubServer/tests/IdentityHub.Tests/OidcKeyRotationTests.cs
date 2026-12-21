@@ -14,6 +14,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Moq;
 using OpenIddict.Server;
+using IdentityHub.Application.Telemetry;
 
 namespace IdentityHub.Tests;
 
@@ -269,6 +270,7 @@ public sealed class OidcKeyRotationTests : IDisposable
     public async Task Maintenance_RotatesOnlyWhenTheIntervalIsConfiguredAndDue(int days, int expected)
     {
         using var host = new AuditTestHost(new() { ["Oidc:KeyRotationDays"] = $"{days}" });
+        using var spans = new ActivityCollector();
         var store = host.Services.GetRequiredService<OidcKeyStore>();
         Assert.Equal(2, store.Keys.Count);
 
@@ -293,5 +295,7 @@ public sealed class OidcKeyRotationTests : IDisposable
         Assert.Equal(expected, rotations.Count);
         Assert.All(rotations, log => Assert.Null(log.ActorUserId));
         Assert.All(rotations, log => Assert.Equal("system", log.ActorEmail));
+        Assert.Equal(2, spans.Spans.Count(span => span.OperationName == SpanNames.OidcKeysMaintenance
+            && span.GetTagItem(IdentityHubTelemetry.ResultTag) as string == IdentityHubTelemetry.ResultOk));
     }
 }

@@ -17,6 +17,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Moq;
+using System.Diagnostics.Metrics;
 
 namespace IdentityHub.Tests;
 
@@ -48,11 +49,15 @@ internal sealed class AuditTestHost : IDisposable
                 item => item.EnvironmentName == "Development" && item.ContentRootPath == root))
             .BuildServiceProvider();
 
+        Telemetry = new MetricCollector(Services.GetRequiredService<IMeterFactory>());
+
         using var scope = Services.CreateScope();
         scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.Migrate();
     }
 
     public CapturingLoggerProvider Logs { get; } = new();
+
+    public MetricCollector Telemetry { get; }
 
     public ServiceProvider Services { get; }
 
@@ -120,6 +125,7 @@ internal sealed class AuditTestHost : IDisposable
 
     public void Dispose()
     {
+        Telemetry.Dispose();
         Services.Dispose();
         SqliteConnection.ClearAllPools();
 

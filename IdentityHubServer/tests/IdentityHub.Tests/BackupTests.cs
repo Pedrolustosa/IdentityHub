@@ -14,21 +14,67 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Moq;
+using IdentityHub.Infrastructure.Telemetry;
+using IdentityHub.Infrastructure.Email;
+using Microsoft.Extensions.Logging.Abstractions;
+using IdentityHub.Application.Telemetry;
 
 namespace IdentityHub.Tests;
 
 public sealed class BackupTests : IDisposable
 {
+    private readonly MetricCollector telemetry = new();
     private readonly TemporaryFolder folder = new();
     private readonly ManualTimeProvider time = new(new DateTime(2026, 3, 1, 10, 0, 0));
     private readonly AuditTestHost host = new();
 
     private string BackupFolder => folder.Combine("backups");
 
+    [Fact]
+    public async Task SuccessfulRun_IsCountedOnceAndFeedsTheAgeGauge()
+    {
+        using var spans = new ActivityCollector();
+        var state = new BackupState();
+        var service = CreateService(state);
+        _ = new IdentityHubGauges(
+            telemetry.Factory,
+            new EmailQueue(NullLogger<EmailQueue>.Instance, telemetry.Metrics),
+            state,
+            Settings("backups"),
+            time);
+
+        Assert.True((await service.RunAsync(CancellationToken.None)).IsSuccess);
+        time.Advance(TimeSpan.FromMinutes(90));
+        telemetry.ObserveGauges();
+
+        Assert.Equal("success", telemetry.Single(MetricNames.BackupRuns).Tag(MetricNames.ResultTag));
+        Assert.Equal(5400, telemetry.Single(MetricNames.BackupLastSuccessAge).Value);
+        Assert.Equal(
+            IdentityHubTelemetry.ResultOk,
+            spans.Single(SpanNames.BackupRun).GetTagItem(IdentityHubTelemetry.ResultTag));
+    }
+
+    [Fact]
+    public async Task SkippedRuns_AreNotCounted()
+    {
+        var disabled = new SqliteBackupService(
+            host.Services.GetRequiredService<IConfiguration>(),
+            Mock.Of<IHostEnvironment>(item => item.ContentRootPath == folder.Root),
+            Options.Create(new BackupSettings { Enabled = false, Path = "backups" }),
+            new BackupState(),
+            time,
+            telemetry.Metrics,
+            host.Services.GetRequiredService<ILogger<SqliteBackupService>>());
+
+        Assert.False((await disabled.RunAsync(CancellationToken.None)).IsSuccess);
+        Assert.Empty(telemetry.Of(MetricNames.BackupRuns));
+    }
+
     public void Dispose()
     {
         host.Dispose();
         folder.Dispose();
+        telemetry.Dispose();
     }
 
     private static IOptions<BackupSettings> Settings(string path, int retain = 7) =>
@@ -40,6 +86,7 @@ public sealed class BackupTests : IDisposable
         Settings(path, retain),
         state,
         time,
+        telemetry.Metrics,
         host.Services.GetRequiredService<ILogger<SqliteBackupService>>());
 
     private static async Task<(string Integrity, List<string> Users, List<string> Roles)> ReadAsync(string connection)
@@ -157,6 +204,7 @@ public sealed class BackupTests : IDisposable
         Assert.Equal(LogLevel.Error, failure.Level);
         Assert.DoesNotContain(folder.Root, failure.Message);
         Assert.Null(failure.Exception);
+        Assert.Equal("failure", telemetry.Single(MetricNames.BackupRuns).Tag(MetricNames.ResultTag));
 
         await service.StopAsync(CancellationToken.None);
     }

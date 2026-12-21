@@ -3,6 +3,7 @@ using IdentityHub.Application.Common;
 using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Features.Auth.Commands;
 using IdentityHub.Application.Responses;
+using IdentityHub.Application.Telemetry;
 using IdentityHub.Domain.Entities;
 using IdentityHub.Domain.Enums;
 using IdentityHub.Application.Options;
@@ -20,10 +21,31 @@ public class RefreshTokenCommandHandler(
     RefreshTokenReuseProtector reuse,
     IOptions<AuthOptions> authOptions,
     TimeProvider timeProvider,
+    IAuthMetrics metrics,
     ILogger<RefreshTokenCommandHandler> logger)
     : ICommandHandler<RefreshTokenCommand, AuthResponse>
 {
     public async Task<Result<AuthResponse>> HandleAsync(RefreshTokenCommand command, CancellationToken cancellationToken)
+    {
+        using var activity = IdentityHubTelemetry.StartActivity(SpanNames.AuthRefresh);
+
+        try
+        {
+            var (result, outcome) = await RenewAsync(command, cancellationToken);
+
+            metrics.RefreshCompleted(outcome ?? Classify(result));
+            activity.SetResult(result);
+
+            return result;
+        }
+        catch (Exception exception) when (activity.RecordFailure(exception))
+        {
+            throw;
+        }
+    }
+
+    private async Task<(Result<AuthResponse> Result, RefreshOutcome? Outcome)> RenewAsync(
+        RefreshTokenCommand command, CancellationToken cancellationToken)
     {
         var hash = RefreshTokenHasher.Hash(command.RefreshToken);
         var stored = await refreshTokens.GetByHashAsync(hash, cancellationToken);
@@ -31,7 +53,7 @@ public class RefreshTokenCommandHandler(
         if (stored is null)
         {
             logger.LogDebug("Refresh token was not found.");
-            return Invalid();
+            return (Invalid(), RefreshOutcome.Invalid);
         }
 
         var now = timeProvider.GetUtcNow().UtcDateTime;
@@ -39,22 +61,30 @@ public class RefreshTokenCommandHandler(
         if (stored.ExpiresAt <= now)
         {
             logger.LogDebug("Refresh token has expired.");
-            return Invalid();
+            return (Invalid(), RefreshOutcome.Expired);
         }
 
         if (stored.WasRotated)
         {
-            return await HandlePresentedRotatedAsync(stored, command, now, cancellationToken);
+            return (await HandlePresentedRotatedAsync(stored, command, now, cancellationToken), null);
         }
 
         if (stored.RevokedAt is not null)
         {
             logger.LogDebug("Refresh token was revoked.");
-            return Invalid();
+            return (Invalid(), RefreshOutcome.Invalid);
         }
 
-        return await RotateAsync(stored, command, hash, cancellationToken);
+        return (await RotateAsync(stored, command, hash, cancellationToken), null);
     }
+
+    private static RefreshOutcome Classify(Result<AuthResponse> result) => result switch
+    {
+        { IsSuccess: true } => RefreshOutcome.Success,
+        { Code: ErrorCodes.RefreshTokenReused } => RefreshOutcome.Reused,
+        { Kind: ErrorKind.Unavailable } => RefreshOutcome.Unavailable,
+        _ => RefreshOutcome.Invalid
+    };
 
     private async Task<Result<AuthResponse>> HandlePresentedRotatedAsync(
         RefreshToken stored,

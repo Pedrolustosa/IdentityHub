@@ -2,6 +2,7 @@ using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Common;
 using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Responses;
+using IdentityHub.Application.Telemetry;
 using IdentityHub.Domain.Constants;
 using IdentityHub.Domain.Enums;
 using IdentityHub.Infrastructure.Identity;
@@ -20,7 +21,8 @@ public class IdentityService(
     IAuditService audit,
     IOptions<TwoFactorSettings> twoFactorOptions,
     IOptions<AccessRequestSettings> accessRequestOptions,
-    PasswordDecoy decoy) : IIdentityService
+    PasswordDecoy decoy,
+    IAuthMetrics metrics) : IIdentityService
 {
     private const int RecoveryCodeCount = 8;
 
@@ -314,6 +316,11 @@ public class IdentityService(
         if (!await verify())
         {
             await RecordAccessFailedAsync(userId);
+
+            if (failureAction == AuditAction.TwoFactorVerificationFailed)
+            {
+                metrics.TwoFactorFailed();
+            }
 
             await audit.TryRecordAsync(
                 new AuditEntry(failureAction, userId, null, null, null, ipAddress, userAgent, route, false),
@@ -763,7 +770,14 @@ public class IdentityService(
 
         if (user is not null && IsActive(user))
         {
+            var wasLockedOut = await userManager.IsLockedOutAsync(user);
+
             await userManager.AccessFailedAsync(user);
+
+            if (!wasLockedOut && await userManager.IsLockedOutAsync(user))
+            {
+                metrics.AccountLocked();
+            }
         }
     }
 

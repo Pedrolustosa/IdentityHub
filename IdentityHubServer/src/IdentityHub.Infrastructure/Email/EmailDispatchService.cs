@@ -1,6 +1,7 @@
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Common;
 using IdentityHub.Application.Dtos;
+using IdentityHub.Application.Telemetry;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -11,6 +12,7 @@ public sealed class EmailDispatchService(
     EmailQueue queue,
     IServiceScopeFactory scopes,
     EmailDeliveryPolicy policy,
+    IOperationsMetrics metrics,
     ILogger<EmailDispatchService> logger) : BackgroundService
 {
     public override async Task StopAsync(CancellationToken cancellationToken)
@@ -58,16 +60,23 @@ public sealed class EmailDispatchService(
 
     private async Task DeliverAsync(EmailMessage message, CancellationToken stoppingToken)
     {
+        using var activity = IdentityHubTelemetry.StartActivity(SpanNames.EmailSend);
+        activity?.SetTag(SpanNames.EmailKindTag, message.LogName);
+
         for (var attempt = 0; ; attempt++)
         {
+            activity?.SetTag(SpanNames.EmailAttemptsTag, attempt + 1);
+
             try
             {
                 await SendAsync(message, stoppingToken);
+                activity.SetOk();
                 return;
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
                 ReportFailure(message, nameof(OperationCanceledException));
+                activity.SetFailed(typeof(OperationCanceledException).FullName!);
                 return;
             }
             catch (Exception exception)
@@ -75,6 +84,7 @@ public sealed class EmailDispatchService(
                 if (attempt >= policy.RetryDelays.Count)
                 {
                     ReportFailure(message, exception.GetType().Name);
+                    activity.RecordFailure(exception);
                     return;
                 }
             }
@@ -86,6 +96,7 @@ public sealed class EmailDispatchService(
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
                 ReportFailure(message, nameof(OperationCanceledException));
+                activity.SetFailed(typeof(OperationCanceledException).FullName!);
                 return;
             }
         }
@@ -115,5 +126,6 @@ public sealed class EmailDispatchService(
             message.LogName,
             EmailMask.Mask(message.To),
             exceptionType);
+        metrics.EmailDeliveryFailed();
     }
 }
