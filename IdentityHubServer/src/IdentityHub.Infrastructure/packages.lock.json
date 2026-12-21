@@ -462,7 +462,7 @@
       "identityhub.application": {
         "type": "Project",
         "dependencies": {
-          "IdentityHub.Domain": "[1.0.0, )"
+          "IdentityHub.Domain": "[0.0.0-dev, )"
         }
       },
       "identityhub.domain": {
