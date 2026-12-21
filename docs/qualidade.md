@@ -143,8 +143,13 @@ Todo teste falha se o navegador relatar uma violação de CSP. Também falha num
 | `boot-config.spec.ts` | `config.json` lido em tempo de execução, sem cache, e usado como URL da API; mensagem estática quando ele falha | CFG-01 |
 | `auth-login-logout.spec.ts` | Login, mensagem genérica de senha errada, logout, rota protegida e idioma persistido | — |
 | `register-profile-password.spec.ts` | Registro, perfil sem campo de senha, troca de senha só por `change-password`: a senha antiga deixa de valer e a outra sessão é encerrada | SEC-03 |
-| `session-refresh-resilience.spec.ts` | Renovação bem-sucedida; falha de rede, 429 e 503 mantêm a sessão; reuso do refresh token encerra a sessão como comprometida | FE-01, SEC-05 |
-| `session-multitab-lock.spec.ts` | Duas abas com 401 simultâneo fazem uma só renovação e não disparam detecção de reuso | FE-01, SEC-05 |
+| `session-refresh-resilience.spec.ts` | Renovação bem-sucedida troca o cookie; falha de rede, 429 e 503 mantêm a sessão e o cookie; reuso do refresh token encerra a sessão como comprometida | FE-01, SEC-05 |
+| `session-multitab-lock.spec.ts` | Duas abas com 401 simultâneo fazem uma só renovação, continuam com o mesmo cookie e não disparam detecção de reuso | FE-01, SEC-05 |
+| `token-storage.spec.ts` | Nenhum JWT em `localStorage`, `sessionStorage`, IndexedDB, `document.cookie`, `window.name` ou na URL; só a marca `identityhub.session` e o idioma ficam salvos; o login não devolve `refreshToken`; o cookie é `HttpOnly`, `SameSite=Strict`, `Path=/api/auth`, sem `Domain` e com validade longa | — |
+| `session-restore.spec.ts` | F5 e uma segunda aba restauram a sessão pelo cookie; sem cookie, vai para o login sem mensagem de erro e com `returnUrl`; com 503, mostra a tela de sessão indisponível, mantém o cookie e o botão de tentar de novo restaura | — |
+| `cookie-reuse-detection.spec.ts` | Reapresentar um cookie já trocado, depois da tolerância, responde `refresh_token_reused`, encerra a sessão no navegador, apaga o cookie e grava um `RefreshTokenReuseDetected` | SEC-05 |
+| `csrf.spec.ts` | `refresh-token` e `logout` sem o cabeçalho do cliente, com valor errado, de origem desconhecida ou com `Sec-Fetch-Site: cross-site` recebem `403 csrf_rejected` sem trocar o cookie; uma página de outro site não consegue chamar a renovação | — |
+| `logout-multitab.spec.ts` | Sair numa aba tira a outra, apaga o cookie e a marca de sessão; sair com a API fora do ar também encerra a sessão local | — |
 | `admin-users-sessions.spec.ts` | Desativação pelo Admin encerra a sessão ativa do usuário, bloqueia o login e é auditada | SEC-03 |
 | `privilege-escalation.spec.ts` | Gestor limitado não concede permissão que não tem, não atribui perfil mais forte nem altera um Admin; não altera o perfil público `User` (aviso na tela e `public_role_restricted`); não desativa usuário com mais permissões; aprovador com a permissão só temporária não aprova; os bloqueios são auditados | SEC-01, SEC-11, SEC-12, SEC-13 |
 | `api-key-revocation.spec.ts` | Troca de senha (com aviso na tela) e desativação revogam as chaves de API do usuário (401), sem afetar as de outro usuário; o evento `ApiKeysRevoked` traz motivo e quantidade | SEC-14 |
@@ -160,15 +165,16 @@ Todo teste falha se o navegador relatar uma violação de CSP. Também falha num
 - O relatório HTML fica em `e2e/playwright-report` (`npx playwright show-report e2e/playwright-report`).
 - Para rodar um arquivo: `npm run e2e -- two-factor`.
 
-Traces e relatórios podem conter o cabeçalho `Authorization` e tokens de teste. O CI só os publica quando o job falha, com retenção de 7 dias. Os tokens valem apenas para o banco descartável daquela execução.
+Traces e relatórios podem conter o cabeçalho `Authorization`, o cookie de renovação e tokens de teste. O CI só os publica quando o job falha, com retenção de 7 dias. Os tokens valem apenas para o banco descartável daquela execução.
 
 ### Regras
 
 - **Defeito encontrado**: o teste fica com `test.fixme` e um motivo curto que descreve o defeito. A correção vai num PR próprio, que remove o `fixme`.
 - **Sem mais tentativas**: no CI, `retries` é 1 e localmente 0. Não aumente para esconder instabilidade, nem use `continue-on-error`. Um teste instável é corrigido ou marcado `fixme` com motivo.
-- **Sem espera fixa**: nada de `waitForTimeout`. Espere por um elemento, uma URL ou uma requisição.
+- **Sem espera fixa**: nada de `waitForTimeout`. Espere por um elemento, uma URL ou uma requisição. A única exceção é `cookie-reuse-detection.spec.ts`, que espera os 10 segundos de `Auth:RefreshTokenReuseGraceSeconds` passarem: não há evento a observar, e reduzir a tolerância no E2E mudaria o comportamento das outras abas.
+- **Valores de cookie**: os testes comparam só uma impressão SHA-256 truncada do cookie de renovação (`refreshCookieFingerprint`), nunca o valor, para que ele não apareça em mensagens de falha nem no relatório.
 - **Textos da interface**: os testes usam `t()`, que lê `public/i18n/pt.json`. Não repita textos no teste.
-- **Seletores**: papel e rótulo acessíveis. `data-testid` só onde não há papel nem rótulo (hoje, apenas a chave manual do 2FA).
+- **Seletores**: papel e rótulo acessíveis. `data-testid` só onde não há papel nem rótulo: a chave manual do 2FA (`two-factor-shared-key`), os avisos de chaves de API (`change-password-api-keys-notice`, `revoke-all-api-keys-warning`), o aviso do perfil público (`public-role-notice`) e a tela de sessão indisponível (`session-unavailable`).
 
 ### Lacunas conhecidas
 

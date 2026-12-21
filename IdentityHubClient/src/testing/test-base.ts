@@ -6,6 +6,7 @@ import { ActivatedRoute, Params, convertToParamMap, provideRouter } from '@angul
 import { ToastrService } from 'ngx-toastr';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { AppConfigService } from '../app/core/services/app-config.service';
+import { FakeBroadcastChannel } from './fake-broadcast-channel';
 import { FakeStorage } from './fake-storage';
 
 type Providers = (Provider | EnvironmentProviders)[];
@@ -51,6 +52,8 @@ export function provideQueryParams(params: Params): Provider {
 export function useTestEnvironment(): void {
   beforeEach(() => {
     vi.stubGlobal('localStorage', new FakeStorage());
+    FakeBroadcastChannel.reset();
+    vi.stubGlobal('BroadcastChannel', FakeBroadcastChannel);
     vi.stubGlobal(
       'matchMedia',
       vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })),

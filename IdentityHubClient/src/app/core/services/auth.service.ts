@@ -1,7 +1,20 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { Observable, Subscription, defer, finalize, of, shareReplay, tap, throwError } from 'rxjs';
+import {
+  Observable,
+  Subject,
+  Subscription,
+  defer,
+  filter,
+  finalize,
+  map,
+  of,
+  shareReplay,
+  take,
+  tap,
+  throwError,
+} from 'rxjs';
 import {
   AuthResponse,
   ChangePasswordRequest,
@@ -23,8 +36,14 @@ import { AppConfigService } from './app-config.service';
 import { AppLanguage } from './language.service';
 import { OidcAuthorizeService } from './oidc-authorize.service';
 import { TokenStorageService } from './token-storage.service';
+import { isSessionEndingRefreshFailure } from '../utils/refresh-error';
 
-const REFRESH_LOCK = 'identityhub-token-refresh';
+export const REFRESH_LOCK = 'identityhub-token-refresh';
+export const SESSION_CHANNEL = 'identityhub-session';
+
+export type SessionState = 'unknown' | 'authenticated' | 'anonymous' | 'unavailable';
+
+type SessionMessage = { type: 'logout' } | { type: 'token-refreshed'; response: AuthResponse };
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -35,7 +54,19 @@ export class AuthService {
   private readonly config = inject(AppConfigService);
   private refreshInFlight$: Observable<AuthResponse> | null = null;
   private readonly challengeToken = signal<string | null>(null);
-  private readonly storageListener = (event: StorageEvent) => this.onStorageEvent(event);
+  private readonly restore = signal<'unknown' | 'unavailable' | null>(
+    this.storage.user() === null && this.storage.hasSessionFlag() ? 'unknown' : null,
+  );
+  private readonly restoreChanges = new Subject<void>();
+  private readonly channel = this.openChannel();
+
+  readonly sessionState = computed<SessionState>(() =>
+    this.storage.user() !== null ? 'authenticated' : (this.restore() ?? 'anonymous'),
+  );
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.channel?.close());
+  }
 
   readonly currentUser = this.storage.user;
   readonly isAuthenticated = computed(() => this.storage.user() !== null);
@@ -46,17 +77,13 @@ export class AuthService {
     return this.config.apiUrl('/api/auth');
   }
 
-  constructor() {
-    globalThis.addEventListener?.('storage', this.storageListener);
-  }
-
   login(request: LoginRequest): Observable<LoginResponse> {
     this.challengeToken.set(null);
 
     return this.http.post<LoginResponse>(`${this.baseUrl}/login`, request).pipe(
       tap((response) => {
         if (response.auth) {
-          this.storage.save(response.auth);
+          this.save(response.auth);
         } else if (response.requiresTwoFactor && response.challengeToken) {
           this.challengeToken.set(response.challengeToken);
         }
@@ -76,7 +103,7 @@ export class AuthService {
     return this.http.post<AuthResponse>(`${this.baseUrl}/login/two-factor`, request).pipe(
       tap((response) => {
         this.challengeToken.set(null);
-        this.storage.save(response);
+        this.save(response);
       }),
     );
   }
@@ -129,6 +156,8 @@ export class AuthService {
     }
 
     this.storage.clear();
+    this.setRestore(null);
+    this.broadcast({ type: 'logout' });
     void this.router.navigate(['/login'], { queryParams: { passwordChanged: 1, returnUrl } });
   }
 
@@ -151,6 +180,43 @@ export class AuthService {
     return this.refreshInFlight$;
   }
 
+  restoreSession(): void {
+    if (this.storage.user() !== null || !this.storage.hasSessionFlag()) {
+      this.setRestore(null);
+      return;
+    }
+
+    this.setRestore('unknown');
+    this.refreshToken().subscribe({
+      error: (error: unknown) => {
+        if (isSessionEndingRefreshFailure(error)) {
+          this.storage.clear();
+          this.setRestore(null);
+          return;
+        }
+
+        this.setRestore('unavailable');
+      },
+    });
+  }
+
+  whenSessionSettled(): Observable<void> {
+    return defer(() =>
+      this.isSessionSettled()
+        ? of(undefined)
+        : this.restoreChanges.pipe(
+            filter(() => this.isSessionSettled()),
+            take(1),
+            map(() => undefined),
+          ),
+    );
+  }
+
+  isSessionSettled(): boolean {
+    const state = this.sessionState();
+    return state === 'authenticated' || state === 'anonymous';
+  }
+
   setUser(user: User): void {
     this.storage.updateUser(user);
   }
@@ -161,25 +227,18 @@ export class AuthService {
   }
 
   logout(returnUrl?: string): void {
-    const refreshToken = this.storage.getRefreshToken();
-
     if (this.storage.getAccessToken() && !this.mustChangePassword()) {
       this.oidc.deleteSession().subscribe({ error: () => undefined });
     }
 
-    if (!refreshToken) {
-      this.clearSession(returnUrl);
-      return;
-    }
-
-    this.http
-      .post<void>(`${this.baseUrl}/logout`, { refreshToken })
-      .pipe(finalize(() => this.clearSession(returnUrl)))
-      .subscribe({ error: () => undefined });
+    this.http.post<void>(`${this.baseUrl}/logout`, null).subscribe({ error: () => undefined });
+    this.broadcast({ type: 'logout' });
+    this.clearSession(returnUrl);
   }
 
   clearSession(returnUrl?: string, notice?: string): void {
     this.storage.clear();
+    this.setRestore(null);
     const queryParams: Record<string, string> = {};
 
     if (returnUrl) {
@@ -196,35 +255,53 @@ export class AuthService {
     );
   }
 
+  private save(response: AuthResponse): void {
+    this.storage.save(response);
+    this.setRestore(null);
+  }
+
+  private setRestore(state: 'unknown' | 'unavailable' | null): void {
+    this.restore.set(state);
+    this.restoreChanges.next();
+  }
+
   private createRefresh$(rejectedAccessToken: string | null): Observable<AuthResponse> {
     const attempt$ = defer(() => {
-      const storedAccess = this.storage.getAccessToken();
+      const current = this.storage.getAccessToken();
 
       if (
         rejectedAccessToken &&
-        storedAccess &&
-        storedAccess !== rejectedAccessToken &&
-        !isAccessTokenExpired(storedAccess)
+        current &&
+        current !== rejectedAccessToken &&
+        !isAccessTokenExpired(current)
       ) {
-        try {
-          return of(this.authResponseFromStorage(storedAccess));
-        } catch (error) {
-          return throwError(() => error);
+        const user = this.storage.user();
+
+        if (user) {
+          return of(this.currentResponse(current, user));
         }
       }
 
-      const refreshToken = this.storage.getRefreshToken();
-
-      if (!refreshToken) {
-        return throwError(() => new Error('No refresh token available.'));
-      }
-
-      return this.http
-        .post<AuthResponse>(`${this.baseUrl}/refresh-token`, { refreshToken })
-        .pipe(tap((response) => this.storage.save(response)));
+      return this.http.post<AuthResponse>(`${this.baseUrl}/refresh-token`, null).pipe(
+        tap((response) => {
+          this.save(response);
+          this.broadcast({ type: 'token-refreshed', response });
+        }),
+      );
     });
 
     return this.withRefreshLock(attempt$);
+  }
+
+  private currentResponse(accessToken: string, user: User): AuthResponse {
+    const expiresAt = this.storage.getExpiresAt();
+
+    return {
+      accessToken,
+      expiresAt: new Date(expiresAt ?? Date.now() + 60_000).toISOString(),
+      user,
+      mustChangePassword: this.storage.mustChangePassword(),
+    };
   }
 
   private withRefreshLock(source$: Observable<AuthResponse>): Observable<AuthResponse> {
@@ -264,39 +341,57 @@ export class AuthService {
     });
   }
 
-  private authResponseFromStorage(accessToken: string): AuthResponse {
-    const refreshToken = this.storage.getRefreshToken();
-    const user = this.storage.user();
-
-    if (!refreshToken || !user) {
-      throw new Error('No refresh token available.');
+  private openChannel(): BroadcastChannel | null {
+    if (typeof globalThis.BroadcastChannel !== 'function') {
+      return null;
     }
 
-    return {
-      accessToken,
-      refreshToken,
-      expiresAt: new Date(Date.now() + 60_000).toISOString(),
-      user,
-      mustChangePassword: this.storage.mustChangePassword(),
-    };
+    try {
+      const channel = new BroadcastChannel(SESSION_CHANNEL);
+      channel.onmessage = (event: MessageEvent<SessionMessage>) => this.onMessage(event.data);
+      return channel;
+    } catch {
+      return null;
+    }
   }
 
-  private onStorageEvent(event: StorageEvent): void {
-    if (
-      (event.storageArea != null && event.storageArea !== localStorage) ||
-      !this.storage.isOurStorageKey(event.key)
-    ) {
+  private broadcast(message: SessionMessage): void {
+    try {
+      this.channel?.postMessage(message);
+    } catch {
+      return;
+    }
+  }
+
+  private onMessage(message: SessionMessage | null | undefined): void {
+    if (message?.type === 'logout') {
+      if (this.sessionState() !== 'anonymous') {
+        this.storage.clear();
+        this.setRestore(null);
+        void this.router.navigate(['/login']);
+      }
       return;
     }
 
-    const hadSession = this.storage.user() !== null;
-    this.storage.syncFromStorage();
-    const hasSession = this.storage.getRefreshToken() !== null && this.storage.user() !== null;
-
-    if (hadSession && !hasSession) {
-      void this.router.navigate(['/login']);
+    if (
+      message?.type === 'token-refreshed' &&
+      isAuthResponse(message.response) &&
+      this.sessionState() !== 'anonymous'
+    ) {
+      this.save(message.response);
     }
   }
+}
+
+function isAuthResponse(value: unknown): value is AuthResponse {
+  const candidate = value as Partial<AuthResponse> | null;
+
+  return (
+    typeof candidate?.accessToken === 'string' &&
+    typeof candidate.expiresAt === 'string' &&
+    typeof candidate.user === 'object' &&
+    candidate.user !== null
+  );
 }
 
 export function isAccessTokenExpired(token: string, nowMs = Date.now()): boolean {

@@ -21,8 +21,7 @@ public record TwoFactorLoginCommand(
 
 public record RefreshTokenCommand(string RefreshToken, string? UserAgent, string? IpAddress);
 
-public record LogoutCommand(
-    string UserId, string RefreshToken, string? UserAgent, string? IpAddress, Guid? SessionId = null);
+public record LogoutCommand(string? RefreshToken, string? UserAgent, string? IpAddress);
 
 public record ForgotPasswordCommand(string Email, string Language, string? UserAgent, string? IpAddress);
 

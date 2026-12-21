@@ -1,12 +1,13 @@
+import { createHash } from 'node:crypto';
 import { type BrowserContext, type Page, type Route, test as base, expect } from '@playwright/test';
 import { Api, type AuthTokens } from './api';
 import { t } from './i18n';
 import { runInfo } from './run';
 
 export const LANGUAGE_KEY = 'identityhub.lang';
-export const ACCESS_TOKEN_KEY = 'identityhub.accessToken';
-export const REFRESH_TOKEN_KEY = 'identityhub.refreshToken';
-export const USER_KEY = 'identityhub.user';
+export const SESSION_FLAG_KEY = 'identityhub.session';
+export const REFRESH_COOKIE = 'IdentityHub.Refresh';
+export const CLIENT_HEADER = { 'X-IdentityHub-Client': 'web' } as const;
 
 interface Allowance {
   readonly pattern: RegExp;
@@ -120,23 +121,38 @@ export async function loginViaUi(page: Page, email: string, password: string): P
   await page.getByRole('button', { name: t('auth.login.submit') }).click();
 }
 
-export async function seedSession(page: Page, auth: AuthTokens): Promise<void> {
+export async function signInPage(page: Page, email: string, password: string): Promise<AuthTokens> {
+  const response = await page.context().request.post(apiPath('/api/auth/login'), {
+    data: { email, password },
+    headers: { ...CLIENT_HEADER, Origin: runInfo().clientUrl },
+  });
+  expect(response.status(), 'sign-in should answer 200').toBe(200);
+  const body = (await response.json()) as { auth?: AuthTokens };
+  expect(body.auth, 'sign-in should return a session').toBeTruthy();
   await page.goto('/config.json');
-  await page.evaluate(
-    ({ keys, values }) => {
-      localStorage.setItem(keys.access, values.accessToken);
-      localStorage.setItem(keys.refresh, values.refreshToken);
-      localStorage.setItem(keys.user, JSON.stringify(values.user));
-    },
-    {
-      keys: { access: ACCESS_TOKEN_KEY, refresh: REFRESH_TOKEN_KEY, user: USER_KEY },
-      values: { accessToken: auth.accessToken, refreshToken: auth.refreshToken, user: auth.user },
-    },
-  );
+  await page.evaluate((key) => localStorage.setItem(key, '1'), SESSION_FLAG_KEY);
+  return body.auth!;
 }
 
-export function storedRefreshToken(page: Page): Promise<string | null> {
-  return page.evaluate((key) => localStorage.getItem(key), REFRESH_TOKEN_KEY);
+export function signInAsAdmin(page: Page): Promise<AuthTokens> {
+  const { admin } = runInfo();
+  return signInPage(page, admin.email, admin.password);
+}
+
+export async function refreshCookie(context: BrowserContext) {
+  const cookies = await context.cookies(apiPath('/api/auth/refresh-token'));
+  return cookies.find((cookie) => cookie.name === REFRESH_COOKIE) ?? null;
+}
+
+export async function refreshCookieFingerprint(context: BrowserContext): Promise<string | null> {
+  const cookie = await refreshCookie(context);
+  return cookie && cookie.value
+    ? createHash('sha256').update(cookie.value).digest('hex').slice(0, 12)
+    : null;
+}
+
+export function sessionFlag(page: Page): Promise<string | null> {
+  return page.evaluate((key) => localStorage.getItem(key), SESSION_FLAG_KEY);
 }
 
 export function apiPath(path: string): string {
@@ -154,6 +170,7 @@ export function fulfillProblem(route: Route, status: number, code?: string): Pro
     contentType: 'application/problem+json',
     headers: {
       'Access-Control-Allow-Origin': runInfo().clientUrl,
+      'Access-Control-Allow-Credentials': 'true',
       'Access-Control-Expose-Headers': 'X-Correlation-Id, Retry-After',
     },
     body: JSON.stringify({ status, title: 'E2E simulated response', ...(code ? { code } : {}) }),

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { t } from '../support/i18n';
-import { expect, loginViaUi, seedSession, test } from '../support/fixtures';
+import { expect, loginViaUi, signInPage, test } from '../support/fixtures';
 import { base32Decode, secondsLeftInStep, totp } from '../support/totp';
 
 async function currentCode(secret: Buffer): Promise<string> {
@@ -25,7 +25,7 @@ test('enables two-factor with the manual key and then requires a code to sign in
   issues.allowHttpStatus(400, 'the wrong two-factor code is rejected on purpose');
   issues.allowHttpStatus(401, 'the wrong two-factor code is rejected on purpose');
   const user = await api.register('two-factor');
-  await seedSession(page, await api.login(user.email, user.password));
+  await signInPage(page, user.email, user.password);
   await page.goto('/profile');
   await expect(page.getByText(t('profile.twoFactor.status.disabled'))).toBeVisible();
 

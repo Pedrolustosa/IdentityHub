@@ -5,7 +5,7 @@ using IdentityHub.Domain.Entities;
 
 namespace IdentityHub.Application.Features.Auth;
 
-public sealed record IssuedAuthSession(AuthResponse Response, RefreshToken RefreshToken);
+public sealed record IssuedAuthSession(AuthTokens Tokens, RefreshToken RefreshToken);
 
 public class AuthTokenIssuer(ITokenService tokenService, IRefreshTokenRepository refreshTokens, TimeProvider timeProvider)
 {
@@ -32,7 +32,7 @@ public class AuthTokenIssuer(ITokenService tokenService, IRefreshTokenRepository
 
         await refreshTokens.AddAsync(issued.Entity, cancellationToken);
         return new IssuedAuthSession(
-            new AuthResponse(access.Token, issued.Plaintext, access.ExpiresAt, user),
+            new AuthTokens(access.Token, issued.Plaintext, access.ExpiresAt, issued.Entity.ExpiresAt, user),
             issued.Entity);
     }
 

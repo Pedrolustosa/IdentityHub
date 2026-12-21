@@ -23,7 +23,6 @@ export function buildUser(overrides: Partial<User> = {}): User {
 export function buildAuthResponse(overrides: Partial<AuthResponse> = {}): AuthResponse {
   return {
     accessToken: createFakeJwt({ sub: 'user-1' }),
-    refreshToken: 'fake-refresh',
     expiresAt: '2030-01-01T00:15:00Z',
     user: buildUser(),
     mustChangePassword: false,

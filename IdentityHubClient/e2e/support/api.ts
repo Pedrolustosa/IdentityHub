@@ -11,7 +11,6 @@ export interface SessionUser {
 
 export interface AuthTokens {
   readonly accessToken: string;
-  readonly refreshToken: string;
   readonly user: SessionUser;
   readonly mustChangePassword: boolean;
 }

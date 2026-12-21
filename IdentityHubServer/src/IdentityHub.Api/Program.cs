@@ -23,6 +23,7 @@ builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration, builder.Environment);
 builder.Services.AddJwtAuthentication(builder.Configuration);
 builder.Services.AddCorsPolicy(builder.Configuration);
+builder.Services.AddRefreshCookie(builder.Configuration);
 builder.Services.AddForwardedHeadersSupport(builder.Configuration, builder.Environment);
 builder.Services.AddSwagger();
 builder.Services.AddRateLimiting(builder.Configuration);

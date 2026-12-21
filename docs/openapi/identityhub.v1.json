@@ -576,10 +576,6 @@
             "readOnly": true,
             "type": "boolean"
           },
-          "refreshToken": {
-            "nullable": true,
-            "type": "string"
-          },
           "user": {
             "$ref": "#/components/schemas/UserDto"
           }
@@ -1199,16 +1195,6 @@
         },
         "type": "object"
       },
-      "LogoutRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "refreshToken": {
-            "nullable": true,
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
       "MessageResponse": {
         "additionalProperties": false,
         "properties": {
@@ -1633,16 +1619,6 @@
             },
             "nullable": true,
             "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "RefreshTokenRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "refreshToken": {
-            "nullable": true,
-            "type": "string"
           }
         },
         "type": "object"
@@ -2263,6 +2239,12 @@
         "description": "Paste the access token.",
         "scheme": "bearer",
         "type": "http"
+      },
+      "RefreshCookie": {
+        "description": "HttpOnly refresh token cookie set at sign-in; the browser sends it, scripts cannot read it.",
+        "in": "cookie",
+        "name": "__Secure-IdentityHub.Refresh",
+        "type": "apiKey"
       }
     }
   },
@@ -4754,7 +4736,15 @@
         },
         "responses": {
           "204": {
-            "description": "No Content"
+            "description": "No Content",
+            "headers": {
+              "Set-Cookie": {
+                "description": "Sets or clears the HttpOnly refresh token cookie.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "400": {
             "content": {
@@ -5016,7 +5006,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "Set-Cookie": {
+                "description": "Sets or clears the HttpOnly refresh token cookie.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "400": {
             "content": {
@@ -5114,7 +5112,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "Set-Cookie": {
+                "description": "Sets or clears the HttpOnly refresh token cookie.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "400": {
             "content": {
@@ -5174,48 +5180,31 @@
     "/api/auth/logout": {
       "post": {
         "operationId": "Auth_Logout",
-        "requestBody": {
-          "content": {
-            "application/*\u002Bjson": {
-              "schema": {
-                "$ref": "#/components/schemas/LogoutRequest"
-              }
-            },
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LogoutRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LogoutRequest"
-              }
+        "parameters": [
+          {
+            "description": "Fixed client marker required on cookie-authenticated calls.",
+            "in": "header",
+            "name": "X-IdentityHub-Client",
+            "required": true,
+            "schema": {
+              "enum": [
+                "web"
+              ],
+              "type": "string"
             }
           }
-        },
+        ],
         "responses": {
           "204": {
-            "description": "No Content"
-          },
-          "400": {
-            "content": {
-              "application/problem\u002Bjson": {
+            "description": "No Content",
+            "headers": {
+              "Set-Cookie": {
+                "description": "Sets or clears the HttpOnly refresh token cookie.",
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "type": "string"
                 }
               }
-            },
-            "description": "The request is not valid."
-          },
-          "401": {
-            "content": {
-              "application/problem\u002Bjson": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Authentication is missing or no longer valid."
+            }
           },
           "403": {
             "content": {
@@ -5225,15 +5214,12 @@
                 }
               }
             },
-            "description": "The caller is not allowed to do this."
+            "description": "The request failed the cross-site checks (code csrf_rejected)."
           }
         },
         "security": [
           {
-            "Bearer": []
-          },
-          {
-            "ApiKey": []
+            "RefreshCookie": []
           }
         ],
         "summary": "End the current session",
@@ -5245,25 +5231,20 @@
     "/api/auth/refresh-token": {
       "post": {
         "operationId": "Auth_RefreshToken",
-        "requestBody": {
-          "content": {
-            "application/*\u002Bjson": {
-              "schema": {
-                "$ref": "#/components/schemas/RefreshTokenRequest"
-              }
-            },
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RefreshTokenRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RefreshTokenRequest"
-              }
+        "parameters": [
+          {
+            "description": "Fixed client marker required on cookie-authenticated calls.",
+            "in": "header",
+            "name": "X-IdentityHub-Client",
+            "required": true,
+            "schema": {
+              "enum": [
+                "web"
+              ],
+              "type": "string"
             }
           }
-        },
+        ],
         "responses": {
           "200": {
             "content": {
@@ -5283,17 +5264,15 @@
                 }
               }
             },
-            "description": "OK"
-          },
-          "400": {
-            "content": {
-              "application/problem\u002Bjson": {
+            "description": "OK",
+            "headers": {
+              "Set-Cookie": {
+                "description": "Sets or clears the HttpOnly refresh token cookie.",
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "type": "string"
                 }
               }
-            },
-            "description": "The request is not valid."
+            }
           },
           "401": {
             "content": {
@@ -5303,7 +5282,25 @@
                 }
               }
             },
-            "description": "Unauthorized"
+            "description": "The refresh token cookie is missing (code refresh_token_missing) or no longer valid; the cookie is cleared.",
+            "headers": {
+              "Set-Cookie": {
+                "description": "Sets or clears the HttpOnly refresh token cookie.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request failed the cross-site checks (code csrf_rejected)."
           },
           "429": {
             "content": {
@@ -5324,6 +5321,11 @@
             }
           }
         },
+        "security": [
+          {
+            "RefreshCookie": []
+          }
+        ],
         "summary": "Exchange a refresh token for new tokens",
         "tags": [
           "Authentication"
@@ -5674,7 +5676,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "Set-Cookie": {
+                "description": "Sets or clears the HttpOnly refresh token cookie.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "400": {
             "content": {

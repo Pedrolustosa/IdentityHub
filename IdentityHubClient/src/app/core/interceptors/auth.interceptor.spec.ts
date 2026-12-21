@@ -30,12 +30,14 @@ import {
 import { AuthService } from '../services/auth.service';
 import { NotificationService } from '../services/notification.service';
 import { TokenStorageService } from '../services/token-storage.service';
-import { authInterceptor } from './auth.interceptor';
+import {
+  CLIENT_HEADER,
+  CREDENTIALED_AUTH_ENDPOINTS,
+  authInterceptor,
+  isCredentialedAuthEndpoint,
+} from './auth.interceptor';
 
-const RENEWED = buildAuthResponse({
-  accessToken: 'renewed-access',
-  refreshToken: 'renewed-refresh',
-});
+const RENEWED = buildAuthResponse({ accessToken: 'renewed-access' });
 
 describe('authInterceptor', () => {
   useTestEnvironment();
@@ -176,6 +178,7 @@ describe('authInterceptor', () => {
     'forgot-password',
     'reset-password',
     'refresh-token',
+    'logout',
   ])('publicEndpoint %s_WithSession_HasNoAuthorizationHeader', (endpoint) => {
     signIn();
     http.post(api(`/api/auth/${endpoint}`), {}).subscribe();
@@ -185,17 +188,68 @@ describe('authInterceptor', () => {
     ).toBe(false);
   });
 
-  it.each(['change-password', 'logout'])(
-    'authenticatedAuthEndpoint %s_SendsBearerToken',
-    (endpoint) => {
-      signIn();
-      http.post(api(`/api/auth/${endpoint}`), {}).subscribe();
+  it('authenticatedAuthEndpoint change-password_SendsBearerTokenWithoutCredentials', () => {
+    signIn();
+    http.post(api('/api/auth/change-password'), {}).subscribe();
 
-      expect(
-        expectRequest('POST', `/api/auth/${endpoint}`).request.headers.has('Authorization'),
-      ).toBe(true);
+    const { request } = expectRequest('POST', '/api/auth/change-password');
+    expect(request.headers.has('Authorization')).toBe(true);
+    expect(request.withCredentials).toBe(false);
+    expect(request.headers.has(CLIENT_HEADER)).toBe(false);
+  });
+
+  it('credentialedEndpoints_AreExactlyTheFourCookieRoutes', () => {
+    expect([...CREDENTIALED_AUTH_ENDPOINTS]).toEqual([
+      '/api/auth/login',
+      '/api/auth/login/two-factor',
+      '/api/auth/refresh-token',
+      '/api/auth/logout',
+    ]);
+  });
+
+  it.each(['login', 'login/two-factor', 'refresh-token', 'logout'])(
+    'credentialedEndpoint %s_SendsTheCookieAndTheClientHeader',
+    (endpoint) => {
+      http.post(api(`/api/auth/${endpoint}`), null).subscribe();
+
+      const { request } = expectRequest('POST', `/api/auth/${endpoint}`);
+      expect(request.withCredentials).toBe(true);
+      expect(request.headers.get(CLIENT_HEADER)).toBe('web');
     },
   );
+
+  it.each([
+    '/api/auth/register',
+    '/api/auth/reset-password',
+    '/api/auth/change-password',
+    '/api/users/me',
+    '/api/oidc/session',
+  ])('otherApiRequest %s_DoesNotSendTheClientHeader', (path) => {
+    http.post(api(path), {}).subscribe();
+
+    const { request } = expectRequest('POST', path);
+    expect(request.headers.has(CLIENT_HEADER)).toBe(false);
+  });
+
+  it('externalRequest_ToACookieLookingPath_GetsNoCredentialsNorHeader', () => {
+    http.post('https://external.example.test/api/auth/refresh-token', null).subscribe();
+
+    const { request } = TestBed.inject(HttpTestingController).expectOne(
+      'https://external.example.test/api/auth/refresh-token',
+    );
+    expect(request.withCredentials).toBe(false);
+    expect(request.headers.has(CLIENT_HEADER)).toBe(false);
+  });
+
+  it.each([
+    ['https://localhost:5001/api/auth/refresh-token', true],
+    ['/api/auth/logout?x=1', true],
+    ['/api/auth/login/two-factor', true],
+    ['/api/auth/refresh-token-extra', false],
+    ['http://[invalid', false],
+  ])('isCredentialedAuthEndpoint %s_Is%s', (url, expected) => {
+    expect(isCredentialedAuthEndpoint(url)).toBe(expected);
+  });
 
   it('unauthorized_RefreshesTokenAndRepeatsTheRequestOnce', () => {
     signIn();

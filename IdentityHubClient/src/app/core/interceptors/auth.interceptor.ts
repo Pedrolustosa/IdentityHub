@@ -13,7 +13,25 @@ import {
 } from '../utils/refresh-error';
 
 const PUBLIC_ENDPOINTS =
-  /\/api\/auth\/(login\/two-factor|login|register|registration-roles|registration-options|refresh-token|forgot-password|reset-password|confirm-email|resend-confirmation)/;
+  /\/api\/auth\/(login\/two-factor|login|register|registration-roles|registration-options|refresh-token|logout|forgot-password|reset-password|confirm-email|resend-confirmation)/;
+
+export const CLIENT_HEADER = 'X-IdentityHub-Client';
+export const CLIENT_HEADER_VALUE = 'web';
+
+export const CREDENTIALED_AUTH_ENDPOINTS: readonly string[] = [
+  '/api/auth/login',
+  '/api/auth/login/two-factor',
+  '/api/auth/refresh-token',
+  '/api/auth/logout',
+];
+
+export function isCredentialedAuthEndpoint(url: string): boolean {
+  const path = url.split(/[?#]/, 1)[0];
+
+  return CREDENTIALED_AUTH_ENDPOINTS.some(
+    (endpoint) => path === endpoint || path.endsWith(endpoint),
+  );
+}
 
 function withToken(request: HttpRequest<unknown>, token: string): HttpRequest<unknown> {
   return request.clone({ setHeaders: { Authorization: `Bearer ${token}` } });
@@ -28,10 +46,16 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const isApiRequest = config.isApiRequest(request.url);
   const isProtected = isApiRequest && !PUBLIC_ENDPOINTS.test(request.url);
   const accessToken = storage.getAccessToken();
+  const isCredentialed = isApiRequest && isCredentialedAuthEndpoint(request.url);
 
   const apiRequest = isApiRequest
     ? request.clone({
-        setHeaders: { 'ngsw-bypass': 'true', [CORRELATION_HEADER]: createCorrelationId() },
+        setHeaders: {
+          'ngsw-bypass': 'true',
+          [CORRELATION_HEADER]: createCorrelationId(),
+          ...(isCredentialed ? { [CLIENT_HEADER]: CLIENT_HEADER_VALUE } : {}),
+        },
+        ...(isCredentialed ? { withCredentials: true } : {}),
       })
     : request;
   const outgoing = isProtected && accessToken ? withToken(apiRequest, accessToken) : apiRequest;
@@ -58,7 +82,7 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
         return throwError(() => error);
       }
 
-      if (error.status !== 401 || !isProtected || !storage.getRefreshToken()) {
+      if (error.status !== 401 || !isProtected || !accessToken) {
         return handlePasswordChange(error);
       }
 

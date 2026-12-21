@@ -14,6 +14,7 @@ import { provideToastr } from 'ngx-toastr';
 import { routes } from './app.routes';
 import { authInterceptor } from './core/interceptors/auth.interceptor';
 import { AppConfigService } from './core/services/app-config.service';
+import { AuthService } from './core/services/auth.service';
 import { getInitialLanguage } from './core/services/language.service';
 
 const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -21,7 +22,11 @@ const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    provideAppInitializer(() => inject(AppConfigService).load()),
+    provideAppInitializer(async () => {
+      const auth = inject(AuthService);
+      await inject(AppConfigService).load();
+      auth.restoreSession();
+    }),
     provideRouter(routes),
     provideHttpClient(withInterceptors([authInterceptor])),
     provideTranslateService({

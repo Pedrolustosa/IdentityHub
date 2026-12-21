@@ -1,36 +1,75 @@
 import { TestBed } from '@angular/core/testing';
 import { buildAuthResponse, buildUser } from '../../../testing/fixtures';
-import { createFakeJwt } from '../../../testing/fake-jwt';
 import { useTestEnvironment } from '../../../testing/test-base';
-import { TokenStorageService } from './token-storage.service';
+import { SESSION_FLAG_KEY, TokenStorageService, removeLegacyTokens } from './token-storage.service';
 
-function storedSession(accessToken: string, user: string = JSON.stringify(buildUser())): void {
-  localStorage.setItem('identityhub.accessToken', accessToken);
-  localStorage.setItem('identityhub.refreshToken', 'fake-refresh');
-  localStorage.setItem('identityhub.user', user);
+const LEGACY_KEYS = ['identityhub.accessToken', 'identityhub.refreshToken', 'identityhub.user'];
+
+function seedLegacySession(): void {
+  localStorage.setItem(LEGACY_KEYS[0], 'legacy-access');
+  localStorage.setItem(LEGACY_KEYS[1], 'legacy-refresh');
+  localStorage.setItem(LEGACY_KEYS[2], JSON.stringify(buildUser()));
 }
 
 describe('TokenStorageService', () => {
   useTestEnvironment();
 
-  it('save_PersistsTokensAndUser', () => {
+  let setItem: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    setItem = vi.spyOn(Storage.prototype, 'setItem');
+  });
+
+  it('save_KeepsTokensOnlyInMemory', () => {
     const service = TestBed.inject(TokenStorageService);
     const response = buildAuthResponse();
+    const localSet = vi.spyOn(localStorage, 'setItem');
+    const cookie = vi.spyOn(Document.prototype, 'cookie', 'set');
+    const indexed = { open: vi.fn() };
+    vi.stubGlobal('indexedDB', indexed);
 
     service.save(response);
 
     expect(service.getAccessToken()).toBe(response.accessToken);
-    expect(service.getRefreshToken()).toBe(response.refreshToken);
-    expect(JSON.parse(localStorage.getItem('identityhub.user')!)).toEqual(response.user);
+    expect(service.getExpiresAt()).toBe(Date.parse(response.expiresAt));
     expect(service.user()).toEqual(response.user);
+    expect(localStorage.length).toBe(1);
+    expect(localStorage.getItem(SESSION_FLAG_KEY)).toBe('1');
+    expect(localSet.mock.calls).toEqual([[SESSION_FLAG_KEY, '1']]);
+    expect(setItem).not.toHaveBeenCalled();
+    expect(sessionStorage.length).toBe(0);
+    expect(cookie).not.toHaveBeenCalled();
+    expect(document.cookie).toBe('');
+    expect(indexed.open).not.toHaveBeenCalled();
+    expect(window.name).not.toContain(response.accessToken);
+    expect(globalThis.location.href).not.toContain(response.accessToken);
   });
 
-  it('clear_RemovesEverySessionValue', () => {
+  it('save_WithAnUnreadableExpiry_KeepsTheTokenWithoutIt', () => {
+    const service = TestBed.inject(TokenStorageService);
+
+    service.save(buildAuthResponse({ expiresAt: 'soon' }));
+
+    expect(service.getExpiresAt()).toBeNull();
+    expect(service.getAccessToken()).not.toBeNull();
+  });
+
+  it('save_KeepsThePasswordChangeFlagFromTheResponse', () => {
+    const service = TestBed.inject(TokenStorageService);
+
+    service.save(buildAuthResponse({ mustChangePassword: true }));
+
+    expect(service.mustChangePassword()).toBe(true);
+  });
+
+  it('clear_ForgetsTheTokenAndDropsTheFlag', () => {
     const service = TestBed.inject(TokenStorageService);
     service.save(buildAuthResponse({ mustChangePassword: true }));
 
     service.clear();
 
+    expect(service.getAccessToken()).toBeNull();
+    expect(service.getExpiresAt()).toBeNull();
     expect(localStorage.length).toBe(0);
     expect(service.user()).toBeNull();
     expect(service.mustChangePassword()).toBe(false);
@@ -46,44 +85,84 @@ describe('TokenStorageService', () => {
     expect(localStorage.getItem('identityhub.lang')).toBe('pt');
   });
 
-  it('startup_WithStoredSession_RestoresUser', () => {
-    storedSession(createFakeJwt({ sub: 'user-1' }));
+  it('updateUser_ChangesOnlyMemory', () => {
+    const service = TestBed.inject(TokenStorageService);
+    service.save(buildAuthResponse());
+    const localSet = vi.spyOn(localStorage, 'setItem');
 
-    expect(TestBed.inject(TokenStorageService).user()).toEqual(buildUser());
+    service.updateUser(buildUser({ fullName: 'Renamed' }));
+
+    expect(service.user()?.fullName).toBe('Renamed');
+    expect(localSet).not.toHaveBeenCalled();
+    expect(setItem).not.toHaveBeenCalled();
   });
 
-  it('startup_WithoutRefreshToken_HasNoUser', () => {
-    storedSession(createFakeJwt());
-    localStorage.removeItem('identityhub.refreshToken');
+  it('startup_NeverRestoresASessionFromStorage', () => {
+    seedLegacySession();
+    localStorage.setItem(SESSION_FLAG_KEY, '1');
 
-    expect(TestBed.inject(TokenStorageService).user()).toBeNull();
+    const service = TestBed.inject(TokenStorageService);
+
+    expect(service.getAccessToken()).toBeNull();
+    expect(service.user()).toBeNull();
+    expect(service.hasSessionFlag()).toBe(true);
   });
 
-  it('startup_WithCorruptedUser_HasNoUser', () => {
-    storedSession(createFakeJwt(), '{not-json');
+  it('startup_RemovesTheLegacyTokenKeys', () => {
+    seedLegacySession();
+    localStorage.setItem('identityhub.lang', 'en');
 
-    expect(TestBed.inject(TokenStorageService).user()).toBeNull();
+    TestBed.inject(TokenStorageService);
+
+    for (const key of LEGACY_KEYS) {
+      expect(localStorage.getItem(key)).toBeNull();
+    }
+    expect(localStorage.getItem('identityhub.lang')).toBe('en');
   });
 
-  it('startup_WithPasswordChangeClaim_RequiresPasswordChange', () => {
-    storedSession(createFakeJwt({ sub: 'user-1', pwd_change: 'true' }));
+  it('removeLegacyTokens_IsIdempotentAndToleratesABrokenStorage', () => {
+    seedLegacySession();
 
-    expect(TestBed.inject(TokenStorageService).mustChangePassword()).toBe(true);
+    removeLegacyTokens();
+    removeLegacyTokens();
+
+    expect(localStorage.length).toBe(0);
+    expect(() =>
+      removeLegacyTokens({
+        removeItem: () => {
+          throw new Error('denied');
+        },
+      } as unknown as Storage),
+    ).not.toThrow();
+    expect(() => removeLegacyTokens(undefined)).not.toThrow();
   });
 
-  it('startup_WithNonAsciiClaims_StillReadsPasswordChangeClaim', () => {
-    storedSession(createFakeJwt({ name: 'Ânção ÿÿÿ >>>???', pwd_change: 'true' }));
+  it('hasSessionFlag_OnlyAcceptsTheExactMarker', () => {
+    const service = TestBed.inject(TokenStorageService);
 
-    expect(TestBed.inject(TokenStorageService).mustChangePassword()).toBe(true);
+    localStorage.setItem(SESSION_FLAG_KEY, 'true');
+    expect(service.hasSessionFlag()).toBe(false);
+
+    localStorage.setItem(SESSION_FLAG_KEY, '1');
+    expect(service.hasSessionFlag()).toBe(true);
   });
 
-  it.each([
-    ['without the claim', createFakeJwt({ sub: 'user-1' })],
-    ['with the claim set to false', createFakeJwt({ pwd_change: 'false' })],
-    ['that is malformed', 'not-a-jwt'],
-  ])('startup_WithToken %s_DoesNotRequirePasswordChange', (_case, token) => {
-    storedSession(token);
+  it('flagHelpers_WhenStorageThrows_DoNotBreakTheSession', () => {
+    const service = TestBed.inject(TokenStorageService);
+    vi.stubGlobal('localStorage', {
+      getItem: () => {
+        throw new Error('denied');
+      },
+      setItem: () => {
+        throw new Error('denied');
+      },
+      removeItem: () => {
+        throw new Error('denied');
+      },
+    });
 
-    expect(TestBed.inject(TokenStorageService).mustChangePassword()).toBe(false);
+    expect(() => service.save(buildAuthResponse())).not.toThrow();
+    expect(service.hasSessionFlag()).toBe(false);
+    expect(() => service.clear()).not.toThrow();
   });
 });

@@ -23,9 +23,9 @@ public class RefreshTokenCommandHandler(
     TimeProvider timeProvider,
     IAuthMetrics metrics,
     ILogger<RefreshTokenCommandHandler> logger)
-    : ICommandHandler<RefreshTokenCommand, AuthResponse>
+    : ICommandHandler<RefreshTokenCommand, AuthTokens>
 {
-    public async Task<Result<AuthResponse>> HandleAsync(RefreshTokenCommand command, CancellationToken cancellationToken)
+    public async Task<Result<AuthTokens>> HandleAsync(RefreshTokenCommand command, CancellationToken cancellationToken)
     {
         using var activity = IdentityHubTelemetry.StartActivity(SpanNames.AuthRefresh);
 
@@ -44,7 +44,7 @@ public class RefreshTokenCommandHandler(
         }
     }
 
-    private async Task<(Result<AuthResponse> Result, RefreshOutcome? Outcome)> RenewAsync(
+    private async Task<(Result<AuthTokens> Result, RefreshOutcome? Outcome)> RenewAsync(
         RefreshTokenCommand command, CancellationToken cancellationToken)
     {
         var hash = RefreshTokenHasher.Hash(command.RefreshToken);
@@ -78,7 +78,7 @@ public class RefreshTokenCommandHandler(
         return (await RotateAsync(stored, command, hash, cancellationToken), null);
     }
 
-    private static RefreshOutcome Classify(Result<AuthResponse> result) => result switch
+    private static RefreshOutcome Classify(Result<AuthTokens> result) => result switch
     {
         { IsSuccess: true } => RefreshOutcome.Success,
         { Code: ErrorCodes.RefreshTokenReused } => RefreshOutcome.Reused,
@@ -86,7 +86,7 @@ public class RefreshTokenCommandHandler(
         _ => RefreshOutcome.Invalid
     };
 
-    private async Task<Result<AuthResponse>> HandlePresentedRotatedAsync(
+    private async Task<Result<AuthTokens>> HandlePresentedRotatedAsync(
         RefreshToken stored,
         RefreshTokenCommand command,
         DateTime now,
@@ -105,7 +105,7 @@ public class RefreshTokenCommandHandler(
         return await ConfirmReuseAsync(stored, command, now - replacedAt, cancellationToken);
     }
 
-    private async Task<Result<AuthResponse>> RotateAsync(
+    private async Task<Result<AuthTokens>> RotateAsync(
         RefreshToken stored,
         RefreshTokenCommand command,
         string presentedHash,
@@ -153,10 +153,10 @@ public class RefreshTokenCommandHandler(
                 command.IpAddress, command.UserAgent, null, true),
             cancellationToken);
 
-        return Result<AuthResponse>.Success(issued.Response);
+        return Result<AuthTokens>.Success(issued.Tokens);
     }
 
-    private async Task<Result<AuthResponse>> RotateFromSessionTipAsync(
+    private async Task<Result<AuthTokens>> RotateFromSessionTipAsync(
         RefreshToken presented,
         RefreshTokenCommand command,
         CancellationToken cancellationToken,
@@ -173,7 +173,7 @@ public class RefreshTokenCommandHandler(
         return await RotateAsync(tip, command, tip.TokenHash, cancellationToken, depth);
     }
 
-    private async Task<Result<AuthResponse>> ConfirmReuseAsync(
+    private async Task<Result<AuthTokens>> ConfirmReuseAsync(
         RefreshToken stored,
         RefreshTokenCommand command,
         TimeSpan age,
@@ -183,15 +183,15 @@ public class RefreshTokenCommandHandler(
 
         if (!result.IsSuccess)
         {
-            return Result<AuthResponse>.Failure(result.Kind!.Value, result.Error!, result.Code);
+            return Result<AuthTokens>.Failure(result.Kind!.Value, result.Error!, result.Code);
         }
 
-        return Result<AuthResponse>.Failure(
+        return Result<AuthTokens>.Failure(
             ErrorKind.Unauthorized,
             "This refresh token was already used.",
             ErrorCodes.RefreshTokenReused);
     }
 
-    private static Result<AuthResponse> Invalid() =>
-        Result<AuthResponse>.Failure(ErrorKind.Unauthorized, "Invalid refresh token.");
+    private static Result<AuthTokens> Invalid() =>
+        Result<AuthTokens>.Failure(ErrorKind.Unauthorized, "Invalid refresh token.");
 }

@@ -3,6 +3,7 @@ using System.Diagnostics.Metrics;
 using System.Net;
 using System.Text.RegularExpressions;
 using IdentityHub.Api.Observability;
+using IdentityHub.Api.Security;
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Telemetry;
@@ -106,12 +107,10 @@ public sealed partial class TelemetryPrivacyTests
 
         await ApiTestFactory.LoginAsync(client, TestSecrets.AdminEmail, "Wrong-Password-1");
         await ApiTestFactory.LoginAsync(client, "ghost@identityhub.test", "Wrong-Password-1");
-        var login = await ApiTestFactory.ReadAsync(
-            await ApiTestFactory.LoginAsync(client, TestSecrets.AdminEmail, factory.AdminPassword));
-        var refreshToken = login.GetProperty("auth").GetProperty("refreshToken").GetString()!;
-        await ApiTestFactory.SendAsync(client, HttpMethod.Post, "/api/auth/refresh-token", new { refreshToken });
-        await ApiTestFactory.SendAsync(
-            client, HttpMethod.Post, "/api/auth/refresh-token", new { refreshToken = "not-a-real-token" });
+        var (_, _, refreshToken) = await ApiTestFactory.SignInAsync(client, TestSecrets.AdminEmail, factory.AdminPassword);
+        await ApiTestFactory.RefreshAsync(client, refreshToken);
+        await ApiTestFactory.RefreshAsync(client, "not-a-real-token");
+        await ApiTestFactory.RefreshAsync(client, refreshToken, (CookieCsrfGuard.HeaderName, string.Empty));
         await ApiTestFactory.SendAsync(
             client, HttpMethod.Post, "/api/auth/forgot-password", new { email = TestSecrets.AdminEmail });
         factory.Services.GetRequiredService<IdentityHubGauges>();
@@ -120,7 +119,9 @@ public sealed partial class TelemetryPrivacyTests
         var own = telemetry.All.Where(item => item.Instrument.StartsWith("identityhub.", StringComparison.Ordinal)).ToList();
 
         Assert.Equal(3, own.Count(item => item.Instrument == MetricNames.Logins));
-        Assert.Equal(2, own.Count(item => item.Instrument == MetricNames.Refresh));
+        Assert.Equal(3, own.Count(item => item.Instrument == MetricNames.Refresh));
+        Assert.Contains(own, item => item.Instrument == MetricNames.Refresh
+            && item.Tag(MetricNames.ResultTag) == IdentityHubMetrics.Value(RefreshOutcome.CsrfRejected));
         AssertSafeTags(own);
         Assert.DoesNotContain(own, item => item.Tags.Values.Any(value =>
             value?.ToString() is { } text
@@ -136,18 +137,13 @@ public sealed partial class TelemetryPrivacyTests
         using var spans = new ActivityCollector(IdentityHubTelemetry.Name, "Microsoft.AspNetCore");
         var traceparent = ("traceparent", spans.TraceParent);
 
-        var login = await ApiTestFactory.ReadAsync(
-            await ApiTestFactory.LoginAsync(client, TestSecrets.AdminEmail, factory.AdminPassword, traceparent));
-        var refreshToken = login.GetProperty("auth").GetProperty("refreshToken").GetString()!;
+        using var login = await ApiTestFactory.LoginAsync(
+            client, TestSecrets.AdminEmail, factory.AdminPassword, traceparent);
+        var refreshToken = ApiTestFactory.RefreshCookie(login)!;
         Assert.Equal(
-            HttpStatusCode.OK,
-            (await ApiTestFactory.SendAsync(
-                client, HttpMethod.Post, "/api/auth/refresh-token", new { refreshToken }, null, traceparent)).StatusCode);
+            HttpStatusCode.OK, (await ApiTestFactory.RefreshAsync(client, refreshToken, traceparent)).StatusCode);
         Assert.Equal(
-            HttpStatusCode.Unauthorized,
-            (await ApiTestFactory.SendAsync(
-                client, HttpMethod.Post, "/api/auth/refresh-token", new { refreshToken = "forged" }, null,
-                traceparent)).StatusCode);
+            HttpStatusCode.Unauthorized, (await ApiTestFactory.RefreshAsync(client, "forged", traceparent)).StatusCode);
 
         var refreshes = spans.Spans.Where(span => span.OperationName == SpanNames.AuthRefresh).ToList();
 

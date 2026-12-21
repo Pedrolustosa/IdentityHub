@@ -57,8 +57,13 @@ public sealed class SessionRevocationTests : IDisposable
             new JwtSecurityTokenHandler().ReadJwtToken(Access).Claims.Single(claim => claim.Type == type).Value;
     }
 
-    private static Tokens ReadTokens(JsonElement auth) =>
-        new(auth.GetProperty("accessToken").GetString()!, auth.GetProperty("refreshToken").GetString()!);
+    private static async Task<Tokens> ReadTokensAsync(HttpResponseMessage response, bool nested)
+    {
+        var body = await ApiTestFactory.ReadAsync(response);
+        var auth = nested ? body.GetProperty("auth") : body;
+
+        return new(auth.GetProperty("accessToken").GetString()!, ApiTestFactory.RefreshCookie(response)!);
+    }
 
     private Task<HttpResponseMessage> SendAsync(HttpMethod method, string url, string? token, object? body = null) =>
         ApiTestFactory.SendAsync(client, method, url, body, token);
@@ -69,20 +74,29 @@ public sealed class SessionRevocationTests : IDisposable
         Assert.True(response.IsSuccessStatusCode, $"{method} {url}: {await response.Content.ReadAsStringAsync()}");
     }
 
-    private async Task<Tokens> LoginAsync(string email = MemberEmail, string? secret = null) => ReadTokens(
-        (await ApiTestFactory.ReadAsync(await ApiTestFactory.LoginAsync(client, email, secret ?? password))).GetProperty("auth"));
+    private async Task<Tokens> LoginAsync(string email = MemberEmail, string? secret = null)
+    {
+        using var response = await ApiTestFactory.LoginAsync(client, email, secret ?? password);
+
+        return await ReadTokensAsync(response, nested: true);
+    }
 
     private Task<Tokens> AdminAsync() => LoginAsync(TestSecrets.AdminEmail, factory.AdminPassword);
 
-    private Task<HttpResponseMessage> RefreshAsync(Tokens tokens) =>
-        SendAsync(HttpMethod.Post, "/api/auth/refresh-token", null, new { refreshToken = tokens.Refresh });
+    private Task<HttpResponseMessage> RefreshAsync(Tokens tokens) => ApiTestFactory.RefreshAsync(client, tokens.Refresh);
+
+    private async Task LogoutAsync(string token, string refresh)
+    {
+        using var response = await ApiTestFactory.LogoutAsync(client, refresh, token);
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+    }
 
     private async Task<Tokens> RenewAsync(Tokens tokens)
     {
         using var response = await RefreshAsync(tokens);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        return ReadTokens(await ApiTestFactory.ReadAsync(response));
+        return await ReadTokensAsync(response, nested: false);
     }
 
     private async Task<string> CreateUserAsync(string email = MemberEmail)
@@ -128,7 +142,7 @@ public sealed class SessionRevocationTests : IDisposable
         var tokens = await LoginAsync();
         await AcceptedAsync(tokens);
 
-        await SucceedAsync(HttpMethod.Post, "/api/auth/logout", tokens.Access, new { refreshToken = tokens.Refresh });
+        await LogoutAsync(tokens.Access, tokens.Refresh);
 
         await RejectedAsync(tokens.Access, "session_revoked");
         Assert.Equal(HttpStatusCode.Unauthorized, (await RefreshAsync(tokens)).StatusCode);
@@ -141,7 +155,7 @@ public sealed class SessionRevocationTests : IDisposable
         var old = await LoginAsync();
         var current = await RenewAsync(old);
 
-        await SucceedAsync(HttpMethod.Post, "/api/auth/logout", current.Access, new { refreshToken = old.Refresh });
+        await LogoutAsync(current.Access, old.Refresh);
 
         await RejectedAsync(current.Access, "session_revoked");
     }
@@ -293,8 +307,7 @@ public sealed class SessionRevocationTests : IDisposable
     {
         await CreateUserAsync();
         var tokens = await LoginAsync();
-        await SucceedAsync(
-            HttpMethod.Post, "/api/auth/logout", tokens.Access, new { refreshToken = tokens.Refresh });
+        await LogoutAsync(tokens.Access, tokens.Refresh);
 
         using var started = await SendAsync(HttpMethod.Post, "/api/oidc/session", tokens.Access);
         using var ended = await SendAsync(HttpMethod.Delete, "/api/oidc/session", tokens.Access);
@@ -451,7 +464,7 @@ public sealed class SessionRevocationTests : IDisposable
     {
         await CreateUserAsync();
         var tokens = await LoginAsync();
-        await SucceedAsync(HttpMethod.Post, "/api/auth/logout", tokens.Access, new { refreshToken = tokens.Refresh });
+        await LogoutAsync(tokens.Access, tokens.Refresh);
 
         for (var index = 0; index < 3; index++)
         {

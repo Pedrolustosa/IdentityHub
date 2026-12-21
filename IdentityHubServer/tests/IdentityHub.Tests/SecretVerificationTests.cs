@@ -35,12 +35,12 @@ public sealed class SecretVerificationTests : IDisposable
 
     private sealed record Tokens(string Access, string Refresh);
 
-    private static Tokens ReadTokens(JsonElement auth) =>
-        new(auth.GetProperty("accessToken").GetString()!, auth.GetProperty("refreshToken").GetString()!);
+    private async Task<Tokens> LoginAsync(string email, string? secret = null)
+    {
+        var session = await ApiTestFactory.SignInAsync(client, email, secret ?? password);
 
-    private async Task<Tokens> LoginAsync(string email, string? secret = null) => ReadTokens(
-        (await ApiTestFactory.ReadAsync(await ApiTestFactory.LoginAsync(client, email, secret ?? password)))
-            .GetProperty("auth"));
+        return new(session.Access, session.Refresh);
+    }
 
     private async Task<(string UserId, string Email, Tokens Tokens)> CreateUserAsync()
     {
@@ -136,9 +136,9 @@ public sealed class SecretVerificationTests : IDisposable
             new { currentPassword = password, newPassword = next, confirmNewPassword = next },
             user.Tokens.Access);
         Assert.Equal(HttpStatusCode.NoContent, changed.StatusCode);
+        Assert.True(ApiTestFactory.ClearsRefreshCookie(changed));
 
-        using var refresh = await ApiTestFactory.SendAsync(
-            client, HttpMethod.Post, "/api/auth/refresh-token", new { refreshToken = second.Refresh });
+        using var refresh = await ApiTestFactory.RefreshAsync(client, second.Refresh);
         Assert.Equal(HttpStatusCode.Unauthorized, refresh.StatusCode);
     }
 
@@ -154,8 +154,7 @@ public sealed class SecretVerificationTests : IDisposable
             user.Tokens.Access);
         Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
 
-        using var refresh = await ApiTestFactory.SendAsync(
-            client, HttpMethod.Post, "/api/auth/refresh-token", new { refreshToken = second.Refresh });
+        using var refresh = await ApiTestFactory.RefreshAsync(client, second.Refresh);
         Assert.Equal(HttpStatusCode.OK, refresh.StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await ApiTestFactory.LoginAsync(client, user.Email, password)).StatusCode);
     }
@@ -178,9 +177,9 @@ public sealed class SecretVerificationTests : IDisposable
             client, HttpMethod.Post, "/api/auth/reset-password",
             new { email = user.Email, token, newPassword = next });
         Assert.Equal(HttpStatusCode.OK, reset.StatusCode);
+        Assert.True(ApiTestFactory.ClearsRefreshCookie(reset));
 
-        using var refresh = await ApiTestFactory.SendAsync(
-            client, HttpMethod.Post, "/api/auth/refresh-token", new { refreshToken = session.Refresh });
+        using var refresh = await ApiTestFactory.RefreshAsync(client, session.Refresh);
         Assert.Equal(HttpStatusCode.Unauthorized, refresh.StatusCode);
 
         using var check = factory.Services.CreateScope();

@@ -13,22 +13,23 @@ public class LogoutCommandHandler(
 {
     public async Task<Result<Unit>> HandleAsync(LogoutCommand command, CancellationToken cancellationToken)
     {
-        var stored = await refreshTokens.GetByHashAsync(
-            RefreshTokenHasher.Hash(command.RefreshToken), cancellationToken);
+        var stored = string.IsNullOrWhiteSpace(command.RefreshToken)
+            ? null
+            : await refreshTokens.GetByHashAsync(RefreshTokenHasher.Hash(command.RefreshToken), cancellationToken);
 
-        var sessionId = stored is not null && stored.UserId == command.UserId ? stored.SessionId : command.SessionId;
-
-        if (sessionId is { } current)
+        if (stored is null)
         {
-            await refreshTokens.RevokeSessionAsync(command.UserId, current, cancellationToken);
-            await refreshTokens.SaveChangesAsync(cancellationToken);
-
-            sessions.InvalidateSession(current);
+            return Result<Unit>.Success(Unit.Value);
         }
+
+        await refreshTokens.RevokeSessionAsync(stored.UserId, stored.SessionId, cancellationToken);
+        await refreshTokens.SaveChangesAsync(cancellationToken);
+
+        sessions.InvalidateSession(stored.SessionId);
 
         await audit.TryRecordAsync(
             new AuditEntry(
-                AuditAction.Logout, command.UserId, null, null, null, command.IpAddress, command.UserAgent, null, true),
+                AuditAction.Logout, stored.UserId, null, null, null, command.IpAddress, command.UserAgent, null, true),
             cancellationToken);
 
         return Result<Unit>.Success(Unit.Value);

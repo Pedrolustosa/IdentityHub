@@ -1,7 +1,7 @@
 import type { APIRequestContext } from '@playwright/test';
 import { bearer, newPassword, type Api, type TestUser } from '../support/api';
 import { t } from '../support/i18n';
-import { apiPath, expect, seedSession, test } from '../support/fixtures';
+import { apiPath, expect, signInPage, test } from '../support/fixtures';
 
 async function createKey(
   request: APIRequestContext,
@@ -37,7 +37,7 @@ test('changing the password revokes every API key of the user', async ({ page, a
   const other = await api.register('key-other');
   const keys = await keysOf(api, page.request, user);
   const [otherKey] = await keysOf(api, page.request, other);
-  await seedSession(page, await api.login(user.email, user.password));
+  await signInPage(page, user.email, user.password);
 
   await page.goto('/change-password');
   await expect(page.getByTestId('change-password-api-keys-notice')).toHaveText(

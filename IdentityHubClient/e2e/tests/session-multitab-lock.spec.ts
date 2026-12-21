@@ -4,8 +4,8 @@ import {
   apiRoute,
   expect,
   fulfillProblem,
-  seedSession,
-  storedRefreshToken,
+  refreshCookieFingerprint,
+  signInPage,
   test,
 } from '../support/fixtures';
 
@@ -19,7 +19,7 @@ test('two tabs that get 401 together send a single refresh and both stay signed 
 }) => {
   issues.allowHttpStatus(401, 'both tabs get a simulated 401 at the same time');
   const user = await api.register('multitab');
-  await seedSession(page, await api.login(user.email, user.password));
+  await signInPage(page, user.email, user.password);
   const context = page.context();
   const second = await context.newPage();
   for (const tab of [page, second]) {
@@ -66,5 +66,5 @@ test('two tabs that get 401 together send a single refresh and both stay signed 
   expect(
     reuse.filter((entry) => entry.actorEmail === user.email || entry.targetEmail === user.email),
   ).toEqual([]);
-  expect(await storedRefreshToken(second)).toBe(await storedRefreshToken(page));
+  expect(await refreshCookieFingerprint(context)).not.toBeNull();
 });

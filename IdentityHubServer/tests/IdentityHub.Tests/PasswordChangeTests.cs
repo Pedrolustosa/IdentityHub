@@ -32,20 +32,19 @@ public class PasswordChangeTests
         using var factory = new ApiTestFactory();
         using var client = factory.CreateHttpsClient();
 
-        var login = await LoginAsync(client, factory.AdminPassword);
+        var (login, _, firstRefresh) = await ApiTestFactory.SignInAsync(client, TestSecrets.AdminEmail, factory.AdminPassword);
         var auth = login.GetProperty("auth");
         Assert.True(login.GetProperty("mustChangePassword").GetBoolean());
         Assert.True(auth.GetProperty("mustChangePassword").GetBoolean());
         Assert.False(auth.GetProperty("user").TryGetProperty("mustChangePassword", out _));
         Assert.True(HasClaim(auth.GetProperty("accessToken").GetString()!));
 
-        var refreshed = await ApiTestFactory.ReadAsync(await ApiTestFactory.SendAsync(
-            client, HttpMethod.Post, "/api/auth/refresh-token",
-            new { refreshToken = auth.GetProperty("refreshToken").GetString() }));
+        using var refreshResponse = await ApiTestFactory.RefreshAsync(client, firstRefresh);
+        var refreshed = await ApiTestFactory.ReadAsync(refreshResponse);
         Assert.True(refreshed.GetProperty("mustChangePassword").GetBoolean());
 
         var token = refreshed.GetProperty("accessToken").GetString()!;
-        var refreshToken = refreshed.GetProperty("refreshToken").GetString();
+        var refreshToken = ApiTestFactory.RefreshCookie(refreshResponse);
 
         foreach (var (method, url) in new[]
                  {
@@ -69,7 +68,7 @@ public class PasswordChangeTests
             HttpStatusCode.NoContent, (await ChangeAsync(client, token, factory.AdminPassword, newPassword)).StatusCode);
         Assert.Equal(
             HttpStatusCode.Unauthorized,
-            (await ApiTestFactory.SendAsync(client, HttpMethod.Post, "/api/auth/refresh-token", new { refreshToken })).StatusCode);
+            (await ApiTestFactory.RefreshAsync(client, refreshToken)).StatusCode);
 
         var second = await LoginAsync(client, newPassword);
         var secondToken = second.GetProperty("auth").GetProperty("accessToken").GetString()!;
@@ -122,14 +121,12 @@ public class PasswordChangeTests
     {
         using var factory = new ApiTestFactory();
         using var client = factory.CreateHttpsClient();
-        var auth = (await LoginAsync(client, factory.AdminPassword)).GetProperty("auth");
+        var (_, access, refresh) = await ApiTestFactory.SignInAsync(client, TestSecrets.AdminEmail, factory.AdminPassword);
 
-        var response = await ApiTestFactory.SendAsync(
-            client, HttpMethod.Post, "/api/auth/logout",
-            new { refreshToken = auth.GetProperty("refreshToken").GetString() },
-            auth.GetProperty("accessToken").GetString());
+        var response = await ApiTestFactory.LogoutAsync(client, refresh, access);
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.True(ApiTestFactory.ClearsRefreshCookie(response));
     }
 
     [Fact]

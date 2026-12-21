@@ -4,6 +4,7 @@ using System.Threading.RateLimiting;
 using IdentityHub.Api.Authentication;
 using IdentityHub.Api.Authorization;
 using IdentityHub.Api.Observability;
+using IdentityHub.Api.Security;
 using IdentityHub.Application.Common;
 using IdentityHub.Infrastructure.Services;
 using Microsoft.AspNetCore.Authentication;
@@ -39,6 +40,8 @@ public static class ServiceCollectionExtensions
     public const int ApiKeyRequestsPerMinute = 60;
     public const int UserRequestsPerMinute = 10;
     public const int AuditVerificationsPerMinute = 2;
+
+    public static readonly TimeSpan CorsPreflightMaxAge = TimeSpan.FromMinutes(10);
 
     public static IServiceCollection AddJwtAuthentication(this IServiceCollection services, IConfiguration configuration)
     {
@@ -129,12 +132,21 @@ public static class ServiceCollectionExtensions
                 Description = "Paste a personal API key (ihk_...)."
             });
 
+            options.AddSecurityDefinition(RefreshCookieOptions.SchemeName, new OpenApiSecurityScheme
+            {
+                Name = RefreshCookieOptions.SecureName,
+                Type = SecuritySchemeType.ApiKey,
+                In = ParameterLocation.Cookie,
+                Description = "HttpOnly refresh token cookie set at sign-in; the browser sends it, scripts cannot read it."
+            });
+
             options.CustomOperationIds(api => OpenApiTags.OperationId(
                 api.ActionDescriptor.RouteValues["controller"], api.ActionDescriptor.RouteValues["action"]));
             options.TagActionsBy(api => [OpenApiTags.For(api.ActionDescriptor.RouteValues["controller"])]);
             options.OrderActionsBy(api => $"{api.RelativePath}:{api.HttpMethod}");
             options.OperationFilter<SecurityRequirementsOperationFilter>();
             options.OperationFilter<StandardResponsesOperationFilter>();
+            options.OperationFilter<RefreshCookieOperationFilter>();
             options.SchemaFilter<ProblemDetailsSchemaFilter>();
         });
 
@@ -151,8 +163,17 @@ public static class ServiceCollectionExtensions
                     .AllowAnyHeader()
                     .AllowAnyMethod()
                     .AllowCredentials()
+                    .SetPreflightMaxAge(CorsPreflightMaxAge)
                     .WithExposedHeaders(
                         Microsoft.Net.Http.Headers.HeaderNames.RetryAfter, CorrelationIdMiddleware.HeaderName)));
+
+        return services;
+    }
+
+    public static IServiceCollection AddRefreshCookie(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.Configure<RefreshCookieOptions>(configuration.GetSection(RefreshCookieOptions.SectionName));
+        services.AddSingleton<IRefreshCookie, RefreshCookie>();
 
         return services;
     }

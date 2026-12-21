@@ -1,4 +1,5 @@
 using IdentityHub.Api.Authentication;
+using IdentityHub.Api.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc.ApiExplorer;
 
@@ -10,6 +11,18 @@ public static class EndpointAuthorization
         [ApiKeyAuthenticationDefaults.JwtOnly, ApiKeyAuthenticationDefaults.Scheme];
 
     public static IReadOnlyList<string> Schemes(ApiDescription api)
+    {
+        if (api.ActionDescriptor.EndpointMetadata.OfType<CookieCsrfGuardAttribute>().Any())
+        {
+            return [RefreshCookieOptions.SchemeName];
+        }
+
+        return AuthorizationSchemes(api);
+    }
+
+    public static bool RequiresAuthorization(ApiDescription api) => AuthorizationSchemes(api).Count > 0;
+
+    private static IReadOnlyList<string> AuthorizationSchemes(ApiDescription api)
     {
         var metadata = api.ActionDescriptor.EndpointMetadata;
 
@@ -33,6 +46,4 @@ public static class EndpointAuthorization
 
         return schemes.Count == 0 ? DefaultSchemes : schemes;
     }
-
-    public static bool RequiresAuthorization(ApiDescription api) => Schemes(api).Count > 0;
 }

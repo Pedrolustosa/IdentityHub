@@ -16,7 +16,8 @@ public enum RefreshOutcome
     Expired,
     Invalid,
     Reused,
-    Unavailable
+    Unavailable,
+    CsrfRejected
 }
 
 public enum PasswordChangeSource

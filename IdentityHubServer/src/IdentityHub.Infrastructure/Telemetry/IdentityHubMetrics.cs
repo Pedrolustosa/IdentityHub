@@ -130,6 +130,7 @@ public sealed class IdentityHubMetrics : IAuthMetrics, ISecurityMetrics, IOperat
         RefreshOutcome.Invalid => "invalid",
         RefreshOutcome.Reused => "reused",
         RefreshOutcome.Unavailable => "unavailable",
+        RefreshOutcome.CsrfRejected => "csrf_rejected",
         _ => "unknown"
     };
 

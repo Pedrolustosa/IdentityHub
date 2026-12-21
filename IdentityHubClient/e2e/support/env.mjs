@@ -14,8 +14,6 @@ export const E2E_DIR = path('../');
 export const TMP_DIR = path('../.tmp/');
 export const API_DATA_DIR = path('../.tmp/api/');
 export const RUN_FILE = path('../.tmp/run.json');
-export const AUTH_DIR = path('../.auth/');
-export const ADMIN_STATE = path('../.auth/admin.json');
 
 export const CLIENT_DIST = path('../../dist/IdentityHubClient/browser/');
 export const I18N_DIR = path('../../public/i18n/');

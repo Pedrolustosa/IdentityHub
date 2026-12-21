@@ -225,6 +225,11 @@
       "invalidLink": "This confirmation link is invalid or incomplete.",
       "failedHint": "Sign in with your email and password to request a new confirmation link.",
       "goToLogin": "Go to sign in"
+    },
+    "sessionUnavailable": {
+      "title": "Your session could not be restored",
+      "message": "The server did not answer right now. Your session was kept; try again in a moment.",
+      "retry": "Try again"
     }
   },
   "changePassword": {
@@ -657,7 +662,8 @@
       "password_unchanged": "The new password must be different from the current one.",
       "invalid_confirmation_token": "This confirmation link is invalid or has expired."
     },
-    "emailNotConfirmed": "Confirm your email before signing in. Look for the link we sent to your inbox."
+    "emailNotConfirmed": "Confirm your email before signing in. Look for the link we sent to your inbox.",
+    "csrfRejected": "The request could not be completed. Reload the page."
   },
   "apiKeys": {
     "title": "API keys",

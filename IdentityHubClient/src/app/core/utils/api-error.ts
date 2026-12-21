@@ -10,6 +10,7 @@ const CODE_KEYS: Readonly<Record<string, string>> = {
   session_revoked: 'errors.sessionRevoked',
   session_validation_unavailable: 'errors.sessionValidationUnavailable',
   refresh_token_reused: 'errors.sessionCompromised',
+  csrf_rejected: 'errors.csrfRejected',
   privilege_escalation: 'errors.privilegeEscalation',
   admin_account_restricted: 'errors.adminAccountRestricted',
   email_not_confirmed: 'errors.emailNotConfirmed',

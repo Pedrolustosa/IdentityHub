@@ -1,10 +1,11 @@
 import type { Page } from '@playwright/test';
 import { bearer, type TestRole } from '../support/api';
-import { ADMIN_STATE } from '../support/env.mjs';
 import { t } from '../support/i18n';
-import { apiPath, expect, seedSession, test } from '../support/fixtures';
+import { apiPath, expect, signInAsAdmin, signInPage, test } from '../support/fixtures';
 
-test.use({ storageState: ADMIN_STATE });
+test.beforeEach(async ({ page }) => {
+  await signInAsAdmin(page);
+});
 
 const REASON = 'E2E temporary access check';
 
@@ -43,9 +44,8 @@ test('an approved request grants the permission and a denied one does not', asyn
   const sessions = new Map<string, string>();
   for (const user of [approved, denied]) {
     const userPage = await (await openContext()).newPage();
-    const session = await api.login(user.email, user.password);
+    const session = await signInPage(userPage, user.email, user.password);
     sessions.set(user.email, session.accessToken);
-    await seedSession(userPage, session);
     await requestRole(userPage, role);
     await expect(userPage.getByText(REASON)).toBeVisible();
     expect(await auditFor(session.accessToken)).toBe(403);
