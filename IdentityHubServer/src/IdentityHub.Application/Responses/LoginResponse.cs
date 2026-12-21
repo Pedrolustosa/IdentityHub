@@ -4,7 +4,6 @@ public record LoginResponse(bool RequiresTwoFactor, string? ChallengeToken, Auth
 {
     public bool MustChangePassword => Auth?.MustChangePassword ?? false;
 
-    public static LoginResponse Authenticated(AuthResponse auth) => new(false, null, auth);
-
-    public static LoginResponse TwoFactorRequired(string challengeToken) => new(true, challengeToken, null);
+    public static LoginResponse From(LoginResult result) =>
+        new(result.RequiresTwoFactor, result.ChallengeToken, result.Auth is { } auth ? AuthResponse.From(auth) : null);
 }

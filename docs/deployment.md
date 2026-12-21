@@ -10,6 +10,7 @@ HTTPS, production rules, reverse proxies, probes and how releases are cut and in
   - [In production](#in-production)
     - [Client IP address](#client-ip-address)
 - [Client runtime configuration](#client-runtime-configuration)
+  - [Refresh cookie](#refresh-cookie)
 - [Cabeçalhos de segurança do cliente](#cabeçalhos-de-segurança-do-cliente)
 - [Production](#production)
   - [Trusted proxies](#trusted-proxies)
@@ -93,6 +94,36 @@ Keep `apiUrl` empty in that environment.
 ### Different origin
 
 Set `apiUrl` to the public `https` base of the API and configure `Cors:Origins` on the API with the exact client origin (no wildcards).
+
+The CORS policy allows credentials, so the browser can send the [refresh cookie](#refresh-cookie) to `login`, `login/two-factor`, `refresh-token` and `logout`. It answers only the origins in `Cors:Origins`, never `*`. It allows the `X-IdentityHub-Client` header and lets the browser cache the preflight for 10 minutes. A proxy in front of the API must pass `Access-Control-Allow-Credentials`, `Set-Cookie` and `Cookie` through unchanged.
+
+### Refresh cookie
+
+The web client keeps the access token only in memory and the refresh token only in an `HttpOnly` cookie set by the API ([how it works](authentication.md#armazenamento-de-tokens-no-cliente)). Where the client is served decides whether that cookie works:
+
+| Topology | Example | `SameSite` |
+|---|---|---|
+| Same origin, behind a reverse proxy (recommended) | `https://id.example.com` serves the client and proxies `/api/` | `Strict` (default) |
+| Same site, different hosts | Client on `https://app.example.com`, API on `https://api.example.com` | `Strict` (default). Both must be `https` and share the registrable domain |
+| Different sites | Client on `https://example-app.com`, API on `https://example-id.net` | `None`, by opt-in. Discouraged |
+
+`SameSite=None` sends the cookie to the API from any site, so it relies on the [cross-site checks](authentication.md#cross-site-protection) alone, and browsers that block third-party cookies will drop it, which signs users out on every reload. Prefer a reverse proxy or a shared parent domain.
+
+Settings in `Auth:RefreshCookie`:
+
+| Key | Default | Meaning |
+|---|---|---|
+| `Name` | `__Secure-IdentityHub.Refresh` (`IdentityHub.Refresh` without `Secure`) | Cookie name. Outside Development, with `Secure = Always`, it must start with `__Secure-` |
+| `SameSite` | `Strict` | `Strict`, `Lax` or `None` |
+| `Secure` | `Always` | `Always` or `SameAsRequest`. Outside Development only `Always` is accepted |
+| `AllowCrossSite` | `false` | Must be `true` to use `SameSite = None` outside Development |
+| `Path` | `PathBase` + `/api/auth` | Override only when a proxy rewrites the path. Must start with `/` |
+
+Outside Development the API does not start when these rules are broken, and with `SameSite = None` it also requires every `Cors:Origins` entry to be `https` and logs the warning `REFRESH_COOKIE_CROSS_SITE` on startup. The cookie never sets `Domain`, so it belongs to the API host only.
+
+`appsettings.Development.json` uses `SameSite = None` with `AllowCrossSite = true`, because the development client (`http://localhost:4200`) and API (`https://localhost:5001`) differ in scheme and are therefore different sites.
+
+The CSP `connect-src` of the client must list the API origin when `apiUrl` is absolute ([baseline](#csp-baseline)); the cookie does not change that.
 
 ## Cabeçalhos de segurança do cliente
 
@@ -249,6 +280,7 @@ Any environment other than `Development` follows these rules, besides the ones f
 | `Email:Smtp:SecurityMode` | `StartTls` or `SslOnConnect`; `None` is refused (see [SMTP security](#smtp-security)) |
 | `AllowedHosts` | Lists the accepted host names, separated by `;`. Each entry is checked: empty entries, `*`, other wildcards and local hosts are refused; a leading subdomain wildcard such as `*.example.com` is accepted |
 | `Cors:Origins` | At least one origin, all `https`, without wildcards or local hosts |
+| `Auth:RefreshCookie` | `Secure = Always`, a `__Secure-` name, and `SameSite = None` only with `AllowCrossSite = true` (see [Refresh cookie](#refresh-cookie)) |
 | `App:ClientBaseUrl`, `Oidc:LoginUiUrl` | Absolute `https` URLs on a host that is not local |
 | `RateLimiting:Enabled` | Cannot be `false` |
 | `Backup:Enabled` | May be `false`, but the API logs the warning `BACKUP_DISABLED` on startup |
@@ -312,6 +344,10 @@ Run a **single instance** of the API: the audit log chain is ordered inside the 
 Deploying a build that includes the `HashRefreshTokens` migration **ends every session**: all refresh tokens are revoked and every user's `TokenVersion` is incremented, so access tokens already in circulation stop working immediately. Users must sign in again.
 
 Database backups taken **before** that migration still contain refresh tokens in plaintext. Those values are revoked in the migrated database, but the old backup files remain sensitive: protect or discard them according to your retention policy. See the [operations runbook](operacao.md#deploy).
+
+### RevokeRefreshTokensForCookieDelivery migration
+
+Deploying the build that moves the refresh token into the cookie **signs everyone out**. The `RevokeRefreshTokensForCookieDelivery` migration revokes every active refresh token and increments every user's `TokenVersion`, so the tokens that the old client kept in `localStorage` stop working at once. Users sign in again and get the cookie. The old client keys are deleted by the new client on its first start. The migration changes data only; to undo it, restore the backup taken before the deploy ([rollback](operacao.md#rollback)).
 
 ### Trusted proxies
 
@@ -437,9 +473,10 @@ Os pacotes não são assinados com chave própria: o atestado cobre a verificaç
 
 ### Migrations que exigem cuidado
 
-Dois exemplos do motivo de o backup antes do deploy ser obrigatório:
+Exemplos do motivo de o backup antes do deploy ser obrigatório:
 
 - `HashRefreshTokens` revoga todos os refresh tokens e incrementa o `TokenVersion` de todos os usuários: **todos precisam entrar de novo** ([detalhes](#hashrefreshtokens-migration)). Backups feitos antes dela ainda guardam refresh tokens em texto puro.
+- `RevokeRefreshTokensForCookieDelivery` faz o mesmo na troca do refresh token para o cookie `HttpOnly`: **este deploy desconecta todo mundo** ([detalhes](#revokerefreshtokensforcookiedelivery-migration)). O `Down()` é vazio; voltar exige o backup.
 - `AddAuditIntegrity` cria gatilhos que bloqueiam alteração e exclusão na auditoria. Voltar o binário sem restaurar o banco deixa uma versão antiga diante de um esquema que ela não conhece.
 
 Migrations que removem dados (por exemplo, limpeza de registros órfãos) seguem a mesma regra: sem o backup anterior, o que foi removido não volta.

@@ -10,6 +10,7 @@ public static class StartupWarnings
     public const string SmtpSecurityModePortMismatch = "SMTP_SECURITY_MODE_PORT_MISMATCH";
     public const string TelemetryInsecureEndpoint = "TELEMETRY_INSECURE_ENDPOINT";
     public const string PublicRoleHasPermissions = "PUBLIC_ROLE_HAS_PERMISSIONS";
+    public const string RefreshCookieCrossSite = "REFRESH_COOKIE_CROSS_SITE";
 
     public static async Task<IReadOnlyList<(string Role, int Permissions)>> CollectPublicRolesAsync(IServiceProvider services)
     {
@@ -45,6 +46,11 @@ public static class StartupWarnings
         if (telemetry.Enabled && telemetry.UsesInsecureRemoteEndpoint && telemetry.AllowInsecureEndpoint)
         {
             warnings.Add(TelemetryInsecureEndpoint);
+        }
+
+        if (StartupSecurityValidator.AllowsCrossSiteRefreshCookie(configuration))
+        {
+            warnings.Add(RefreshCookieCrossSite);
         }
 
         if (!string.Equals(configuration["Email:Provider"], "Smtp", StringComparison.OrdinalIgnoreCase))

@@ -14,11 +14,15 @@ Sign-in, password reset, two-factor authentication, sessions and API keys.
   - [Session revocation](#session-revocation)
   - [Provider session and relying-party tokens](#provider-session-and-relying-party-tokens)
 - [Armazenamento de tokens no cliente](#armazenamento-de-tokens-no-cliente)
+  - [Refresh cookie](#refresh-cookie)
+  - [Cross-site protection](#cross-site-protection)
+  - [Restore on load, tabs and sign-out](#restore-on-load-tabs-and-sign-out)
+  - [Limits](#limits)
 - [API keys](#api-keys)
 
 ## Authentication and password reset
 
-Users register with email and password and sign in to receive a short-lived JWT access token (15 minutes by default) and a refresh token. Refresh tokens rotate on every use. The server stores only the SHA-256 hash of each refresh token (`TokenHash`); the plaintext value is returned once in the HTTP response and is never persisted, logged or audited.
+Users register with email and password and sign in to receive a short-lived JWT access token (15 minutes by default) and a refresh token. Refresh tokens rotate on every use. The server stores only the SHA-256 hash of each refresh token (`TokenHash`); the plaintext value travels only in the `HttpOnly` refresh cookie, never in a request or response body, and is never persisted, logged or audited. See [Armazenamento de tokens no cliente](#armazenamento-de-tokens-no-cliente).
 
 Re-presenting a refresh token that was already rotated is treated as possible theft:
 
@@ -34,10 +38,10 @@ Trade-off: inside the grace window, anyone who still holds a just-rotated token 
 | `POST /api/auth/register` | Creates an account. Without `role`, the account gets `User`; a role outside the allowed list returns `403` with the code `role_not_allowed`. With [email confirmation](#email-confirmation) on, the answer is always `202` with the same message |
 | `POST /api/auth/confirm-email` | Confirms the email with the data from the confirmation link (`204`) |
 | `POST /api/auth/resend-confirmation` | Sends the confirmation link again; always the same `202` |
-| `POST /api/auth/login` | Signs in; may ask for a 2FA code (see [Two-factor authentication](#two-factor-authentication)) |
-| `POST /api/auth/login/two-factor` | Second login step with an app or recovery code |
-| `POST /api/auth/refresh-token` | Exchanges a refresh token for new tokens (the old one stops working) |
-| `POST /api/auth/logout` | Ends the current session |
+| `POST /api/auth/login` | Signs in; may ask for a 2FA code (see [Two-factor authentication](#two-factor-authentication)). Returns the access token in the body and sets the refresh cookie |
+| `POST /api/auth/login/two-factor` | Second login step with an app or recovery code. Same answer as a completed login |
+| `POST /api/auth/refresh-token` | No body. Reads the refresh cookie, rotates it and returns a new access token (the old refresh token stops working). Without the cookie: `401` with `refresh_token_missing` |
+| `POST /api/auth/logout` | Ends the session of the refresh cookie and always clears the cookie (`204`), even without a session |
 | `POST /api/auth/change-password` | Changes the password of the signed-in user (JWT only) and ends all of their sessions |
 | `POST /api/auth/forgot-password` | Sends a reset link |
 | `POST /api/auth/reset-password` | Sets a new password with the token from the link |
@@ -225,11 +229,69 @@ The `IdentityHub.Idp` cookie stores the user id, sign-in time and the token vers
 
 ## Armazenamento de tokens no cliente
 
-Access and refresh tokens are stored in the browser `localStorage` today. Any script that runs in the page can read both; that is why a strict Content-Security-Policy and the other client security headers in [Deployment](deployment.md#cabeçalhos-de-segurança-do-cliente) are mandatory, not optional.
+The web client keeps the two tokens apart:
 
-Mitigations in this step: API response security headers, documented CSP for the static host, coordinated multi-tab refresh (`navigator.locks` plus `storage` events) so two tabs do not burn the same rotated refresh token, and temporary refresh failures that keep the session instead of clearing it.
+| Token | Where it lives | Who can read it |
+|---|---|---|
+| Access token (JWT, 15 minutes by default) | A variable in the tab's memory (`TokenStorageService`) | The scripts of that tab while it is open. It is never written to `localStorage`, `sessionStorage`, IndexedDB, a readable cookie, `window.name` or the URL |
+| Refresh token | The `HttpOnly` refresh cookie, set by the API | Nobody in the page. The browser sends it only to `/api/auth` on the API |
 
-Future option to evaluate: keep the access token in memory (or short-lived storage) and put the refresh token in an `HttpOnly`, `Secure`, `SameSite` cookie. Pros: XSS cannot read the refresh token. Cons: needs CSRF protection on cookie-authenticated refresh, cookie domain/`Path` design across environments, and a larger change to the auth contract. Tokens stay in `localStorage` until that work is deliberately scheduled.
+`localStorage` holds only `identityhub.session` = `"1"`, which tells a new tab or a reload that a restore is worth trying, plus the language and theme. It contains no secret. The keys of the old model (`identityhub.accessToken`, `identityhub.refreshToken`, `identityhub.user`) are deleted when the app starts.
+
+### Refresh cookie
+
+| Attribute | Value |
+|---|---|
+| Name | `__Secure-IdentityHub.Refresh`; `IdentityHub.Refresh` only when the cookie is not `Secure` (Development over plain HTTP) |
+| `HttpOnly` | Always |
+| `Secure` | Always, except in Development with `Auth:RefreshCookie:Secure = SameAsRequest` |
+| `SameSite` | `Strict` by default. `None` only by the opt-in described in [Deployment](deployment.md#refresh-cookie) |
+| `Domain` | Not set: the cookie belongs to the API host only |
+| `Path` | The API `PathBase` plus `/api/auth` |
+| Expiry | The refresh token's own expiry |
+
+Login and 2FA login set it, refresh rotates it, logout clears it, and a successful change or reset of the password clears it. Every response that carries a token or sets or clears the cookie has `Cache-Control: no-store`. A refresh answered `401` clears the cookie; `429` and `5xx` keep it.
+
+The settings live in `Auth:RefreshCookie`; see [Deployment](deployment.md#refresh-cookie).
+
+### Cross-site protection
+
+Because the browser sends the cookie on its own, `refresh-token` and `logout` check every request before reading it:
+
+| Rule | Rejected when |
+|---|---|
+| `client_header` | `X-IdentityHub-Client: web` is missing or has another value. A cross-site form cannot add the header, and a cross-site `fetch` with it needs a CORS preflight that only the allowed origins pass |
+| `sec_fetch_site` | `Sec-Fetch-Site` is `cross-site` |
+| `origin` | `Origin` is present and is neither in `Cors:Origins` nor the API's own origin |
+
+A rejected request gets `403` with `code = csrf_rejected`. The cookie is not read, nothing changes and nothing is audited; the log `REFRESH_CSRF_REJECTED` names only the rule. `SameSite=Strict` is a second, independent barrier.
+
+### Restore on load, tabs and sign-out
+
+After `config.json` loads, a tab with the session flag calls `refresh-token` once, without holding up the start of the app. Routes wait for the answer and keep the `returnUrl`; the OpenID Connect sign-in page waits too.
+
+| Answer | State | What the user sees |
+|---|---|---|
+| `200` | Signed in | The requested page |
+| `400`, `401`, `403` | Signed out | The sign-in page, with no error message |
+| Network error, `429`, `5xx` | Unavailable | A screen that says the session was kept, with a **Try again** button. The cookie stays |
+
+Tabs share the cookie, so they share the session:
+
+- Renewals run under the Web Lock `identityhub-token-refresh`, one at a time. A tab that waited reuses the token the other one just got instead of spending the cookie again. Without Web Locks, renewals in one tab run in series.
+- The `identityhub-session` `BroadcastChannel` carries `token-refreshed` (the new access token and its expiry) and `logout`. Nothing else is shared between tabs.
+- Only `400`, `401` and `403` from a renewal end the session. A network error, `429` or `5xx` keeps it. A renewal refused with `refresh_token_reused` during use sends the user to the sign-in page with the `errors.sessionCompromised` message.
+- Sign-out clears the tab's state at once and tells the other tabs, even when the API cannot be reached.
+
+There is one cookie for the whole browser, so two tabs can no longer hold different copies of the same refresh token. A `refresh_token_reused` therefore means that a copy was used outside this browser, which makes [reuse detection](#authentication-and-password-reset) a reliable theft signal.
+
+### Limits
+
+- **Script running in the page** (XSS, a compromised dependency) can still act as the user while the tab is open: it can read the access token in memory and call `refresh-token`, because the browser attaches the cookie for it. What it cannot do is copy the refresh token and keep using it elsewhere after the tab closes. The [client security headers](deployment.md#cabeçalhos-de-segurança-do-cliente), with a strict CSP, are still mandatory.
+- **Sign-out without the API.** If the logout request does not arrive, the tab and the other tabs are signed out, but the cookie stays in the browser and the session stays active on the server until it expires or is ended on the **Sessions** page. The next sign-in replaces the cookie.
+- **Different origins.** With `apiUrl` pointing at another origin, only `login`, `login/two-factor`, `refresh-token` and `logout` are sent with credentials. A password change or reset still revokes every session on the server, but the browser ignores the cookie removal in that answer; the stale cookie is refused (`401`) and cleared on the next renewal.
+- **Clearing site data** of the API host signs the user out, like any cookie-based session.
+- The [OpenID Connect provider](#provider-session-and-relying-party-tokens) and [API keys](#api-keys) are not affected by this model.
 
 ## API keys
 

@@ -225,6 +225,11 @@
       "invalidLink": "Este link de confirmação é inválido ou está incompleto.",
       "failedHint": "Entre com o seu e-mail e senha para pedir um novo link de confirmação.",
       "goToLogin": "Ir para o login"
+    },
+    "sessionUnavailable": {
+      "title": "Não foi possível restaurar sua sessão",
+      "message": "O servidor não respondeu agora. Sua sessão foi mantida; tente novamente em instantes.",
+      "retry": "Tentar novamente"
     }
   },
   "changePassword": {
@@ -657,7 +662,8 @@
       "password_unchanged": "A nova senha deve ser diferente da atual.",
       "invalid_confirmation_token": "Este link de confirmação é inválido ou expirou."
     },
-    "emailNotConfirmed": "Confirme o seu e-mail antes de entrar. Procure o link que enviamos para a sua caixa de entrada."
+    "emailNotConfirmed": "Confirme o seu e-mail antes de entrar. Procure o link que enviamos para a sua caixa de entrada.",
+    "csrfRejected": "Não foi possível completar a requisição. Recarregue a página."
   },
   "apiKeys": {
     "title": "Chaves de API",

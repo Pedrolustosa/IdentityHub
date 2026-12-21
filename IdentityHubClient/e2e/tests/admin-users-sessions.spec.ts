@@ -1,8 +1,9 @@
-import { ADMIN_STATE } from '../support/env.mjs';
 import { t } from '../support/i18n';
-import { expect, loginViaUi, seedSession, test } from '../support/fixtures';
+import { expect, loginViaUi, signInAsAdmin, signInPage, test } from '../support/fixtures';
 
-test.use({ storageState: ADMIN_STATE });
+test.beforeEach(async ({ page }) => {
+  await signInAsAdmin(page);
+});
 
 test('the Admin deactivates a signed-in user, who is signed out at once and cannot sign in again', async ({
   page,
@@ -17,7 +18,7 @@ test('the Admin deactivates a signed-in user, who is signed out at once and cann
   issues.allowHttpStatus(403, 'the deactivated account is refused on purpose');
   const user = await api.register('deactivate');
   const userPage = await (await openContext()).newPage();
-  await seedSession(userPage, await api.login(user.email, user.password));
+  await signInPage(userPage, user.email, user.password);
   await userPage.goto('/profile');
   await expect(userPage.getByLabel(t('profile.fullName'))).toHaveValue(user.fullName);
 

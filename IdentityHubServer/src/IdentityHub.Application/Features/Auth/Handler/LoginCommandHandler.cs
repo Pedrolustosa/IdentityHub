@@ -18,9 +18,9 @@ public class LoginCommandHandler(
     IAuditService audit,
     IRegistrationPolicy registration,
     IAuthMetrics metrics)
-    : ICommandHandler<LoginCommand, LoginResponse>
+    : ICommandHandler<LoginCommand, LoginResult>
 {
-    public async Task<Result<LoginResponse>> HandleAsync(LoginCommand command, CancellationToken cancellationToken)
+    public async Task<Result<LoginResult>> HandleAsync(LoginCommand command, CancellationToken cancellationToken)
     {
         var started = Stopwatch.GetTimestamp();
         var (result, outcome) = await AuthenticateAsync(command, cancellationToken);
@@ -30,7 +30,7 @@ public class LoginCommandHandler(
         return result;
     }
 
-    private async Task<(Result<LoginResponse> Result, LoginOutcome Outcome)> AuthenticateAsync(
+    private async Task<(Result<LoginResult> Result, LoginOutcome Outcome)> AuthenticateAsync(
         LoginCommand command, CancellationToken cancellationToken)
     {
         var user = await identity.FindByEmailAsync(command.Email);
@@ -58,21 +58,21 @@ public class LoginCommandHandler(
         if (!await identity.IsActiveAsync(user.Id))
         {
             await RecordAsync(command, user.Id, user.Email, ErrorCodes.AccountDeactivated, false, cancellationToken);
-            return (Result<LoginResponse>.Failure(
+            return (Result<LoginResult>.Failure(
                 ErrorKind.Forbidden, "Account is deactivated.", ErrorCodes.AccountDeactivated), LoginOutcome.Inactive);
         }
 
         if (MustConfirmEmail(user))
         {
             await RecordAsync(command, user.Id, user.Email, ErrorCodes.EmailNotConfirmed, false, cancellationToken);
-            return (Result<LoginResponse>.Failure(
+            return (Result<LoginResult>.Failure(
                     ErrorKind.Forbidden, "The email address has not been confirmed.", ErrorCodes.EmailNotConfirmed),
                 LoginOutcome.EmailNotConfirmed);
         }
 
         if (user.TwoFactorEnabled)
         {
-            return (Result<LoginResponse>.Success(LoginResponse.TwoFactorRequired(tokens.CreateChallengeToken(user.Id))),
+            return (Result<LoginResult>.Success(LoginResult.TwoFactorRequired(tokens.CreateChallengeToken(user.Id))),
                 LoginOutcome.TwoFactorRequired);
         }
 
@@ -84,14 +84,14 @@ public class LoginCommandHandler(
 
         await RecordAsync(command, user.Id, user.Email, null, true, cancellationToken);
 
-        return (Result<LoginResponse>.Success(LoginResponse.Authenticated(issued.Response)), LoginOutcome.Success);
+        return (Result<LoginResult>.Success(LoginResult.Authenticated(issued.Tokens)), LoginOutcome.Success);
     }
 
-    private async Task<Result<LoginResponse>> RejectAsync(
+    private async Task<Result<LoginResult>> RejectAsync(
         LoginCommand command, UserDto? user, string reason, CancellationToken cancellationToken)
     {
         await RecordAsync(command, user?.Id, user?.Email ?? command.Email, reason, false, cancellationToken);
-        return Result<LoginResponse>.Failure(
+        return Result<LoginResult>.Failure(
             ErrorKind.Unauthorized, "Invalid email or password.", ErrorCodes.InvalidCredentials);
     }
 

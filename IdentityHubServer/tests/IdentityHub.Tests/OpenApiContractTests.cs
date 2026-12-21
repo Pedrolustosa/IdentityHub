@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using IdentityHub.Api.OpenApi;
+using IdentityHub.Api.Security;
 using Microsoft.AspNetCore.Mvc.ApiExplorer;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -18,10 +19,15 @@ public class OpenApiContractTests(OpenApiDocumentFixture fixture) : IClassFixtur
         "POST /api/auth/resend-confirmation",
         "POST /api/auth/login",
         "POST /api/auth/login/two-factor",
-        "POST /api/auth/refresh-token",
         "POST /api/auth/forgot-password",
         "POST /api/auth/reset-password",
         "DELETE /api/oidc/session"
+    ];
+
+    private static readonly HashSet<string> CookieOperations =
+    [
+        "POST /api/auth/refresh-token",
+        "POST /api/auth/logout"
     ];
 
     [Fact]
@@ -130,6 +136,67 @@ public class OpenApiContractTests(OpenApiDocumentFixture fixture) : IClassFixtur
                     content[StandardResponsesOperationFilter.ProblemContentType]!["schema"]!["$ref"]!.GetValue<string>());
             }
         }
+    }
+
+    [Fact]
+    public void CookieOperations_DeclareTheCookieSchemeTheCsrfHeaderAndTheirErrors()
+    {
+        var cookie = fixture.Operations()
+            .Where(item => (item.Operation["security"] as JsonArray ?? [])
+                .Any(requirement => requirement!.AsObject().ContainsKey(RefreshCookieOptions.SchemeName)))
+            .ToList();
+
+        Assert.Equal(CookieOperations.Order(), cookie.Select(Name).Order());
+
+        var scheme = fixture.Document["components"]!["securitySchemes"]![RefreshCookieOptions.SchemeName]!;
+        Assert.Equal("apiKey", scheme["type"]!.GetValue<string>());
+        Assert.Equal("cookie", scheme["in"]!.GetValue<string>());
+        Assert.Equal(RefreshCookieOptions.SecureName, scheme["name"]!.GetValue<string>());
+
+        foreach (var item in cookie)
+        {
+            var api = Describe(item);
+            Assert.NotEmpty(api.ActionDescriptor.EndpointMetadata.OfType<Microsoft.AspNetCore.Authorization.IAllowAnonymous>());
+
+            var header = Assert.Single(item.Operation["parameters"]!.AsArray(), parameter =>
+                parameter!["name"]!.GetValue<string>() == CookieCsrfGuard.HeaderName);
+            Assert.Equal("header", header!["in"]!.GetValue<string>());
+            Assert.True(header["required"]!.GetValue<bool>());
+            Assert.Contains("csrf_rejected", item.Operation["responses"]!["403"]!["description"]!.GetValue<string>());
+            Assert.Null(item.Operation["requestBody"]);
+        }
+
+        var refresh = cookie.Single(item => Name(item) == "POST /api/auth/refresh-token");
+        Assert.Contains(
+            "refresh_token_missing", refresh.Operation["responses"]!["401"]!["description"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void SignInAndCookieResponses_DeclareSetCookieAndNoRefreshTokenInTheBody()
+    {
+        var setters = fixture.Operations()
+            .SelectMany(item => item.Operation["responses"]!.AsObject()
+                .Where(pair => pair.Value!["headers"]?["Set-Cookie"] is not null)
+                .Select(pair => $"{Name(item)} {pair.Key}"))
+            .Order()
+            .ToList();
+
+        Assert.Equal(
+            new[]
+            {
+                "POST /api/auth/change-password 204",
+                "POST /api/auth/login 200",
+                "POST /api/auth/login/two-factor 200",
+                "POST /api/auth/logout 204",
+                "POST /api/auth/refresh-token 200",
+                "POST /api/auth/refresh-token 401",
+                "POST /api/auth/reset-password 200"
+            }.Order(),
+            setters);
+
+        Assert.DoesNotContain("refreshToken", fixture.Json, StringComparison.Ordinal);
+        Assert.Null(fixture.Document["components"]!["schemas"]!["RefreshTokenRequest"]);
+        Assert.Null(fixture.Document["components"]!["schemas"]!["LogoutRequest"]);
     }
 
     [Fact]

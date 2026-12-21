@@ -26,7 +26,9 @@ internal static class TestSecrets
             ["DataProtection:ProtectionMode"] = "None",
             ["Storage:AvatarsPath"] = Path.Combine(root, "avatars"),
             ["Ai:Provider"] = "Disabled",
-            ["Audit:VerifyIntervalMinutes"] = "0"
+            ["Audit:VerifyIntervalMinutes"] = "0",
+            ["Auth:RefreshCookie:SameSite"] = "Strict",
+            ["Auth:RefreshCookie:AllowCrossSite"] = "false"
         };
 
         foreach (var policy in new[]

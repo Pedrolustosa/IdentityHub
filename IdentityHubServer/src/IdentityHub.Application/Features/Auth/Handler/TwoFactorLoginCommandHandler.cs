@@ -15,29 +15,29 @@ public class TwoFactorLoginCommandHandler(
     IRefreshTokenRepository refreshTokens,
     IAuditService audit,
     IAuthMetrics metrics)
-    : ICommandHandler<TwoFactorLoginCommand, AuthResponse>
+    : ICommandHandler<TwoFactorLoginCommand, AuthTokens>
 {
-    public async Task<Result<AuthResponse>> HandleAsync(TwoFactorLoginCommand command, CancellationToken cancellationToken)
+    public async Task<Result<AuthTokens>> HandleAsync(TwoFactorLoginCommand command, CancellationToken cancellationToken)
     {
         var userId = tokens.ValidateChallengeToken(command.ChallengeToken);
         var user = userId is null ? null : await identity.FindByIdAsync(userId);
 
         if (user is null || !user.TwoFactorEnabled)
         {
-            return Result<AuthResponse>.Failure(
+            return Result<AuthTokens>.Failure(
                 ErrorKind.Unauthorized, "The verification session is invalid or has expired.", ErrorCodes.InvalidChallenge);
         }
 
         if (!await identity.IsActiveAsync(user.Id))
         {
             await RecordFailureAsync(command, user, ErrorCodes.AccountDeactivated, cancellationToken);
-            return Result<AuthResponse>.Failure(ErrorKind.Forbidden, "Account is deactivated.", ErrorCodes.AccountDeactivated);
+            return Result<AuthTokens>.Failure(ErrorKind.Forbidden, "Account is deactivated.", ErrorCodes.AccountDeactivated);
         }
 
         if (await identity.IsLockedOutAsync(user.Id))
         {
             await RecordFailureAsync(command, user, ErrorCodes.TwoFactorLockedOut, cancellationToken);
-            return Result<AuthResponse>.Failure(
+            return Result<AuthTokens>.Failure(
                 ErrorKind.Unauthorized, "Too many invalid codes. Try again later.", ErrorCodes.TwoFactorLockedOut);
         }
 
@@ -51,7 +51,7 @@ public class TwoFactorLoginCommandHandler(
             await identity.RecordAccessFailedAsync(user.Id);
             metrics.TwoFactorFailed();
             await RecordFailureAsync(command, user, ErrorCodes.InvalidTwoFactorCode, cancellationToken);
-            return Result<AuthResponse>.Failure(
+            return Result<AuthTokens>.Failure(
                 ErrorKind.Unauthorized, "Invalid verification code.", ErrorCodes.InvalidTwoFactorCode);
         }
 
@@ -67,7 +67,7 @@ public class TwoFactorLoginCommandHandler(
                 usesRecoveryCode ? "recovery_code" : "two_factor", true),
             cancellationToken);
 
-        return Result<AuthResponse>.Success(issued.Response);
+        return Result<AuthTokens>.Success(issued.Tokens);
     }
 
     private Task RecordFailureAsync(

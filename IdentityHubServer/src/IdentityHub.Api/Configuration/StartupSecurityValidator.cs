@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using IdentityHub.Api.Extensions;
 using IdentityHub.Api.Observability;
+using IdentityHub.Api.Security;
 using IdentityHub.Domain.Constants;
 using IdentityHub.Infrastructure.Persistence;
 using IdentityHub.Infrastructure.Settings;
@@ -97,6 +98,7 @@ public static partial class StartupSecurityValidator
         ValidateDataProtection(context, problems);
         ValidateBackup(context, problems);
         ValidateTelemetry(configuration, context.IsDevelopment, problems);
+        ValidateRefreshCookie(configuration, context.IsDevelopment, problems);
 
         if (!context.IsDevelopment)
         {
@@ -711,6 +713,82 @@ public static partial class StartupSecurityValidator
         return host.StartsWith("*.", StringComparison.Ordinal) ? host[2..] : host;
     }
 
+    private static void ValidateRefreshCookie(IConfiguration configuration, bool isDevelopment, List<string> problems)
+    {
+        var section = RefreshCookieOptions.SectionName;
+        var sameSite = SameSiteMode.Strict;
+        var secure = RefreshCookieSecurePolicy.Always;
+        var allowCrossSite = false;
+
+        if (configuration[$"{section}:SameSite"] is { Length: > 0 } rawSameSite
+            && (!Enum.TryParse(rawSameSite, true, out sameSite)
+                || !Enum.IsDefined(sameSite)
+                || sameSite == SameSiteMode.Unspecified))
+        {
+            problems.Add($"{section}:SameSite must be Strict, Lax or None.");
+            return;
+        }
+
+        if (configuration[$"{section}:Secure"] is { Length: > 0 } rawSecure
+            && (!Enum.TryParse(rawSecure, true, out secure) || !Enum.IsDefined(secure)))
+        {
+            problems.Add($"{section}:Secure must be Always or SameAsRequest.");
+            return;
+        }
+
+        if (configuration[$"{section}:AllowCrossSite"] is { Length: > 0 } rawCrossSite
+            && !bool.TryParse(rawCrossSite, out allowCrossSite))
+        {
+            problems.Add($"{section}:AllowCrossSite must be true or false.");
+            return;
+        }
+
+        var name = configuration[$"{section}:Name"];
+
+        if (!string.IsNullOrEmpty(name) && !CookieName().IsMatch(name))
+        {
+            problems.Add($"{section}:Name must be a valid cookie name.");
+        }
+
+        if (configuration[$"{section}:Path"] is { Length: > 0 } path && !path.StartsWith('/'))
+        {
+            problems.Add($"{section}:Path must start with '/'.");
+        }
+
+        if (isDevelopment)
+        {
+            return;
+        }
+
+        if (secure != RefreshCookieSecurePolicy.Always)
+        {
+            problems.Add($"{section}:Secure must be Always outside Development.");
+        }
+
+        if (sameSite == SameSiteMode.None && !allowCrossSite)
+        {
+            problems.Add($"{section}:SameSite=None requires {section}:AllowCrossSite=true outside Development.");
+        }
+
+        if (sameSite == SameSiteMode.None && ReadList(configuration, "Cors:Origins").Any(origin =>
+            !Uri.TryCreate(origin, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps))
+        {
+            problems.Add($"{section}:SameSite=None requires every Cors:Origins entry to be https.");
+        }
+
+        if (secure == RefreshCookieSecurePolicy.Always
+            && !string.IsNullOrEmpty(name)
+            && !name.StartsWith(RefreshCookieOptions.SecurePrefix, StringComparison.Ordinal))
+        {
+            problems.Add($"{section}:Name must start with {RefreshCookieOptions.SecurePrefix} when the cookie is always Secure.");
+        }
+    }
+
+    public static bool AllowsCrossSiteRefreshCookie(IConfiguration configuration) =>
+        Enum.TryParse<SameSiteMode>(configuration[$"{RefreshCookieOptions.SectionName}:SameSite"], true, out var sameSite)
+        && sameSite == SameSiteMode.None
+        && configuration.GetValue($"{RefreshCookieOptions.SectionName}:AllowCrossSite", false);
+
     private static void ValidateCors(IConfiguration configuration, List<string> problems)
     {
         var origins = ReadList(configuration, "Cors:Origins");
@@ -758,6 +836,9 @@ public static partial class StartupSecurityValidator
 
     [GeneratedRegex(@"(.)\1{4,}|(.{2,})\2{2,}", RegexOptions.Singleline)]
     private static partial Regex RepeatedSequence();
+
+    [GeneratedRegex(@"^[A-Za-z0-9!#$%&'*+.^_`|~-]+$")]
+    private static partial Regex CookieName();
 
     [GeneratedRegex(@"^[A-Za-z0-9_-]{1,32}\z")]
     private static partial Regex JwtKeyId();

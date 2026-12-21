@@ -1,6 +1,7 @@
 using IdentityHub.Api.Authentication;
 using IdentityHub.Api.Authorization;
 using IdentityHub.Api.Extensions;
+using IdentityHub.Api.Security;
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Common;
 using IdentityHub.Application.Dtos;
@@ -18,9 +19,9 @@ namespace IdentityHub.Api.Controllers;
 [Route("api/auth")]
 public class AuthController(
     ICommandHandler<RegisterCommand, RegistrationOutcome> register,
-    ICommandHandler<LoginCommand, LoginResponse> login,
-    ICommandHandler<TwoFactorLoginCommand, AuthResponse> twoFactorLogin,
-    ICommandHandler<RefreshTokenCommand, AuthResponse> refreshToken,
+    ICommandHandler<LoginCommand, LoginResult> login,
+    ICommandHandler<TwoFactorLoginCommand, AuthTokens> twoFactorLogin,
+    ICommandHandler<RefreshTokenCommand, AuthTokens> refreshToken,
     ICommandHandler<LogoutCommand, Unit> logout,
     ICommandHandler<ForgotPasswordCommand, MessageResponse> forgotPassword,
     ICommandHandler<ResetPasswordCommand, MessageResponse> resetPassword,
@@ -28,7 +29,8 @@ public class AuthController(
     ICommandHandler<ConfirmEmailCommand, Unit> confirmEmail,
     ICommandHandler<ResendConfirmationCommand, MessageResponse> resendConfirmation,
     IQueryHandler<GetRegistrationRolesQuery, IReadOnlyList<string>> getRegistrationRoles,
-    IQueryHandler<GetRegistrationOptionsQuery, RegistrationOptionsResponse> getRegistrationOptions) : ControllerBase
+    IQueryHandler<GetRegistrationOptionsQuery, RegistrationOptionsResponse> getRegistrationOptions,
+    IRefreshCookie refreshCookie) : ControllerBase
 {
     [HttpGet("registration-roles")]
     [AllowAnonymous]
@@ -112,6 +114,7 @@ public class AuthController(
     [HttpPost("login")]
     [AllowAnonymous]
     [EnableRateLimiting(ServiceCollectionExtensions.LoginPolicy)]
+    [SetsRefreshCookie(StatusCodes.Status200OK)]
     [EndpointSummary("Sign in with email and password")]
     [ProducesResponseType<LoginResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
@@ -121,12 +124,27 @@ public class AuthController(
         var result = await login.HandleAsync(
             new LoginCommand(request.Email, request.Password, this.GetUserAgent(), this.GetIpAddress()), cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        if (!result.IsSuccess)
+        {
+            return this.ToProblem(result);
+        }
+
+        if (result.Value!.Auth is { } tokens)
+        {
+            refreshCookie.Write(HttpContext, tokens.RefreshToken, tokens.RefreshTokenExpiresAt);
+        }
+        else
+        {
+            RefreshCookie.NoStore(HttpContext);
+        }
+
+        return Ok(LoginResponse.From(result.Value));
     }
 
     [HttpPost("login/two-factor")]
     [AllowAnonymous]
     [EnableRateLimiting(ServiceCollectionExtensions.TwoFactorPolicy)]
+    [SetsRefreshCookie(StatusCodes.Status200OK)]
     [EndpointSummary("Complete a sign-in with a two-factor code")]
     [ProducesResponseType<AuthResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
@@ -138,27 +156,49 @@ public class AuthController(
                 request.ChallengeToken, request.Code, request.RecoveryCode, this.GetUserAgent(), this.GetIpAddress()),
             cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return result.IsSuccess ? Issue(result.Value!) : this.ToProblem(result);
     }
 
     [HttpPost("refresh-token")]
     [AllowAnonymous]
     [EnableRateLimiting(ServiceCollectionExtensions.RefreshTokenPolicy)]
+    [CookieCsrfGuard]
+    [SetsRefreshCookie(StatusCodes.Status200OK, StatusCodes.Status401Unauthorized)]
     [EndpointSummary("Exchange a refresh token for new tokens")]
     [ProducesResponseType<AuthResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
-    public async Task<IActionResult> RefreshToken(RefreshTokenRequest request, CancellationToken cancellationToken)
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> RefreshToken(CancellationToken cancellationToken)
     {
-        var result = await refreshToken.HandleAsync(
-            new RefreshTokenCommand(request.RefreshToken, this.GetUserAgent(), this.GetIpAddress()), cancellationToken);
+        if (refreshCookie.Read(HttpContext) is not { } presented)
+        {
+            RefreshCookie.NoStore(HttpContext);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+            return this.ToProblem(Result.Failure(
+                ErrorKind.Unauthorized, "The refresh token cookie is missing.", ErrorCodes.RefreshTokenMissing));
+        }
+
+        var result = await refreshToken.HandleAsync(
+            new RefreshTokenCommand(presented, this.GetUserAgent(), this.GetIpAddress()), cancellationToken);
+
+        if (result.IsSuccess)
+        {
+            return Issue(result.Value!);
+        }
+
+        if (result.Kind == ErrorKind.Unauthorized)
+        {
+            refreshCookie.Clear(HttpContext);
+        }
+
+        return this.ToProblem(result);
     }
 
     [HttpPost("change-password")]
     [Authorize(AuthenticationSchemes = ApiKeyAuthenticationDefaults.JwtOnly)]
     [AllowPasswordChangePending]
     [EnableRateLimiting(ServiceCollectionExtensions.ChangePasswordPolicy)]
+    [SetsRefreshCookie(StatusCodes.Status204NoContent)]
     [EndpointSummary("Change the password of the current user")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
@@ -170,22 +210,33 @@ public class AuthController(
                 User.GetUserId(), request.CurrentPassword, request.NewPassword, this.GetUserAgent(), this.GetIpAddress()),
             cancellationToken);
 
-        return result.IsSuccess ? NoContent() : this.ToProblem(result);
+        if (!result.IsSuccess)
+        {
+            return this.ToProblem(result);
+        }
+
+        refreshCookie.Clear(HttpContext);
+
+        return NoContent();
     }
 
     [HttpPost("logout")]
-    [Authorize]
+    [AllowAnonymous]
     [AllowPasswordChangePending]
+    [CookieCsrfGuard]
+    [SetsRefreshCookie(StatusCodes.Status204NoContent)]
     [EndpointSummary("End the current session")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> Logout(LogoutRequest request, CancellationToken cancellationToken)
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> Logout(CancellationToken cancellationToken)
     {
-        var result = await logout.HandleAsync(
-            new LogoutCommand(
-                User.GetUserId(), request.RefreshToken, this.GetUserAgent(), this.GetIpAddress(), User.GetSessionId()),
+        await logout.HandleAsync(
+            new LogoutCommand(refreshCookie.Read(HttpContext), this.GetUserAgent(), this.GetIpAddress()),
             cancellationToken);
 
-        return result.IsSuccess ? NoContent() : this.ToProblem(result);
+        refreshCookie.Clear(HttpContext);
+
+        return NoContent();
     }
 
     [HttpPost("forgot-password")]
@@ -204,6 +255,7 @@ public class AuthController(
     [HttpPost("reset-password")]
     [AllowAnonymous]
     [EnableRateLimiting(ServiceCollectionExtensions.PasswordResetPolicy)]
+    [SetsRefreshCookie(StatusCodes.Status200OK)]
     [EndpointSummary("Set a new password with a reset token")]
     [ProducesResponseType<MessageResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
@@ -213,6 +265,20 @@ public class AuthController(
             new ResetPasswordCommand(
                 request.Email, request.Token, request.NewPassword, this.GetUserAgent(), this.GetIpAddress()), cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        if (!result.IsSuccess)
+        {
+            return this.ToProblem(result);
+        }
+
+        refreshCookie.Clear(HttpContext);
+
+        return Ok(result.Value);
+    }
+
+    private OkObjectResult Issue(AuthTokens tokens)
+    {
+        refreshCookie.Write(HttpContext, tokens.RefreshToken, tokens.RefreshTokenExpiresAt);
+
+        return Ok(AuthResponse.From(tokens));
     }
 }

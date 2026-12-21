@@ -13,16 +13,13 @@ public class RefreshTokenStorageTests
         using var factory = new ApiTestFactory(overrides: new() { ["SeedAdmin:RequirePasswordChange"] = "false" });
         using var client = factory.CreateHttpsClient();
         using var login = await ApiTestFactory.LoginAsync(client, TestSecrets.AdminEmail, factory.AdminPassword);
-        var body = await ApiTestFactory.ReadAsync(login);
-        var refresh = body.GetProperty("auth").GetProperty("refreshToken").GetString()!;
+        var refresh = ApiTestFactory.RefreshCookie(login)!;
         var hash = RefreshTokenHasher.Hash(refresh);
 
         await AssertStoredHashOnlyAsync(factory, refresh, hash);
 
-        using var renewed = await ApiTestFactory.SendAsync(
-            client, HttpMethod.Post, "/api/auth/refresh-token", new { refreshToken = refresh });
-        var renewedBody = await ApiTestFactory.ReadAsync(renewed);
-        var next = renewedBody.GetProperty("refreshToken").GetString()!;
+        using var renewed = await ApiTestFactory.RefreshAsync(client, refresh);
+        var next = ApiTestFactory.RefreshCookie(renewed)!;
 
         await AssertStoredHashOnlyAsync(factory, refresh, hash);
         await AssertStoredHashOnlyAsync(factory, next, RefreshTokenHasher.Hash(next));

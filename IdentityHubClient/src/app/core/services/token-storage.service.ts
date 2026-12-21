@@ -1,33 +1,55 @@
 import { Injectable, signal } from '@angular/core';
 import { AuthResponse, User } from '../models/auth.models';
 
-export const ACCESS_TOKEN_KEY = 'identityhub.accessToken';
-export const REFRESH_TOKEN_KEY = 'identityhub.refreshToken';
-export const USER_KEY = 'identityhub.user';
-const PASSWORD_CHANGE_CLAIM = 'pwd_change';
+export const SESSION_FLAG_KEY = 'identityhub.session';
+
+const LEGACY_TOKEN_KEYS = [
+  'identityhub.accessToken',
+  'identityhub.refreshToken',
+  'identityhub.user',
+] as const;
+
+export function removeLegacyTokens(storage: Storage | undefined = globalThis.localStorage): void {
+  try {
+    for (const key of LEGACY_TOKEN_KEYS) {
+      storage?.removeItem(key);
+    }
+  } catch {
+    return;
+  }
+}
 
 @Injectable({ providedIn: 'root' })
 export class TokenStorageService {
-  private readonly userState = signal<User | null>(this.readUser());
+  private accessToken: string | null = null;
+  private expiresAtMs: number | null = null;
 
-  private readonly passwordChangeState = signal(this.readPasswordChangeClaim());
+  private readonly userState = signal<User | null>(null);
+  private readonly passwordChangeState = signal(false);
 
   readonly user = this.userState.asReadonly();
   readonly mustChangePassword = this.passwordChangeState.asReadonly();
 
-  getAccessToken(): string | null {
-    return localStorage.getItem(ACCESS_TOKEN_KEY);
+  constructor() {
+    removeLegacyTokens();
   }
 
-  getRefreshToken(): string | null {
-    return localStorage.getItem(REFRESH_TOKEN_KEY);
+  getAccessToken(): string | null {
+    return this.accessToken;
+  }
+
+  getExpiresAt(): number | null {
+    return this.expiresAtMs;
   }
 
   save(response: AuthResponse): void {
-    localStorage.setItem(ACCESS_TOKEN_KEY, response.accessToken);
-    localStorage.setItem(REFRESH_TOKEN_KEY, response.refreshToken);
+    const expiresAt = Date.parse(response.expiresAt);
+
+    this.accessToken = response.accessToken;
+    this.expiresAtMs = Number.isNaN(expiresAt) ? null : expiresAt;
     this.passwordChangeState.set(response.mustChangePassword);
-    this.updateUser(response.user);
+    this.userState.set(response.user);
+    writeSessionFlag(true);
   }
 
   requirePasswordChange(): void {
@@ -35,45 +57,34 @@ export class TokenStorageService {
   }
 
   updateUser(user: User): void {
-    localStorage.setItem(USER_KEY, JSON.stringify(user));
     this.userState.set(user);
   }
 
   clear(): void {
-    localStorage.removeItem(ACCESS_TOKEN_KEY);
-    localStorage.removeItem(REFRESH_TOKEN_KEY);
-    localStorage.removeItem(USER_KEY);
+    this.accessToken = null;
+    this.expiresAtMs = null;
     this.userState.set(null);
     this.passwordChangeState.set(false);
+    writeSessionFlag(false);
   }
 
-  syncFromStorage(): void {
-    this.userState.set(this.readUser());
-    this.passwordChangeState.set(this.readPasswordChangeClaim());
-  }
-
-  isOurStorageKey(key: string | null): boolean {
-    return (
-      key === null || key === ACCESS_TOKEN_KEY || key === REFRESH_TOKEN_KEY || key === USER_KEY
-    );
-  }
-
-  private readPasswordChangeClaim(): boolean {
+  hasSessionFlag(): boolean {
     try {
-      const payload = this.getAccessToken()?.split('.')[1];
-      const json = payload ? atob(payload.replace(/-/g, '+').replace(/_/g, '/')) : '{}';
-      return (JSON.parse(json) as Record<string, unknown>)[PASSWORD_CHANGE_CLAIM] === 'true';
+      return globalThis.localStorage?.getItem(SESSION_FLAG_KEY) === '1';
     } catch {
       return false;
     }
   }
+}
 
-  private readUser(): User | null {
-    try {
-      const raw = localStorage.getItem(USER_KEY);
-      return raw && localStorage.getItem(REFRESH_TOKEN_KEY) ? (JSON.parse(raw) as User) : null;
-    } catch {
-      return null;
+function writeSessionFlag(present: boolean): void {
+  try {
+    if (present) {
+      globalThis.localStorage?.setItem(SESSION_FLAG_KEY, '1');
+    } else {
+      globalThis.localStorage?.removeItem(SESSION_FLAG_KEY);
     }
+  } catch {
+    return;
   }
 }

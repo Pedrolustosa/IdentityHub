@@ -1,6 +1,6 @@
 import { bearer } from '../support/api';
 import { t } from '../support/i18n';
-import { apiPath, expect, seedSession, test } from '../support/fixtures';
+import { apiPath, expect, signInPage, test } from '../support/fixtures';
 
 const MANAGER_PERMISSIONS = ['users.read', 'users.manage', 'roles.read', 'roles.manage'];
 
@@ -14,8 +14,7 @@ test('a limited manager cannot grant what they lack, assign a stronger role or t
   const manager = await api.register('manager');
   const target = await api.register('target');
   await api.assignRole(admin.accessToken, manager.id, role.name);
-  const session = await api.login(manager.email, manager.password);
-  await seedSession(page, session);
+  const session = await signInPage(page, manager.email, manager.password);
 
   await page.goto('/roles');
   await page.getByRole('button', { name: role.name }).click();
@@ -70,8 +69,7 @@ test('a limited manager cannot change the public registration role', async ({ pa
   const role = await api.createRole(admin.accessToken, MANAGER_PERMISSIONS);
   const manager = await api.register('public-manager');
   await api.assignRole(admin.accessToken, manager.id, role.name);
-  const session = await api.login(manager.email, manager.password);
-  await seedSession(page, session);
+  const session = await signInPage(page, manager.email, manager.password);
 
   await page.goto('/roles');
   await page
@@ -163,12 +161,11 @@ test('an approver who holds a permission only temporarily cannot approve it', as
   });
   expect(pending.status()).toBe(201);
 
-  const session = await api.login(approver.email, approver.password);
+  const session = await signInPage(page, approver.email, approver.password);
   const audit = await page.request.get(apiPath('/api/audit-logs'), {
     headers: bearer(session.accessToken),
   });
   expect(audit.status()).toBe(200);
-  await seedSession(page, session);
   await page.goto('/access-requests/review');
   const item = page
     .getByRole('listitem')

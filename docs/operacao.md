@@ -8,6 +8,7 @@ Runbook para quem mantém o IdentityHub em produção: deploy, rotação de chav
 - [Deploy](#deploy)
 - [Rollback](#rollback)
 - [Rotação planejada](#rotação-planejada)
+- [Diagnóstico do cookie de renovação](#diagnóstico-do-cookie-de-renovação)
 - [Incidentes](#incidentes)
 - [Monitoramento](#monitoramento)
 - [Observabilidade](#observabilidade)
@@ -76,6 +77,9 @@ O roteiro completo, com a verificação dos pacotes, está em [Releases e implan
 
 > [!IMPORTANT]
 > A migration `HashRefreshTokens` revoga todos os refresh tokens e incrementa o `TokenVersion` de todos os usuários. **Todas as sessões terminam** e os access tokens em circulação passam a ser rejeitados; todo mundo precisa entrar de novo. Backups do banco feitos **antes** dessa migration ainda contêm refresh tokens em texto puro (já revogados no banco novo). Proteja ou descarte esses backups conforme a política de retenção.
+
+> [!IMPORTANT]
+> A migration `RevokeRefreshTokensForCookieDelivery` acompanha a entrega do refresh token em cookie `HttpOnly`. Ela revoga todos os refresh tokens ativos e incrementa o `TokenVersion` de todos os usuários, numa só transação e sem mudar o esquema: **este deploy desconecta todo mundo**. O `Down()` dela é vazio de propósito, porque os tokens revogados não podem voltar a valer; o rollback é feito [restaurando o backup](#restaurar) do passo 2. Publique a API e o cliente novos juntos: o cliente antigo não sabe usar o cookie.
 
 ## Rollback
 
@@ -149,6 +153,20 @@ Faça uma cópia da pasta das chaves depois de cada rotação.
 2. Troque `Email__Password` (e `Email__Username`, se mudou) ou `Ai__ApiKey` e reinicie a API.
 3. Teste com uma redefinição de senha ou uma pergunta ao assistente.
 4. Apague a credencial antiga no provedor.
+
+## Diagnóstico do cookie de renovação
+
+O refresh token chega ao navegador só no cookie `HttpOnly` (`__Secure-IdentityHub.Refresh`, ou `IdentityHub.Refresh` em Development sem HTTPS). Nunca copie o valor do cookie para chamados, logs ou capturas de tela: ele vale como a sessão.
+
+| Sintoma | Causa provável | O que conferir |
+|---|---|---|
+| O login funciona, mas recarregar a página volta para o login | O navegador não guardou ou não enviou o cookie | Nas ferramentas do navegador, na resposta do login: `Set-Cookie` presente e sem aviso de bloqueio. Cliente e API no mesmo site com `SameSite=Strict`, ou o opt-in de `SameSite=None` ([topologias](deployment.md#refresh-cookie)). `https` nos dois lados fora de Development. O `Path` precisa cobrir `/api/auth` depois do proxy |
+| `refresh-token` responde `401` com `refresh_token_missing` | O pedido chegou sem cookie | Um proxy que remove `Cookie`, um `PathBase` diferente do usado ao criar o cookie, ou dados do site apagados. Não é medido nem auditado |
+| `refresh-token` ou `logout` responde `403` com `csrf_rejected` | Uma das [checagens entre sites](authentication.md#cross-site-protection) falhou | O log `REFRESH_CSRF_REJECTED` traz a regra. `origin`: a origem do cliente falta em `Cors:Origins`. `client_header`: um proxy removeu `X-IdentityHub-Client` ou o pedido não veio do cliente web |
+| Chamadas da API falham no navegador com erro de CORS | Credenciais sem origem explícita | `Cors:Origins` com a origem exata do cliente e o proxy repassando `Access-Control-Allow-Credentials` |
+| A tela "Não foi possível restaurar sua sessão" | A renovação no carregamento recebeu erro de rede, `429` ou `5xx` | `/health/ready`, `HTTP_REQUEST` com status `429`/`5xx` em `refresh-token`. O cookie foi mantido; o botão **Tentar novamente** repete a renovação |
+
+O valor `csrf_rejected` da tag `result` de `identityhub.auth.refresh` acompanha o log `REFRESH_CSRF_REJECTED`.
 
 ## Incidentes
 
@@ -269,6 +287,8 @@ As mensagens abaixo são estáveis e podem ser usadas em alertas:
 | `OIDC_KEY_FILE_NOT_REMOVED` | Warning | Uma chave fora de uso ficou no disco. Apagar o arquivo à mão |
 | `SESSION_VALIDATION_FAILED` | Error | O estado das sessões não pôde ser lido; as requisições recebem `503` |
 | `REFRESH_TOKEN_REUSE_DETECTED` | Warning | Reuso de refresh token fora da tolerância. Verificar a sessão na auditoria, contatar o usuário e considerar [revogação total](#revogação-total) se o alcance for incerto |
+| `REFRESH_CSRF_REJECTED` | Warning | `refresh-token` ou `logout` recusado pelas [checagens entre sites](authentication.md#cross-site-protection), com o campo `CsrfRule` (`client_header`, `sec_fetch_site` ou `origin`). Picos de `origin` depois de um deploy costumam ser `Cors:Origins` sem a origem do cliente; fora disso, uma página de outro site tentando usar o cookie |
+| `REFRESH_COOKIE_CROSS_SITE` | Warning | Aparece na inicialização, fora de Development, com `Auth:RefreshCookie:SameSite = None`. Risco aceito; veja [Refresh cookie](deployment.md#refresh-cookie) |
 | `CLEANUP_FAILED` | Error | A limpeza periódica de tokens falhou. Verificar disco, banco e logs; a API continua no ar |
 | `EMAIL_DELIVERY_FAILED` | Error | Um e-mail falhou depois de 4 tentativas (espera de 1, 5 e 30 s). A mensagem traz o tipo, o destinatário mascarado e o tipo da exceção. Verificar o servidor SMTP, a credencial e `Email:Smtp:SecurityMode`. O usuário precisa pedir de novo |
 | `EMAIL_QUEUE_FULL` | Error | A fila de e-mails (1000 mensagens) está cheia e a mensagem foi descartada; a resposta HTTP não muda. Indica SMTP lento ou fora do ar, ou um volume anormal de pedidos |
@@ -323,7 +343,7 @@ Instrumentos próprios, no meter `IdentityHub`:
 |---|---|---|---|
 | `identityhub.auth.logins` | Contador | `result`: `success`, `invalid_credentials`, `inactive`, `locked`, `two_factor_required`, `email_not_confirmed` | Resultado final de cada `POST /api/auth/login`. E-mail inexistente conta como `invalid_credentials` |
 | `identityhub.auth.login.duration` | Histograma (s) | `result` | Duração do caso de uso de login |
-| `identityhub.auth.refresh` | Contador | `result`: `success`, `expired`, `invalid`, `reused`, `unavailable` | Uma medição por pedido de renovação. `invalid` inclui token desconhecido, revogado e usuário inativo |
+| `identityhub.auth.refresh` | Contador | `result`: `success`, `expired`, `invalid`, `reused`, `unavailable`, `csrf_rejected` | Uma medição por pedido de renovação. `invalid` inclui token desconhecido, revogado e usuário inativo. `csrf_rejected` conta os pedidos de `refresh-token` e `logout` recusados pelas checagens entre sites. Um pedido sem cookie (`refresh_token_missing`) não é medido |
 | `identityhub.auth.lockouts` | Contador | — | Contas bloqueadas depois de tentativas erradas (senha ou código) |
 | `identityhub.auth.two_factor_failures` | Contador | — | Códigos de dois fatores ou de recuperação errados, no login e nas rotas que pedem o código |
 | `identityhub.auth.password_changes` | Contador | `source`: `change`, `reset` | Trocas e redefinições concluídas |
@@ -419,6 +439,7 @@ A telemetria **nunca** contém: e-mail, nome, id de usuário ou de sessão, ende
 | `BACKUP_FAILED` | `identityhub.backup.runs{result=failure}` | `SqliteBackupService.RunAsync`. A mesma mensagem, na leitura do último backup ao iniciar, não é uma execução e não conta |
 | `BACKUP_COMPLETED` | `identityhub.backup.runs{result=success}` | `SqliteBackupService.RunAsync` |
 | `REFRESH_TOKEN_REUSE_DETECTED` | `identityhub.security.refresh_reuse_detected` | `RefreshTokenReuseProtector.ConfirmAsync`, depois da revogação auditada |
+| `REFRESH_CSRF_REJECTED` | `identityhub.auth.refresh{result=csrf_rejected}` | `CookieCsrfGuard`, antes de ler o cookie |
 | `CLEANUP_COMPLETED` | `identityhub.cleanup.runs`, `identityhub.cleanup.deleted` | `TokenCleanupHostedService.RunOnceAsync`, uma vez por execução |
 | `CLEANUP_FAILED` | `identityhub.cleanup.runs{result=failure}` | `TokenCleanupHostedService.RunOnceAsync`, uma vez por execução |
 | `EMAIL_DELIVERY_FAILED` | `identityhub.email.delivery_failures` | `EmailDispatchService`, uma vez por e-mail, depois da última tentativa. Novas tentativas não contam |

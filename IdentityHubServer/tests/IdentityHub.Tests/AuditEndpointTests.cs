@@ -250,9 +250,8 @@ public sealed class AuditEndpointTests : IDisposable
         await SendAsync(HttpMethod.Patch, $"/api/users/{userId}/status", admin, new { isActive = false });
         await SendAsync(HttpMethod.Patch, $"/api/users/{userId}/status", admin, new { isActive = true });
 
-        var login = await LoginAsync(UserEmail, userPassword);
-        var user = login.GetProperty("accessToken").GetString()!;
-        secrets.AddRange([user, login.GetProperty("refreshToken").GetString()!]);
+        var (_, user, refresh) = await ApiTestFactory.SignInAsync(client, UserEmail, userPassword);
+        secrets.AddRange([user, refresh]);
 
         async Task<string?> RequestAsync() => (await SendAsync(
             HttpMethod.Post, "/api/access-requests", user,
@@ -305,11 +304,13 @@ public sealed class AuditEndpointTests : IDisposable
             .GetProperty("sessionId").GetString();
         await SendAsync(HttpMethod.Delete, $"/api/sessions/{session}", user);
 
-        var reused = await LoginAsync(UserEmail, password);
-        var oldRefresh = reused.GetProperty("refreshToken").GetString()!;
-        await SendAsync(HttpMethod.Post, "/api/auth/refresh-token", null, new { refreshToken = oldRefresh });
-        using var response = await ApiTestFactory.SendAsync(
-            client, HttpMethod.Post, "/api/auth/refresh-token", new { refreshToken = oldRefresh });
+        var (_, _, oldRefresh) = await ApiTestFactory.SignInAsync(client, UserEmail, password);
+        using (var renewed = await ApiTestFactory.RefreshAsync(client, oldRefresh))
+        {
+            Assert.Equal(HttpStatusCode.OK, renewed.StatusCode);
+        }
+
+        using var response = await ApiTestFactory.RefreshAsync(client, oldRefresh);
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
