@@ -55,7 +55,9 @@ icacls "<pasta das chaves>" /inheritance:r /grant:r "<conta da API>:(OI)(CI)M"
 
 ## Deploy
 
-1. Confirme que o [CI](../.github/workflows/ci.yml) passou no commit. Cada push em `master` publica os artefatos `identityhub-api` e `identityhub-client`, guardados por 7 dias. Guarde em outro lugar os da versão que está em produção: eles são usados no rollback.
+O roteiro completo, com a verificação dos pacotes, está em [Releases e implantação](deployment.md#releases-e-implantação).
+
+1. Baixe os pacotes da versão em **Releases** (`IdentityHub-Api-X.Y.Z.zip`, `IdentityHub-Client-X.Y.Z.zip` e `SHA256SUMS`), confira os hashes e o atestado ([como](deployment.md#verificar-o-que-baixou)) e leia o bloco **Mudanças de contrato e de dados** das notas. Os artefatos que o CI gera a cada push em `master` ficam só 7 dias: use-os para testes, não para produção.
 2. Gere um backup e anote o nome do arquivo retornado:
 
    ```bash
@@ -65,8 +67,8 @@ icacls "<pasta das chaves>" /inheritance:r /grant:r "<conta da API>:(OI)(CI)M"
 3. Pare a API. Só pode haver uma instância usando o banco.
 4. Substitua a pasta publicada pelo artefato novo. O banco, as chaves OIDC, as chaves do Data Protection, os avatares e os backups devem ficar fora dela. Cookies `IdentityHub.Idp` emitidos antes da claim `tv` deixam de valer: cada usuário entra de novo uma vez.
 5. Inicie a API. As migrations pendentes são aplicadas na inicialização, pelo `DatabaseInitializer`.
-6. Aguarde `GET <api>/health/ready` responder `200`. Se o status for `Degraded`, consulte os detalhes em `GET <api>/api/admin/health`.
-7. Publique o cliente (o mesmo artefato `identityhub-client` do CI) e ajuste só o `config.json` do ambiente:
+6. Confira no log `APP_STARTED` a versão e o build esperados e aguarde `GET <api>/health/ready` responder `200`. Se o status for `Degraded`, consulte os detalhes em `GET <api>/api/admin/health`.
+7. Publique o cliente (o `IdentityHub-Client-X.Y.Z.zip` do release) e ajuste só o `config.json` do ambiente:
    - `{ "apiUrl": "" }` atrás de um proxy reverso na mesma origem (veja [Deployment](deployment.md#client-runtime-configuration));
    - ou `{ "apiUrl": "https://<api-do-ambiente>" }` com CORS na API apontando para a origem exata do cliente.
    Garanta `Cache-Control: no-store` em `config.json` (e em `index.html`). Não é necessário rebuild para promover o artefato entre ambientes.
@@ -80,10 +82,10 @@ icacls "<pasta das chaves>" /inheritance:r /grant:r "<conta da API>:(OI)(CI)M"
 1. Pare a API.
 2. Se o deploy aplicou alguma migration, [restaure o backup](#restaurar) feito antes dele. As migrations não são desfeitas automaticamente, e a versão anterior não conhece o banco novo. O que foi gravado depois do backup se perde.
 3. Se não houve migration, mantenha o banco.
-4. Publique os artefatos da versão anterior, da API e do cliente.
-5. Inicie a API e confira `/health/ready`.
+4. Publique os pacotes da versão anterior, da API e do cliente. Eles continuam em **Releases**.
+5. Inicie a API, confira a versão no `APP_STARTED` e `/health/ready`.
 
-Para saber se houve migration, compare a pasta `IdentityHubServer/src/IdentityHub.Infrastructure/Persistence/Migrations` das duas versões.
+Para saber se houve migration, veja o bloco **Mudanças de contrato e de dados** das notas do release, que lista as migrations novas desde a versão anterior.
 
 ## Rotação planejada
 

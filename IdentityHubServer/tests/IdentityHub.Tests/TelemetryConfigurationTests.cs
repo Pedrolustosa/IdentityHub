@@ -237,9 +237,9 @@ public class TelemetryConfigurationTests
     }
 
     [Fact]
-    public void ServiceVersion_HasNoCommitHash()
+    public void ServiceVersion_UsesApplicationVersionWithoutCommitHash()
     {
-        var version = TelemetryExtensions.ServiceVersion();
+        var version = ApplicationVersion.Current.Version;
 
         Assert.False(string.IsNullOrWhiteSpace(version));
         Assert.DoesNotContain('+', version);

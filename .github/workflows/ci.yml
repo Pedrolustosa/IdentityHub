@@ -6,6 +6,7 @@ on:
   pull_request:
     branches: [master]
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -132,31 +133,11 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Reject local API addresses in production build
-        run: |
-          set -euo pipefail
-          dist_root=$(find dist -mindepth 1 -maxdepth 1 -type d | head -n 1)
-          # Angular application builder emits the browser bundle under browser/.
-          browser_root="$dist_root"
-          if [[ -d "$dist_root/browser" ]]; then
-            browser_root="$dist_root/browser"
-          fi
-          config="$browser_root/config.json"
-          if [[ ! -f "$config" ]]; then
-            echo "::error::Missing $config"
-            exit 1
-          fi
-          api_url=$(node -e "const c=require('./$config'); if (typeof c.apiUrl !== 'string') process.exit(2); process.stdout.write(c.apiUrl)")
-          if [[ -n "$api_url" ]]; then
-            echo "::error::Production config.json apiUrl must be empty"
-            exit 1
-          fi
-          # Require host:port so framework noise without a port does not fail the job.
-          if grep -RInE --include='*.js' --include='*.json' --include='*.html' --include='*.css' \
-            '(localhost|127\.0\.0\.1):[0-9]{2,5}' "$browser_root"; then
-            echo "::error::Production dist contains a local address"
-            exit 1
-          fi
+      - name: Test pipeline scripts
+        run: node --test "../.github/scripts/*.test.mjs"
+
+      - name: Check production build contents
+        run: node ../.github/scripts/check-package.mjs --client dist/IdentityHubClient/browser
 
       - name: Check coverage floors
         run: node ../.github/scripts/check-coverage.mjs --floors ../.github/coverage-floors.json --client coverage/IdentityHubClient/coverage-summary.json

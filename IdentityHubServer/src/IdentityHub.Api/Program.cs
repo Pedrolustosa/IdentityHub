@@ -109,6 +109,8 @@ app.UseAuthorization();
 app.MapControllers();
 app.MapHealthEndpoints();
 
+ApplicationVersion.Current.LogStarted(app.Logger, app.Environment);
+
 app.Run();
 
 public partial class Program;

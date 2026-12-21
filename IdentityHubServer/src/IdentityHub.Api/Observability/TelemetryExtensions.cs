@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using System.Reflection;
+using IdentityHub.Api.Configuration;
 using IdentityHub.Application.Telemetry;
 using OpenTelemetry.Exporter;
 using OpenTelemetry.Metrics;
@@ -44,7 +44,7 @@ public static class TelemetryExtensions
 
         services.AddOpenTelemetry()
             .ConfigureResource(resource => resource
-                .AddService(settings.ServiceName, serviceVersion: ServiceVersion(), autoGenerateServiceInstanceId: false)
+                .AddService(settings.ServiceName, serviceVersion: ApplicationVersion.Current.Version, autoGenerateServiceInstanceId: false)
                 .AddAttributes([new KeyValuePair<string, object>(DeploymentEnvironmentAttribute, environment.EnvironmentName)]))
             .WithMetrics(metrics => metrics
                 .AddMeter(IdentityHubTelemetry.Name)
@@ -81,15 +81,5 @@ public static class TelemetryExtensions
         {
             activity.SetTag(tag, null);
         }
-    }
-
-    public static string ServiceVersion()
-    {
-        var assembly = typeof(TelemetryExtensions).Assembly;
-        var version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
-            ?? assembly.GetName().Version?.ToString()
-            ?? "0.0.0";
-
-        return version.Split('+')[0];
     }
 }
