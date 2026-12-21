@@ -39,6 +39,12 @@ IdentityHubServer/src/IdentityHub.Api/keys/dataprotection/
 # Database backups
 IdentityHubServer/src/IdentityHub.Api/backups/
 
+# Playwright E2E
+playwright-report/
+test-results/
+IdentityHubClient/e2e/.tmp/
+IdentityHubClient/e2e/.auth/
+
 # Node and Angular
 node_modules/
 dist/
