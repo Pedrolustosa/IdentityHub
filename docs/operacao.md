@@ -328,6 +328,13 @@ As mensagens abaixo são estáveis e podem ser usadas em alertas:
 | `REGISTRATION_ENUMERATION_OPEN` | Warning | Aparece na inicialização, fora de Development, com o cadastro público aberto (`Registration:PublicEnabled = true`) e `Registration:RequireEmailConfirmation = false`: o cadastro revela se um e-mail já tem conta. Fechar o cadastro ou ligar a confirmação remove o aviso |
 | `TOTP_KEYS_PROTECTED` | Information | Aparece na primeira subida depois da atualização, com `count` (chaves TOTP em texto puro que foram cifradas) e `failed`. Nas subidas seguintes não aparece. `failed` maior que zero: conferir as chaves do Data Protection |
 | `SMTP_SECURITY_MODE_PORT_MISMATCH` | Warning | Aparece na inicialização, fora de Development: `StartTls` com a porta 465, ou `SslOnConnect` com 587 ou 25. Conferir a porta e o modo |
+| `KEYRING_PERMISSIONS_NOT_APPLIED` | Warning | Só em Linux e macOS (no Windows a permissão Unix não se aplica e nada é registrado). A API não conseguiu restringir ao próprio usuário a pasta (`target=directory`, ao subir) ou os arquivos (`target=files`, ao subir e quando a chave de bloqueio de login é recriada) das chaves do Data Protection. A mensagem traz só o tipo da exceção. A API continua; as chaves funcionam, mas podem estar legíveis por outros usuários da máquina. Conferir dono e permissões de `DataProtection:KeysPath` (volume somente leitura, outro dono, sistema de arquivos sem permissões Unix) |
+| `LOGIN_THROTTLE_KEY_REGENERATED` | Warning | A chave que protege os identificadores do [bloqueio de login](#tabela-de-bloqueio-de-login) existia, mas não pôde ser lida (`reason` é o tipo da exceção ou `InvalidLength`), e uma nova foi criada. **As contagens e os bloqueios em andamento recomeçam do zero.** A causa costuma ser o anel de chaves do Data Protection trocado ou perdido; nesse caso os códigos dos apps autenticadores também deixam de valer (ver [O que salvar](#o-que-salvar)). Restaurar o anel de chaves junto com o banco evita as duas coisas |
+| `API_KEY_USAGE_NOT_RECORDED` | Warning | O último uso de uma chave de API não pôde ser gravado. A autenticação segue normalmente. A gravação é tentada no máximo uma vez por minuto por chave; repetições indicam banco indisponível ou travado |
+| `ACCESS_EXPIRATION_ITEM_FAILED` | Error | Um acesso temporário não pôde ser encerrado na varredura; os outros seguem. A próxima varredura tenta de novo o que não foi encerrado. Verificar banco e auditoria |
+| `ACCESS_EXPIRATION_SWEEP_FAILED` | Error | A varredura inteira falhou e roda de novo no próximo intervalo. Enquanto falhar, acessos temporários vencidos continuam valendo. Verificar banco |
+
+Nenhuma dessas mensagens leva o objeto da exceção, a mensagem dela, a pilha, caminhos ou chaves: só a mensagem estável e o tipo da exceção. O teste `LogHygieneTests` falha se uma chamada de log em `src/` receber a exceção.
 
 `BACKUP_COMPLETED` (Information) confirma cada backup. Um dia sem essa mensagem também merece um alerta. `CLEANUP_COMPLETED` (Information) confirma cada limpeza (quantidades e duração). Um intervalo sem essa mensagem, com `Cleanup:Enabled`, degrada o `ready`.
 
@@ -336,6 +343,8 @@ Acompanhe ainda:
 - **Picos de `429`** em `HTTP_REQUEST`: força bruta, um cliente em loop ou um proxy fora de `KnownProxies`, que faz todos os usuários dividirem o mesmo limite.
 - **Limites por prefixo IPv6.** Clientes IPv6 são contados pelo prefixo de `RateLimiting:Ipv6PrefixLength` bits (padrão `/64`, aceito de `48` a `128`); IPv4, pelo endereço inteiro. Um `/64` costuma ser uma única casa ou servidor, que pode trocar de endereço à vontade dentro dele, por isso conta como um cliente só. O custo: usuários atrás do mesmo `/64` (uma rede corporativa ou de operadora que distribui endereços de um só prefixo) dividem o limite. Se isso causar `429` legítimos, aumente o prefixo (por exemplo `/96`) ou os limites; reduzir para `/56` ou `/48` aperta o cerco a quem tem um bloco maior, à custa de mais usuários dividindo o mesmo limite.
 - **Picos de `401`** e de `ACCESS_TOKEN_REJECTED` com `session_revoked`: esperados depois de uma revogação; fora disso, podem ser tokens copiados em uso.
+
+No E2E, o diagnóstico da API de teste mostra códigos de saída acima de 255 também em hexadecimal, por exemplo `exit=3762504530 (0xE0434352)`, que no Windows é exceção .NET não tratada (porta ocupada, por exemplo). Ver [Diagnóstico da API de teste](qualidade.md#diagnóstico-da-api-de-teste).
 
 ### Correlação de logs
 

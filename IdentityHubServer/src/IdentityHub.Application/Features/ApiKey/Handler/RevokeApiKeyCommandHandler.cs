@@ -26,7 +26,11 @@ public class RevokeApiKeyCommandHandler(IApiKeyRepository apiKeys, IAuditedTrans
         return await transaction.ExecuteAsync(
             async token =>
             {
-                apiKey.Revoke(DateTime.UtcNow);
+                if (!apiKey.Revoke(DateTime.UtcNow))
+                {
+                    return Result<Unit>.Success(Unit.Value);
+                }
+
                 await apiKeys.SaveChangesAsync(token);
 
                 return Result<Unit>.Success(Unit.Value);

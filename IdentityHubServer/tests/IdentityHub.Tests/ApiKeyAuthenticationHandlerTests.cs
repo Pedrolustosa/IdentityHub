@@ -7,7 +7,7 @@ using IdentityHub.Domain.Enums;
 using IdentityHub.Infrastructure.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Moq;
 
@@ -18,38 +18,34 @@ public class ApiKeyAuthenticationHandlerTests
     private readonly Mock<IApiKeyRepository> apiKeys = new();
     private readonly Mock<IAccountService> accountService = new();
     private readonly ApiKeyGenerator generator = new();
+    private readonly CapturingLoggerProvider logs = new();
     private readonly GeneratedApiKey generated;
-    private readonly ApiKey apiKey;
+    private ApiKey apiKey;
 
     public ApiKeyAuthenticationHandlerTests()
     {
         generated = generator.Generate();
-        apiKey = new ApiKey
-        {
-            Id = Guid.NewGuid(),
-            UserId = "user-1",
-            Name = "CI",
-            Prefix = generated.Prefix,
-            KeyHash = generated.Hash,
-            Scope = ApiKeyScope.ReadOnly,
-            CreatedAt = DateTime.UtcNow.AddDays(-1)
-        };
+        apiKey = TestApiKeys.Create(
+            prefix: generated.Prefix, keyHash: generated.Hash, scope: ApiKeyScope.ReadOnly,
+            createdAt: DateTime.UtcNow.AddDays(-1));
 
-        apiKeys.Setup(repository => repository.GetByHashAsync(generated.Hash, It.IsAny<CancellationToken>())).ReturnsAsync(apiKey);
+        apiKeys.Setup(repository => repository.GetByHashAsync(generated.Hash, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => apiKey);
         accountService.Setup(service => service.FindByIdAsync("user-1"))
             .ReturnsAsync(new UserDto("user-1", "Test User", "test@identityhub.dev", null, ["User", "Admin"]));
         accountService.Setup(service => service.IsActiveAsync("user-1")).ReturnsAsync(true);
     }
 
-    private async Task<AuthenticateResult> AuthenticateAsync(string? key)
+    private async Task<AuthenticateResult> AuthenticateAsync(string? key, CancellationToken aborted = default)
     {
         var options = new Mock<IOptionsMonitor<AuthenticationSchemeOptions>>();
         options.Setup(monitor => monitor.Get(It.IsAny<string>())).Returns(new AuthenticationSchemeOptions());
 
+        using var loggerFactory = LoggerFactory.Create(builder => builder.AddProvider(logs));
         var handler = new ApiKeyAuthenticationHandler(
-            options.Object, NullLoggerFactory.Instance, UrlEncoder.Default, apiKeys.Object, generator, accountService.Object);
+            options.Object, loggerFactory, UrlEncoder.Default, apiKeys.Object, generator, accountService.Object);
 
-        var context = new DefaultHttpContext();
+        var context = new DefaultHttpContext { RequestAborted = aborted };
         context.Connection.RemoteIpAddress = System.Net.IPAddress.Loopback;
 
         if (key is not null)
@@ -94,7 +90,7 @@ public class ApiKeyAuthenticationHandlerTests
     [Fact]
     public async Task RevokedKey_FailsWithGenericMessage()
     {
-        apiKey.RevokedAt = DateTime.UtcNow.AddMinutes(-1);
+        apiKey.Revoke(DateTime.UtcNow.AddMinutes(-1));
 
         await AssertGenericFailureAsync(generated.Key);
     }
@@ -102,7 +98,9 @@ public class ApiKeyAuthenticationHandlerTests
     [Fact]
     public async Task ExpiredKey_FailsWithGenericMessage()
     {
-        apiKey.ExpiresAt = DateTime.UtcNow.AddMinutes(-1);
+        apiKey = TestApiKeys.Create(
+            prefix: generated.Prefix, keyHash: generated.Hash, createdAt: DateTime.UtcNow.AddDays(-2),
+            expiresAt: DateTime.UtcNow.AddMinutes(-1));
 
         await AssertGenericFailureAsync(generated.Key);
     }
@@ -132,8 +130,7 @@ public class ApiKeyAuthenticationHandlerTests
     [Fact]
     public async Task RecentUsage_IsNotWrittenAgain()
     {
-        apiKey.LastUsedAt = DateTime.UtcNow.AddSeconds(-30);
-        apiKey.LastUsedIp = "10.0.0.1";
+        apiKey.TryRecordUsage(DateTime.UtcNow.AddSeconds(-30), "10.0.0.1");
 
         var result = await AuthenticateAsync(generated.Key);
 
@@ -151,6 +148,21 @@ public class ApiKeyAuthenticationHandlerTests
         var result = await AuthenticateAsync(generated.Key);
 
         Assert.True(result.Succeeded);
+        StableLog.Single(
+            logs, LogLevel.Warning, "API_KEY_USAGE_NOT_RECORDED", nameof(InvalidOperationException), "database unavailable");
+        Assert.DoesNotContain(logs.Logs, log => log.Message.Contains(generated.Key, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task UsageWriteCancelledByTheRequest_IsNotSwallowed()
+    {
+        using var aborted = new CancellationTokenSource();
+        await aborted.CancelAsync();
+        apiKeys.Setup(repository => repository.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new OperationCanceledException(aborted.Token));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => AuthenticateAsync(generated.Key, aborted.Token));
+        Assert.DoesNotContain(logs.Logs, log => log.Level >= LogLevel.Warning);
     }
 
     private async Task AssertGenericFailureAsync(string key)
@@ -160,6 +172,7 @@ public class ApiKeyAuthenticationHandlerTests
         Assert.False(result.Succeeded);
         Assert.False(result.None);
         Assert.Equal(ApiKeyAuthenticationHandler.FailureMessage, result.Failure!.Message);
+        Assert.DoesNotContain(logs.Logs, log => log.Level >= LogLevel.Warning);
         apiKeys.Verify(repository => repository.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 }

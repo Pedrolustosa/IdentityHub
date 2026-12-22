@@ -20,7 +20,7 @@ public static class DataProtectionSetup
         var settings = configuration.GetSection(DataProtectionSettings.SectionName).Get<DataProtectionSettings>()
             ?? new DataProtectionSettings();
         var keysPath = ResolveKeysPath(environment.ContentRootPath, settings.KeysPath);
-        EnsureKeysDirectory(keysPath);
+        var directoryFailure = EnsureKeysDirectory(keysPath);
 
         var builder = services.AddDataProtection()
             .SetApplicationName(settings.ApplicationName)
@@ -37,7 +37,7 @@ public static class DataProtectionSetup
             builder.ProtectKeysWithDpapi();
         }
 
-        services.AddSingleton(new DataProtectionPaths(keysPath));
+        services.AddSingleton(new DataProtectionPaths(keysPath, directoryFailure));
 
         return services;
     }
@@ -49,7 +49,9 @@ public static class DataProtectionSetup
             : Path.GetFullPath(Path.Combine(contentRoot, configured));
     }
 
-    public static void EnsureKeysDirectory(string keysPath)
+    public const string PermissionsNotApplied = "KEYRING_PERMISSIONS_NOT_APPLIED";
+
+    public static string? EnsureKeysDirectory(string keysPath)
     {
         Directory.CreateDirectory(keysPath);
 
@@ -58,38 +60,71 @@ public static class DataProtectionSetup
             throw new InvalidOperationException("DataProtection:KeysPath must be a writable directory.");
         }
 
-        if (!OperatingSystem.IsWindows())
+        return OperatingSystem.IsWindows() ? null : RestrictDirectory(keysPath, SetUnixFileMode);
+    }
+
+    public static string? RestrictDirectory(string keysPath, Action<string, UnixFileMode> apply)
+    {
+        try
         {
-            try
-            {
-                File.SetUnixFileMode(
-                    keysPath,
-                    UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
-            {
-            }
+            apply(keysPath, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            return null;
+        }
+        catch (Exception exception) when (IsPermissionFailure(exception))
+        {
+            return exception.GetType().Name;
         }
     }
 
-    public static void RestrictKeyFiles(string keysPath)
+    public static void RestrictKeyFiles(string keysPath, ILogger logger)
     {
         if (OperatingSystem.IsWindows())
         {
             return;
         }
 
+        RestrictKeyFiles(keysPath, logger, SetUnixFileMode);
+    }
+
+    public static void RestrictKeyFiles(string keysPath, ILogger logger, Action<string, UnixFileMode> apply)
+    {
+        string? failure = null;
+
         foreach (var file in Directory.EnumerateFiles(keysPath))
         {
             try
             {
-                File.SetUnixFileMode(file, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+                apply(file, UnixFileMode.UserRead | UnixFileMode.UserWrite);
             }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+            catch (Exception exception) when (IsPermissionFailure(exception))
             {
+                failure ??= exception.GetType().Name;
             }
         }
+
+        LogPermissionsNotApplied(logger, "files", failure);
     }
+
+    public static void ApplyKeyringPermissions(DataProtectionPaths paths, ILogger logger)
+    {
+        LogPermissionsNotApplied(logger, "directory", paths.DirectoryPermissionFailure);
+        RestrictKeyFiles(paths.KeysPath, logger);
+    }
+
+    private static void LogPermissionsNotApplied(ILogger logger, string target, string? exceptionType)
+    {
+        if (exceptionType is not null)
+        {
+            logger.LogWarning(
+                PermissionsNotApplied + " target={Target} exception={ExceptionType}", target, exceptionType);
+        }
+    }
+
+    private static bool IsPermissionFailure(Exception exception) =>
+        exception is IOException or UnauthorizedAccessException or PlatformNotSupportedException;
+
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    private static void SetUnixFileMode(string path, UnixFileMode mode) => File.SetUnixFileMode(path, mode);
 
     public static void LogUnprotectedKeysIfNeeded(
         IHostEnvironment environment, DataProtectionSettings settings, ILogger logger)
@@ -109,4 +144,4 @@ public static class DataProtectionSetup
     }
 }
 
-public sealed record DataProtectionPaths(string KeysPath);
+public sealed record DataProtectionPaths(string KeysPath, string? DirectoryPermissionFailure = null);

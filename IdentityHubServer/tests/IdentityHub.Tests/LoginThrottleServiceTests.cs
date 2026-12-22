@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
 namespace IdentityHub.Tests;
@@ -35,7 +36,7 @@ public sealed class LoginThrottleServiceTests : IDisposable
     {
         Directory.CreateDirectory(root);
         path = Path.Combine(root, "throttle.db");
-        key = new LoginThrottleKey(new EphemeralDataProtectionProvider(), new DataProtectionPaths(root));
+        key = new LoginThrottleKey(new EphemeralDataProtectionProvider(), new DataProtectionPaths(root), NullLogger<LoginThrottleKey>.Instance);
         loggerFactory = new LoggerFactory([logs]);
         using var context = CreateContext();
         context.GetService<IMigrator>().Migrate(Target);
@@ -228,11 +229,11 @@ public sealed class LoginThrottleServiceTests : IDisposable
     {
         var provider = new EphemeralDataProtectionProvider();
         var paths = new DataProtectionPaths(root);
-        var first = new LoginThrottleKey(provider, paths).Hash("value");
+        var first = new LoginThrottleKey(provider, paths, NullLogger<LoginThrottleKey>.Instance).Hash("value");
 
-        Assert.Equal(first, new LoginThrottleKey(provider, paths).Hash("value"));
+        Assert.Equal(first, new LoginThrottleKey(provider, paths, NullLogger<LoginThrottleKey>.Instance).Hash("value"));
         Assert.True(File.Exists(Path.Combine(root, LoginThrottleKey.FileName)));
-        Assert.NotEqual(first, new LoginThrottleKey(new EphemeralDataProtectionProvider(), paths).Hash("value"));
+        Assert.NotEqual(first, new LoginThrottleKey(new EphemeralDataProtectionProvider(), paths, NullLogger<LoginThrottleKey>.Instance).Hash("value"));
     }
 
     [Fact]

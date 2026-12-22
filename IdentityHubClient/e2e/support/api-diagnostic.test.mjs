@@ -27,6 +27,14 @@ describe('formatDiagnostic', () => {
     );
   });
 
+  test('a Windows exit code above 255 also shows its hexadecimal form', () => {
+    assert.equal(
+      formatDiagnostic({ ...base, phase: 'spawn', code: 3762504530, elapsedMs: 1_200 }),
+      'E2E API diagnostic: phase=spawn result=failed exit=3762504530 (0xE0434352) signal=none elapsed=1.2s deadline=170.0s',
+    );
+    assert.match(formatDiagnostic({ ...base, code: 255 }), / exit=255 signal=/);
+  });
+
   test('a clean shutdown is reported as stopped with its signal', () => {
     assert.equal(
       formatDiagnostic({ ...base, phase: 'shutdown', result: 'stopped', signal: 'SIGTERM' }),

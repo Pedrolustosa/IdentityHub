@@ -26,7 +26,7 @@ public class CreateApiKeyCommandHandler(
     {
         var name = command.Name?.Trim() ?? string.Empty;
 
-        if (name.Length is < 3 or > 80)
+        if (name.Length is < ApiKeyEntity.MinNameLength or > ApiKeyEntity.MaxNameLength)
         {
             return Result<CreateApiKeyResponse>.Failure(ErrorKind.Validation, "The name must have between 3 and 80 characters.", ErrorCodes.InvalidApiKeyName);
         }
@@ -57,17 +57,15 @@ public class CreateApiKeyCommandHandler(
 
         var generated = generator.Generate();
 
-        var apiKey = new ApiKeyEntity
-        {
-            Id = Guid.NewGuid(),
-            UserId = command.UserId,
-            Name = name,
-            Prefix = generated.Prefix,
-            KeyHash = generated.Hash,
-            Scope = command.Scope,
-            CreatedAt = now,
-            ExpiresAt = command.ExpiresInDays is { } days ? now.AddDays(days) : null
-        };
+        var apiKey = ApiKeyEntity.Create(
+            Guid.NewGuid(),
+            command.UserId,
+            name,
+            generated.Prefix,
+            generated.Hash,
+            command.Scope,
+            now,
+            command.ExpiresInDays is { } days ? now.AddDays(days) : null);
 
         await apiKeys.AddAsync(apiKey, cancellationToken);
         await apiKeys.SaveChangesAsync(cancellationToken);

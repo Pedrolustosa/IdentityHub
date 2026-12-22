@@ -69,6 +69,6 @@ public class ApiKeyRepository(AppDbContext context) : IApiKeyRepository
 
     private IQueryable<ApiKey> Active(DateTime now)
     {
-        return context.ApiKeys.Where(item => item.RevokedAt == null && (item.ExpiresAt == null || item.ExpiresAt > now));
+        return context.ApiKeys.Where(ApiKey.ActiveAt(now));
     }
 }

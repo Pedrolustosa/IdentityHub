@@ -41,7 +41,7 @@ public class ApiKeyGeneratorTests
     public void TryRecordUsage_WithinOneMinute_DoesNotRecordAgain()
     {
         var now = DateTime.UtcNow;
-        var apiKey = new ApiKey();
+        var apiKey = TestApiKeys.Create();
 
         Assert.True(apiKey.TryRecordUsage(now, "10.0.0.1"));
         Assert.False(apiKey.TryRecordUsage(now.AddSeconds(59), "10.0.0.2"));

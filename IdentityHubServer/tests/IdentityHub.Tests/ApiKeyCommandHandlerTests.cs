@@ -132,9 +132,9 @@ public class ApiKeyCommandHandlerTests
         var now = DateTime.UtcNow;
         var keys = new List<ApiKey>
         {
-            new() { Id = Guid.NewGuid(), UserId = "user-1", Name = "active", Prefix = "ihk_aaaa", KeyHash = "hash-active", CreatedAt = now.AddMinutes(-1), ExpiresAt = now.AddDays(1) },
-            new() { Id = Guid.NewGuid(), UserId = "user-1", Name = "expired", Prefix = "ihk_bbbb", KeyHash = "hash-expired", CreatedAt = now.AddDays(-3), ExpiresAt = now.AddDays(-1) },
-            new() { Id = Guid.NewGuid(), UserId = "user-1", Name = "revoked", Prefix = "ihk_cccc", KeyHash = "hash-revoked", CreatedAt = now.AddDays(-2), ExpiresAt = now.AddDays(-1), RevokedAt = now.AddDays(-2) }
+            TestApiKeys.Create("active", prefix: "ihk_aaaa", keyHash: "hash-active", createdAt: now.AddMinutes(-1), expiresAt: now.AddDays(1)),
+            TestApiKeys.Create("expired", prefix: "ihk_bbbb", keyHash: "hash-expired", createdAt: now.AddDays(-3), expiresAt: now.AddDays(-1)),
+            TestApiKeys.Create("revoked", prefix: "ihk_cccc", keyHash: "hash-revoked", createdAt: now.AddDays(-2), expiresAt: now.AddDays(-1), revokedAt: now.AddDays(-2))
         };
         apiKeys.Setup(repository => repository.ListByUserAsync("user-1", It.IsAny<CancellationToken>())).ReturnsAsync(keys);
 
@@ -166,7 +166,7 @@ public class ApiKeyCommandHandlerTests
     [Fact]
     public async Task Revoke_Twice_IsIdempotent()
     {
-        var apiKey = new ApiKey { Id = Guid.NewGuid(), UserId = "user-1", Name = "CI", Prefix = "ihk_abcd", KeyHash = "secret-hash", CreatedAt = DateTime.UtcNow };
+        var apiKey = TestApiKeys.Create();
         apiKeys.Setup(repository => repository.GetForUserAsync(apiKey.Id, "user-1", It.IsAny<CancellationToken>())).ReturnsAsync(apiKey);
         var handler = new RevokeApiKeyCommandHandler(apiKeys.Object, new FakeAuditedTransaction(audit.Object));
         var command = new RevokeApiKeyCommand("user-1", apiKey.Id, null, null);
@@ -182,6 +182,6 @@ public class ApiKeyCommandHandlerTests
         apiKeys.Verify(repository => repository.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
         var entry = Assert.Single(entries);
         Assert.Equal(AuditAction.ApiKeyRevoked, entry.Action);
-        Assert.Equal("ihk_abcd CI", entry.Details);
+        Assert.Equal("ihk_abcd CI key", entry.Details);
     }
 }

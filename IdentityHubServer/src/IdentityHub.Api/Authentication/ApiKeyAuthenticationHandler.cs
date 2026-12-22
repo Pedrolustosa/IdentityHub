@@ -67,8 +67,10 @@ public class ApiKeyAuthenticationHandler(
                 await apiKeys.SaveChangesAsync(cancellationToken);
             }
             catch (Exception exception)
+                when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
-                Logger.LogWarning(exception, "Could not record the last use of API key {ApiKeyId}.", apiKey.Id);
+                Logger.LogWarning(
+                    "API_KEY_USAGE_NOT_RECORDED exception={ExceptionType}", exception.GetType().Name);
             }
         }
 

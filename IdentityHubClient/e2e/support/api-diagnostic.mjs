@@ -9,6 +9,13 @@ function duration(milliseconds) {
     : 'none';
 }
 
+function exitCode(code) {
+  if (!Number.isInteger(code)) {
+    return 'none';
+  }
+  return code > 255 ? `${code} (0x${code.toString(16).toUpperCase()})` : `${code}`;
+}
+
 export function formatDiagnostic({ label, phase, result, code, signal, elapsedMs, deadlineMs }) {
   if (!PHASES.includes(phase)) {
     throw new Error('Unknown E2E API phase.');
@@ -20,7 +27,7 @@ export function formatDiagnostic({ label, phase, result, code, signal, elapsedMs
     `${label} diagnostic:`,
     `phase=${phase}`,
     `result=${result}`,
-    `exit=${Number.isInteger(code) ? code : 'none'}`,
+    `exit=${exitCode(code)}`,
     `signal=${typeof signal === 'string' && SIGNAL.test(signal) ? signal : 'none'}`,
     `elapsed=${duration(elapsedMs)}`,
     `deadline=${duration(deadlineMs)}`,

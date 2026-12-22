@@ -69,8 +69,8 @@ DataProtectionSetup.LogUnprotectedKeysIfNeeded(
     app.Environment,
     app.Services.GetRequiredService<IOptions<DataProtectionSettings>>().Value,
     app.Logger);
-DataProtectionSetup.RestrictKeyFiles(
-    app.Services.GetRequiredService<DataProtectionPaths>().KeysPath);
+DataProtectionSetup.ApplyKeyringPermissions(
+    app.Services.GetRequiredService<DataProtectionPaths>(), app.Logger);
 
 if (ServiceCollectionExtensions.TrustsForwardedHeaders(app.Configuration, app.Environment))
 {

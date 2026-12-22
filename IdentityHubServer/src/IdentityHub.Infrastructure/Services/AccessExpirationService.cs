@@ -89,7 +89,8 @@ public class AccessExpirationService(
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
-                logger.LogError(exception, "Failed to expire access request {AccessRequestId}.", request.Id);
+                logger.LogError(
+                    "ACCESS_EXPIRATION_ITEM_FAILED exception={ExceptionType}", exception.GetType().Name);
             }
         }
 
@@ -113,7 +114,7 @@ public class AccessExpirationService(
             }
             catch (Exception exception)
             {
-                logger.LogError(exception, "Access expiration sweep failed.");
+                logger.LogError("ACCESS_EXPIRATION_SWEEP_FAILED exception={ExceptionType}", exception.GetType().Name);
             }
         }
         while (await WaitAsync(timer, stoppingToken));
