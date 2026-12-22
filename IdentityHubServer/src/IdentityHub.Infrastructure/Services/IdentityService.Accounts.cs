@@ -127,47 +127,70 @@ public partial class IdentityService
             roles,
             IsActive(user),
             user.AvatarFileName is not null,
-            user.AvatarUpdatedAt?.Ticks);
+            user.AvatarUpdatedAt?.Ticks,
+            user.TwoFactorEnabled);
     }
 
     public async Task<Result<UserDto>> CreateUserAsync(
         string fullName, string email, string? phoneNumber, string password, string role)
     {
-        if (await userManager.FindByEmailAsync(email) is not null)
+        var created = await CreateAccountAsync(
+            new NewAccount(fullName, email, phoneNumber, false, ErrorCodes.RegistrationConflict), password, [role]);
+
+        return created.IsSuccess
+            ? Result<UserDto>.Success(await ToDtoAsync(created.Value!))
+            : Result<UserDto>.Failure(created.Kind!.Value, created.Error!, created.Code!);
+    }
+
+    private async Task<Result<ApplicationUser>> CreateAccountAsync(
+        NewAccount account, string password, IReadOnlyList<string> roles)
+    {
+        if (await userManager.FindByEmailAsync(account.Email) is not null)
         {
-            return Result<UserDto>.Failure(ErrorKind.Conflict, "Email already registered.", ErrorCodes.RegistrationConflict);
+            return Result<ApplicationUser>.Failure(ErrorKind.Conflict, "Email already registered.", account.ConflictCode);
         }
 
-        if (!await roleManager.RoleExistsAsync(role))
+        foreach (var role in roles)
         {
-            return Result<UserDto>.Failure(ErrorKind.Validation, "Role not found.", ErrorCodes.RoleNotFound);
+            if (!await roleManager.RoleExistsAsync(role))
+            {
+                return Result<ApplicationUser>.Failure(ErrorKind.Validation, "Role not found.", ErrorCodes.RoleNotFound);
+            }
         }
 
         var user = new ApplicationUser
         {
-            UserName = email,
-            Email = email,
-            FullName = fullName,
-            PhoneNumber = phoneNumber
+            UserName = account.Email,
+            Email = account.Email,
+            FullName = account.FullName,
+            PhoneNumber = account.PhoneNumber,
+            MustChangePassword = account.MustChangePassword
         };
 
         var created = await userManager.CreateAsync(user, password);
 
         if (!created.Succeeded)
         {
-            return Result<UserDto>.Failure(ErrorKind.Validation, JoinErrors(created), CodeOf(created, ErrorCodes.AccountUpdateRejected));
+            var code = CodeOf(created, ErrorCodes.AccountUpdateRejected);
+
+            return code == ErrorCodes.RegistrationConflict && account.ConflictCode != ErrorCodes.RegistrationConflict
+                ? Result<ApplicationUser>.Failure(ErrorKind.Conflict, "Email already registered.", account.ConflictCode)
+                : Result<ApplicationUser>.Failure(ErrorKind.Validation, JoinErrors(created), code);
         }
 
-        var added = await userManager.AddToRoleAsync(user, role);
+        var added = await userManager.AddToRolesAsync(user, roles);
 
         if (!added.Succeeded)
         {
             await userManager.DeleteAsync(user);
-            return Result<UserDto>.Failure(ErrorKind.Validation, JoinErrors(added), ErrorCodes.RoleAssignmentRejected);
+            return Result<ApplicationUser>.Failure(ErrorKind.Validation, JoinErrors(added), ErrorCodes.RoleAssignmentRejected);
         }
 
-        return Result<UserDto>.Success(await ToDtoAsync(user));
+        return Result<ApplicationUser>.Success(user);
     }
+
+    private sealed record NewAccount(
+        string FullName, string Email, string? PhoneNumber, bool MustChangePassword, string ConflictCode);
 
     public async Task<UserDto?> FindByEmailAsync(string email)
     {

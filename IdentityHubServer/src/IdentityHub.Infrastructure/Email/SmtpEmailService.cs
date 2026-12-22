@@ -31,6 +31,13 @@ public class SmtpEmailService(IOptions<AppSettings> app, IOptions<EmailSettings>
         return SendAsync(email, EmailTemplates.RegistrationAttempt(language, link), cancellationToken);
     }
 
+    public Task SendTwoFactorResetAsync(string email, string language, CancellationToken cancellationToken)
+    {
+        var link = EmailTemplates.BuildLoginLink(app.Value.ClientBaseUrl);
+
+        return SendAsync(email, EmailTemplates.TwoFactorReset(language, link), cancellationToken);
+    }
+
     private async Task SendAsync(string email, EmailContent content, CancellationToken cancellationToken)
     {
         var options = settings.Value;

@@ -54,6 +54,30 @@ describe('UsersAdminService', () => {
     });
   });
 
+  it('create_PostsTheNewUser', () => {
+    const body = {
+      fullName: 'Nova Pessoa',
+      email: 'nova@example.test',
+      phoneNumber: null,
+      password: 'Temp0rary-Value',
+      roles: ['User'],
+    };
+    service.create(body).subscribe();
+
+    expect(expectRequest('POST', '/api/users').request.body).toEqual(body);
+  });
+
+  it('resetTwoFactor_DeletesWithThePasswordInTheBody', () => {
+    const done = vi.fn();
+    service.resetTwoFactor('user 1', 'Admin-Pass-1', 'en').subscribe(done);
+
+    const request = expectRequest('DELETE', '/api/users/user%201/two-factor');
+    expect(request.request.body).toEqual({ password: 'Admin-Pass-1', language: 'en' });
+    request.flush(null);
+
+    expect(done).toHaveBeenCalledOnce();
+  });
+
   it('removeRole_DeletesTheEncodedRole', () => {
     const done = vi.fn();
     service.removeRole('user-1', 'Level 2').subscribe(done);

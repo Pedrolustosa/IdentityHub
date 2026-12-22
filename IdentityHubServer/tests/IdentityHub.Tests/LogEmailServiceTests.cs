@@ -58,8 +58,9 @@ public class LogEmailServiceTests
 
         await service.SendEmailConfirmationAsync("pedro@identityhub.test", "user-1", Token, "pt", CancellationToken.None);
         await service.SendRegistrationAttemptAsync("pedro@identityhub.test", "en", CancellationToken.None);
+        await service.SendTwoFactorResetAsync("pedro@identityhub.test", "pt", CancellationToken.None);
 
-        Assert.Equal(2, logger.Messages.Count);
+        Assert.Equal(3, logger.Messages.Count);
         Assert.All(logger.Messages, message =>
         {
             Assert.Contains("p***@identityhub.test", message);
@@ -67,6 +68,23 @@ public class LogEmailServiceTests
             Assert.DoesNotContain(Token, message);
             Assert.DoesNotContain("https://", message);
         });
+    }
+
+    [Theory]
+    [InlineData("pt", "Verificação em duas etapas redefinida no IdentityHub")]
+    [InlineData("en", "IdentityHub two-factor authentication reset")]
+    public void TwoFactorResetNotice_OnlyLinksToTheSignInPage(string language, string subject)
+    {
+        var link = EmailTemplates.BuildLoginLink("https://app.identityhub.test/");
+        var content = EmailTemplates.TwoFactorReset(language, link);
+
+        Assert.Equal("https://app.identityhub.test/login", link);
+        Assert.Equal(subject, content.Subject);
+        Assert.Contains(link, content.Text);
+        Assert.Contains(link, content.Html);
+        Assert.Equal(2, content.Text.Split("https://").Length);
+        Assert.DoesNotContain("token", content.Text, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("otpauth", content.Html, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

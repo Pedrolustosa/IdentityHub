@@ -346,6 +346,7 @@
     "subtitle": "Manage accounts, status and access roles.",
     "you": "you",
     "noPhone": "—",
+    "twoFactorBadge": "2FA",
     "filters": {
       "search": "Search",
       "searchPlaceholder": "Search by name or email",
@@ -372,6 +373,8 @@
       "activate": "Activate",
       "deactivate": "Deactivate",
       "manageRoles": "Manage roles",
+      "create": "Create user",
+      "resetTwoFactor": "Reset 2FA",
       "selfDisabled": "You cannot change your own account here.",
       "adminRestricted": "Only administrators can change administrator accounts."
     },
@@ -402,6 +405,40 @@
       "saving": "Saving...",
       "adminOnly": "Only admins can assign or remove the Admin role.",
       "notOwned": "You do not hold every permission of this role, so you cannot assign it."
+    },
+    "createDialog": {
+      "title": "Create user",
+      "subtitle": "The account is created even when public registration is closed.",
+      "fullName": "Full name",
+      "email": "Email",
+      "phone": "Phone (optional)",
+      "password": "Temporary password",
+      "confirmPassword": "Confirm the temporary password",
+      "roles": "Roles",
+      "rolesRequired": "Select at least one role.",
+      "notice": "The user must change this password on first sign-in. Deliver it through a secure channel, never in the same email as the sign-in address.",
+      "policy": {
+        "title": "Password rules",
+        "length": "At least 8 characters",
+        "lowercase": "A lowercase letter",
+        "uppercase": "An uppercase letter",
+        "digit": "A digit"
+      },
+      "submit": "Create",
+      "saving": "Creating..."
+    },
+    "resetTwoFactorDialog": {
+      "title": "Reset two-step verification",
+      "message": "Reset the two-step verification of {{name}}? This is meant for someone who lost the authenticator.",
+      "effectsTitle": "What happens",
+      "effectFactor": "Two-step verification is turned off and the authenticator key is removed.",
+      "effectCodes": "Every recovery code stops working.",
+      "effectSessions": "Every session of the user ends and their API keys are revoked.",
+      "effectNext": "The user signs in with the password only and can turn two-step verification on again.",
+      "password": "Your password",
+      "passwordHint": "Confirm this action with your own password.",
+      "submit": "Reset 2FA",
+      "saving": "Resetting..."
     }
   },
   "confirmDialog": {
@@ -515,7 +552,9 @@
       "PublicRoleProtected": "Change to a public role blocked",
       "AssistantToolDenied": "Assistant tool denied",
       "LoginBlocked": "Sign-in temporarily blocked",
-      "TotpKeyUnreadable": "Authenticator key unreadable"
+      "TotpKeyUnreadable": "Authenticator key unreadable",
+      "UserCreatedByAdmin": "User created by an administrator",
+      "UserTwoFactorReset": "2FA reset by an administrator"
     },
     "reasons": {
       "invalid_credentials": "Invalid credentials",
@@ -657,6 +696,8 @@
       "oidc_client_not_found": "App not found.",
       "role_not_found": "Role not found.",
       "user_not_found": "User not found.",
+      "user_already_exists": "A user with this email already exists.",
+      "cannot_reset_own_two_factor": "Use your profile to change your own two-step verification.",
       "simulation_too_broad": "The simulation affects more than 500 users. Narrow it down.",
       "role_already_assigned": "You already have this role.",
       "request_already_open": "There is already an open request or active access for this role.",
@@ -1297,6 +1338,8 @@
     "userActivated": "Account activated successfully.",
     "userDeactivated": "Account deactivated successfully.",
     "userRolesUpdated": "Roles updated successfully.",
+    "userCreated": "User created. Deliver the temporary password through a secure channel.",
+    "twoFactorReset": "Two-step verification reset.",
     "sessionRevoked": "Session ended successfully.",
     "otherSessionsRevoked": "All other sessions were ended.",
     "apiKeyCreated": "API key created.",

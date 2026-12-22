@@ -26,6 +26,8 @@ public class UsersController(
     IQueryHandler<GetCurrentUserQuery, UserDto> getCurrentUser,
     IQueryHandler<ListUsersQuery, PagedResponse<UserListItemDto>> listUsers,
     ICommandHandler<UpdateProfileCommand, UserDto> updateProfile,
+    ICommandHandler<CreateUserCommand, UserListItemDto> createUser,
+    ICommandHandler<ResetTwoFactorCommand, Unit> resetTwoFactor,
     ICommandHandler<SetUserStatusCommand, UserListItemDto> setUserStatus,
     ICommandHandler<AssignRoleCommand, Unit> assignRole,
     ICommandHandler<RemoveRoleCommand, Unit> removeRole,
@@ -48,6 +50,60 @@ public class UsersController(
         var result = await listUsers.HandleAsync(query, cancellationToken);
 
         return this.ToOk(result);
+    }
+
+    [HttpPost]
+    [HasPermission(Permissions.UsersManage, AuthenticationSchemes = ApiKeyAuthenticationDefaults.JwtOnly)]
+    [EndpointSummary("Create a user with a temporary password")]
+    [ProducesResponseType<UserListItemDto>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> Create(CreateUserRequest request, CancellationToken cancellationToken)
+    {
+        var result = await createUser.HandleAsync(
+            new CreateUserCommand(
+                request.FullName,
+                request.Email,
+                request.PhoneNumber,
+                request.Password,
+                request.Roles,
+                User.GetUserId(),
+                User.GetRoles(),
+                User.IsAdmin(),
+                this.GetUserAgent(),
+                this.GetIpAddress()),
+            cancellationToken);
+
+        return this.ToCreated(result);
+    }
+
+    [HttpDelete("{id}/two-factor")]
+    [HasPermission(Permissions.UsersManage, AuthenticationSchemes = ApiKeyAuthenticationDefaults.JwtOnly)]
+    [EndpointSummary("Reset the two-factor authentication of another user")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> ResetTwoFactor(
+        string id, [FromBody] ResetTwoFactorRequest request, CancellationToken cancellationToken)
+    {
+        var result = await resetTwoFactor.HandleAsync(
+            new ResetTwoFactorCommand(
+                id,
+                request.Password,
+                request.Language,
+                User.GetUserId(),
+                User.GetRoles(),
+                this.GetUserAgent(),
+                this.GetIpAddress()),
+            cancellationToken);
+
+        return this.ToNoContent(result);
     }
 
     [HttpGet("me")]

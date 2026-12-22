@@ -158,6 +158,7 @@ public sealed class IdentityHubMetrics : IAuthMetrics, ISecurityMetrics, IOperat
         PrivilegeOperation.MakeRoleRequestable => "make_role_requestable",
         PrivilegeOperation.DeleteRole => "delete_role",
         PrivilegeOperation.ChangePublicRole => "change_public_role",
+        PrivilegeOperation.ResetTwoFactor => "reset_two_factor",
         _ => "unknown"
     };
 

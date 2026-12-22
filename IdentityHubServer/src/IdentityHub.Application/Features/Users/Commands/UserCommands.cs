@@ -34,6 +34,27 @@ public record SetUserStatusCommand(
     string? UserAgent,
     string? IpAddress);
 
+public record CreateUserCommand(
+    string FullName,
+    string Email,
+    string? PhoneNumber,
+    string Password,
+    IReadOnlyList<string> Roles,
+    string CurrentUserId,
+    IReadOnlyList<string> ActorRoles,
+    bool ActorIsAdmin,
+    string? UserAgent,
+    string? IpAddress);
+
+public record ResetTwoFactorCommand(
+    string UserId,
+    string Password,
+    string Language,
+    string CurrentUserId,
+    IReadOnlyList<string> ActorRoles,
+    string? UserAgent,
+    string? IpAddress);
+
 public record UploadAvatarCommand(
     string UserId, Stream Content, long Length, long MaxBytes, string? UserAgent, string? IpAddress);
 

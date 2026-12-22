@@ -22,7 +22,7 @@ public partial class IdentityService(
     ILoginThrottle throttle,
     TotpKeyCipher totpKeys,
     IAuthMetrics metrics)
-    : IAccountService, IRoleService, IProfileService, ICredentialService, ITwoFactorService
+    : IAccountService, IRoleService, IProfileService, ICredentialService, ITwoFactorService, IUserProvisioningService
 {
     internal static readonly DateTimeOffset DeactivatedUntil = DateTimeOffset.MaxValue;
 

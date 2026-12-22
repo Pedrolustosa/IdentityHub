@@ -27,6 +27,7 @@
 - **Authentication**: JWT access tokens, rotating refresh tokens, password reset by email, optional email confirmation, public registration closed by default outside Development, and sign-in blocking per identifier and connection that never locks the account itself. [Details](docs/authentication.md#authentication-and-password-reset)
 - **Token storage**: the web client keeps the access token only in the tab's memory and the refresh token only in an `HttpOnly`, `SameSite=Strict` cookie, with cross-site checks on renewal and sign-out. [Details](docs/authentication.md#armazenamento-de-tokens-no-cliente)
 - **Two-factor authentication**: any TOTP authenticator app, with QR code setup and single-use recovery codes; the authenticator keys are encrypted at rest. [Details](docs/authentication.md#two-factor-authentication)
+- **Admin account tools**: Admins create accounts with a temporary password that must be changed at first sign-in, even with public registration closed, and reset another user's 2FA, which ends their sessions and API keys. [Details](docs/administration.md#creating-accounts-with-registration-closed)
 - **Sessions**: see every signed-in device and end any session remotely, with immediate effect. [Details](docs/authentication.md#sessions)
 - **API keys**: personal keys for scripts, read-only or full access, stored only as hashes. [Details](docs/authentication.md#api-keys)
 

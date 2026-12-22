@@ -21,6 +21,11 @@ public static class EmailTemplates
         return $"{clientBaseUrl.TrimEnd('/')}/forgot-password";
     }
 
+    public static string BuildLoginLink(string clientBaseUrl)
+    {
+        return $"{clientBaseUrl.TrimEnd('/')}/login";
+    }
+
     public static EmailContent EmailConfirmation(string language, string link)
     {
         var texts = language == "pt"
@@ -75,6 +80,34 @@ public static class EmailTemplates
         return Render(
             texts.Subject, texts.Greeting, texts.Intro, texts.Button, texts.Fallback, texts.Expiry, texts.Ignore,
             forgotPasswordLink);
+    }
+
+    public static EmailContent TwoFactorReset(string language, string loginLink)
+    {
+        var texts = language == "pt"
+            ? new
+            {
+                Subject = "Verificação em duas etapas redefinida no IdentityHub",
+                Greeting = "Olá,",
+                Intro = "Um administrador redefiniu a verificação em duas etapas da sua conta IdentityHub. Suas sessões foram encerradas e suas chaves de API foram revogadas.",
+                Button = "Entrar",
+                Fallback = "Entre com sua senha e ative a verificação em duas etapas de novo no seu perfil:",
+                Expiry = "Os códigos de recuperação anteriores não valem mais.",
+                Ignore = "Se você não pediu essa redefinição, fale com o administrador da sua organização."
+            }
+            : new
+            {
+                Subject = "IdentityHub two-factor authentication reset",
+                Greeting = "Hello,",
+                Intro = "An administrator reset the two-factor authentication of your IdentityHub account. Your sessions were ended and your API keys were revoked.",
+                Button = "Sign in",
+                Fallback = "Sign in with your password and turn two-factor authentication on again in your profile:",
+                Expiry = "Your previous recovery codes no longer work.",
+                Ignore = "If you did not ask for this reset, contact the administrator of your organization."
+            };
+
+        return Render(
+            texts.Subject, texts.Greeting, texts.Intro, texts.Button, texts.Fallback, texts.Expiry, texts.Ignore, loginLink);
     }
 
     public static EmailContent PasswordReset(string language, string link)

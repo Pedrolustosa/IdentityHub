@@ -115,6 +115,8 @@ public sealed class EmailDispatchService(
                 message.To, message.UserId!, message.Token!, message.Language, cancellationToken),
             EmailKind.RegistrationAttempt => transport.SendRegistrationAttemptAsync(
                 message.To, message.Language, cancellationToken),
+            EmailKind.TwoFactorReset => transport.SendTwoFactorResetAsync(
+                message.To, message.Language, cancellationToken),
             _ => throw new InvalidOperationException("Unknown email kind.")
         });
     }

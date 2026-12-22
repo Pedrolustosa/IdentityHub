@@ -21,6 +21,7 @@ const USER = {
   isActive: true,
   hasAvatar: false,
   avatarVersion: null,
+  twoFactorEnabled: false,
 };
 
 const ROLES = ['Admin', 'User', 'Support'].map((name): Role => ({

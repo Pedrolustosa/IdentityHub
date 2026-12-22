@@ -163,7 +163,7 @@ public sealed class EmailDispatchTests : IDisposable
     public void Message_LogNameIsAFixedLabelPerKind()
     {
         Assert.Equal(
-            ["reset", "confirmation", "registration-notice"],
+            ["reset", "confirmation", "registration-notice", "two-factor-reset-notice"],
             Enum.GetValues<EmailKind>().Select(kind => new EmailMessage(kind, Recipient, "en").LogName));
     }
 

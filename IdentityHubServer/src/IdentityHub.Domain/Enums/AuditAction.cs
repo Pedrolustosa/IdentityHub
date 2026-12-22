@@ -62,5 +62,7 @@ public enum AuditAction
     PublicRoleProtected,
     AssistantToolDenied,
     LoginBlocked,
-    TotpKeyUnreadable
+    TotpKeyUnreadable,
+    UserCreatedByAdmin,
+    UserTwoFactorReset
 }

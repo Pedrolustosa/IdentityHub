@@ -6,7 +6,8 @@ public enum EmailKind
 {
     PasswordReset,
     EmailConfirmation,
-    RegistrationAttempt
+    RegistrationAttempt,
+    TwoFactorReset
 }
 
 public sealed record EmailMessage(EmailKind Kind, string To, string Language, string? UserId = null, string? Token = null)
@@ -20,11 +21,15 @@ public sealed record EmailMessage(EmailKind Kind, string To, string Language, st
     public static EmailMessage RegistrationAttempt(string to, string language) =>
         new(EmailKind.RegistrationAttempt, to, language);
 
+    public static EmailMessage TwoFactorReset(string to, string language) =>
+        new(EmailKind.TwoFactorReset, to, language);
+
     public string LogName => Kind switch
     {
         EmailKind.PasswordReset => "reset",
         EmailKind.EmailConfirmation => "confirmation",
         EmailKind.RegistrationAttempt => "registration-notice",
+        EmailKind.TwoFactorReset => "two-factor-reset-notice",
         _ => "unknown"
     };
 

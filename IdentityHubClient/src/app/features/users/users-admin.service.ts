@@ -2,7 +2,12 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { AppConfigService } from '../../core/services/app-config.service';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { PagedResponse, UserListFilter, UserListItem } from '../../core/models/user-admin.models';
+import {
+  CreateUserRequest,
+  PagedResponse,
+  UserListFilter,
+  UserListItem,
+} from '../../core/models/user-admin.models';
 
 @Injectable({ providedIn: 'root' })
 export class UsersAdminService {
@@ -29,6 +34,16 @@ export class UsersAdminService {
     }
 
     return this.http.get<PagedResponse<UserListItem>>(`${this.baseUrl}/users`, { params });
+  }
+
+  create(request: CreateUserRequest): Observable<UserListItem> {
+    return this.http.post<UserListItem>(`${this.baseUrl}/users`, request);
+  }
+
+  resetTwoFactor(id: string, password: string, language: string): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/users/${encodeURIComponent(id)}/two-factor`, {
+      body: { password, language },
+    });
   }
 
   setStatus(id: string, isActive: boolean): Observable<UserListItem> {

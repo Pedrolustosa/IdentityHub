@@ -77,8 +77,10 @@ O cliente decide o texto pela `code`; o `status` serve de reserva. O `correlatio
 | `session_not_found` | 404 | Sessão a encerrar não existe ou é de outro usuário | `errors.notFound` |
 | `session_not_allowed` | 403 | Conta inativa ou bloqueada, ou token sem versão, ao abrir a sessão do provedor OIDC | `errors.forbidden` |
 | `two_factor_already_enabled` | 409 | Configurar ou ativar 2FA que já está ativo | `errors.codes.two_factor_already_enabled` |
-| `two_factor_not_enabled` | 409 | Desativar 2FA ou gerar códigos de recuperação sem 2FA ativo | `errors.codes.two_factor_not_enabled` |
+| `two_factor_not_enabled` | 409 | Desativar 2FA, gerar códigos de recuperação ou redefinir o 2FA de outro usuário sem 2FA ativo | `errors.codes.two_factor_not_enabled` |
+| `cannot_reset_own_two_factor` | 409 | Redefinir o próprio 2FA pela gestão de usuários (use o perfil) | `errors.codes.cannot_reset_own_two_factor` |
 | `user_not_found` | 404 | Usuário inexistente | `errors.codes.user_not_found` |
+| `user_already_exists` | 409 | Criar pela gestão de usuários uma conta com e-mail já usado | `errors.codes.user_already_exists` |
 | `account_update_rejected` | 400 | Atualização de conta ou perfil recusada pelo Identity | — |
 | `self_deactivation` | 409 | Admin tentando desativar a própria conta | `errors.codes.self_deactivation` |
 | `self_role_removal` | 409 | Admin tentando remover o próprio perfil Admin | `errors.codes.self_role_removal` |
@@ -87,7 +89,7 @@ O cliente decide o texto pela `code`; o `status` serve de reserva. O `correlatio
 | `privilege_escalation` | 403 | Conceder um perfil com permissões que quem concede não tem | `errors.privilegeEscalation` |
 | `public_role_restricted` | 403 | Alterar um perfil de cadastro público sem ser Admin | `errors.codes.public_role_restricted` |
 | `invalid_role` | 400 | Filtro de perfil inválido na lista de usuários | `errors.invalidRole` |
-| `role_not_found` | 400, 404 | Perfil inexistente | `errors.codes.role_not_found` |
+| `role_not_found` | 400, 404 | Perfil inexistente (400 ao criar uma conta) | `errors.codes.role_not_found` |
 | `role_name_in_use` | 400, 409 | Nome de perfil já usado | `errors.codes.role_name_in_use` |
 | `invalid_role_name` | 400 | Nome de perfil recusado pelo Identity | — |
 | `role_assignment_rejected` | 400 | Atribuição ou remoção de perfil recusada pelo Identity | — |
@@ -96,7 +98,7 @@ O cliente decide o texto pela `code`; o `status` serve de reserva. O `correlatio
 | `role_in_use` | 409 | Excluir perfil atribuído a usuários | `errors.codes.role_in_use` |
 | `system_role_protected` | 409 | Alterar ou excluir perfil do sistema | `errors.codes.system_role_protected` |
 | `admin_role_locked` | 409 | Alterar as permissões do perfil Admin | `errors.codes.admin_role_locked` |
-| `admin_role_restricted` | 409 | Atribuir ou remover o perfil Admin por um caminho não permitido | `errors.codes.admin_role_restricted` |
+| `admin_role_restricted` | 403, 409 | Atribuir ou remover o perfil Admin por um caminho não permitido (409); criar uma conta com o perfil Admin sem ser Admin (403) | `errors.codes.admin_role_restricted` |
 | `would_lock_out` | 409 | Mudança de permissões tiraria de todos a gestão de perfis | `errors.codes.would_lock_out` |
 | `unknown_permission` | 400 | Permissão fora do catálogo | `errors.codes.unknown_permission` |
 | `invalid_max_grant_hours` | 400 | Duração máxima de acesso temporário fora do intervalo | — |

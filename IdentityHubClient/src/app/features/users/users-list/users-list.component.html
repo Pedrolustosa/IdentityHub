@@ -1,11 +1,22 @@
 <div class="mx-auto max-w-7xl space-y-6">
-  <header>
-    <h1 class="text-2xl font-semibold text-slate-900 dark:text-slate-100">
-      {{ 'users.title' | translate }}
-    </h1>
-    <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
-      {{ 'users.subtitle' | translate }}
-    </p>
+  <header class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div>
+      <h1 class="text-2xl font-semibold text-slate-900 dark:text-slate-100">
+        {{ 'users.title' | translate }}
+      </h1>
+      <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+        {{ 'users.subtitle' | translate }}
+      </p>
+    </div>
+    @if (canManage()) {
+      <button
+        type="button"
+        (click)="openCreateDialog()"
+        class="self-start rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700 sm:self-auto"
+      >
+        {{ 'users.actions.create' | translate }}
+      </button>
+    }
   </header>
 
   <section
@@ -168,6 +179,12 @@
                   </div>
                 </td>
                 <td class="whitespace-nowrap px-4 py-3">
+                  @if (user.twoFactorEnabled) {
+                    <span
+                      class="mr-1.5 rounded-full bg-sky-50 dark:bg-sky-950/40 px-2.5 py-0.5 text-xs font-medium text-sky-700 dark:text-sky-300"
+                      >{{ 'users.twoFactorBadge' | translate }}</span
+                    >
+                  }
                   @if (user.isActive) {
                     <span
                       class="rounded-full bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300"
@@ -209,6 +226,17 @@
                       >
                         {{ 'users.actions.manageRoles' | translate }}
                       </button>
+                      @if (canResetTwoFactor(user)) {
+                        <button
+                          type="button"
+                          [disabled]="!canActOn(user)"
+                          [title]="!canActOn(user) ? (actionDisabledReason(user) | translate) : ''"
+                          (click)="openTwoFactorDialog(user)"
+                          class="rounded-lg border border-red-200 dark:border-red-800 px-3 py-1.5 text-xs font-medium text-red-700 dark:text-red-300 transition hover:bg-red-50 dark:hover:bg-red-950/40 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {{ 'users.actions.resetTwoFactor' | translate }}
+                        </button>
+                      }
                     </div>
                   }
                 </td>
@@ -283,6 +311,18 @@
     [busy]="statusSaving()"
     (confirmed)="confirmStatusChange()"
     (cancelled)="closeStatusDialog()"
+  />
+}
+
+@if (creating()) {
+  <app-create-user-dialog (created)="onUserCreated()" (closed)="closeCreateDialog()" />
+}
+
+@if (twoFactorTarget(); as target) {
+  <app-reset-two-factor-dialog
+    [user]="target"
+    (completed)="onTwoFactorReset()"
+    (closed)="closeTwoFactorDialog()"
   />
 }
 

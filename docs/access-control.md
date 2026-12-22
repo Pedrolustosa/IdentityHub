@@ -5,6 +5,7 @@
 Users, roles, permissions, the access simulator and temporary access.
 
 - [User management](#user-management)
+  - [Creating accounts and resetting 2FA](#creating-accounts-and-resetting-2fa)
 - [Roles and permissions](#roles-and-permissions)
 - [Access simulator](#access-simulator)
 - [Temporary access (just-in-time)](#temporary-access-just-in-time)
@@ -15,6 +16,8 @@ The **Users** page lists every account with its photo, name, email, phone, roles
 
 - **Activate / Deactivate**: a deactivated user cannot sign in, and all of their sessions [end immediately](authentication.md#session-revocation), including access tokens already issued. API keys of a deactivated user stop working too.
 - **Manage roles**: assign or remove roles, including custom ones. The change applies from the user's next request on, without signing in again.
+- **Create user**: creates an account with a temporary password that must be changed at the first sign-in, even with public registration closed ([details](administration.md#creating-accounts-with-registration-closed)).
+- **Reset 2FA**: shown for accounts with 2FA on, never for your own; turns 2FA off and ends every session and API key of that user ([details](administration.md#resetting-another-users-2fa)).
 
 Safety rules:
 
@@ -30,11 +33,27 @@ Every change, including blocked attempts, is recorded in the [audit log](adminis
 | Endpoint | Purpose |
 |---|---|
 | `GET /api/users` | Paged list. Query parameters: `search`, `role` (any existing role name, case-insensitive; unknown names return `400` with `invalid_role`), `isActive`, `page`, `pageSize` (1–50) |
+| `POST /api/users` | Creates an account with a temporary password (`fullName`, `email`, `phoneNumber`, `password`, `roles`); answers `201` with the list item |
+| `DELETE /api/users/{id}/two-factor` | Resets the 2FA of another user (`{ "password": "<your password>" }`); answers `204` |
 | `PATCH /api/users/{id}/status` | Activates or deactivates a user (`{ "isActive": false }`) |
 | `POST /api/users/{id}/roles` | Assigns a role (`{ "role": "..." }`) |
 | `DELETE /api/users/{id}/roles/{role}` | Removes a role |
 
 These routes are JWT only. The signed-in user's own data is under `/api/users/me` (`GET` to read, `PUT` to edit the profile). Password changes use `POST /api/auth/change-password` only.
+
+### Creating accounts and resetting 2FA
+
+Both actions use the existing `users.manage` permission; there is no separate permission. The rules are the ones already used for roles and user status:
+
+| Actor | Target | Create an account with the role | Reset the 2FA of the target |
+|---|---|---|---|
+| Admin | Any | Allowed, including `Admin` | Allowed (not on your own account: `409 cannot_reset_own_two_factor`) |
+| `users.manage`, not Admin | Role `Admin` | `403 admin_role_restricted` | `403 admin_account_restricted` (`AdminAccountProtected`) |
+| `users.manage`, not Admin | Role with a permission the actor does not hold permanently | `403 privilege_escalation` (`PrivilegeEscalationBlocked`, details = role) | `403 privilege_escalation` (`PrivilegeEscalationBlocked`, `user.reset_two_factor`) |
+| `users.manage`, not Admin | Roles whose permissions the actor holds permanently | Allowed | Allowed |
+| Without `users.manage` | Any | `403 permission_denied` | `403 permission_denied` |
+
+Each role in the list is checked on its own, before anything is written; one refused role refuses the whole request, so an account is never created with part of its roles. The 2FA reset also asks for the actor's own password, checked with the [sign-in block](authentication.md#sign-in-blocking) of the actor's account.
 
 ## Roles and permissions
 
@@ -56,6 +75,8 @@ Access to admin areas is decided by **permissions** (`resource.action`), not by 
 | Make a role requestable | Hold every permission of the role | `role.make_requestable` |
 | Delete a role | Hold every permission of the role | `role.delete` |
 | Activate or deactivate a user | Hold every permanent permission of the user | `user.set_status` |
+| Reset the 2FA of a user | Hold every permanent permission of the user | `user.reset_two_factor` |
+| Create a user with roles | Hold every permission of each role | details list the role |
 | Remove a role from a user | Hold every permission of the role | `user.remove_role` |
 | Assign a role to a user | Hold every permission of the role (unchanged) | details list the permissions |
 | Approve a temporary access request | Hold every permission of the role | `access_request.approve` |
@@ -67,7 +88,7 @@ Permission catalog:
 | Permission | Grants |
 |---|---|
 | `users.read` | List and search users |
-| `users.manage` | Activate, deactivate and change user roles |
+| `users.manage` | Create accounts, activate, deactivate, change user roles and reset another user's 2FA |
 | `roles.read` | View roles and the permission catalog |
 | `roles.manage` | Create, edit and delete roles and change their permissions |
 | `audit.read` | View the audit log |

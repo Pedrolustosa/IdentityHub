@@ -67,7 +67,9 @@ public static class AuditActionCatalog
             [AuditAction.PublicRoleProtected] = AuditCriticality.BestEffort,
             [AuditAction.AssistantToolDenied] = AuditCriticality.BestEffort,
             [AuditAction.LoginBlocked] = AuditCriticality.BestEffort,
-            [AuditAction.TotpKeyUnreadable] = AuditCriticality.BestEffort
+            [AuditAction.TotpKeyUnreadable] = AuditCriticality.BestEffort,
+            [AuditAction.UserCreatedByAdmin] = AuditCriticality.Critical,
+            [AuditAction.UserTwoFactorReset] = AuditCriticality.Critical
         };
 
     public static AuditCriticality GetCriticality(this AuditAction action) => Criticality[action];

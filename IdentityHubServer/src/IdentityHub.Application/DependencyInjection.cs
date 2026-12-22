@@ -4,6 +4,7 @@ using IdentityHub.Application.Features.Access;
 using IdentityHub.Application.Features.ApiKey;
 using IdentityHub.Application.Features.Assistant.Tools;
 using IdentityHub.Application.Features.Auth;
+using IdentityHub.Application.Features.Users;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace IdentityHub.Application;
@@ -33,6 +34,7 @@ public static class DependencyInjection
         services.AddScoped<IPrivilegePolicy, PrivilegePolicy>();
         services.AddScoped<IApiKeyRevoker, ApiKeyRevoker>();
         services.AddScoped<AuthTokenIssuer>();
+        services.AddScoped<UserAccessRevoker>();
         services.AddScoped<RefreshTokenReuseProtector>();
         services.AddScoped<AccessInspector>();
         services.AddScoped<IAssistantTool, CountUsersTool>();
