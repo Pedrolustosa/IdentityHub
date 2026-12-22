@@ -60,6 +60,7 @@ public sealed partial class TelemetryPrivacyTests
         }
 
         metrics.AccountLocked();
+        metrics.UnknownAccountAuditSuppressed();
         metrics.TwoFactorFailed();
         metrics.RefreshReuseDetected();
         metrics.AuditWriteFailed();
@@ -90,7 +91,7 @@ public sealed partial class TelemetryPrivacyTests
             .Select(field => (string)field.GetRawConstantValue()!)
             .ToHashSet();
 
-        Assert.Equal(20, names.Count);
+        Assert.Equal(21, names.Count);
         Assert.Equal(names, telemetry.All.Select(item => item.Instrument).ToHashSet());
         Assert.All(names, name => Assert.Matches(InstrumentName(), name));
         AssertSafeTags(telemetry.All);

@@ -25,7 +25,7 @@ public class ResetPasswordCommandHandler(
     {
         var user = await accountService.FindByEmailAsync(command.Email);
         var entry = new AuditEntry(
-            AuditAction.PasswordReset, user?.Id, user?.Email ?? command.Email, null, null,
+            AuditAction.PasswordReset, user?.Id, user?.Email ?? EmailMask.Mask(command.Email), null, null,
             command.IpAddress, command.UserAgent, null, true);
 
         var revoked = await transaction.ExecuteWithEntriesAsync(

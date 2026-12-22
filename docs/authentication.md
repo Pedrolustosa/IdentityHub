@@ -69,6 +69,7 @@ Failed sign-ins are counted per **login identifier and connection**, never per a
 - Wrong 2FA codes at sign-in, and wrong current passwords or codes on signed-in routes (`change-password`, `two-factor/enable`, `two-factor/disable`, `two-factor/recovery-codes`), count under the user plus the connection, with the same rules and the same `429`.
 - Only an HMAC-SHA256 of the normalized identifier and the connection is stored, in the `LoginThrottles` table. The HMAC key is random, protected by Data Protection and kept as `login-throttle.key` in `DataProtection:KeysPath`. No email, user name, IP or password is stored, logged, audited or used as a metric tag. Old rows are removed by the periodic cleanup.
 - The start of a block is audited once as `LoginBlocked` (best effort), without the identifier, and counted in `identityhub.auth.lockouts`.
+- The table has a ceiling, `MaxEntries`. While recording a failure, the API also removes expired rows, at most 200 at a time and at most once a minute per instance, using the same rule as the periodic cleanup. When a new row would go over the ceiling, the oldest rows without an active block are removed first; a row with an active block is never removed. If every row holds an active block, the new failure is not counted (the per-connection request limit still applies) and `LOGIN_THROTTLE_CAPACITY_REACHED` is logged at most once per window. Existing and unknown identifiers follow the same rules.
 - ASP.NET Core Identity's own failure lockout is no longer used. Deactivating an account by an Admin still blocks it, and wrong passwords never change that.
 
 Settings in `Auth:LoginThrottle`, checked at startup (positive values; durations strictly increasing):
@@ -79,6 +80,19 @@ Settings in `Auth:LoginThrottle`, checked at startup (positive values; durations
 | `Window` | `00:15:00` |
 | `LockDurations` | `00:01:00`, `00:05:00`, `00:15:00`, `00:30:00` (the last one repeats) |
 | `ResetAfter` | `01:00:00` |
+| `UnknownAccountAuditLimit` | `5` (from 1 to 1000): audited failures for unknown accounts per connection and window, see below |
+| `MaxEntries` | `20000` (from 1000 to 10000000): most rows in `LoginThrottles` |
+
+#### What a failed sign-in records
+
+- **Existing account, wrong password:** `LoginFailed` with the account id and its email, as before. Always recorded.
+- **Unknown account:** `LoginFailed` without an account id and with the typed identifier **masked**. The same mask is used for unknown emails in `forgot-password` and `reset-password`:
+  - a valid email keeps its first character, `***`, `@` and the domain: `alice@example.test` becomes `a***@example.test`. Valid means one `@`, a local part of up to 64 ASCII letters, digits and the symbols of an RFC 5322 dot-atom (such as `.`, `+`, `-` and `_`), and a domain of at least two labels made of ASCII letters, digits and hyphens, with a letter in the last one;
+  - anything else (text without a valid domain, spaces, non-ASCII or control characters, more than 254 characters, empty) becomes just `***`, so a password typed in the email field leaves nothing behind. Text without `@` is already refused by the request validation (`400`) and never reaches the audit.
+- **Per-connection ceiling for unknown accounts:** only the first `UnknownAccountAuditLimit` failures for unknown accounts from the same connection in each `Window` are audited. The next one writes a single `LoginBlocked` event with `details = security.login_flood_detected`, without identifier or account, and the warning `LOGIN_UNKNOWN_ACCOUNT_AUDIT_SUPPRESSED`. After that nothing is audited for unknown accounts from that connection until the window ends; each skipped event is counted in `identityhub.auth.unknown_account_audit_suppressed`. The count lives in `LoginThrottles`, under its own HMAC key for the connection, and never blocks anyone.
+- The answer to the client does not change: the same `401` body for existing and unknown accounts. Both paths make the same counter query, so the decision does not depend on whether the account exists. Past the ceiling, an unknown account skips one audit insert that an existing account still makes; the effect on the answer time is small compared with the password hashing, and the per-connection request limit applies.
+- If the counter cannot be written, the sign-in still answers normally, the event is recorded (masked) and `LOGIN_AUDIT_COUNTER_FAILED` is logged with the exception type only.
+- Events written before this change keep the identifier as it was typed: the audit chain is HMAC-linked and is never rewritten.
 
 Limits:
 

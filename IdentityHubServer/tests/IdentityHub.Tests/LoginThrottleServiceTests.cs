@@ -9,6 +9,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace IdentityHub.Tests;
@@ -26,18 +27,23 @@ public sealed class LoginThrottleServiceTests : IDisposable
     private readonly FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 22, 12, 0, 0, TimeSpan.Zero));
     private readonly LoginThrottleKey key;
     private readonly LoginThrottleOptions options = new();
+    private readonly LoginThrottleMaintenance maintenance = new();
+    private readonly CapturingLoggerProvider logs = new();
+    private readonly ILoggerFactory loggerFactory;
 
     public LoginThrottleServiceTests()
     {
         Directory.CreateDirectory(root);
         path = Path.Combine(root, "throttle.db");
         key = new LoginThrottleKey(new EphemeralDataProtectionProvider(), new DataProtectionPaths(root));
+        loggerFactory = new LoggerFactory([logs]);
         using var context = CreateContext();
         context.GetService<IMigrator>().Migrate(Target);
     }
 
     public void Dispose()
     {
+        loggerFactory.Dispose();
         SqliteConnection.ClearAllPools();
 
         try
@@ -53,7 +59,8 @@ public sealed class LoginThrottleServiceTests : IDisposable
         new(new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={path};Default Timeout=30").Options);
 
     private LoginThrottleService CreateService(AppDbContext context, string origin = OriginA) =>
-        new(context, key, new FixedOrigin(origin), Options.Create(options), time, TestMetrics.None);
+        new(context, key, new FixedOrigin(origin), Options.Create(options), time, TestMetrics.None, maintenance,
+            new Logger<LoginThrottleService>(loggerFactory));
 
     private async Task<LoginThrottleFailure> FailAsync(string origin = OriginA, LoginThrottleSubject? subject = null)
     {
@@ -231,6 +238,7 @@ public sealed class LoginThrottleServiceTests : IDisposable
     [Fact]
     public async Task DeleteStale_RemovesOldEntriesAndKeepsActiveBlocks()
     {
+        Assert.True(maintenance.TryStartPrune(DateTime.MaxValue - LoginThrottleMaintenance.PruneInterval));
         await FailAsync(OriginB);
         time.Advance(options.Window + TimeSpan.FromMinutes(1));
         await FailUntilBlockedAsync();
@@ -284,6 +292,183 @@ public sealed class LoginThrottleServiceTests : IDisposable
         command.CommandText =
             "SELECT group_concat(sql, ';') FROM (SELECT sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY name)";
         return (string)(await command.ExecuteScalarAsync())!;
+    }
+
+    private async Task<LoginThrottleFailure> FailAsAsync(string identifier, string origin = OriginA) =>
+        await FailAsync(origin, LoginThrottleSubject.ForIdentifier(identifier));
+
+    private async Task<int?> CountAsync(bool increment = true, string origin = OriginA)
+    {
+        await using var context = CreateContext();
+        return await CreateService(context, origin).CountAsync(LoginThrottleSubject.UnknownAccountFailures, increment);
+    }
+
+    private async Task<int> RowsAsync()
+    {
+        await using var context = CreateContext();
+        return await context.LoginThrottles.CountAsync();
+    }
+
+    private async Task<bool> HasRowAsync(string identifier, string origin = OriginA)
+    {
+        var hash = key.Hash($"{LoginThrottleSubject.ForIdentifier(identifier).Value}\n{origin}");
+        await using var context = CreateContext();
+        return await context.LoginThrottles.AnyAsync(throttle => throttle.KeyHash == hash);
+    }
+
+    private List<string> CapacityWarnings() => logs.Logs
+        .Where(log => log.Message.StartsWith("LOGIN_THROTTLE_CAPACITY_REACHED", StringComparison.Ordinal))
+        .Select(log => log.Message)
+        .ToList();
+
+    [Fact]
+    public async Task OriginCounter_CountsPerOriginAndWindowAndNeverBlocks()
+    {
+        for (var expected = 1; expected <= 12; expected++)
+        {
+            Assert.Equal(expected, await CountAsync());
+        }
+
+        Assert.Equal(12, await CountAsync(increment: false));
+        Assert.Equal(1, await CountAsync(origin: OriginB));
+        Assert.Equal(0, await CountAsync(increment: false, origin: "192.0.2.1"));
+        Assert.Null(await BlockAsync(OriginA, LoginThrottleSubject.UnknownAccountFailures));
+        Assert.Null(await BlockAsync());
+
+        time.Advance(options.Window + TimeSpan.FromSeconds(1));
+
+        Assert.Equal(1, await CountAsync());
+    }
+
+    [Fact]
+    public async Task OriginCounter_IsKeptApartFromIdentifiers()
+    {
+        await CountAsync();
+        await FailUntilBlockedAsync();
+
+        Assert.Equal(2, await RowsAsync());
+        Assert.Equal(2, await CountAsync());
+        Assert.NotNull(await BlockAsync());
+    }
+
+    [Fact]
+    public async Task FullTable_EvictsTheOldestUnlockedRowsAndKeepsActiveBlocks()
+    {
+        options.MaxEntries = 3;
+        await FailUntilBlockedAsync();
+
+        foreach (var identifier in new[] { "first@example.test", "second@example.test", "third@example.test" })
+        {
+            time.Advance(TimeSpan.FromSeconds(1));
+            Assert.False((await FailAsAsync(identifier)).BlockedNow);
+        }
+
+        Assert.Equal(3, await RowsAsync());
+        Assert.NotNull(await BlockAsync());
+        Assert.False(await HasRowAsync("first@example.test"));
+        Assert.True(await HasRowAsync("second@example.test"));
+        Assert.True(await HasRowAsync("third@example.test"));
+        Assert.Empty(CapacityWarnings());
+    }
+
+    [Fact]
+    public async Task TableFullOfActiveBlocks_SkipsNewRowsAndWarnsOncePerWindow()
+    {
+        options.MaxEntries = 2;
+        options.LockDurations = [TimeSpan.FromHours(2)];
+        await FailUntilBlockedAsync(OriginA);
+        await FailUntilBlockedAsync(OriginB);
+
+        Assert.False((await FailAsAsync("new@example.test")).BlockedNow);
+        Assert.False((await FailAsAsync("other@example.test", OriginB)).BlockedNow);
+        Assert.Null(await CountAsync());
+
+        Assert.Equal(2, await RowsAsync());
+        Assert.False(await HasRowAsync("new@example.test"));
+        Assert.NotNull(await BlockAsync(OriginA));
+        Assert.NotNull(await BlockAsync(OriginB));
+        Assert.Single(CapacityWarnings());
+
+        time.Advance(options.Window + TimeSpan.FromSeconds(1));
+        await FailAsAsync("later@example.test");
+
+        var warnings = CapacityWarnings();
+        Assert.Equal(2, warnings.Count);
+        Assert.All(warnings, warning =>
+        {
+            Assert.DoesNotContain("example.test", warning, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain(OriginA, warning, StringComparison.Ordinal);
+            Assert.DoesNotMatch("[0-9a-f]{64}", warning);
+        });
+    }
+
+    [Fact]
+    public async Task OpportunisticPrune_RemovesAtMostOneBatchPerInterval()
+    {
+        var old = time.GetUtcNow().UtcDateTime - options.Window - TimeSpan.FromMinutes(1);
+
+        await using (var context = CreateContext())
+        {
+            context.LoginThrottles.AddRange(Enumerable.Range(0, 450).Select(_ => new LoginThrottle
+            {
+                Id = Guid.NewGuid(),
+                KeyHash = $"{Guid.NewGuid():N}{Guid.NewGuid():N}",
+                Failures = 1,
+                WindowStartedAt = old,
+                UpdatedAt = old
+            }));
+            await context.SaveChangesAsync();
+        }
+
+        await FailAsync();
+        Assert.Equal(450 - LoginThrottleMaintenance.PruneBatchSize + 1, await RowsAsync());
+
+        await FailAsync(OriginB);
+        Assert.Equal(450 - LoginThrottleMaintenance.PruneBatchSize + 2, await RowsAsync());
+
+        time.Advance(LoginThrottleMaintenance.PruneInterval);
+        await FailAsync();
+        Assert.Equal(450 - (2 * LoginThrottleMaintenance.PruneBatchSize) + 2, await RowsAsync());
+    }
+
+    [Fact]
+    public async Task ConcurrentNewFailuresAtTheCap_NeverExceedItNorLoseABlock()
+    {
+        options.MaxEntries = 20;
+        await FailUntilBlockedAsync();
+
+        await Task.WhenAll(Enumerable.Range(0, 60).Select(index => Task.Run(() =>
+            FailAsAsync($"flood-{index}@example.test", index % 2 == 0 ? OriginA : OriginB))));
+
+        Assert.Equal(20, await RowsAsync());
+        Assert.NotNull(await BlockAsync());
+    }
+
+    [Fact]
+    public async Task RandomIdentifiersFromManyOrigins_StayUnderTheCap()
+    {
+        options.MaxEntries = 250;
+
+        for (var attempt = 0; attempt < 600; attempt++)
+        {
+            await FailAsAsync($"{Guid.NewGuid():N}@example.test", $"2001:db8:{attempt % 200:x}::");
+            Assert.True(await RowsAsync() <= options.MaxEntries);
+        }
+
+        Assert.Equal(options.MaxEntries, await RowsAsync());
+    }
+
+    [Fact]
+    public async Task RandomIdentifiersOverHalfAnHour_ArePrunedAsTheyExpire()
+    {
+        for (var attempt = 0; attempt < 600; attempt++)
+        {
+            time.Advance(TimeSpan.FromSeconds(3));
+            await FailAsAsync($"{Guid.NewGuid():N}@example.test", $"2001:db8:{attempt % 200:x}::");
+        }
+
+        var rows = await RowsAsync();
+        Assert.InRange(rows, 300, 330);
     }
 
     private sealed class FixedOrigin(string value) : IClientOrigin

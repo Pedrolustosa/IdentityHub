@@ -4,9 +4,12 @@ using IdentityHub.Application.Common;
 using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Responses;
 using IdentityHub.Application.Features.Auth.Commands;
+using IdentityHub.Application.Options;
 using IdentityHub.Application.Telemetry;
 using IdentityHub.Domain.Constants;
 using IdentityHub.Domain.Enums;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace IdentityHub.Application.Features.Auth.Handler;
 
@@ -19,9 +22,13 @@ public class LoginCommandHandler(
     IAuditService audit,
     IRegistrationPolicy registration,
     ILoginThrottle throttle,
-    IAuthMetrics metrics)
+    IAuthMetrics metrics,
+    IOptions<LoginThrottleOptions> throttleOptions,
+    ILogger<LoginCommandHandler> logger)
     : ICommandHandler<LoginCommand, LoginResult>
 {
+    public const string FloodDetectedDetails = "security.login_flood_detected";
+
     public async Task<Result<LoginResult>> HandleAsync(LoginCommand command, CancellationToken cancellationToken)
     {
         var started = Stopwatch.GetTimestamp();
@@ -47,16 +54,12 @@ public class LoginCommandHandler(
         if (user is null)
         {
             credentialService.VerifyDecoyPassword(command.Password);
-            await RecordFailureAsync(command, subject, cancellationToken);
-            return (await RejectAsync(command, null, ErrorCodes.InvalidCredentials, cancellationToken),
-                LoginOutcome.InvalidCredentials);
+            return (await RejectAsync(command, subject, null, cancellationToken), LoginOutcome.InvalidCredentials);
         }
 
         if (!await credentialService.CheckPasswordAsync(user.Id, command.Password))
         {
-            await RecordFailureAsync(command, subject, cancellationToken);
-            return (await RejectAsync(command, user, ErrorCodes.InvalidCredentials, cancellationToken),
-                LoginOutcome.InvalidCredentials);
+            return (await RejectAsync(command, subject, user, cancellationToken), LoginOutcome.InvalidCredentials);
         }
 
         await throttle.RecordSuccessAsync(subject, cancellationToken);
@@ -95,10 +98,33 @@ public class LoginCommandHandler(
         Result<LoginResult>.Throttled(
             remaining, "Too many failed attempts. Try again later.", ErrorCodes.LoginTemporarilyBlocked);
 
-    private async Task RecordFailureAsync(
-        LoginCommand command, LoginThrottleSubject subject, CancellationToken cancellationToken)
+    private async Task<Result<LoginResult>> RejectAsync(
+        LoginCommand command, LoginThrottleSubject subject, UserDto? user, CancellationToken cancellationToken)
     {
+        var result = Result<LoginResult>.Failure(
+            ErrorKind.Unauthorized, "Invalid email or password.", ErrorCodes.InvalidCredentials);
         var failure = await throttle.RecordFailureAsync(subject, cancellationToken);
+        var allowance = await AuditAllowanceAsync(user is null, cancellationToken);
+
+        if (allowance == FailureAudit.Suppressed)
+        {
+            metrics.UnknownAccountAuditSuppressed();
+            return result;
+        }
+
+        if (allowance == FailureAudit.FloodDetected)
+        {
+            metrics.UnknownAccountAuditSuppressed();
+            logger.LogWarning(
+                "LOGIN_UNKNOWN_ACCOUNT_AUDIT_SUPPRESSED limit={Limit} windowMinutes={WindowMinutes}",
+                throttleOptions.Value.UnknownAccountAuditLimit, throttleOptions.Value.Window.TotalMinutes);
+            await audit.TryRecordAsync(
+                new AuditEntry(
+                    AuditAction.LoginBlocked, null, null, null, null, command.IpAddress, command.UserAgent,
+                    FloodDetectedDetails, false),
+                cancellationToken);
+            return result;
+        }
 
         if (failure.BlockedNow)
         {
@@ -108,14 +134,43 @@ public class LoginCommandHandler(
                     "password", false),
                 cancellationToken);
         }
+
+        await RecordAsync(
+            command, user?.Id, user?.Email ?? EmailMask.Mask(command.Email), ErrorCodes.InvalidCredentials, false,
+            cancellationToken);
+
+        return result;
     }
 
-    private async Task<Result<LoginResult>> RejectAsync(
-        LoginCommand command, UserDto? user, string reason, CancellationToken cancellationToken)
+    private async Task<FailureAudit> AuditAllowanceAsync(bool unknownAccount, CancellationToken cancellationToken)
     {
-        await RecordAsync(command, user?.Id, user?.Email ?? command.Email, reason, false, cancellationToken);
-        return Result<LoginResult>.Failure(
-            ErrorKind.Unauthorized, "Invalid email or password.", ErrorCodes.InvalidCredentials);
+        int? count;
+
+        try
+        {
+            count = await throttle.CountAsync(
+                LoginThrottleSubject.UnknownAccountFailures, unknownAccount, cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning("LOGIN_AUDIT_COUNTER_FAILED type={ExceptionType}", exception.GetType().Name);
+            return FailureAudit.Recorded;
+        }
+
+        if (!unknownAccount)
+        {
+            return FailureAudit.Recorded;
+        }
+
+        var limit = throttleOptions.Value.UnknownAccountAuditLimit;
+
+        return count switch
+        {
+            null => FailureAudit.Suppressed,
+            var value when value <= limit => FailureAudit.Recorded,
+            var value when value == limit + 1 => FailureAudit.FloodDetected,
+            _ => FailureAudit.Suppressed
+        };
     }
 
     private bool MustConfirmEmail(UserDto user) =>
@@ -131,5 +186,12 @@ public class LoginCommandHandler(
         return audit.TryRecordAsync(
             new AuditEntry(action, userId, email, null, null, command.IpAddress, command.UserAgent, details, succeeded),
             cancellationToken);
+    }
+
+    private enum FailureAudit
+    {
+        Recorded,
+        FloodDetected,
+        Suppressed
     }
 }

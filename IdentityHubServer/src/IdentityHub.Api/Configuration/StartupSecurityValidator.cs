@@ -749,6 +749,18 @@ public static partial class StartupSecurityValidator
             problems.Add($"{section}:ResetAfter must be greater than zero.");
         }
 
+        if (options.UnknownAccountAuditLimit is <= 0 or > LoginThrottleOptions.MaxUnknownAccountAuditLimit)
+        {
+            problems.Add(
+                $"{section}:UnknownAccountAuditLimit must be between 1 and {LoginThrottleOptions.MaxUnknownAccountAuditLimit}.");
+        }
+
+        if (options.MaxEntries is < LoginThrottleOptions.MinEntries or > LoginThrottleOptions.MaxEntriesLimit)
+        {
+            problems.Add(
+                $"{section}:MaxEntries must be between {LoginThrottleOptions.MinEntries} and {LoginThrottleOptions.MaxEntriesLimit}.");
+        }
+
         var durations = options.ResolvedLockDurations;
 
         if (durations.Any(duration => duration <= TimeSpan.Zero)

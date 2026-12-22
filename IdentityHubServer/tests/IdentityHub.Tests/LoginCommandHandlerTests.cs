@@ -4,8 +4,12 @@ using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Features.Auth;
 using IdentityHub.Application.Features.Auth.Commands;
 using IdentityHub.Application.Features.Auth.Handler;
+using IdentityHub.Application.Options;
+using IdentityHub.Application.Responses;
 using IdentityHub.Domain.Entities;
 using IdentityHub.Domain.Enums;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Moq;
 using IdentityHub.Infrastructure.Telemetry;
 
@@ -25,13 +29,14 @@ public class LoginCommandHandlerTests : IDisposable
     private readonly Mock<ITokenService> tokens = TestData.TokenService();
     private readonly Mock<IRegistrationPolicy> registration = new();
     private readonly Mock<ILoginThrottle> throttle = TestData.LoginThrottle();
+    private readonly LoginThrottleOptions throttleOptions = new();
 
     private LoginCommandHandler CreateHandler()
     {
         var issuer = new AuthTokenIssuer(tokens.Object, refreshTokens.Object, TimeProvider.System);
         return new LoginCommandHandler(
             accountService.Object, credentialService.Object, tokens.Object, issuer, refreshTokens.Object, audit.Object, registration.Object,
-            throttle.Object, telemetry.Metrics);
+            throttle.Object, telemetry.Metrics, Options.Create(throttleOptions), NullLogger<LoginCommandHandler>.Instance);
     }
 
     [Fact]
@@ -221,7 +226,7 @@ public class LoginCommandHandlerTests : IDisposable
                 It.Is<AuditEntry>(entry =>
                     entry.Action == AuditAction.LoginFailed
                     && entry.ActorUserId == null
-                    && entry.ActorEmail == "ghost@identityhub.dev"
+                    && entry.ActorEmail == "g***@identityhub.dev"
                     && !entry.Succeeded),
                 It.IsAny<CancellationToken>()),
             Times.Once);
@@ -333,6 +338,156 @@ public class LoginCommandHandlerTests : IDisposable
         throttle.Verify(
             service => service.RecordSuccessAsync(LoginThrottleSubject.ForIdentifier(user.Email), It.IsAny<CancellationToken>()),
             Times.Once);
+    }
+
+    private const string Ghost = "ghost.typed@example.test";
+
+    private List<AuditEntry> CaptureAudit()
+    {
+        var recorded = new List<AuditEntry>();
+        audit.Setup(service => service.RecordAsync(It.IsAny<AuditEntry>(), It.IsAny<CancellationToken>()))
+            .Callback<AuditEntry, CancellationToken>((entry, _) => recorded.Add(entry))
+            .Returns(Task.CompletedTask);
+        return recorded;
+    }
+
+    private void OriginCountIs(int? count) =>
+        throttle.Setup(service => service.CountAsync(
+                It.IsAny<LoginThrottleSubject>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(count);
+
+    private Task<Result<LoginResult>> FailUnknownAsync(string identifier = Ghost)
+    {
+        accountService.Setup(service => service.FindByEmailAsync(identifier)).ReturnsAsync((UserDto?)null);
+        return CreateHandler().HandleAsync(new LoginCommand(identifier, "Password1", UserAgent, IpAddress), CancellationToken.None);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(5)]
+    public async Task UnknownAccount_WithinTheOriginLimit_RecordsOnlyTheMaskedIdentifier(int count)
+    {
+        var recorded = CaptureAudit();
+        OriginCountIs(count);
+
+        var result = await FailUnknownAsync();
+
+        Assert.Equal(ErrorCodes.InvalidCredentials, result.Code);
+        var entry = Assert.Single(recorded);
+        Assert.Equal(AuditAction.LoginFailed, entry.Action);
+        Assert.Null(entry.ActorUserId);
+        Assert.Equal("g***@example.test", entry.ActorEmail);
+        Assert.DoesNotContain("ghost.typed", entry.ToString(), StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(telemetry.Of(MetricNames.UnknownAccountAuditSuppressed));
+        throttle.Verify(
+            service => service.CountAsync(LoginThrottleSubject.UnknownAccountFailures, true, It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Theory]
+    [InlineData("typed-username")]
+    [InlineData("Pa ss w0rd!")]
+    [InlineData("P@ssw0rd!")]
+    public async Task UnknownAccount_WithAnIdentifierThatIsNotAnEmail_RecordsNoCharacterOfIt(string identifier)
+    {
+        var recorded = CaptureAudit();
+
+        await FailUnknownAsync(identifier);
+
+        Assert.Equal(EmailMask.Hidden, Assert.Single(recorded).ActorEmail);
+    }
+
+    [Fact]
+    public async Task UnknownAccount_JustOverTheLimit_RecordsOneFloodEventWithoutTheIdentifier()
+    {
+        var recorded = CaptureAudit();
+        throttleOptions.UnknownAccountAuditLimit = 5;
+        OriginCountIs(6);
+
+        var result = await FailUnknownAsync();
+
+        Assert.Equal(ErrorCodes.InvalidCredentials, result.Code);
+        var entry = Assert.Single(recorded);
+        Assert.Equal(AuditAction.LoginBlocked, entry.Action);
+        Assert.Equal(LoginCommandHandler.FloodDetectedDetails, entry.Details);
+        Assert.Null(entry.ActorUserId);
+        Assert.Null(entry.ActorEmail);
+        Assert.DoesNotContain("ghost", entry.ToString(), StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(1, telemetry.Single(MetricNames.UnknownAccountAuditSuppressed).Value);
+    }
+
+    [Theory]
+    [InlineData(7)]
+    [InlineData(500)]
+    [InlineData(null)]
+    public async Task UnknownAccount_PastTheLimit_RecordsNothingAndCountsTheSuppression(int? count)
+    {
+        var recorded = CaptureAudit();
+        OriginCountIs(count);
+        throttle.Setup(service => service.RecordFailureAsync(It.IsAny<LoginThrottleSubject>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new LoginThrottleFailure(true, TimeSpan.FromMinutes(1)));
+
+        var result = await FailUnknownAsync();
+
+        Assert.Equal(ErrorCodes.InvalidCredentials, result.Code);
+        Assert.Empty(recorded);
+        Assert.Equal(1, telemetry.Single(MetricNames.UnknownAccountAuditSuppressed).Value);
+    }
+
+    [Fact]
+    public async Task ExistingAccount_RecordsTheFailureWhateverTheOriginCount()
+    {
+        var recorded = CaptureAudit();
+        OriginCountIs(1000);
+        var user = TestData.User();
+        accountService.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
+        credentialService.Setup(service => service.CheckPasswordAsync(user.Id, "Wrong1")).ReturnsAsync(false);
+
+        await CreateHandler().HandleAsync(new LoginCommand(user.Email, "Wrong1", UserAgent, IpAddress), CancellationToken.None);
+
+        var entry = Assert.Single(recorded);
+        Assert.Equal(AuditAction.LoginFailed, entry.Action);
+        Assert.Equal(user.Id, entry.ActorUserId);
+        Assert.Equal(user.Email, entry.ActorEmail);
+        throttle.Verify(
+            service => service.CountAsync(LoginThrottleSubject.UnknownAccountFailures, false, It.IsAny<CancellationToken>()),
+            Times.Once);
+        Assert.Empty(telemetry.Of(MetricNames.UnknownAccountAuditSuppressed));
+    }
+
+    [Fact]
+    public async Task CounterFailure_DoesNotBreakTheLoginAndKeepsTheEvent()
+    {
+        var recorded = CaptureAudit();
+        throttle.Setup(service => service.CountAsync(
+                It.IsAny<LoginThrottleSubject>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("database is locked"));
+
+        var result = await FailUnknownAsync();
+
+        Assert.Equal(ErrorCodes.InvalidCredentials, result.Code);
+        Assert.Equal("g***@example.test", Assert.Single(recorded).ActorEmail);
+    }
+
+    [Fact]
+    public async Task Answer_IsTheSameWhateverTheAuditDecision()
+    {
+        var answers = new List<(ErrorKind?, string?, string?)>();
+
+        foreach (var count in new int?[] { 1, 6, 50, null })
+        {
+            OriginCountIs(count);
+            var result = await FailUnknownAsync();
+            answers.Add((result.Kind, result.Code, result.Error));
+        }
+
+        var user = TestData.User();
+        accountService.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
+        var existing = await CreateHandler().HandleAsync(
+            new LoginCommand(user.Email, "Wrong1", UserAgent, IpAddress), CancellationToken.None);
+        answers.Add((existing.Kind, existing.Code, existing.Error));
+
+        Assert.Single(answers.Distinct());
     }
 
     public void Dispose() => telemetry.Dispose();

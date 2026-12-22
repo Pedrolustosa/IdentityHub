@@ -45,6 +45,36 @@ public class StartupSecurityValidatorTests
     }
 
     [Theory]
+    [InlineData("UnknownAccountAuditLimit", "0", false)]
+    [InlineData("UnknownAccountAuditLimit", "-1", true)]
+    [InlineData("UnknownAccountAuditLimit", "1001", false)]
+    [InlineData("MaxEntries", "999", true)]
+    [InlineData("MaxEntries", "0", false)]
+    [InlineData("MaxEntries", "10000001", true)]
+    public void LoginThrottleLimits_OutsideTheirRange_AreRejected(string option, string value, bool production)
+    {
+        var settings = Valid(production);
+        settings[$"Auth:LoginThrottle:{option}"] = value;
+
+        var problem = Assert.Single(StartupSecurityValidator.Validate(Context(settings, production)));
+
+        Assert.StartsWith($"Auth:LoginThrottle:{option} must be between", problem, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("UnknownAccountAuditLimit", "1")]
+    [InlineData("UnknownAccountAuditLimit", "1000")]
+    [InlineData("MaxEntries", "1000")]
+    [InlineData("MaxEntries", "10000000")]
+    public void LoginThrottleLimits_AtTheEdgesOfTheirRange_AreAccepted(string option, string value)
+    {
+        var settings = Valid();
+        settings[$"Auth:LoginThrottle:{option}"] = value;
+
+        Assert.Empty(StartupSecurityValidator.Validate(Context(settings)));
+    }
+
+    [Theory]
     [InlineData(null, "required")]
     [InlineData("", "required")]
     [InlineData("k3J9xQ7mZ2pL5vB8", "32 bytes")]

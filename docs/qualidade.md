@@ -185,6 +185,7 @@ Fora do Windows, o `playwright.config.ts` pede o encerramento das duas APIs com 
 | `api-key-revocation.spec.ts` | Troca de senha (com aviso na tela) e desativação revogam as chaves de API do usuário (401), sem afetar as de outro usuário; o evento `ApiKeysRevoked` traz motivo e quantidade | SEC-14 |
 | `two-factor.spec.ts` | Ativação do 2FA pela chave manual, códigos de recuperação exibidos uma vez, login exige o código e rejeita o errado | — |
 | `login-throttle.spec.ts` | Cinco senhas erradas para o Admin, vindas de uma conexão, bloqueiam só essa conexão: o aviso mostra os minutos, os campos ficam desabilitados e a API responde `429 login_temporarily_blocked` com `Retry-After`; o Admin entra normalmente por outro prefixo. A conexão é simulada com `X-Forwarded-For`, aceito do loopback em Development, com um prefixo IPv6 aleatório por execução | INF-02 |
+| `login-unknown-identifier-audit.spec.ts` | Logins falhos com e-mail inexistente (pela tela e pela API), com texto sem `@` e com texto que não é e-mail, vindos de um prefixo IPv6 aleatório: a auditoria (API e tela) mostra só o identificador mascarado (`t***@dominio`), o texto digitado nunca aparece, a partir do teto (`UnknownAccountAuditLimit = 5`) os eventos extras não aparecem e há exatamente um `LoginBlocked` com `security.login_flood_detected` para a conexão. Com o mascaramento desligado, o teste falha | SEC-17 |
 | `registration-closed.spec.ts` | Na instância fechada, o login esconde o link de cadastro, `/register` volta ao login com a mensagem e `register` responde o mesmo `403 registration_closed` para e-mail novo e existente; na instância aberta, o link e a tela continuam | SEC-08 |
 | `api-security-headers.spec.ts` | Cabeçalhos de segurança da API; nenhuma resposta (200, 401 e 404) traz `Server`, `X-Powered-By`, `X-AspNet-Version` ou `X-AspNetMvc-Version`; `ProblemDetails` com `code` e `correlationId` | SEC-16 |
 | `jit-access.spec.ts` | Acesso temporário aprovado passa a valer (após novo login); negado não concede nada | SEC-01 |
@@ -236,3 +237,15 @@ Riscos que ficam, e por quê:
 - **Códigos de recuperação do 2FA sem hash**: o ASP.NET Core Identity os guarda assim. Proteja o arquivo do banco e os backups.
 - **Logs com o objeto da exceção**: `ApiKeyAuthenticationHandler` (último uso da chave) e `AccessExpirationService` ainda passam a exceção ao logger. Fora do escopo desta rodada; o ajuste segue o padrão `operation` + `ExceptionType` já usado nos outros pontos.
 - **Lacunas do E2E**: as listadas em [Lacunas conhecidas](#lacunas-conhecidas).
+
+### Estado após a quarta auditoria
+
+- **SEC-17 (resolvido):** login falho com conta inexistente grava o identificador mascarado, e só as primeiras `UnknownAccountAuditLimit` falhas por conexão e janela viram evento. O mesmo mascaramento vale para `forgot-password` e `reset-password` com e-mail inexistente. Ver [What a failed sign-in records](authentication.md#what-a-failed-sign-in-records).
+- **OPS-05 (resolvido):** `LoginThrottles` tem teto (`MaxEntries`), limpeza oportunista em lote e remoção das linhas antigas sem bloqueio vigente. Ver [Tabela de bloqueio de login](operacao.md#tabela-de-bloqueio-de-login).
+
+O que continua:
+
+- **Eventos antigos com o identificador cru**: a cadeia HMAC não permite reescrevê-los.
+- **Atacante com muitos prefixos**: cada conexão nova ganha o próprio teto de auditoria e consome linhas de bloqueio (duas por conexão no pior caso) até `MaxEntries`; o que o segura é o limite de requisições por conexão.
+- **Uma diferença de tempo depois do teto**: passada a cota de uma conexão, um login com conta inexistente deixa de gravar um evento de auditoria que um login com conta existente ainda grava. Os dois caminhos fazem a mesma consulta ao contador, mas não a mesma escrita na auditoria. A diferença é de uma inserção no SQLite, pequena perto do hash da senha, e só aparece para quem já passou do teto naquela conexão.
+- **`forgot-password` sem teto por conexão**: o identificador é mascarado, mas cada pedido com e-mail inexistente ainda grava um evento; o limite é o de requisições por conexão.
