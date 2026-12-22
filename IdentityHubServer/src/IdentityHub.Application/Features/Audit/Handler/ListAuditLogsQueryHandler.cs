@@ -6,18 +6,26 @@ using IdentityHub.Application.Responses;
 
 namespace IdentityHub.Application.Features.Audit.Handler;
 
-public class ListAuditLogsQueryHandler(IAuditLogRepository auditLogs)
+public class ListAuditLogsQueryHandler(IAuditLogRepository auditLogs, TimeProvider timeProvider)
     : IQueryHandler<ListAuditLogsQuery, PagedResponse<AuditLogDto>>
 {
     public async Task<Result<PagedResponse<AuditLogDto>>> HandleAsync(
         ListAuditLogsQuery query, CancellationToken cancellationToken)
     {
+        var to = ToUtc(query.To);
+        var from = ToUtc(query.From);
+
+        if (from is null && !string.IsNullOrWhiteSpace(query.Search))
+        {
+            from = (to ?? timeProvider.GetUtcNow().UtcDateTime).AddDays(-query.SearchDefaultWindowDays);
+        }
+
         var page = await auditLogs.ListAsync(
             query.Search,
             query.Action,
             query.Succeeded,
-            ToUtc(query.From),
-            ToUtc(query.To),
+            from,
+            to,
             query.Page,
             query.PageSize,
             cancellationToken);

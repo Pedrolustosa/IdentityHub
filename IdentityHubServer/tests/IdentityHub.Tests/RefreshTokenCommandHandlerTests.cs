@@ -59,18 +59,16 @@ public class RefreshTokenCommandHandlerTests : IDisposable
         DateTime expiresAt, DateTime? revokedAt = null, Guid? replacedBy = null, DateTime? replacedAt = null)
     {
         const string plaintext = "old-refresh-token";
-        var entity = new RefreshToken
-        {
-            Id = Guid.NewGuid(),
-            UserId = "user-1",
-            SessionId = Guid.NewGuid(),
-            TokenHash = RefreshTokenHasher.Hash(plaintext),
-            CreatedAt = DateTime.UtcNow.AddDays(-1),
-            ExpiresAt = expiresAt,
-            RevokedAt = revokedAt,
-            ReplacedByTokenId = replacedBy,
-            ReplacedAt = replacedAt
-        };
+        var entity = TestEntities.RefreshToken(
+            id: Guid.NewGuid(),
+            userId: "user-1",
+            sessionId: Guid.NewGuid(),
+            tokenHash: RefreshTokenHasher.Hash(plaintext),
+            createdAt: DateTime.UtcNow.AddDays(-1),
+            expiresAt: expiresAt,
+            revokedAt: revokedAt,
+            replacedByTokenId: replacedBy,
+            replacedAt: replacedAt);
 
         return (entity, plaintext);
     }
@@ -147,10 +145,10 @@ public class RefreshTokenCommandHandlerTests : IDisposable
     {
         var sessionId = Guid.NewGuid();
         var (stored, plaintext) = StoredToken(DateTime.UtcNow.AddDays(1));
-        stored.SessionId = sessionId;
-        stored.UserAgent = "old-agent";
-        stored.IpAddress = "203.0.113.10";
-        stored.LastUsedAt = DateTime.UtcNow.AddHours(-2);
+        stored.Set(item => item.SessionId, sessionId);
+        stored.Set(item => item.UserAgent, "old-agent");
+        stored.Set(item => item.IpAddress, "203.0.113.10");
+        stored.Set(item => item.LastUsedAt, DateTime.UtcNow.AddHours(-2));
         RefreshToken? created = null;
         refreshTokens.Setup(repository => repository.GetByHashAsync(stored.TokenHash, It.IsAny<CancellationToken>()))
             .ReturnsAsync(stored);
@@ -219,15 +217,13 @@ public class RefreshTokenCommandHandlerTests : IDisposable
         var replacedAt = time.GetUtcNow().UtcDateTime.AddSeconds(-2);
         var (presented, plaintext) = StoredToken(
             DateTime.UtcNow.AddDays(1), replacedAt, Guid.NewGuid(), replacedAt);
-        var tip = new RefreshToken
-        {
-            Id = Guid.NewGuid(),
-            UserId = presented.UserId,
-            SessionId = presented.SessionId,
-            TokenHash = RefreshTokenHasher.Hash("tip-token"),
-            CreatedAt = presented.CreatedAt,
-            ExpiresAt = DateTime.UtcNow.AddDays(1)
-        };
+        var tip = TestEntities.RefreshToken(
+            id: Guid.NewGuid(),
+            userId: presented.UserId,
+            sessionId: presented.SessionId,
+            tokenHash: RefreshTokenHasher.Hash("tip-token"),
+            createdAt: presented.CreatedAt,
+            expiresAt: DateTime.UtcNow.AddDays(1));
         refreshTokens.Setup(repository => repository.GetByHashAsync(presented.TokenHash, It.IsAny<CancellationToken>()))
             .ReturnsAsync(presented);
         refreshTokens.Setup(repository => repository.GetSessionTipAsync(presented.SessionId, It.IsAny<CancellationToken>()))
@@ -275,27 +271,23 @@ public class RefreshTokenCommandHandlerTests : IDisposable
     public async Task Refresh_ConcurrentRotation_FallsBackToGraceWithoutRevoking()
     {
         var (stored, plaintext) = StoredToken(DateTime.UtcNow.AddDays(1));
-        var rotated = new RefreshToken
-        {
-            Id = stored.Id,
-            UserId = stored.UserId,
-            SessionId = stored.SessionId,
-            TokenHash = stored.TokenHash,
-            CreatedAt = stored.CreatedAt,
-            ExpiresAt = stored.ExpiresAt,
-            RevokedAt = time.GetUtcNow().UtcDateTime,
-            ReplacedByTokenId = Guid.NewGuid(),
-            ReplacedAt = time.GetUtcNow().UtcDateTime
-        };
-        var tip = new RefreshToken
-        {
-            Id = rotated.ReplacedByTokenId.Value,
-            UserId = stored.UserId,
-            SessionId = stored.SessionId,
-            TokenHash = RefreshTokenHasher.Hash("winner-tip"),
-            CreatedAt = stored.CreatedAt,
-            ExpiresAt = DateTime.UtcNow.AddDays(1)
-        };
+        var rotated = TestEntities.RefreshToken(
+            id: stored.Id,
+            userId: stored.UserId,
+            sessionId: stored.SessionId,
+            tokenHash: stored.TokenHash,
+            createdAt: stored.CreatedAt,
+            expiresAt: stored.ExpiresAt,
+            revokedAt: time.GetUtcNow().UtcDateTime,
+            replacedByTokenId: Guid.NewGuid(),
+            replacedAt: time.GetUtcNow().UtcDateTime);
+        var tip = TestEntities.RefreshToken(
+            id: rotated.ReplacedByTokenId!.Value,
+            userId: stored.UserId,
+            sessionId: stored.SessionId,
+            tokenHash: RefreshTokenHasher.Hash("winner-tip"),
+            createdAt: stored.CreatedAt,
+            expiresAt: DateTime.UtcNow.AddDays(1));
         refreshTokens.SetupSequence(repository => repository.GetByHashAsync(stored.TokenHash, It.IsAny<CancellationToken>()))
             .ReturnsAsync(stored)
             .ReturnsAsync(rotated);

@@ -228,23 +228,15 @@ public sealed class AccessRequestTestContext : IDisposable
         Context.ChangeTracker.Clear();
     }
 
-    public static Entity Pending(string requester, string roleId, string roleName, DateTime createdAt) => new()
-    {
-        Id = Guid.NewGuid(),
-        RequesterId = requester,
-        RequesterEmail = $"{requester}@example.test",
-        RoleId = roleId,
-        RoleName = roleName,
-        RequestedHours = 2,
-        Reason = "Investigating incident 42",
-        Status = AccessRequestStatus.Pending,
-        CreatedAt = createdAt
-    };
+    public static Entity Pending(string requester, string roleId, string roleName, DateTime createdAt) =>
+        Entity.Create(
+            Guid.NewGuid(), requester, $"{requester}@example.test", roleId, roleName, 2, "Investigating incident 42",
+            createdAt);
 
     public static Entity Granted(string requester, string roleId, string roleName, DateTime startsAt, int hours)
     {
         var request = Pending(requester, roleId, roleName, startsAt);
-        request.Approve(Reviewer, "reviewer@example.test", null, hours, startsAt);
+        Assert.True(request.Approve(Reviewer, "reviewer@example.test", null, hours, startsAt));
         return request;
     }
 

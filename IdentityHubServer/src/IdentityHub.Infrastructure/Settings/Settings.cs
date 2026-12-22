@@ -86,6 +86,7 @@ public class AuditSettings
     public List<KeySettings> PreviousIntegrityKeys { get; set; } = [];
     public int VerifyIntervalMinutes { get; set; } = 1440;
     public int ChainLockTimeoutSeconds { get; set; } = 10;
+    public int SearchDefaultWindowDays { get; set; } = 30;
 }
 
 public class AppSettings

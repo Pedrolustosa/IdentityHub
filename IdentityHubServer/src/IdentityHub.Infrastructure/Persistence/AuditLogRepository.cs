@@ -59,6 +59,7 @@ public class AuditLogRepository(AppDbContext context) : IAuditLogRepository
 
         var logs = await query
             .OrderByDescending(log => log.OccurredAt)
+            .ThenByDescending(log => log.Sequence)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(cancellationToken);

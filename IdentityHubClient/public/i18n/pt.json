@@ -439,6 +439,7 @@
     "filters": {
       "search": "Buscar",
       "searchPlaceholder": "E-mail do autor ou do alvo",
+      "searchHint": "Sem data inicial, a busca cobre só os dias recentes. Preencha \"De\" para buscar registros mais antigos.",
       "action": "Ação",
       "allActions": "Todas as ações",
       "result": "Resultado",

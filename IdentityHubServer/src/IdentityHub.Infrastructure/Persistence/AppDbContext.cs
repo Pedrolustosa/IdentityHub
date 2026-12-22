@@ -29,6 +29,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         {
             entity.Property(user => user.FullName).IsRequired().HasMaxLength(150);
             entity.Property(user => user.AvatarFileName).HasMaxLength(100);
+            entity.HasIndex(user => user.FullName);
             entity.Property(user => user.TokenVersion)
                 .HasDefaultValue(0)
                 .Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
@@ -62,6 +63,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.HasIndex(request => new { request.RequesterId, request.Status });
             entity.HasIndex(request => new { request.Status, request.GrantExpiresAt });
             entity.HasIndex(request => request.RoleId);
+            entity.HasIndex(request => request.CreatedAt);
+            entity.HasIndex(request => new { request.Status, request.CreatedAt });
+            entity.HasOne<ApplicationUser>()
+                .WithMany()
+                .HasForeignKey(request => request.RequesterId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<ApplicationUser>()
+                .WithMany()
+                .HasForeignKey(request => request.DeciderId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         builder.Entity<RolePermission>(entity =>
@@ -87,6 +98,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.HasIndex(token => token.SessionId);
             entity.HasIndex(token => token.ExpiresAt);
             entity.HasIndex(token => token.RevokedAt);
+            entity.HasOne<ApplicationUser>()
+                .WithMany()
+                .HasForeignKey(token => token.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<AuditLog>(entity =>
@@ -120,6 +135,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.Property(key => key.LastUsedIp).HasMaxLength(64);
             entity.HasIndex(key => key.KeyHash).IsUnique();
             entity.HasIndex(key => key.UserId);
+            entity.HasOne<ApplicationUser>()
+                .WithMany()
+                .HasForeignKey(key => key.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

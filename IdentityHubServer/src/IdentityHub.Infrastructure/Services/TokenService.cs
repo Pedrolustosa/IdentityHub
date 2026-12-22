@@ -99,14 +99,9 @@ public class TokenService(IOptions<JwtSettings> options) : ITokenService
     public IssuedRefreshToken CreateRefreshToken(string userId)
     {
         var plaintext = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
-        var entity = new RefreshToken
-        {
-            Id = Guid.NewGuid(),
-            UserId = userId,
-            TokenHash = RefreshTokenHasher.Hash(plaintext),
-            CreatedAt = DateTime.UtcNow,
-            ExpiresAt = DateTime.UtcNow.AddDays(settings.RefreshTokenDays)
-        };
+        var now = DateTime.UtcNow;
+        var entity = RefreshToken.Issue(
+            Guid.NewGuid(), userId, RefreshTokenHasher.Hash(plaintext), now, now.AddDays(settings.RefreshTokenDays));
 
         return new IssuedRefreshToken(entity, plaintext);
     }

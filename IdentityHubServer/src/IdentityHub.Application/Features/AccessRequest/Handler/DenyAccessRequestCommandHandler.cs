@@ -68,9 +68,8 @@ public class DenyAccessRequestCommandHandler(
 
         var decider = await identity.FindByIdAsync(command.ActorUserId);
 
-        request.Deny(command.ActorUserId, decider?.Email, note, now);
-
-        if (!await requests.TrySaveChangesAsync(cancellationToken))
+        if (!request.Deny(command.ActorUserId, decider?.Email, note, now)
+            || !await requests.TrySaveChangesAsync(cancellationToken))
         {
             return AccessRequestRules.NotPending();
         }

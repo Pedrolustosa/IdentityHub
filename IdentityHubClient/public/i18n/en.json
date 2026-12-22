@@ -439,6 +439,7 @@
     "filters": {
       "search": "Search",
       "searchPlaceholder": "Actor or target email",
+      "searchHint": "Without a start date, the search only covers recent days. Set \"From\" to search older entries.",
       "action": "Action",
       "allActions": "All actions",
       "result": "Result",

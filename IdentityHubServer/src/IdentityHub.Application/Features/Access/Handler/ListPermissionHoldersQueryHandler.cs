@@ -46,6 +46,7 @@ public class ListPermissionHoldersQueryHandler(IAccessSnapshotReader reader)
             .Where(user => AccessEvaluator.Check(snapshot, user, permission).Allowed)
             .OrderBy(user => user.FullName, StringComparer.OrdinalIgnoreCase)
             .ThenBy(user => user.Email, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(user => user.Id, StringComparer.Ordinal)
             .Select(user => ToHolder(snapshot, user, permission))
             .ToList();
 

@@ -63,6 +63,17 @@ describe('AuditComponent', () => {
     expect((fixture.nativeElement as HTMLElement).innerHTML).not.toContain('abcdef1234569');
   });
 
+  it('searchField_ExplainsTheDefaultWindow', () => {
+    const fixture = setup([]);
+    const element = fixture.nativeElement as HTMLElement;
+    const hint = element.querySelector('#audit-search-hint');
+
+    expect(hint?.textContent).toContain('audit.filters.searchHint');
+    expect(element.querySelector('#audit-search')?.getAttribute('aria-describedby')).toBe(
+      'audit-search-hint',
+    );
+  });
+
   it('details_OfAnUnsealedRecord_OmitTheHash', () => {
     const fixture = setup([log({ sequence: null, hash: null })]);
 

@@ -4391,6 +4391,7 @@
     },
     "/api/audit-logs": {
       "get": {
+        "description": "A search without from only looks at the Audit:SearchDefaultWindowDays days (30 by default) before to, or before now when to is absent. Send from to search older entries.",
         "operationId": "AuditLogs_List",
         "parameters": [
           {

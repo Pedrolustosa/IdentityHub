@@ -54,9 +54,7 @@ public class CancelAccessRequestCommandHandler(
             return AccessRequestRules.NotPending();
         }
 
-        request.Cancel(now);
-
-        if (!await requests.TrySaveChangesAsync(cancellationToken))
+        if (!request.Cancel(now) || !await requests.TrySaveChangesAsync(cancellationToken))
         {
             return AccessRequestRules.NotPending();
         }

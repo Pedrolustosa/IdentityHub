@@ -9,7 +9,8 @@ public record ListAuditLogsQuery(
     DateTime? From,
     DateTime? To,
     int Page,
-    int PageSize);
+    int PageSize,
+    int SearchDefaultWindowDays);
 
 public record ListAuditActionsQuery;
 
