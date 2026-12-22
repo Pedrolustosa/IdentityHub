@@ -346,6 +346,7 @@
     "subtitle": "Gerencie contas, status e perfis de acesso.",
     "you": "você",
     "noPhone": "—",
+    "twoFactorBadge": "2FA",
     "filters": {
       "search": "Buscar",
       "searchPlaceholder": "Buscar por nome ou e-mail",
@@ -372,6 +373,8 @@
       "activate": "Ativar",
       "deactivate": "Desativar",
       "manageRoles": "Gerenciar perfis",
+      "create": "Criar usuário",
+      "resetTwoFactor": "Redefinir 2FA",
       "selfDisabled": "Você não pode alterar a sua própria conta aqui.",
       "adminRestricted": "Somente administradores podem alterar contas de administrador."
     },
@@ -402,6 +405,40 @@
       "saving": "Salvando...",
       "adminOnly": "Somente administradores podem atribuir ou remover a role Admin.",
       "notOwned": "Você não possui todas as permissões deste perfil, então não pode atribuí-lo."
+    },
+    "createDialog": {
+      "title": "Criar usuário",
+      "subtitle": "A conta é criada mesmo com o cadastro público fechado.",
+      "fullName": "Nome completo",
+      "email": "E-mail",
+      "phone": "Telefone (opcional)",
+      "password": "Senha temporária",
+      "confirmPassword": "Confirme a senha temporária",
+      "roles": "Perfis",
+      "rolesRequired": "Selecione pelo menos um perfil.",
+      "notice": "O usuário precisa trocar esta senha no primeiro acesso. Entregue a senha por um canal seguro, nunca no mesmo e-mail usado para entrar.",
+      "policy": {
+        "title": "Regras da senha",
+        "length": "Pelo menos 8 caracteres",
+        "lowercase": "Uma letra minúscula",
+        "uppercase": "Uma letra maiúscula",
+        "digit": "Um número"
+      },
+      "submit": "Criar",
+      "saving": "Criando..."
+    },
+    "resetTwoFactorDialog": {
+      "title": "Redefinir verificação em duas etapas",
+      "message": "Redefinir a verificação em duas etapas de {{name}}? Use quando a pessoa perdeu o autenticador.",
+      "effectsTitle": "O que acontece",
+      "effectFactor": "A verificação em duas etapas é desligada e a chave do autenticador é removida.",
+      "effectCodes": "Todos os códigos de recuperação deixam de valer.",
+      "effectSessions": "Todas as sessões do usuário são encerradas e as chaves de API dele são revogadas.",
+      "effectNext": "O usuário entra só com a senha e pode ativar a verificação em duas etapas de novo.",
+      "password": "Sua senha",
+      "passwordHint": "Confirme esta ação com a sua própria senha.",
+      "submit": "Redefinir 2FA",
+      "saving": "Redefinindo..."
     }
   },
   "confirmDialog": {
@@ -515,7 +552,9 @@
       "PublicRoleProtected": "Alteração de perfil público bloqueada",
       "AssistantToolDenied": "Ferramenta do assistente negada",
       "LoginBlocked": "Entrada bloqueada temporariamente",
-      "TotpKeyUnreadable": "Chave do autenticador ilegível"
+      "TotpKeyUnreadable": "Chave do autenticador ilegível",
+      "UserCreatedByAdmin": "Usuário criado por um administrador",
+      "UserTwoFactorReset": "2FA redefinido por um administrador"
     },
     "reasons": {
       "invalid_credentials": "Credenciais inválidas",
@@ -657,6 +696,8 @@
       "oidc_client_not_found": "Aplicativo não encontrado.",
       "role_not_found": "Role não encontrada.",
       "user_not_found": "Usuário não encontrado.",
+      "user_already_exists": "Já existe um usuário com este e-mail.",
+      "cannot_reset_own_two_factor": "Use o seu perfil para alterar a sua própria verificação em duas etapas.",
       "simulation_too_broad": "A simulação afeta mais de 500 usuários. Reduza o cenário.",
       "role_already_assigned": "Você já tem esta role.",
       "request_already_open": "Já existe uma solicitação aberta ou um acesso ativo para esta role.",
@@ -1297,6 +1338,8 @@
     "userActivated": "Conta ativada com sucesso.",
     "userDeactivated": "Conta desativada com sucesso.",
     "userRolesUpdated": "Perfis atualizados com sucesso.",
+    "userCreated": "Usuário criado. Entregue a senha temporária por um canal seguro.",
+    "twoFactorReset": "Verificação em duas etapas redefinida.",
     "sessionRevoked": "Sessão encerrada com sucesso.",
     "otherSessionsRevoked": "Todas as outras sessões foram encerradas.",
     "apiKeyCreated": "Chave de API criada.",

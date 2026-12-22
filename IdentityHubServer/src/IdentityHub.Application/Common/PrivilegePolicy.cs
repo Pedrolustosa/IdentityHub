@@ -25,6 +25,7 @@ public class PrivilegePolicy(
         PrivilegeOperation.MakeRoleRequestable => "role.make_requestable",
         PrivilegeOperation.DeleteRole => "role.delete",
         PrivilegeOperation.ChangePublicRole => "role.change_public",
+        PrivilegeOperation.ResetTwoFactor => "user.reset_two_factor",
         _ => "unknown"
     };
 

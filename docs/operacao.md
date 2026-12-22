@@ -391,8 +391,8 @@ Instrumentos próprios, no meter `IdentityHub`:
 | `identityhub.auth.two_factor_failures` | Contador | — | Códigos de dois fatores ou de recuperação errados, no login e nas rotas que pedem o código |
 | `identityhub.auth.password_changes` | Contador | `source`: `change`, `reset` | Trocas e redefinições concluídas |
 | `identityhub.security.refresh_reuse_detected` | Contador | — | Reuso de refresh token fora da tolerância (sessão revogada) |
-| `identityhub.security.privilege_escalation_blocked` | Contador | `operation`: `grant_permissions`, `modify_admin_account`, `approve_access_request`, `set_user_status`, `remove_user_role`, `remove_role_permissions`, `make_role_requestable`, `delete_role`, `change_public_role` | Operações negadas pela política de privilégio |
-| `identityhub.security.api_keys_revoked` | Contador | `reason`: `password_changed`, `password_reset`, `all_sessions_revoked`, `user_deactivated` | Chaves de API revogadas junto com outras credenciais |
+| `identityhub.security.privilege_escalation_blocked` | Contador | `operation`: `grant_permissions`, `modify_admin_account`, `approve_access_request`, `set_user_status`, `remove_user_role`, `remove_role_permissions`, `make_role_requestable`, `delete_role`, `change_public_role`, `reset_two_factor` | Operações negadas pela política de privilégio |
+| `identityhub.security.api_keys_revoked` | Contador | `reason`: `password_changed`, `password_reset`, `all_sessions_revoked`, `user_deactivated`, `two_factor_reset` | Chaves de API revogadas junto com outras credenciais |
 | `identityhub.access_requests` | Contador | `event`: `created`, `approved`, `denied`, `cancelled`, `revoked`, `expired` | Transições das solicitações de acesso temporário |
 | `identityhub.audit.write_failures` | Contador | — | Eventos de auditoria que não foram gravados |
 | `identityhub.audit.integrity_broken` | Contador | — | Verificações que encontraram a cadeia quebrada |

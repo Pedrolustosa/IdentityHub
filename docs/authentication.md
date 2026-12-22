@@ -59,7 +59,15 @@ The response is the same `401` with `code = invalid_credentials` for an unknown 
 
 - When it is `false`, `register` answers `403` with `code = registration_closed` for every email, before any database query, and writes no audit entry. `GET /api/auth/registration-options` returns `"open": false`, the login screen hides **Create one** and opening `/register` goes back to sign-in with a message.
 - When it is `true`, see [Email confirmation](#email-confirmation): with `RequireEmailConfirmation = true` the answer is always the same `202`; without it, an email in use gets `409`.
-- There is no endpoint yet for an Admin to create accounts. With registration closed, new accounts come only from `SeedAdmin` (the first Admin) or from opening registration for a while.
+- With registration closed, an Admin (or anyone with `users.manage`) creates accounts with a temporary password ([Creating accounts with registration closed](administration.md#creating-accounts-with-registration-closed)). Public registration does not change: it never creates an account with a pending password change.
+
+### Pending password change
+
+Two kinds of account start with a pending password change: the first Admin from `SeedAdmin` ([Admin first access](configuration.md#admin-first-access)) and every account created by an Admin with `POST /api/users`. Both use the same mechanism:
+
+- the sign-in answers `mustChangePassword: true` and the client opens **Change password**;
+- every other call answers `403 password_change_required`, including the OpenID Connect provider; only changing the password, signing out and reading `GET /api/users/me` work;
+- after the change every session ends and the person signs in again with the new password.
 
 ### Sign-in blocking
 
@@ -144,6 +152,7 @@ When it is `true`:
 - Signing in with the right password and an unconfirmed email returns `403` with `code = email_not_confirmed`. The login screen then explains it and offers **Resend confirmation email**. A wrong password still gets the usual `401`.
 - Accounts with the `Admin` role, including the first Admin from `SeedAdmin`, are never blocked by this rule.
 - A successful password reset also confirms the email.
+- Accounts created by an Admin with `POST /api/users` start unconfirmed too, and no confirmation email is sent; see [Creating accounts with registration closed](administration.md#creating-accounts-with-registration-closed).
 - The `email_verified` claim of the [OpenID Connect provider](openid-connect.md) follows the confirmed state.
 
 Before turning it on in an existing database, note that accounts created earlier have an unconfirmed email and will receive `email_not_confirmed` at their next sign-in. They can use **Resend confirmation email** or reset their password. To spare them, mark them as confirmed in the database before the change (`UPDATE AspNetUsers SET EmailConfirmed = 1;`).
@@ -200,13 +209,15 @@ Endpoints for the signed-in user (`/api/two-factor`):
 
 Enabling, disabling or regenerating codes ends your other sessions. Keys, URIs and recovery codes are never written to the logs or the audit log.
 
+Someone with `users.manage` can [reset the 2FA of another user](administration.md#resetting-another-users-2fa) with `DELETE /api/users/{id}/two-factor`, confirming with their own password. It removes the key and the recovery codes and ends every session and API key of that user.
+
 The name shown in the authenticator app comes from `TwoFactor:Issuer` (default `IdentityHub`).
 
 ### Authenticator keys at rest
 
 The authenticator key is encrypted with Data Protection (purpose `IdentityHub.TotpKey.v1`) and stored with the prefix `enc:v1:`. Keys saved in plain text by older versions are still read, and the API encrypts them on its next start, inside one transaction, logging `TOTP_KEYS_PROTECTED count=N failed=M`. Later starts find nothing to do and log nothing. Recovery codes are kept by ASP.NET Core Identity as before.
 
-Codes from the app can only be checked with the same Data Protection key ring. If the key ring is lost or replaced, every app code fails with the usual `invalid_two_factor_code`, and the audit log records `TotpKeyUnreadable` (best effort, no value). The user signs in with a recovery code and turns 2FA off and on again. There is no Admin action yet to reset another user's 2FA, so a user without recovery codes needs the key ring restored. Back up the key ring together with the database (see [O que salvar](operacao.md#o-que-salvar)).
+Codes from the app can only be checked with the same Data Protection key ring. If the key ring is lost or replaced, every app code fails with the usual `invalid_two_factor_code`, and the audit log records `TotpKeyUnreadable` (best effort, no value). The user signs in with a recovery code and turns 2FA off and on again. A user without recovery codes asks an Admin to [reset their 2FA](administration.md#resetting-another-users-2fa). Back up the key ring together with the database (see [O que salvar](operacao.md#o-que-salvar)).
 
 ## Sessions
 
@@ -231,6 +242,7 @@ A JWT is valid until it expires unless something checks it. IdentityHub checks e
 | Disabling 2FA or regenerating the recovery codes | The other sessions end and the current one renews its token |
 | Changing the password (`POST /api/auth/change-password`) or resetting it | Every API session ends; the IdP cookie is rejected; OpenIddict tokens and authorizations for that user are revoked |
 | Deactivating the user | Every API session ends; the IdP cookie is rejected; OpenIddict tokens and authorizations for that user are revoked |
+| An Admin resetting the user's 2FA | Every API session ends; the IdP cookie is rejected; OpenIddict tokens and authorizations for that user are revoked |
 | Emergency revoke-all sessions | Every API session ends (optional keep current); IdP cookies rejected via `tv`; OpenIddict tokens revoked for all users |
 | Assigning or removing a role | The user's API sessions renew their tokens, with the new roles; the IdP cookie is rejected via `tv`; app OIDC tokens are **not** revoked |
 | Renaming or deleting a role, or changing its permissions | The same, for every member of the role |
@@ -245,9 +257,10 @@ Role changes do not revoke refresh tokens: the session stays open and its next r
 | Changing the password | Yes, the user's | `password_changed` |
 | Resetting the password | Yes, the user's | `password_reset` |
 | Deactivating the user | Yes, the user's; reactivating does not bring them back | `user_deactivated` |
+| An Admin resetting the user's 2FA | Yes, the user's | `two_factor_reset` |
 | Emergency revoke-all sessions | Yes, **every user's**, with one aggregated event | `all_sessions_revoked` |
 | Ending all other sessions (`DELETE /api/sessions/others`) | No: it ends browser sessions, not integrations | — |
-| Enabling or disabling 2FA, or regenerating recovery codes | No: the password did not change | — |
+| Enabling or disabling your own 2FA, or regenerating recovery codes | No: the password did not change | — |
 
 There is no endpoint for an Admin to end the sessions of one user; deactivating the user is the per-user option. The emergency revoke-all is global: after it, every integration needs a new key, so use it only during an incident.
 

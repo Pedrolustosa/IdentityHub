@@ -43,6 +43,13 @@ public class LogEmailService(
         return Task.CompletedTask;
     }
 
+    public Task SendTwoFactorResetAsync(string email, string language, CancellationToken cancellationToken)
+    {
+        LogNotSent(EmailTemplates.TwoFactorReset(language, string.Empty).Subject, email);
+
+        return Task.CompletedTask;
+    }
+
     private void LogNotSent(string subject, string email)
     {
         logger.LogInformation(

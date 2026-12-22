@@ -7,6 +7,15 @@ export interface UserListItem {
   isActive: boolean;
   hasAvatar: boolean;
   avatarVersion: number | null;
+  twoFactorEnabled: boolean;
+}
+
+export interface CreateUserRequest {
+  fullName: string;
+  email: string;
+  phoneNumber: string | null;
+  password: string;
+  roles: string[];
 }
 
 export interface PagedResponse<T> {

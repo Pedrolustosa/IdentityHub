@@ -93,6 +93,7 @@ public static class DependencyInjection
         services.AddScoped<IProfileService>(provider => provider.GetRequiredService<IdentityService>());
         services.AddScoped<ICredentialService>(provider => provider.GetRequiredService<IdentityService>());
         services.AddScoped<ITwoFactorService>(provider => provider.GetRequiredService<IdentityService>());
+        services.AddScoped<IUserProvisioningService>(provider => provider.GetRequiredService<IdentityService>());
         services.AddSingleton<IRegistrationPolicy, RegistrationPolicy>();
         services.AddScoped<ITokenService, TokenService>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();

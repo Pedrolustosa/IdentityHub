@@ -9,6 +9,7 @@ public sealed class ProtectedUserStore(AppDbContext context, TotpKeyCipher ciphe
 {
     public const string InternalLoginProvider = "[AspNetUserStore]";
     public const string AuthenticatorKeyName = "AuthenticatorKey";
+    public const string RecoveryCodesName = "RecoveryCodes";
 
     public override Task SetAuthenticatorKeyAsync(ApplicationUser user, string key, CancellationToken cancellationToken) =>
         base.SetAuthenticatorKeyAsync(user, cipher.Protect(key), cancellationToken);

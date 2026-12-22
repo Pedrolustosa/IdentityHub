@@ -24,6 +24,8 @@ import { getErrorMessage } from '../../../core/utils/api-error';
 import { NotificationService } from '../../../core/services/notification.service';
 import { AvatarComponent } from '../../../shared/avatar/avatar.component';
 import { ConfirmDialogComponent } from '../../../shared/confirm-dialog/confirm-dialog.component';
+import { CreateUserDialogComponent } from '../create-user-dialog/create-user-dialog.component';
+import { ResetTwoFactorDialogComponent } from '../reset-two-factor-dialog/reset-two-factor-dialog.component';
 import { UserRolesDialogComponent } from '../user-roles-dialog/user-roles-dialog.component';
 import { UsersAdminService } from '../users-admin.service';
 
@@ -31,7 +33,14 @@ type StatusFilter = 'all' | 'active' | 'inactive';
 
 @Component({
   selector: 'app-users-list',
-  imports: [TranslatePipe, ConfirmDialogComponent, UserRolesDialogComponent, AvatarComponent],
+  imports: [
+    TranslatePipe,
+    ConfirmDialogComponent,
+    UserRolesDialogComponent,
+    CreateUserDialogComponent,
+    ResetTwoFactorDialogComponent,
+    AvatarComponent,
+  ],
   templateUrl: './users-list.component.html',
   styleUrl: './users-list.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -64,6 +73,8 @@ export class UsersListComponent {
   protected readonly statusTarget = signal<UserListItem | null>(null);
   protected readonly statusSaving = signal(false);
   protected readonly rolesTarget = signal<UserListItem | null>(null);
+  protected readonly creating = signal(false);
+  protected readonly twoFactorTarget = signal<UserListItem | null>(null);
 
   protected readonly isSystemRole = isSystemRole;
   protected readonly canManage = computed(
@@ -140,6 +151,10 @@ export class UsersListComponent {
 
   protected canActOn(user: UserListItem): boolean {
     return !this.isSelf(user) && (this.permissions.isAdmin() || !this.isAdminAccount(user));
+  }
+
+  protected canResetTwoFactor(user: UserListItem): boolean {
+    return this.canManage() && user.twoFactorEnabled && !this.isSelf(user);
   }
 
   protected actionDisabledReason(user: UserListItem): string {
@@ -227,6 +242,34 @@ export class UsersListComponent {
   protected onRolesSaved(): void {
     this.rolesTarget.set(null);
     this.notifications.success('toast.userRolesUpdated');
+    this.reload$.next();
+  }
+
+  protected openCreateDialog(): void {
+    this.creating.set(true);
+  }
+
+  protected closeCreateDialog(): void {
+    this.creating.set(false);
+  }
+
+  protected onUserCreated(): void {
+    this.creating.set(false);
+    this.notifications.success('toast.userCreated');
+    this.reload$.next();
+  }
+
+  protected openTwoFactorDialog(user: UserListItem): void {
+    this.twoFactorTarget.set(user);
+  }
+
+  protected closeTwoFactorDialog(): void {
+    this.twoFactorTarget.set(null);
+  }
+
+  protected onTwoFactorReset(): void {
+    this.twoFactorTarget.set(null);
+    this.notifications.success('toast.twoFactorReset');
     this.reload$.next();
   }
 

@@ -85,6 +85,9 @@ public class AuditCoverageTests
         ["TwoFactorController.Disable"] = Coverage.By<DisableTwoFactorCommandHandler>(AuditAction.TwoFactorDisabled),
         ["TwoFactorController.RegenerateRecoveryCodes"] =
             Coverage.By<RegenerateRecoveryCodesCommandHandler>(AuditAction.TwoFactorRecoveryCodesRegenerated),
+        ["UsersController.Create"] = Coverage.By<CreateUserCommandHandler>(AuditAction.UserCreatedByAdmin),
+        ["UsersController.ResetTwoFactor"] = Coverage.By<ResetTwoFactorCommandHandler>(
+            AuditAction.UserTwoFactorReset, AuditAction.ApiKeysRevoked),
         ["UsersController.UpdateMe"] = Coverage.By<UpdateProfileCommandHandler>(AuditAction.ProfileUpdated),
         ["UsersController.UpdateStatus"] =
             Coverage.By<SetUserStatusCommandHandler>(

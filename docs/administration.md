@@ -10,6 +10,9 @@ Audit log, dashboard and AI assistant.
   - [Monitoring](#monitoring)
   - [Retention and limitations](#retention-and-limitations)
 - [Sign-in blocks and accounts](#sign-in-blocks-and-accounts)
+  - [Creating accounts with registration closed](#creating-accounts-with-registration-closed)
+  - [Resetting another user's 2FA](#resetting-another-users-2fa)
+  - [When an Admin loses the authenticator](#when-an-admin-loses-the-authenticator)
 - [Admin dashboard](#admin-dashboard)
 - [AI assistant](#ai-assistant)
 
@@ -22,7 +25,7 @@ Recorded events:
 | Area | Events |
 |---|---|
 | Account | `Register`, `LoginSuccess`, `LoginFailed`, `LoginBlocked`, `TokenRefreshed`, `Logout`, `ProfileUpdated`, `PasswordResetRequested`, `PasswordReset`, `PasswordChanged`, `AvatarUpdated`, `AvatarRemoved`, `EmailConfirmed`, `RegistrationAttemptExistingEmail` |
-| User administration | `RoleAssigned`, `RoleRemoved`, `UserActivated`, `UserDeactivated`, `AdminBootstrapCreated` |
+| User administration | `UserCreatedByAdmin`, `UserTwoFactorReset`, `RoleAssigned`, `RoleRemoved`, `UserActivated`, `UserDeactivated`, `AdminBootstrapCreated` |
 | Roles | `RoleCreated`, `RoleUpdated`, `RoleDeleted`, `RolePermissionsChanged` |
 | Sessions | `SessionRevoked`, `OtherSessionsRevoked`, `TokenRejected` |
 | Two-factor | `TwoFactorSetupStarted`, `TwoFactorEnabled`, `TwoFactorDisabled`, `TwoFactorRecoveryCodesRegenerated`, `TwoFactorLoginFailed`, `TotpKeyUnreadable` |
@@ -106,8 +109,50 @@ In the client, the **Audit** page shows the integrity status above the list, wit
 - A block ends by itself (30 minutes at most). There is no screen to lift it; in an emergency, stopping the API and deleting the rows of the `LoginThrottles` table lifts every block at once.
 - **Deactivate** in user management is not affected: a deactivated account stays blocked and wrong passwords never reactivate it.
 - `LoginBlocked` in the audit log marks the start of a block. It carries the user only for blocks on 2FA codes or signed-in routes, never the typed email.
-- `TotpKeyUnreadable` means the authenticator key of that user cannot be decrypted with the current Data Protection key ring ([Authenticator keys at rest](authentication.md#authenticator-keys-at-rest)). The user can still sign in with a recovery code. There is no Admin action yet to reset another user's 2FA.
-- With public registration closed (the default outside Development), there is no endpoint yet for an Admin to create accounts. See [Public registration](authentication.md#public-registration).
+- `TotpKeyUnreadable` means the authenticator key of that user cannot be decrypted with the current Data Protection key ring ([Authenticator keys at rest](authentication.md#authenticator-keys-at-rest)). The user can still sign in with a recovery code, or an Admin can [reset their 2FA](#resetting-another-users-2fa).
+
+### Creating accounts with registration closed
+
+Public registration is closed by default outside Development ([Public registration](authentication.md#public-registration)). Accounts are then created by someone with `users.manage`, in **Users** > **Create user** or with `POST /api/users`:
+
+1. Fill in the name, the email, an optional phone, a **temporary password** (same rules as registration: at least 8 characters, an uppercase letter, a lowercase letter and a digit) and at least one role.
+2. Hand the temporary password to the person through a secure channel (in person, a password manager share or a separate messaging app). Never send it in the same email as the sign-in address. The system sends no email and no invitation link, and never shows the password again.
+3. At the first sign-in the person must choose a new password, exactly like the first Admin ([Pending password change](authentication.md#pending-password-change)). Until then every other call returns `403 password_change_required`.
+
+With `Registration:RequireEmailConfirmation = true` the account is created with an **unconfirmed** email and no confirmation email is sent. The first sign-in then answers `403 email_not_confirmed`; the person uses **Resend confirmation email** on the sign-in screen (or resets the password, which also confirms the email). Accounts created with the `Admin` role are never blocked by this rule.
+
+The audit log records `UserCreatedByAdmin` with the actor, the new account, its masked email and the role names (`roles Support,User`). An email already in use answers `409 user_already_exists`; an unknown role, `400 role_not_found`. Roles follow the [privilege rules](access-control.md#creating-accounts-and-resetting-2fa).
+
+### Resetting another user's 2FA
+
+For someone who lost the authenticator and the recovery codes. In **Users**, the **Reset 2FA** button appears for an account with 2FA on (never for your own: use **Profile** > **Security**). The dialog lists the effects and asks for **your own password**. With the API: `DELETE /api/users/{id}/two-factor` with `{ "password": "...", "language": "pt" }`, answering `204`.
+
+In one transaction, with the audit entry:
+
+- 2FA is turned off, and the authenticator key and every recovery code are deleted;
+- every refresh token of the user is revoked, so every session ends;
+- every active API key of the user is revoked (`ApiKeysRevoked`, reason `two_factor_reset`);
+- the user's token version increases, so access tokens already issued stop working.
+
+After the commit, the session cache of the user is cleared and their OpenID Connect tokens and authorizations are revoked. The audit log records `UserTwoFactorReset` with the actor, the target, the masked email and only counts (`recovery_codes 8; sessions 2; api_keys 1`). When email is configured (`Email:Provider = Smtp`), the user receives a short notice that an administrator reset their 2FA, with a link to the sign-in page and no name, code or key; a failed delivery never changes the result.
+
+A wrong password answers `400 invalid_password` and changes nothing; the attempts count toward the [sign-in block](authentication.md#sign-in-blocking) of **your** account, and after 5 the dialog shows the block (`429 login_temporarily_blocked`) until it ends. Other answers: `404 user_not_found`, `409 two_factor_not_enabled`, `409 cannot_reset_own_two_factor`, `403 admin_account_restricted` or `403 privilege_escalation`.
+
+### When an Admin loses the authenticator
+
+Keep **at least two active Admins** with their own authenticators, so one can reset the other with the steps above. The last-resort procedure below is for the case where no Admin can sign in; it changes the database directly, outside the audit chain.
+
+1. Stop the API and **copy the database file and the Data Protection key ring** before anything else ([O que salvar](operacao.md#o-que-salvar)).
+2. With the SQLite command line, find the account by its email and turn 2FA off for that account only, deleting its authenticator key and recovery codes. Type the email at the prompt; do not put it, or any secret, in shell history or scripts.
+
+   ```sql
+   SELECT Id, Email FROM AspNetUsers WHERE NormalizedEmail = upper('<email>');
+   UPDATE AspNetUsers SET TwoFactorEnabled = 0, TokenVersion = TokenVersion + 1 WHERE Id = '<id>';
+   DELETE FROM AspNetUserTokens WHERE UserId = '<id>' AND LoginProvider = '[AspNetUserStore]';
+   ```
+
+3. Start the API, sign in with the password, run **Verify integrity** on the **Audit** page (the chain is not touched by these statements, so it must still report intact) and turn 2FA on again in **Profile** > **Security**.
+4. Record the intervention in your own change log: the database holds no audit entry for it.
 
 ## Admin dashboard
 

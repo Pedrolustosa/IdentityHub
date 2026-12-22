@@ -76,6 +76,8 @@ public static class ErrorCodes
     public const string SessionNotFound = "session_not_found";
     public const string AvatarNotFound = "avatar_not_found";
     public const string TwoFactorNotEnabled = "two_factor_not_enabled";
+    public const string UserAlreadyExists = "user_already_exists";
+    public const string CannotResetOwnTwoFactor = "cannot_reset_own_two_factor";
     public const string InvalidRefreshToken = "invalid_refresh_token";
     public const string SessionNotIdentified = "session_not_identified";
     public const string SessionNotAllowed = "session_not_allowed";

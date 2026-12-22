@@ -36,7 +36,8 @@ public enum PrivilegeOperation
     RemoveRolePermissions,
     MakeRoleRequestable,
     DeleteRole,
-    ChangePublicRole
+    ChangePublicRole,
+    ResetTwoFactor
 }
 
 public enum AccessRequestEvent

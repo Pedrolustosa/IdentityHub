@@ -1,0 +1,90 @@
+<div
+  class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-black/60 p-4"
+  role="presentation"
+  (click)="$event.target === $event.currentTarget ? close() : undefined"
+>
+  <div
+    role="alertdialog"
+    aria-modal="true"
+    aria-labelledby="reset-two-factor-title"
+    aria-describedby="reset-two-factor-message"
+    class="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-xl ring-1 ring-slate-200 dark:ring-slate-800"
+  >
+    <h2
+      id="reset-two-factor-title"
+      class="text-lg font-semibold text-slate-900 dark:text-slate-100"
+    >
+      {{ 'users.resetTwoFactorDialog.title' | translate }}
+    </h2>
+    <p id="reset-two-factor-message" class="mt-1 text-sm text-slate-600 dark:text-slate-400">
+      {{ 'users.resetTwoFactorDialog.message' | translate: { name: user().fullName } }}
+    </p>
+
+    <div class="mt-4 rounded-lg bg-red-50 dark:bg-red-950/40 px-4 py-3">
+      <p class="text-sm font-medium text-red-800 dark:text-red-200">
+        {{ 'users.resetTwoFactorDialog.effectsTitle' | translate }}
+      </p>
+      <ul class="mt-1 list-disc space-y-1 pl-5 text-sm text-red-700 dark:text-red-300">
+        <li>{{ 'users.resetTwoFactorDialog.effectFactor' | translate }}</li>
+        <li>{{ 'users.resetTwoFactorDialog.effectCodes' | translate }}</li>
+        <li>{{ 'users.resetTwoFactorDialog.effectSessions' | translate }}</li>
+        <li>{{ 'users.resetTwoFactorDialog.effectNext' | translate }}</li>
+      </ul>
+    </div>
+
+    @if (error(); as message) {
+      <div
+        role="alert"
+        class="mt-4 rounded-lg bg-red-50 dark:bg-red-950/40 px-4 py-3 text-sm text-red-700 dark:text-red-300"
+      >
+        {{ message }}
+      </div>
+    }
+
+    <form class="mt-5" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <label
+        for="reset-two-factor-password"
+        class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300"
+        >{{ 'users.resetTwoFactorDialog.password' | translate }}</label
+      >
+      <input
+        id="reset-two-factor-password"
+        type="password"
+        formControlName="password"
+        autocomplete="current-password"
+        aria-describedby="reset-two-factor-hint"
+        [attr.aria-invalid]="form.controls.password.touched && form.controls.password.invalid"
+        class="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40 disabled:cursor-not-allowed disabled:opacity-60"
+      />
+      <p id="reset-two-factor-hint" class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+        {{ 'users.resetTwoFactorDialog.passwordHint' | translate }}
+      </p>
+      @if (form.controls.password.touched && form.controls.password.invalid) {
+        <p class="mt-1 text-xs text-red-600 dark:text-red-400">
+          {{ 'validation.currentPasswordRequired' | translate }}
+        </p>
+      }
+
+      <div class="mt-6 flex justify-end gap-3">
+        <button
+          type="button"
+          [disabled]="saving()"
+          (click)="close()"
+          class="rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 transition hover:bg-slate-50 dark:hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {{ 'confirmDialog.cancel' | translate }}
+        </button>
+        <button
+          type="submit"
+          [disabled]="saving() || block.minutes() !== null"
+          class="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {{
+            (saving() ? 'users.resetTwoFactorDialog.saving' : 'users.resetTwoFactorDialog.submit')
+              | translate
+          }}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>

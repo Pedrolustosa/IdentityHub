@@ -35,6 +35,9 @@ internal sealed class ScriptedEmailService(Func<int, CancellationToken, Task> se
     public Task SendRegistrationAttemptAsync(string email, string language, CancellationToken cancellationToken) =>
         RunAsync("attempt", email, cancellationToken);
 
+    public Task SendTwoFactorResetAsync(string email, string language, CancellationToken cancellationToken) =>
+        RunAsync("two-factor-reset", email, cancellationToken);
+
     private async Task RunAsync(string kind, string email, CancellationToken cancellationToken)
     {
         var call = Interlocked.Increment(ref calls);
@@ -57,6 +60,9 @@ internal sealed class BlockingEmailService : IEmailService
         BlockAsync(cancellationToken);
 
     public Task SendRegistrationAttemptAsync(string email, string language, CancellationToken cancellationToken) =>
+        BlockAsync(cancellationToken);
+
+    public Task SendTwoFactorResetAsync(string email, string language, CancellationToken cancellationToken) =>
         BlockAsync(cancellationToken);
 
     private Task BlockAsync(CancellationToken cancellationToken)

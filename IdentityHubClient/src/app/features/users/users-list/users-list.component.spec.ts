@@ -7,6 +7,7 @@ import {
   expectNoRequest,
   expectRequest,
   failWith,
+  fill,
   get,
   query,
   render,
@@ -30,6 +31,7 @@ function item(overrides: Partial<UserListItem>): UserListItem {
     isActive: true,
     hasAvatar: false,
     avatarVersion: null,
+    twoFactorEnabled: false,
     ...overrides,
   };
 }
@@ -90,6 +92,84 @@ describe('UsersListComponent', () => {
 
     expect(query(fixture, DIALOG)).toBeNull();
     expectNoRequest('/api/users/user-2/status');
+  });
+
+  it.each([
+    [['users.read'], 0],
+    [['users.read', 'users.manage'], 1],
+  ])('createButton_WithPermissions %o_Shows %s', (permissions, count) => {
+    const { fixture } = setup(permissions, [item({})]);
+
+    expect(buttons(fixture, 'users.actions.create')).toHaveLength(count);
+  });
+
+  it('create_ShowsTheDialogAndReloadsAfterTheUserIsCreated', () => {
+    const { fixture, toastr } = setup(['users.manage'], [item({})]);
+
+    clickButton(fixture, 'users.actions.create');
+    expect(query(fixture, DIALOG)?.textContent).toContain('users.createDialog.title');
+
+    const dialog = fixture.debugElement.query(
+      (element) => element.name === 'app-create-user-dialog',
+    );
+    dialog.triggerEventHandler('created', item({ id: 'user-9' }));
+    fixture.detectChanges();
+    respond(fixture, 'GET', LIST, buildPage([item({}), item({ id: 'user-9' })]));
+
+    expect(toastr.success.mock.calls[0][0]).toBe('toast.userCreated');
+    expect(query(fixture, 'app-create-user-dialog')).toBeNull();
+  });
+
+  it('resetTwoFactor_IsOfferedOnlyForOthersWithTwoFactor', () => {
+    const { fixture } = setup(
+      ['users.manage'],
+      [
+        item({ id: 'user-1', fullName: 'Eu', twoFactorEnabled: true }),
+        item({ id: 'user-2', twoFactorEnabled: false }),
+        item({ id: 'user-3', fullName: 'Carla', twoFactorEnabled: true }),
+      ],
+    );
+
+    const reset = buttons(fixture, 'users.actions.resetTwoFactor');
+    expect(reset).toHaveLength(1);
+    expect(reset[0].closest('tr')?.textContent).toContain('Carla');
+  });
+
+  it('resetTwoFactor_IsHiddenWithoutUsersManage', () => {
+    const { fixture } = setup(['users.read'], [item({ twoFactorEnabled: true })]);
+
+    expect(buttons(fixture, 'users.actions.resetTwoFactor')).toHaveLength(0);
+    expect(textOf(fixture)).toContain('users.twoFactorBadge');
+  });
+
+  it('resetTwoFactor_OfAnAdminByANonAdmin_IsDisabled', () => {
+    const { fixture } = setup(
+      ['users.manage'],
+      [item({ roles: ['Admin'], twoFactorEnabled: true })],
+    );
+
+    expect(
+      buttons(fixture, 'users.actions.resetTwoFactor').map((button) => button.disabled),
+    ).toEqual([true]);
+  });
+
+  it('resetTwoFactor_ConfirmsInTheDialogAndReloads', () => {
+    const { fixture, toastr } = setup(['users.manage'], [item({ twoFactorEnabled: true })]);
+
+    clickButton(fixture, 'users.actions.resetTwoFactor');
+    fill(fixture, { password: 'Admin-Pass-1' });
+    get(fixture, 'app-reset-two-factor-dialog form').dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+    expectRequest('DELETE', '/api/users/user-2/two-factor').flush(null, {
+      status: 204,
+      statusText: 'No Content',
+    });
+    fixture.detectChanges();
+    respond(fixture, 'GET', LIST, buildPage([item({ twoFactorEnabled: false })]));
+
+    expect(toastr.success.mock.calls[0][0]).toBe('toast.twoFactorReset');
+    expect(query(fixture, 'app-reset-two-factor-dialog')).toBeNull();
+    expect(buttons(fixture, 'users.actions.resetTwoFactor')).toHaveLength(0);
   });
 
   it('search_WaitsForTheTypingToStop', () => {

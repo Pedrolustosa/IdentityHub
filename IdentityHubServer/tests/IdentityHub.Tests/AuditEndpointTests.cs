@@ -218,6 +218,8 @@ public sealed class AuditEndpointTests : IDisposable
         await RunSessionFlowsAsync(user, password);
         await RunTwoFactorFlowsAsync(user, password, secrets);
         user = await RenewAsync(user);
+        await RunAdminAccountFlowsAsync(userId, user, admin, secrets);
+        user = (await LoginAsync(UserEmail, password)).GetProperty("accessToken").GetString()!;
         await RunOidcFlowsAsync(user, admin, secrets);
         await SendAsync(HttpMethod.Post, "/api/oidc/keys/rotate", admin);
         await SendAsync(
@@ -326,6 +328,21 @@ public sealed class AuditEndpointTests : IDisposable
         secrets.AddRange([sharedKey, .. Codes(first), .. Codes(second)]);
 
         await SendAsync(HttpMethod.Post, "/api/two-factor/disable", user, new { password, code = Codes(second).First() });
+    }
+
+    private async Task RunAdminAccountFlowsAsync(string userId, string user, string admin, List<string> secrets)
+    {
+        var temporary = TestSecrets.NewPassword();
+        secrets.Add(temporary);
+        await SendAsync(
+            HttpMethod.Post, "/api/users", admin,
+            new { fullName = "Provisioned", email = "provisioned@example.test", password = temporary, roles = new[] { Roles.User } });
+
+        var sharedKey = (await SendAsync(HttpMethod.Post, "/api/two-factor/setup", user)).GetProperty("sharedKey").GetString()!;
+        var enabled = await SendAsync(HttpMethod.Post, "/api/two-factor/enable", user, new { code = Totp(sharedKey) });
+        secrets.AddRange([sharedKey, .. enabled.GetProperty("recoveryCodes").EnumerateArray().Select(code => code.GetString()!)]);
+
+        await SendAsync(HttpMethod.Delete, $"/api/users/{userId}/two-factor", admin, new { password = factory.AdminPassword });
     }
 
     private async Task RunOidcFlowsAsync(string user, string admin, List<string> secrets)

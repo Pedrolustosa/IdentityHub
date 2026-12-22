@@ -9,7 +9,8 @@ public enum ApiKeyRevocationReason
     PasswordReset,
     SessionsRevokedByAdmin,
     AllSessionsRevoked,
-    UserDeactivated
+    UserDeactivated,
+    TwoFactorReset
 }
 
 public sealed record ApiKeyRevocation(string? UserId, ApiKeyRevocationReason Reason, int Count)
@@ -21,6 +22,7 @@ public sealed record ApiKeyRevocation(string? UserId, ApiKeyRevocationReason Rea
         ApiKeyRevocationReason.SessionsRevokedByAdmin => "sessions_revoked_by_admin",
         ApiKeyRevocationReason.AllSessionsRevoked => "all_sessions_revoked",
         ApiKeyRevocationReason.UserDeactivated => "user_deactivated",
+        ApiKeyRevocationReason.TwoFactorReset => "two_factor_reset",
         _ => "unknown"
     };
 

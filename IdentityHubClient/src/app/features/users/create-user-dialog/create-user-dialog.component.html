@@ -1,0 +1,220 @@
+<div
+  class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-black/60 p-4"
+  role="presentation"
+  (click)="$event.target === $event.currentTarget ? close() : undefined"
+>
+  <div
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="create-user-title"
+    aria-describedby="create-user-notice"
+    class="max-h-full w-full max-w-lg overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-xl ring-1 ring-slate-200 dark:ring-slate-800"
+  >
+    <h2 id="create-user-title" class="text-lg font-semibold text-slate-900 dark:text-slate-100">
+      {{ 'users.createDialog.title' | translate }}
+    </h2>
+    <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+      {{ 'users.createDialog.subtitle' | translate }}
+    </p>
+
+    <p
+      id="create-user-notice"
+      class="mt-4 rounded-lg bg-amber-50 dark:bg-amber-950/40 px-4 py-3 text-sm text-amber-800 dark:text-amber-200"
+    >
+      {{ 'users.createDialog.notice' | translate }}
+    </p>
+
+    <form class="mt-5 space-y-4" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <div>
+        <label
+          for="create-user-name"
+          class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300"
+          >{{ 'users.createDialog.fullName' | translate }}</label
+        >
+        <input
+          id="create-user-name"
+          type="text"
+          formControlName="fullName"
+          autocomplete="off"
+          [attr.aria-invalid]="form.controls.fullName.touched && form.controls.fullName.invalid"
+          class="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40"
+        />
+        @if (form.controls.fullName.touched && form.controls.fullName.invalid) {
+          <p class="mt-1 text-xs text-red-600 dark:text-red-400">
+            {{ 'validation.fullNameRequired' | translate }}
+          </p>
+        }
+      </div>
+
+      <div>
+        <label
+          for="create-user-email"
+          class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300"
+          >{{ 'users.createDialog.email' | translate }}</label
+        >
+        <input
+          id="create-user-email"
+          type="email"
+          formControlName="email"
+          autocomplete="off"
+          [attr.aria-invalid]="form.controls.email.touched && form.controls.email.invalid"
+          class="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40"
+        />
+        @if (form.controls.email.touched && form.controls.email.invalid) {
+          <p class="mt-1 text-xs text-red-600 dark:text-red-400">
+            {{ 'validation.emailInvalid' | translate }}
+          </p>
+        }
+      </div>
+
+      <div>
+        <label
+          for="create-user-phone"
+          class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300"
+          >{{ 'users.createDialog.phone' | translate }}</label
+        >
+        <input
+          id="create-user-phone"
+          type="tel"
+          formControlName="phoneNumber"
+          autocomplete="off"
+          class="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40"
+        />
+      </div>
+
+      <div>
+        <label
+          for="create-user-password"
+          class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300"
+          >{{ 'users.createDialog.password' | translate }}</label
+        >
+        <input
+          id="create-user-password"
+          type="password"
+          formControlName="password"
+          autocomplete="new-password"
+          aria-describedby="create-user-policy"
+          [attr.aria-invalid]="form.controls.password.touched && form.controls.password.invalid"
+          class="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40"
+        />
+        <div id="create-user-policy" class="mt-2">
+          <p class="text-xs font-medium text-slate-600 dark:text-slate-400">
+            {{ 'users.createDialog.policy.title' | translate }}
+          </p>
+          <ul class="mt-1 grid grid-cols-2 gap-1 text-xs">
+            @for (rule of policy(); track rule.key) {
+              <li
+                [class]="
+                  rule.met
+                    ? 'text-emerald-700 dark:text-emerald-300'
+                    : 'text-slate-500 dark:text-slate-400'
+                "
+                [attr.data-met]="rule.met"
+              >
+                <span aria-hidden="true">{{ rule.met ? '✓' : '•' }}</span>
+                {{ rule.key | translate }}
+              </li>
+            }
+          </ul>
+        </div>
+        @if (form.controls.password.touched && form.controls.password.invalid) {
+          <p class="mt-1 text-xs text-red-600 dark:text-red-400">
+            {{ 'validation.passwordWeak' | translate }}
+          </p>
+        }
+      </div>
+
+      <div>
+        <label
+          for="create-user-confirm"
+          class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300"
+          >{{ 'users.createDialog.confirmPassword' | translate }}</label
+        >
+        <input
+          id="create-user-confirm"
+          type="password"
+          formControlName="confirmPassword"
+          autocomplete="new-password"
+          [attr.aria-invalid]="form.controls.confirmPassword.touched && form.hasError('mismatch')"
+          class="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40"
+        />
+        @if (form.controls.confirmPassword.touched && form.hasError('mismatch')) {
+          <p class="mt-1 text-xs text-red-600 dark:text-red-400">
+            {{ 'validation.passwordMismatch' | translate }}
+          </p>
+        }
+      </div>
+
+      <fieldset>
+        <legend class="mb-2 text-sm font-medium text-slate-700 dark:text-slate-300">
+          {{ 'users.createDialog.roles' | translate }}
+        </legend>
+        @if (loading()) {
+          <p class="text-sm text-slate-500 dark:text-slate-400">
+            {{ 'users.rolesDialog.loading' | translate }}
+          </p>
+        } @else {
+          <div class="space-y-2">
+            @for (role of roles(); track role.id) {
+              <label
+                class="flex items-start gap-3 rounded-lg border border-slate-200 dark:border-slate-700 px-4 py-2.5 transition"
+                [class]="
+                  isLocked(role)
+                    ? 'cursor-not-allowed opacity-60'
+                    : 'cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800'
+                "
+              >
+                <input
+                  type="checkbox"
+                  [attr.name]="'create-user-role-' + role.name"
+                  [checked]="selected().has(role.name)"
+                  [disabled]="saving() || isLocked(role)"
+                  (change)="toggle(role.name, checkbox.checked)"
+                  #checkbox
+                  class="mt-0.5 h-4 w-4 rounded border-slate-300 dark:border-slate-600 text-indigo-600 dark:text-indigo-400 focus:ring-indigo-500"
+                />
+                <span class="min-w-0">
+                  <span class="block text-sm font-medium text-slate-700 dark:text-slate-300">
+                    {{ isSystemRole(role.name) ? ('roles.' + role.name | translate) : role.name }}
+                  </span>
+                  @if (isLocked(role)) {
+                    <span class="block text-xs text-slate-500 dark:text-slate-400">{{
+                      lockReason(role) | translate
+                    }}</span>
+                  } @else if (role.description) {
+                    <span class="block text-xs text-slate-500 dark:text-slate-400">{{
+                      role.description
+                    }}</span>
+                  }
+                </span>
+              </label>
+            }
+          </div>
+        }
+        @if (rolesTouched() && selected().size === 0) {
+          <p class="mt-1 text-xs text-red-600 dark:text-red-400" role="alert">
+            {{ 'users.createDialog.rolesRequired' | translate }}
+          </p>
+        }
+      </fieldset>
+
+      <div class="flex justify-end gap-3 pt-2">
+        <button
+          type="button"
+          [disabled]="saving()"
+          (click)="close()"
+          class="rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 transition hover:bg-slate-50 dark:hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {{ 'confirmDialog.cancel' | translate }}
+        </button>
+        <button
+          type="submit"
+          [disabled]="saving() || loading()"
+          class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {{ (saving() ? 'users.createDialog.saving' : 'users.createDialog.submit') | translate }}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>

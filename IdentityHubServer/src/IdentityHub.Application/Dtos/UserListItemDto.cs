@@ -8,4 +8,5 @@ public record UserListItemDto(
     IReadOnlyList<string> Roles,
     bool IsActive,
     bool HasAvatar = false,
-    long? AvatarVersion = null);
+    long? AvatarVersion = null,
+    bool TwoFactorEnabled = false);
