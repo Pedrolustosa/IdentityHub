@@ -22,6 +22,6 @@ public class PermissionsController(
     {
         var result = await listPermissions.HandleAsync(new ListPermissionsQuery(), cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 }

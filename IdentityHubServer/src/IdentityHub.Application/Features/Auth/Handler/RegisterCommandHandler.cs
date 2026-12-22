@@ -9,7 +9,7 @@ using IdentityHub.Domain.Enums;
 namespace IdentityHub.Application.Features.Auth.Handler;
 
 public class RegisterCommandHandler(
-    IIdentityService identity, IRegistrationPolicy policy, IEmailDispatcher emails, IAuditService audit)
+    IAccountService accountService, ICredentialService credentialService, IRegistrationPolicy policy, IEmailDispatcher emails, IAuditService audit)
     : ICommandHandler<RegisterCommand, RegistrationOutcome>
 {
     public const string PendingMessage = "If the email can be used, instructions have been sent to it.";
@@ -38,7 +38,7 @@ public class RegisterCommandHandler(
     private async Task<Result<RegistrationOutcome>> RegisterAsync(
         RegisterCommand command, string role, CancellationToken cancellationToken)
     {
-        var result = await identity.CreateUserAsync(
+        var result = await accountService.CreateUserAsync(
             command.FullName, command.Email, command.PhoneNumber, command.Password, role);
 
         if (!result.IsSuccess)
@@ -54,24 +54,24 @@ public class RegisterCommandHandler(
     private async Task<Result<RegistrationOutcome>> RegisterPendingAsync(
         RegisterCommand command, string role, CancellationToken cancellationToken)
     {
-        var password = await identity.ValidatePasswordAsync(command.Password);
+        var password = await credentialService.ValidatePasswordAsync(command.Password);
 
         if (!password.IsSuccess)
         {
             return Result<RegistrationOutcome>.Failure(password.Kind!.Value, password.Error!, password.Code);
         }
 
-        var existing = await identity.FindByEmailAsync(command.Email);
+        var existing = await accountService.FindByEmailAsync(command.Email);
 
         if (existing is null)
         {
-            var created = await identity.CreateUserAsync(
+            var created = await accountService.CreateUserAsync(
                 command.FullName, command.Email, command.PhoneNumber, command.Password, role);
 
             if (created.IsSuccess)
             {
                 var user = created.Value!;
-                var token = await identity.GenerateEmailConfirmationTokenAsync(user.Id);
+                var token = await accountService.GenerateEmailConfirmationTokenAsync(user.Id);
 
                 if (token is not null)
                 {
@@ -88,7 +88,7 @@ public class RegisterCommandHandler(
                 return Result<RegistrationOutcome>.Failure(created.Kind!.Value, created.Error!, created.Code);
             }
 
-            existing = await identity.FindByEmailAsync(command.Email);
+            existing = await accountService.FindByEmailAsync(command.Email);
 
             if (existing is null)
             {
@@ -96,7 +96,7 @@ public class RegisterCommandHandler(
             }
         }
 
-        identity.HashDecoyPassword(command.Password);
+        credentialService.HashDecoyPassword(command.Password);
         emails.Enqueue(EmailMessage.RegistrationAttempt(existing.Email, command.Language));
 
         await audit.TryRecordAsync(

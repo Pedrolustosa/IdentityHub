@@ -22,6 +22,6 @@ public class AdminDashboardController(
     {
         var result = await getDashboard.HandleAsync(new GetDashboardQuery(request.Days), cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 }

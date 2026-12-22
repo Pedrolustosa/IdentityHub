@@ -39,7 +39,7 @@ public class CredentialEnumerationTests
     private static async Task<string> CreateUserAsync(ApiTestFactory factory, string email, string password, bool active)
     {
         using var scope = factory.Services.CreateScope();
-        var identity = scope.ServiceProvider.GetRequiredService<IIdentityService>();
+        var identity = scope.ServiceProvider.GetRequiredService<IAccountService>();
         var userId = (await identity.CreateUserAsync("Member", email, null, password, "User")).Value!.Id;
 
         if (!active)

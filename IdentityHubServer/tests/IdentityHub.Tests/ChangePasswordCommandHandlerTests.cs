@@ -16,7 +16,7 @@ public class ChangePasswordCommandHandlerTests : IDisposable
     private const string Current = "Current-Value-1";
     private const string Next = "Another-Value-2";
 
-    private readonly Mock<IIdentityService> identity = new();
+    private readonly Mock<ICredentialService> credentialService = new();
     private readonly Mock<IRefreshTokenRepository> refreshTokens = new();
     private readonly Mock<IAuditService> audit = new();
     private readonly List<AuditEntry> recorded = [];
@@ -25,14 +25,14 @@ public class ChangePasswordCommandHandlerTests : IDisposable
     {
         audit.Setup(service => service.RecordAsync(It.IsAny<AuditEntry>(), It.IsAny<CancellationToken>()))
             .Callback((AuditEntry entry, CancellationToken _) => recorded.Add(entry));
-        identity.Setup(service => service.VerifyCurrentPasswordAsync(
+        credentialService.Setup(service => service.VerifyCurrentPasswordAsync(
                 "user-1", Current, It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success());
     }
 
     private Task<Result<Unit>> HandleAsync(string current, string next) =>
         new ChangePasswordCommandHandler(
-            identity.Object, refreshTokens.Object, new SessionFakes(), new SessionFakes(), new SessionFakes(), new SessionFakes(),
+            credentialService.Object, refreshTokens.Object, new SessionFakes(), new SessionFakes(), new SessionFakes(), new SessionFakes(),
             new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object), telemetry.Metrics).HandleAsync(
             new ChangePasswordCommand("user-1", current, next, null, null), CancellationToken.None);
 
@@ -48,7 +48,7 @@ public class ChangePasswordCommandHandlerTests : IDisposable
     [Fact]
     public async Task Success_RevokesEverySession()
     {
-        identity.Setup(service => service.ChangePasswordAsync("user-1", Current, Next)).ReturnsAsync(Result.Success());
+        credentialService.Setup(service => service.ChangePasswordAsync("user-1", Current, Next)).ReturnsAsync(Result.Success());
 
         Assert.True((await HandleAsync(Current, Next)).IsSuccess);
 
@@ -65,7 +65,7 @@ public class ChangePasswordCommandHandlerTests : IDisposable
 
         Assert.Equal(ErrorKind.Validation, result.Kind);
         Assert.Equal(ErrorCodes.PasswordUnchanged, result.Code);
-        identity.Verify(
+        credentialService.Verify(
             service => service.VerifyCurrentPasswordAsync(
                 It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>(),
                 It.IsAny<CancellationToken>()),
@@ -77,7 +77,7 @@ public class ChangePasswordCommandHandlerTests : IDisposable
     [Fact]
     public async Task WrongCurrentPassword_KeepsTheSessions()
     {
-        identity.Setup(service => service.VerifyCurrentPasswordAsync(
+        credentialService.Setup(service => service.VerifyCurrentPasswordAsync(
                 "user-1", Current, It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure(ErrorKind.Validation, "Incorrect password.", ErrorCodes.InvalidPassword));
 

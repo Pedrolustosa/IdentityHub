@@ -38,6 +38,15 @@ public static class ControllerExtensions
         return controller.HttpContext.GetClientIp();
     }
 
+    public static IActionResult ToOk<T>(this ControllerBase controller, Result<T> result) =>
+        result.IsSuccess ? controller.Ok(result.Value) : controller.ToProblem(result);
+
+    public static IActionResult ToCreated<T>(this ControllerBase controller, Result<T> result) =>
+        result.IsSuccess ? controller.StatusCode(StatusCodes.Status201Created, result.Value) : controller.ToProblem(result);
+
+    public static IActionResult ToNoContent(this ControllerBase controller, Result result) =>
+        result.IsSuccess ? controller.NoContent() : controller.ToProblem(result);
+
     public static IActionResult ToProblem(this ControllerBase controller, Result result)
     {
         var (status, title) = result.Kind switch

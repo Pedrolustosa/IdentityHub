@@ -49,7 +49,7 @@ public sealed class SecretVerificationTests : IDisposable
 
         using (var scope = factory.Services.CreateScope())
         {
-            userId = (await scope.ServiceProvider.GetRequiredService<IIdentityService>()
+            userId = (await scope.ServiceProvider.GetRequiredService<IAccountService>()
                 .CreateUserAsync("Member", email, null, password, Roles.User)).Value!.Id;
         }
 
@@ -110,7 +110,7 @@ public sealed class SecretVerificationTests : IDisposable
 
         using (var scope = limitedFactory.Services.CreateScope())
         {
-            await scope.ServiceProvider.GetRequiredService<IIdentityService>()
+            await scope.ServiceProvider.GetRequiredService<IAccountService>()
                 .CreateUserAsync("Member", email, null, password, Roles.User);
         }
 
@@ -176,7 +176,7 @@ public sealed class SecretVerificationTests : IDisposable
 
         using (var scope = factory.Services.CreateScope())
         {
-            token = (await scope.ServiceProvider.GetRequiredService<IIdentityService>()
+            token = (await scope.ServiceProvider.GetRequiredService<ICredentialService>()
                 .GeneratePasswordResetTokenAsync(user.UserId))!;
         }
 
@@ -208,7 +208,7 @@ public sealed class SecretVerificationTests : IDisposable
 
         using (var scope = limitedFactory.Services.CreateScope())
         {
-            await scope.ServiceProvider.GetRequiredService<IIdentityService>()
+            await scope.ServiceProvider.GetRequiredService<IAccountService>()
                 .CreateUserAsync("Member", email, null, password, Roles.User);
         }
 

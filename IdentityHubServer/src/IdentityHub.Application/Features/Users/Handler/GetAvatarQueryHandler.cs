@@ -5,12 +5,12 @@ using IdentityHub.Application.Features.Users.Query;
 
 namespace IdentityHub.Application.Features.Users.Handler;
 
-public class GetAvatarQueryHandler(IIdentityService identity, IFileStorage storage)
+public class GetAvatarQueryHandler(IProfileService profileService, IFileStorage storage)
     : IQueryHandler<GetAvatarQuery, AvatarFileDto>
 {
     public async Task<Result<AvatarFileDto>> HandleAsync(GetAvatarQuery query, CancellationToken cancellationToken)
     {
-        var avatar = await identity.GetAvatarAsync(query.UserId);
+        var avatar = await profileService.GetAvatarAsync(query.UserId);
 
         if (avatar is not { } stored)
         {

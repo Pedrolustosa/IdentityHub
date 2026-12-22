@@ -61,18 +61,18 @@ public class SessionInvalidationCoverageTests
     [InlineData(false)]
     public async Task RecoveryCodes_ChangeTheVersionOnlyWhenRegenerated(bool validCode)
     {
-        var identity = new Mock<IIdentityService>();
-        identity.Setup(service => service.GetTwoFactorStatusAsync("user-1")).ReturnsAsync(new TwoFactorStatusDto(true, 1));
-        identity.Setup(service => service.VerifyTwoFactorCodeAsync(
+        var twoFactorService = new Mock<ITwoFactorService>();
+        twoFactorService.Setup(service => service.GetTwoFactorStatusAsync("user-1")).ReturnsAsync(new TwoFactorStatusDto(true, 1));
+        twoFactorService.Setup(service => service.VerifyTwoFactorCodeAsync(
                 "user-1", "123456", It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(validCode ? Result.Success() : Result.Failure(ErrorKind.Validation, "Invalid verification code."));
-        identity.Setup(service => service.GenerateRecoveryCodesAsync("user-1")).ReturnsAsync(["code"]);
+        twoFactorService.Setup(service => service.GenerateRecoveryCodesAsync("user-1")).ReturnsAsync(["code"]);
         var audit = new Mock<IAuditService>();
         var events = new List<string>();
         var fakes = new SessionFakes(events.Add);
 
         await new RegenerateRecoveryCodesCommandHandler(
-            identity.Object, Mock.Of<IRefreshTokenRepository>(), fakes, fakes,
+            twoFactorService.Object, Mock.Of<IRefreshTokenRepository>(), fakes, fakes,
             new FakeAuditedTransaction(audit.Object), Mock.Of<IAuditFailureRecorder>())
             .HandleAsync(
                 new RegenerateRecoveryCodesCommand("user-1", Guid.NewGuid(), "123456", null, null), CancellationToken.None);

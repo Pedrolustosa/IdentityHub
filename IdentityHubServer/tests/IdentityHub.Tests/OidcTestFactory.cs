@@ -71,7 +71,7 @@ public sealed class OidcTestFactory : WebApplicationFactory<Program>
     public async Task<string> CreateUserAsync(string email, string password)
     {
         using var scope = Services.CreateScope();
-        var identity = scope.ServiceProvider.GetRequiredService<IIdentityService>();
+        var identity = scope.ServiceProvider.GetRequiredService<IAccountService>();
         var result = await identity.CreateUserAsync("Oidc Tester", email, null, password, "User");
         return result.Value!.Id;
     }
@@ -79,7 +79,7 @@ public sealed class OidcTestFactory : WebApplicationFactory<Program>
     public async Task SetActiveAsync(string userId, bool isActive)
     {
         using var scope = Services.CreateScope();
-        var identity = scope.ServiceProvider.GetRequiredService<IIdentityService>();
+        var identity = scope.ServiceProvider.GetRequiredService<IAccountService>();
         await identity.SetActiveAsync(userId, isActive);
     }
 

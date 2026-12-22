@@ -11,7 +11,8 @@ using IdentityHub.Domain.Enums;
 namespace IdentityHub.Application.Features.Auth.Handler;
 
 public class LoginCommandHandler(
-    IIdentityService identity,
+    IAccountService accountService,
+    ICredentialService credentialService,
     ITokenService tokens,
     AuthTokenIssuer tokenIssuer,
     IRefreshTokenRepository refreshTokens,
@@ -41,17 +42,17 @@ public class LoginCommandHandler(
             return (Blocked(remaining), LoginOutcome.Locked);
         }
 
-        var user = await identity.FindByEmailAsync(command.Email);
+        var user = await accountService.FindByEmailAsync(command.Email);
 
         if (user is null)
         {
-            identity.VerifyDecoyPassword(command.Password);
+            credentialService.VerifyDecoyPassword(command.Password);
             await RecordFailureAsync(command, subject, cancellationToken);
             return (await RejectAsync(command, null, ErrorCodes.InvalidCredentials, cancellationToken),
                 LoginOutcome.InvalidCredentials);
         }
 
-        if (!await identity.CheckPasswordAsync(user.Id, command.Password))
+        if (!await credentialService.CheckPasswordAsync(user.Id, command.Password))
         {
             await RecordFailureAsync(command, subject, cancellationToken);
             return (await RejectAsync(command, user, ErrorCodes.InvalidCredentials, cancellationToken),
@@ -60,7 +61,7 @@ public class LoginCommandHandler(
 
         await throttle.RecordSuccessAsync(subject, cancellationToken);
 
-        if (!await identity.IsActiveAsync(user.Id))
+        if (!await accountService.IsActiveAsync(user.Id))
         {
             await RecordAsync(command, user.Id, user.Email, ErrorCodes.AccountDeactivated, false, cancellationToken);
             return (Result<LoginResult>.Failure(

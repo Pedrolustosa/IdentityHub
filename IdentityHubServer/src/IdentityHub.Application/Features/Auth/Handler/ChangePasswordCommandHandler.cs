@@ -8,7 +8,7 @@ using IdentityHub.Domain.Enums;
 namespace IdentityHub.Application.Features.Auth.Handler;
 
 public class ChangePasswordCommandHandler(
-    IIdentityService identity,
+    ICredentialService credentialService,
     IRefreshTokenRepository refreshTokens,
     IApiKeyRevoker apiKeys,
     ITokenVersionService versions,
@@ -36,7 +36,7 @@ public class ChangePasswordCommandHandler(
             return unchanged;
         }
 
-        var verified = await identity.VerifyCurrentPasswordAsync(
+        var verified = await credentialService.VerifyCurrentPasswordAsync(
             command.UserId,
             command.CurrentPassword,
             Route,
@@ -75,7 +75,7 @@ public class ChangePasswordCommandHandler(
     private async Task<Result<ApiKeyRevocation>> ExecuteAsync(
         ChangePasswordCommand command, CancellationToken cancellationToken)
     {
-        var changed = await identity.ChangePasswordAsync(command.UserId, command.CurrentPassword, command.NewPassword);
+        var changed = await credentialService.ChangePasswordAsync(command.UserId, command.CurrentPassword, command.NewPassword);
 
         if (!changed.IsSuccess)
         {

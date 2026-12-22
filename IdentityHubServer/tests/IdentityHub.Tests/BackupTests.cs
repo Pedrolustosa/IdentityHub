@@ -112,7 +112,7 @@ public sealed class BackupTests : IDisposable
 
         foreach (var name in new[] { "first", "second" })
         {
-            var created = await host.ScopedAsync(services => services.GetRequiredService<IIdentityService>()
+            var created = await host.ScopedAsync(services => services.GetRequiredService<IAccountService>()
                 .CreateUserAsync(name, $"{name}@example.test", null, TestSecrets.NewPassword(), Roles.User));
             Assert.True(created.IsSuccess);
         }
@@ -223,7 +223,7 @@ public sealed class BackupTests : IDisposable
 
         using (var scope = factory.Services.CreateScope())
         {
-            await scope.ServiceProvider.GetRequiredService<IIdentityService>()
+            await scope.ServiceProvider.GetRequiredService<IAccountService>()
                 .CreateUserAsync("Member", "member@example.test", null, password, Roles.User);
         }
 

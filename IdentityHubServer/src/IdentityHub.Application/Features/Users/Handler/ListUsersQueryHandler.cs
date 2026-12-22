@@ -6,20 +6,20 @@ using IdentityHub.Application.Responses;
 
 namespace IdentityHub.Application.Features.Users.Handler;
 
-public class ListUsersQueryHandler(IIdentityService identity)
+public class ListUsersQueryHandler(IAccountService accountService, IRoleService roleService)
     : IQueryHandler<ListUsersQuery, PagedResponse<UserListItemDto>>
 {
     public async Task<Result<PagedResponse<UserListItemDto>>> HandleAsync(
         ListUsersQuery query, CancellationToken cancellationToken)
     {
         if (!string.IsNullOrWhiteSpace(query.Role)
-            && !await identity.RoleNameExistsAsync(query.Role, null, cancellationToken))
+            && !await roleService.RoleNameExistsAsync(query.Role, null, cancellationToken))
         {
             return Result<PagedResponse<UserListItemDto>>.Failure(
                 ErrorKind.Validation, "Unknown role.", ErrorCodes.InvalidRole);
         }
 
-        var page = await identity.ListUsersAsync(
+        var page = await accountService.ListUsersAsync(
             query.Search, query.Role, query.IsActive, query.Page, query.PageSize, cancellationToken);
 
         return Result<PagedResponse<UserListItemDto>>.Success(page);

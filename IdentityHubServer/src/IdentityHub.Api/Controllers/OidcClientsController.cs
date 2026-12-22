@@ -33,7 +33,7 @@ public class OidcClientsController(
     {
         var result = await listClients.HandleAsync(new ListClientsQuery(), cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 
     [HttpGet("{id}")]
@@ -45,7 +45,7 @@ public class OidcClientsController(
     {
         var result = await getClient.HandleAsync(new GetClientQuery(id), cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 
     [HttpPost]
@@ -96,7 +96,7 @@ public class OidcClientsController(
                 this.GetIpAddress()),
             cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 
     [HttpPost("{id}/rotate-secret")]
@@ -111,7 +111,7 @@ public class OidcClientsController(
         var result = await rotateSecret.HandleAsync(
             new RotateClientSecretCommand(id, User.GetUserId(), this.GetUserAgent(), this.GetIpAddress()), cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 
     [HttpDelete("{id}")]
@@ -125,6 +125,6 @@ public class OidcClientsController(
         var result = await deleteClient.HandleAsync(
             new DeleteClientCommand(id, User.GetUserId(), this.GetUserAgent(), this.GetIpAddress()), cancellationToken);
 
-        return result.IsSuccess ? NoContent() : this.ToProblem(result);
+        return this.ToNoContent(result);
     }
 }

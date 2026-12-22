@@ -7,7 +7,8 @@ using IdentityHub.Domain.Enums;
 namespace IdentityHub.Application.Features.Users.Handler;
 
 public class UpdateProfileCommandHandler(
-    IIdentityService identity,
+    IAccountService accountService,
+    IProfileService profileService,
     IAuditedTransaction transaction)
     : ICommandHandler<UpdateProfileCommand, UserDto>
 {
@@ -28,8 +29,8 @@ public class UpdateProfileCommandHandler(
     private async Task<Result<(UserDto User, string? ChangedFields)>> ExecuteAsync(
         UpdateProfileCommand command, CancellationToken cancellationToken)
     {
-        var before = await identity.FindByIdAsync(command.UserId);
-        var result = await identity.UpdateProfileAsync(command.UserId, command.FullName, command.PhoneNumber);
+        var before = await accountService.FindByIdAsync(command.UserId);
+        var result = await profileService.UpdateProfileAsync(command.UserId, command.FullName, command.PhoneNumber);
 
         return result.IsSuccess
             ? Result<(UserDto, string?)>.Success((result.Value!, ChangedFields(before, result.Value!)))

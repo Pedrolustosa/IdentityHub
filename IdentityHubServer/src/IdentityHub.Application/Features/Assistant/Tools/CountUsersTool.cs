@@ -5,7 +5,7 @@ using IdentityHub.Domain.Constants;
 
 namespace IdentityHub.Application.Features.Assistant.Tools;
 
-public class CountUsersTool(IIdentityService identity) : IAssistantTool
+public class CountUsersTool(IAccountService accountService) : IAssistantTool
 {
     public string Permission => Permissions.UsersRead;
 
@@ -20,7 +20,7 @@ public class CountUsersTool(IIdentityService identity) : IAssistantTool
         var role = UserToolFilters.GetRole(arguments);
         var isActive = arguments.GetBool("isActive");
 
-        var page = await identity.ListUsersAsync(null, role, isActive, 1, 1, cancellationToken);
+        var page = await accountService.ListUsersAsync(null, role, isActive, 1, 1, cancellationToken);
 
         return ToolJson.Ok(new { count = page.TotalCount });
     }

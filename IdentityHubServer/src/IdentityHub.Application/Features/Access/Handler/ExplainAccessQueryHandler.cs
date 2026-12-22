@@ -5,10 +5,12 @@ using IdentityHub.Application.Common.Access;
 using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Features.Access.Query;
 using IdentityHub.Application.Responses;
+using Microsoft.Extensions.Logging;
 
 namespace IdentityHub.Application.Features.Access.Handler;
 
-public class ExplainAccessQueryHandler(IAiClient ai, AccessInspector inspector)
+public class ExplainAccessQueryHandler(
+    IAiClient ai, AccessInspector inspector, ILogger<ExplainAccessQueryHandler> logger)
     : IQueryHandler<ExplainAccessQuery, ExplainResponse>
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
@@ -154,8 +156,12 @@ public class ExplainAccessQueryHandler(IAiClient ai, AccessInspector inspector)
         {
             throw;
         }
-        catch (Exception)
+        catch (Exception exception)
         {
+            logger.LogWarning(
+                "ASSISTANT_CHAT_FAILED operation={Operation} exception={ExceptionType}",
+                "access.explain",
+                exception.GetType().Name);
             return null;
         }
     }

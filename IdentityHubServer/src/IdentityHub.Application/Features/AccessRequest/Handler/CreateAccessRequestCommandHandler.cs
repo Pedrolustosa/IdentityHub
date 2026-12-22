@@ -10,7 +10,8 @@ namespace IdentityHub.Application.Features.AccessRequest.Handler;
 
 public class CreateAccessRequestCommandHandler(
     IAccessRequestRepository requests,
-    IIdentityService identity,
+    IAccountService accountService,
+    IRoleService roleService,
     IAuditService audit,
     ISecurityMetrics metrics,
     TimeProvider timeProvider) : ICommandHandler<CreateAccessRequestCommand, AccessRequestDto>
@@ -19,7 +20,7 @@ public class CreateAccessRequestCommandHandler(
     {
         var role = string.IsNullOrWhiteSpace(command.RoleId)
             ? null
-            : await identity.FindRoleByIdAsync(command.RoleId.Trim(), cancellationToken);
+            : await roleService.FindRoleByIdAsync(command.RoleId.Trim(), cancellationToken);
 
         var (result, request) = await ExecuteAsync(command, role, cancellationToken);
 
@@ -71,7 +72,7 @@ public class CreateAccessRequestCommandHandler(
                 ErrorKind.Validation, $"Hours must be between {Entity.MinHours} and {role.MaxGrantHours}."), null);
         }
 
-        var user = await identity.FindByIdAsync(command.RequesterId);
+        var user = await accountService.FindByIdAsync(command.RequesterId);
 
         if (user is null)
         {

@@ -16,7 +16,7 @@ namespace IdentityHub.Tests;
 
 public class RoleCommandHandlerTests
 {
-    private readonly Mock<IIdentityService> identity = new();
+    private readonly Mock<IRoleService> roleService = new();
     private readonly Mock<IPermissionService> permissions = new();
     private readonly Mock<IPrivilegePolicy> privilege = new();
     private readonly Mock<IAuditService> audit = new();
@@ -41,19 +41,19 @@ public class RoleCommandHandlerTests
         new(id, name, null, isSystem, userCount, granted);
 
     private void SetupRole(RoleDto role) =>
-        identity.Setup(service => service.FindRoleByIdAsync(role.Id, It.IsAny<CancellationToken>())).ReturnsAsync(role);
+        roleService.Setup(service => service.FindRoleByIdAsync(role.Id, It.IsAny<CancellationToken>())).ReturnsAsync(role);
 
     [Fact]
     public async Task Create_WithExistingNameIgnoringCase_ReturnsRoleNameInUse()
     {
-        identity.Setup(service => service.RoleNameExistsAsync("SUPPORT", null, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        roleService.Setup(service => service.RoleNameExistsAsync("SUPPORT", null, It.IsAny<CancellationToken>())).ReturnsAsync(true);
 
-        var result = await new CreateRoleCommandHandler(identity.Object, privilege.Object, new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object))
+        var result = await new CreateRoleCommandHandler(roleService.Object, privilege.Object, new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object))
             .HandleAsync(new CreateRoleCommand(" SUPPORT ", null, "admin-1", [Roles.Admin], null, null), CancellationToken.None);
 
         Assert.Equal(ErrorKind.Conflict, result.Kind);
         Assert.Equal(ErrorCodes.RoleNameInUse, result.Code);
-        identity.Verify(
+        roleService.Verify(
             service => service.CreateRoleAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<bool>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }
@@ -61,10 +61,10 @@ public class RoleCommandHandlerTests
     [Fact]
     public async Task Create_WithNewName_CreatesRoleAndRecordsAudit()
     {
-        identity.Setup(service => service.CreateRoleAsync("Support", "Help desk", false, null, It.IsAny<CancellationToken>()))
+        roleService.Setup(service => service.CreateRoleAsync("Support", "Help desk", false, null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<RoleDto>.Success(Role("role-1", "Support")));
 
-        var result = await new CreateRoleCommandHandler(identity.Object, privilege.Object, new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object))
+        var result = await new CreateRoleCommandHandler(roleService.Object, privilege.Object, new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object))
             .HandleAsync(new CreateRoleCommand("Support", " Help desk ", "admin-1", [Roles.Admin], null, null), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
@@ -110,7 +110,7 @@ public class RoleCommandHandlerTests
     {
         SetupRole(Role("role-user", Roles.User, isSystem: true));
 
-        var result = await new UpdateRoleCommandHandler(identity.Object, permissions.Object, privilege.Object, new SessionFakes(), new SessionFakes(), new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object))
+        var result = await new UpdateRoleCommandHandler(roleService.Object, permissions.Object, privilege.Object, new SessionFakes(), new SessionFakes(), new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object))
             .HandleAsync(new UpdateRoleCommand("role-user", "Members", null, "admin-1", [Roles.Admin], null, null), CancellationToken.None);
 
         Assert.Equal(ErrorCodes.SystemRoleProtected, result.Code);
@@ -121,11 +121,11 @@ public class RoleCommandHandlerTests
     {
         SetupRole(Role("role-admin", Roles.Admin, isSystem: true) with { CanBeRequestable = false });
 
-        var result = await new UpdateRoleCommandHandler(identity.Object, permissions.Object, privilege.Object, new SessionFakes(), new SessionFakes(), new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object))
+        var result = await new UpdateRoleCommandHandler(roleService.Object, permissions.Object, privilege.Object, new SessionFakes(), new SessionFakes(), new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object))
             .HandleAsync(new UpdateRoleCommand("role-admin", Roles.Admin, null, "admin-1", [Roles.Admin], null, null, true, 2), CancellationToken.None);
 
         Assert.Equal(ErrorCodes.SystemRoleProtected, result.Code);
-        identity.Verify(
+        roleService.Verify(
             service => service.UpdateRoleAsync(
                 It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<bool>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()),
             Times.Never);
@@ -135,12 +135,12 @@ public class RoleCommandHandlerTests
     public async Task Update_AdminRequestable_WhenAllowed_ChangesOnlyRequestability()
     {
         SetupRole(Role("role-admin", Roles.Admin, isSystem: true) with { CanBeRequestable = true });
-        identity.Setup(service => service.UpdateRoleAsync("role-admin", Roles.Admin, null, true, 2, It.IsAny<CancellationToken>()))
+        roleService.Setup(service => service.UpdateRoleAsync("role-admin", Roles.Admin, null, true, 2, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<RoleDto>.Success(Role("role-admin", Roles.Admin, isSystem: true) with { IsRequestable = true, MaxGrantHours = 2 }));
 
-        var renamed = await new UpdateRoleCommandHandler(identity.Object, permissions.Object, privilege.Object, new SessionFakes(), new SessionFakes(), new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object))
+        var renamed = await new UpdateRoleCommandHandler(roleService.Object, permissions.Object, privilege.Object, new SessionFakes(), new SessionFakes(), new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object))
             .HandleAsync(new UpdateRoleCommand("role-admin", "Root", null, "admin-1", [Roles.Admin], null, null, true, 2), CancellationToken.None);
-        var flagged = await new UpdateRoleCommandHandler(identity.Object, permissions.Object, privilege.Object, new SessionFakes(), new SessionFakes(), new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object))
+        var flagged = await new UpdateRoleCommandHandler(roleService.Object, permissions.Object, privilege.Object, new SessionFakes(), new SessionFakes(), new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object))
             .HandleAsync(new UpdateRoleCommand("role-admin", Roles.Admin, null, "admin-1", [Roles.Admin], null, null, true, 2), CancellationToken.None);
 
         Assert.Equal(ErrorCodes.SystemRoleProtected, renamed.Code);
@@ -153,14 +153,14 @@ public class RoleCommandHandlerTests
     {
         SetupRole(Role("role-1", "Support") with { CanBeRequestable = true });
 
-        var result = await new UpdateRoleCommandHandler(identity.Object, permissions.Object, privilege.Object, new SessionFakes(), new SessionFakes(), new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object))
+        var result = await new UpdateRoleCommandHandler(roleService.Object, permissions.Object, privilege.Object, new SessionFakes(), new SessionFakes(), new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object))
             .HandleAsync(new UpdateRoleCommand("role-1", "Support", null, "admin-1", [Roles.Admin], null, null, true, null), CancellationToken.None);
 
         Assert.Equal(ErrorKind.Validation, result.Kind);
     }
 
     private SetRolePermissionsCommandHandler SetPermissionsHandler() =>
-        new(identity.Object, permissions.Object, privilege.Object, new SessionFakes(), new SessionFakes(), new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object));
+        new(roleService.Object, permissions.Object, privilege.Object, new SessionFakes(), new SessionFakes(), new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object));
 
     [Fact]
     public async Task SetPermissions_WithUnknownPermission_ReturnsUnknownPermission()
@@ -173,7 +173,7 @@ public class RoleCommandHandlerTests
 
         Assert.Equal(ErrorKind.Validation, result.Kind);
         Assert.Equal(ErrorCodes.UnknownPermission, result.Code);
-        identity.Verify(
+        roleService.Verify(
             service => service.SetRolePermissionsAsync(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }
@@ -236,7 +236,7 @@ public class RoleCommandHandlerTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal([Permissions.UsersRead, Permissions.AuditRead], result.Value!.Permissions);
-        identity.Verify(
+        roleService.Verify(
             service => service.SetRolePermissionsAsync(
                 "role-1",
                 It.Is<IReadOnlyCollection<string>>(items => items.SequenceEqual(new[] { Permissions.UsersRead, Permissions.AuditRead })),
@@ -251,7 +251,7 @@ public class RoleCommandHandlerTests
             Times.Once);
     }
 
-    private DeleteRoleCommandHandler DeleteHandler() => new(identity.Object, permissions.Object, privilege.Object, new SessionFakes(), new SessionFakes(), new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object));
+    private DeleteRoleCommandHandler DeleteHandler() => new(roleService.Object, permissions.Object, privilege.Object, new SessionFakes(), new SessionFakes(), new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object));
 
     [Fact]
     public async Task Delete_SystemRole_ReturnsSystemRoleProtected()
@@ -273,14 +273,14 @@ public class RoleCommandHandlerTests
 
         Assert.Equal(ErrorCodes.RoleInUse, result.Code);
         Assert.Contains("3", result.Error);
-        identity.Verify(service => service.DeleteRoleAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        roleService.Verify(service => service.DeleteRoleAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
     public async Task Delete_UnusedCustomRole_DeletesAndInvalidatesCache()
     {
         SetupRole(Role("role-1", "Support"));
-        identity.Setup(service => service.DeleteRoleAsync("role-1", It.IsAny<CancellationToken>())).ReturnsAsync(Result.Success());
+        roleService.Setup(service => service.DeleteRoleAsync("role-1", It.IsAny<CancellationToken>())).ReturnsAsync(Result.Success());
 
         var result = await DeleteHandler().HandleAsync(new DeleteRoleCommand("role-1", "admin-1", [Roles.Admin], null, null), CancellationToken.None);
 

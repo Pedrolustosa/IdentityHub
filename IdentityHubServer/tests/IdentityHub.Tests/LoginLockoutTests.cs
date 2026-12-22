@@ -108,7 +108,7 @@ public class LoginLockoutTests
 
         using (var scope = factory.Services.CreateScope())
         {
-            var identity = scope.ServiceProvider.GetRequiredService<IIdentityService>();
+            var identity = scope.ServiceProvider.GetRequiredService<IAccountService>();
             userId = (await identity.CreateUserAsync("Inactive", email, null, password, "User")).Value!.Id;
             await identity.SetActiveAsync(userId, false);
         }
@@ -119,7 +119,7 @@ public class LoginLockoutTests
         Assert.Equal(HttpStatusCode.Forbidden, deactivated.StatusCode);
         Assert.Equal("account_deactivated", await CodeAsync(deactivated));
         using var check = factory.Services.CreateScope();
-        Assert.False(await check.ServiceProvider.GetRequiredService<IIdentityService>().IsActiveAsync(userId));
+        Assert.False(await check.ServiceProvider.GetRequiredService<IAccountService>().IsActiveAsync(userId));
     }
 
     [Fact]

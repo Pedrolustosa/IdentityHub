@@ -7,13 +7,14 @@ namespace IdentityHub.Application.Features.AccessRequest.Handler;
 
 public class ListRequestableRolesQueryHandler(
     IAccessRequestRepository requests,
-    IIdentityService identity,
+    IAccountService accountService,
+    IRoleService roleService,
     TimeProvider timeProvider) : IQueryHandler<ListRequestableRolesQuery, IReadOnlyList<RequestableRoleDto>>
 {
     public async Task<Result<IReadOnlyList<RequestableRoleDto>>> HandleAsync(
         ListRequestableRolesQuery query, CancellationToken cancellationToken)
     {
-        var user = await identity.FindByIdAsync(query.UserId);
+        var user = await accountService.FindByIdAsync(query.UserId);
 
         if (user is null)
         {
@@ -23,7 +24,7 @@ public class ListRequestableRolesQueryHandler(
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var open = await requests.ListOpenRoleIdsAsync(
             user.Id, now, AccessRequestRules.PendingCutoff(now, query.PendingExpirationHours), cancellationToken);
-        var roles = await identity.ListRolesAsync(cancellationToken);
+        var roles = await roleService.ListRolesAsync(cancellationToken);
 
         IReadOnlyList<RequestableRoleDto> requestable = roles
             .Where(AccessRequestRules.IsRequestable)

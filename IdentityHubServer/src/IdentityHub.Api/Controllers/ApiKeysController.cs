@@ -27,7 +27,7 @@ public class ApiKeysController(
     {
         var result = await listApiKeys.HandleAsync(new ListApiKeysQuery(User.GetUserId()), cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 
     [HttpPost]
@@ -42,7 +42,7 @@ public class ApiKeysController(
 
         var result = await createApiKey.HandleAsync(command, cancellationToken);
 
-        return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : this.ToProblem(result);
+        return this.ToCreated(result);
     }
 
     [HttpDelete("{id:guid}")]
@@ -55,6 +55,6 @@ public class ApiKeysController(
         var result = await revokeApiKey.HandleAsync(
             new RevokeApiKeyCommand(User.GetUserId(), id, this.GetUserAgent(), this.GetIpAddress()), cancellationToken);
 
-        return result.IsSuccess ? NoContent() : this.ToProblem(result);
+        return this.ToNoContent(result);
     }
 }

@@ -30,7 +30,7 @@ public class AccessController(
     {
         var result = await effective.HandleAsync(new GetEffectiveAccessQuery(userId), cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 
     [HttpPost("check")]
@@ -41,7 +41,7 @@ public class AccessController(
     {
         var result = await check.HandleAsync(ToQuery(request), cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 
     [HttpGet("permissions/{permission}/holders")]
@@ -53,7 +53,7 @@ public class AccessController(
         var result = await holders.HandleAsync(
             new ListPermissionHoldersQuery(permission, request.Page, request.PageSize), cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 
     [HttpPost("simulate")]
@@ -64,7 +64,7 @@ public class AccessController(
     {
         var result = await simulate.HandleAsync(ToQuery(request), cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 
     [HttpPost("explain")]
@@ -84,7 +84,7 @@ public class AccessController(
 
         var result = await explain.HandleAsync(query, cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 
     private static CheckAccessQuery ToQuery(CheckAccessRequest request)

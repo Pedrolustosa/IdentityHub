@@ -9,7 +9,7 @@ using IdentityHub.Domain.Enums;
 namespace IdentityHub.Application.Features.Users.Handler;
 
 public class RemoveRoleCommandHandler(
-    IIdentityService identity,
+    IAccountService accountService,
     IPermissionService permissions,
     IPrivilegePolicy privilege,
     ITokenVersionService versions,
@@ -84,18 +84,18 @@ public class RemoveRoleCommandHandler(
                     ErrorKind.Conflict, "You cannot remove your own Admin role.", ErrorCodes.SelfRoleRemoval);
             }
 
-            var user = await identity.FindByIdAsync(command.UserId);
+            var user = await accountService.FindByIdAsync(command.UserId);
 
             if (user is not null
                 && user.Roles.Contains(Roles.Admin)
-                && await identity.CountActiveAdminsAsync(command.UserId) == 0)
+                && await accountService.CountActiveAdminsAsync(command.UserId) == 0)
             {
                 return Result<Unit>.Failure(
                     ErrorKind.Conflict, "The Admin role cannot be removed from the last active admin.", ErrorCodes.LastAdmin);
             }
         }
 
-        var result = await identity.RemoveFromRoleAsync(command.UserId, role);
+        var result = await accountService.RemoveFromRoleAsync(command.UserId, role);
 
         if (!result.IsSuccess)
         {

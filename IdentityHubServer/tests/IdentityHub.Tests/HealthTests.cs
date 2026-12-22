@@ -279,7 +279,7 @@ public sealed class HealthTests : IDisposable
 
         using (var scope = factory.Services.CreateScope())
         {
-            await scope.ServiceProvider.GetRequiredService<IIdentityService>()
+            await scope.ServiceProvider.GetRequiredService<IAccountService>()
                 .CreateUserAsync("Member", "member@example.test", null, password, Roles.User);
         }
 

@@ -6,7 +6,8 @@ using IdentityHub.Domain.Enums;
 namespace IdentityHub.Application.Features.TwoFactor.Handler;
 
 public class DisableTwoFactorCommandHandler(
-    IIdentityService identity,
+    ICredentialService credentialService,
+    ITwoFactorService twoFactorService,
     IRefreshTokenRepository refreshTokens,
     ITokenVersionService versions,
     ISessionInvalidator sessions,
@@ -18,7 +19,7 @@ public class DisableTwoFactorCommandHandler(
 
     public async Task<Result<Unit>> HandleAsync(DisableTwoFactorCommand command, CancellationToken cancellationToken)
     {
-        var status = await identity.GetTwoFactorStatusAsync(command.UserId);
+        var status = await twoFactorService.GetTwoFactorStatusAsync(command.UserId);
 
         if (!status.Enabled)
         {
@@ -28,7 +29,7 @@ public class DisableTwoFactorCommandHandler(
         var entry = TwoFactorSupport.Entry(
             AuditAction.TwoFactorDisabled, command.UserId, command.UserAgent, command.IpAddress);
 
-        var password = await identity.VerifyCurrentPasswordAsync(
+        var password = await credentialService.VerifyCurrentPasswordAsync(
             command.UserId,
             command.Password,
             Route,
@@ -43,7 +44,7 @@ public class DisableTwoFactorCommandHandler(
             return failed;
         }
 
-        var code = await identity.VerifyAuthenticatorOrRecoveryAsync(
+        var code = await twoFactorService.VerifyAuthenticatorOrRecoveryAsync(
             command.UserId,
             command.Code,
             Route,
@@ -73,7 +74,7 @@ public class DisableTwoFactorCommandHandler(
 
     private async Task<Result<Unit>> ExecuteAsync(DisableTwoFactorCommand command, CancellationToken cancellationToken)
     {
-        if (!await identity.DisableTwoFactorAsync(command.UserId))
+        if (!await twoFactorService.DisableTwoFactorAsync(command.UserId))
         {
             return Result<Unit>.Failure(ErrorKind.NotFound, "User not found.");
         }

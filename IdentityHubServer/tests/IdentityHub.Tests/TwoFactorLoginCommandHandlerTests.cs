@@ -18,7 +18,8 @@ public class TwoFactorLoginCommandHandlerTests : IDisposable
     private const string ValidCode = "123456";
     private const string RecoveryCode = "ABCDE-12345";
 
-    private readonly Mock<IIdentityService> identity = new();
+    private readonly Mock<IAccountService> accountService = new();
+    private readonly Mock<ITwoFactorService> twoFactorService = new();
     private readonly Mock<IRefreshTokenRepository> refreshTokens = new();
     private readonly Mock<IAuditService> audit = new();
     private readonly Mock<ITokenService> tokens = TestData.TokenService();
@@ -28,9 +29,9 @@ public class TwoFactorLoginCommandHandlerTests : IDisposable
 
     public TwoFactorLoginCommandHandlerTests()
     {
-        identity.Setup(service => service.FindByIdAsync(user.Id)).ReturnsAsync(user);
-        identity.Setup(service => service.IsActiveAsync(user.Id)).ReturnsAsync(true);
-        identity.Setup(service => service.VerifyAuthenticatorCodeAsync(user.Id, ValidCode)).ReturnsAsync(true);
+        accountService.Setup(service => service.FindByIdAsync(user.Id)).ReturnsAsync(user);
+        accountService.Setup(service => service.IsActiveAsync(user.Id)).ReturnsAsync(true);
+        twoFactorService.Setup(service => service.VerifyAuthenticatorCodeAsync(user.Id, ValidCode)).ReturnsAsync(true);
         audit.Setup(service => service.RecordAsync(It.IsAny<AuditEntry>(), It.IsAny<CancellationToken>()))
             .Callback<AuditEntry, CancellationToken>((entry, _) => recorded.Add(entry))
             .Returns(Task.CompletedTask);
@@ -40,7 +41,7 @@ public class TwoFactorLoginCommandHandlerTests : IDisposable
     {
         var issuer = new AuthTokenIssuer(tokens.Object, refreshTokens.Object, TimeProvider.System);
         return new TwoFactorLoginCommandHandler(
-            identity.Object, tokens.Object, issuer, refreshTokens.Object, audit.Object, throttle.Object, telemetry.Metrics);
+            accountService.Object, twoFactorService.Object, tokens.Object, issuer, refreshTokens.Object, audit.Object, throttle.Object, telemetry.Metrics);
     }
 
     private static TwoFactorLoginCommand Command(string? code = ValidCode, string? recoveryCode = null, string challenge = TestData.ChallengeToken)
@@ -99,7 +100,7 @@ public class TwoFactorLoginCommandHandlerTests : IDisposable
     [Fact]
     public async Task ChallengeForUserWithoutTwoFactor_ReturnsInvalidChallenge()
     {
-        identity.Setup(service => service.FindByIdAsync(user.Id)).ReturnsAsync(user with { TwoFactorEnabled = false });
+        accountService.Setup(service => service.FindByIdAsync(user.Id)).ReturnsAsync(user with { TwoFactorEnabled = false });
 
         var result = await CreateHandler().HandleAsync(Command(), CancellationToken.None);
 
@@ -109,7 +110,7 @@ public class TwoFactorLoginCommandHandlerTests : IDisposable
     [Fact]
     public async Task RecoveryCode_WorksOnlyOnce()
     {
-        identity.SetupSequence(service => service.RedeemRecoveryCodeAsync(user.Id, RecoveryCode))
+        twoFactorService.SetupSequence(service => service.RedeemRecoveryCodeAsync(user.Id, RecoveryCode))
             .ReturnsAsync(true)
             .ReturnsAsync(false);
 
@@ -133,18 +134,18 @@ public class TwoFactorLoginCommandHandlerTests : IDisposable
         Assert.Equal(ErrorKind.TooManyRequests, result.Kind);
         Assert.Equal(ErrorCodes.LoginTemporarilyBlocked, result.Code);
         Assert.Equal(TimeSpan.FromMinutes(5), result.RetryAfter);
-        identity.Verify(service => service.VerifyAuthenticatorCodeAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        twoFactorService.Verify(service => service.VerifyAuthenticatorCodeAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
     }
 
     [Fact]
     public async Task DeactivatedUser_IsRejected()
     {
-        identity.Setup(service => service.IsActiveAsync(user.Id)).ReturnsAsync(false);
+        accountService.Setup(service => service.IsActiveAsync(user.Id)).ReturnsAsync(false);
 
         var result = await CreateHandler().HandleAsync(Command(), CancellationToken.None);
 
         Assert.Equal(ErrorCodes.AccountDeactivated, result.Code);
-        identity.Verify(service => service.VerifyAuthenticatorCodeAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        twoFactorService.Verify(service => service.VerifyAuthenticatorCodeAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
     }
 
     [Fact]

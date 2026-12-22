@@ -8,7 +8,7 @@ namespace IdentityHub.Application.Features.AccessRequest.Handler;
 
 public class ListAccessRequestsQueryHandler(
     IAccessRequestRepository requests,
-    IIdentityService identity,
+    IRoleService roleService,
     TimeProvider timeProvider) : IQueryHandler<ListAccessRequestsQuery, PagedResponse<AccessRequestDto>>
 {
     public const int MaxPageSize = 50;
@@ -32,7 +32,7 @@ public class ListAccessRequestsQueryHandler(
             query.PageSize,
             cancellationToken);
 
-        var roles = (await identity.ListRolesAsync(cancellationToken)).ToDictionary(role => role.Id);
+        var roles = (await roleService.ListRolesAsync(cancellationToken)).ToDictionary(role => role.Id);
 
         var items = page.Items
             .Select(item => AccessRequestRules.ToDto(

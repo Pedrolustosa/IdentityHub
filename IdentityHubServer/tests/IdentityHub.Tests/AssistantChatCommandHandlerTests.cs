@@ -10,6 +10,7 @@ using IdentityHub.Application.Requests;
 using IdentityHub.Application.Responses;
 using IdentityHub.Domain.Constants;
 using IdentityHub.Domain.Enums;
+using Microsoft.Extensions.Logging;
 using Moq;
 
 namespace IdentityHub.Tests;
@@ -19,10 +20,11 @@ public class AssistantChatCommandHandlerTests
     private const string Question = "How many admins are there? my password is Secret123";
 
     private readonly FakeAiClient ai = new();
-    private readonly Mock<IIdentityService> identity = new();
+    private readonly Mock<IAccountService> accountService = new();
     private readonly Mock<IAuditLogRepository> auditLogs = new();
     private readonly Mock<IAuditService> audit = new();
     private readonly Mock<IPermissionService> permissions = new();
+    private readonly CapturingLoggerProvider logs = new();
     private PermissionsResponse callerPermissions = new(true, Permissions.All, []);
 
     public AssistantChatCommandHandlerTests()
@@ -36,14 +38,20 @@ public class AssistantChatCommandHandlerTests
     {
         var registry = new ToolRegistry(
         [
-            new CountUsersTool(identity.Object),
-            new SearchUsersTool(identity.Object),
-            new GetUserTool(identity.Object),
+            new CountUsersTool(accountService.Object),
+            new SearchUsersTool(accountService.Object),
+            new GetUserTool(accountService.Object),
             new ListAuditEventsTool(auditLogs.Object),
             new CountAuditEventsTool(auditLogs.Object)
-        ]);
+        ], Logger<ToolRegistry>());
 
-        return new AssistantChatCommandHandler(ai, registry, permissions.Object, audit.Object);
+        return new AssistantChatCommandHandler(
+            ai, registry, permissions.Object, audit.Object, Logger<AssistantChatCommandHandler>());
+    }
+
+    private ILogger<T> Logger<T>()
+    {
+        return new LoggerFactory([logs]).CreateLogger<T>();
     }
 
     private static AssistantChatCommand Command(string language = "en")
@@ -54,7 +62,7 @@ public class AssistantChatCommandHandlerTests
 
     private void SetupAdminCount(int count)
     {
-        identity.Setup(service => service.ListUsersAsync(null, "Admin", null, 1, 1, It.IsAny<CancellationToken>()))
+        accountService.Setup(service => service.ListUsersAsync(null, "Admin", null, 1, 1, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new PagedResponse<UserListItemDto>([], 1, 1, count, count));
     }
 
@@ -111,7 +119,7 @@ public class AssistantChatCommandHandlerTests
         Assert.True(result.IsSuccess);
         var toolResult = ai.Calls[1][2].Content[0];
         Assert.True(toolResult.GetProperty("is_error").GetBoolean());
-        identity.Verify(service => service.ListUsersAsync(
+        accountService.Verify(service => service.ListUsersAsync(
             It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<bool?>(), It.IsAny<int>(), It.IsAny<int>(),
             It.IsAny<CancellationToken>()), Times.Never);
     }
@@ -151,6 +159,36 @@ public class AssistantChatCommandHandlerTests
 
         Assert.False(result.IsSuccess);
         Assert.Equal(ErrorCodes.AiUnavailable, result.Code);
+    }
+
+    [Fact]
+    public async Task Chat_WhenClientThrows_LogsStableWarningWithoutTheConversation()
+    {
+        ai.Returns(() => throw new HttpRequestException($"provider echoed: {Question}"));
+
+        var result = await CreateHandler().HandleAsync(Command(), CancellationToken.None);
+
+        Assert.Equal(ErrorCodes.AiUnavailable, result.Code);
+        var log = Assert.Single(logs.Logs);
+        Assert.Equal(LogLevel.Warning, log.Level);
+        Assert.Equal("ASSISTANT_CHAT_FAILED operation=assistant.chat exception=HttpRequestException", log.Message);
+        Assert.DoesNotContain("Secret123", log.Message);
+        Assert.Null(log.Exception);
+    }
+
+    [Fact]
+    public async Task Chat_WhenCancelled_PropagatesWithoutLogging()
+    {
+        using var cancellation = new CancellationTokenSource();
+        ai.Returns(() =>
+        {
+            cancellation.Cancel();
+            throw new OperationCanceledException(cancellation.Token);
+        });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => CreateHandler().HandleAsync(Command(), cancellation.Token));
+        Assert.Empty(logs.Logs);
     }
 
     [Fact]

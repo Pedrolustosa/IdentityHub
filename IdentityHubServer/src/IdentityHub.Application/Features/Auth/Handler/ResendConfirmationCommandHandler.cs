@@ -7,7 +7,7 @@ using IdentityHub.Application.Responses;
 namespace IdentityHub.Application.Features.Auth.Handler;
 
 public class ResendConfirmationCommandHandler(
-    IIdentityService identity, IRegistrationPolicy policy, IEmailDispatcher emails)
+    IAccountService accountService, IRegistrationPolicy policy, IEmailDispatcher emails)
     : ICommandHandler<ResendConfirmationCommand, MessageResponse>
 {
     public const string GenericMessage =
@@ -17,8 +17,8 @@ public class ResendConfirmationCommandHandler(
         ResendConfirmationCommand command, CancellationToken cancellationToken)
     {
         if (policy.RequireEmailConfirmation
-            && await identity.FindByEmailAsync(command.Email) is { EmailConfirmed: false } user
-            && await identity.GenerateEmailConfirmationTokenAsync(user.Id) is { } token)
+            && await accountService.FindByEmailAsync(command.Email) is { EmailConfirmed: false } user
+            && await accountService.GenerateEmailConfirmationTokenAsync(user.Id) is { } token)
         {
             emails.Enqueue(EmailMessage.EmailConfirmation(user.Email, user.Id, token, command.Language));
         }

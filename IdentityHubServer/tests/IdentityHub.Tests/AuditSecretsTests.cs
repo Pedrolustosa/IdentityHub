@@ -16,7 +16,9 @@ public class AuditSecretsTests
     private const string NewPassword = "Brand-New-Secret-2";
     private const string ResetToken = "CfDJ8-reset-token-value";
 
-    private readonly Mock<IIdentityService> identity = new();
+    private readonly Mock<IAccountService> accountService = new();
+    private readonly Mock<IProfileService> profileService = new();
+    private readonly Mock<ICredentialService> credentialService = new();
     private readonly Mock<IRefreshTokenRepository> refreshTokens = new();
     private readonly Mock<IAuditService> audit = new();
     private readonly List<AuditEntry> recorded = [];
@@ -44,11 +46,11 @@ public class AuditSecretsTests
     public async Task ProfileUpdate_RecordsFieldNamesOnly()
     {
         var user = TestData.User();
-        identity.Setup(service => service.FindByIdAsync(user.Id)).ReturnsAsync(user);
-        identity.Setup(service => service.UpdateProfileAsync(user.Id, "New Name", user.PhoneNumber))
+        accountService.Setup(service => service.FindByIdAsync(user.Id)).ReturnsAsync(user);
+        profileService.Setup(service => service.UpdateProfileAsync(user.Id, "New Name", user.PhoneNumber))
             .ReturnsAsync(Result<UserDto>.Success(user with { FullName = "New Name" }));
 
-        await new UpdateProfileCommandHandler(identity.Object, new FakeAuditedTransaction(audit.Object)).HandleAsync(
+        await new UpdateProfileCommandHandler(accountService.Object, profileService.Object, new FakeAuditedTransaction(audit.Object)).HandleAsync(
             new UpdateProfileCommand(user.Id, "New Name", user.PhoneNumber, null, null),
             CancellationToken.None);
 
@@ -56,9 +58,9 @@ public class AuditSecretsTests
         var entry = Assert.Single(recorded);
         Assert.Equal(AuditAction.ProfileUpdated, entry.Action);
         Assert.Equal("fullName", entry.Details);
-        identity.Verify(
-            service => service.ChangePasswordAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()),
-            Times.Never);
+        Assert.DoesNotContain(
+            typeof(UpdateProfileCommandHandler).GetConstructors().Single().GetParameters(),
+            parameter => parameter.ParameterType == typeof(ICredentialService));
     }
 
     [Theory]
@@ -67,14 +69,14 @@ public class AuditSecretsTests
     public async Task ResetPassword_NeverRecordsTokenOrPassword(bool succeeds)
     {
         var user = TestData.User();
-        identity.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
-        identity.Setup(service => service.ResetPasswordAsync(user.Id, ResetToken, NewPassword))
+        accountService.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
+        credentialService.Setup(service => service.ResetPasswordAsync(user.Id, ResetToken, NewPassword))
             .ReturnsAsync(succeeds
                 ? Result.Success()
                 : Result.Failure(ErrorKind.Validation, "Invalid or expired token.", ErrorCodes.InvalidResetToken));
 
         await new ResetPasswordCommandHandler(
-            identity.Object, refreshTokens.Object, new SessionFakes(), new SessionFakes(), new SessionFakes(), new SessionFakes(),
+            accountService.Object, credentialService.Object, refreshTokens.Object, new SessionFakes(), new SessionFakes(), new SessionFakes(), new SessionFakes(),
             new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object), TestMetrics.None).HandleAsync(
             new ResetPasswordCommand(user.Email, ResetToken, NewPassword, null, null), CancellationToken.None);
 
@@ -86,13 +88,13 @@ public class AuditSecretsTests
     public async Task LoginFailure_NeverRecordsThePassword()
     {
         var user = TestData.User();
-        identity.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
-        identity.Setup(service => service.CheckPasswordAsync(user.Id, NewPassword)).ReturnsAsync(false);
+        accountService.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
+        credentialService.Setup(service => service.CheckPasswordAsync(user.Id, NewPassword)).ReturnsAsync(false);
         var issuer = new Application.Features.Auth.AuthTokenIssuer(
             TestData.TokenService().Object, refreshTokens.Object, TimeProvider.System);
 
         await new LoginCommandHandler(
-                identity.Object, TestData.TokenService().Object, issuer, refreshTokens.Object, audit.Object,
+                accountService.Object, credentialService.Object, TestData.TokenService().Object, issuer, refreshTokens.Object, audit.Object,
                 Mock.Of<IRegistrationPolicy>(), TestData.LoginThrottle().Object, TestMetrics.None).HandleAsync(
             new LoginCommand(user.Email, NewPassword, null, null), CancellationToken.None);
 

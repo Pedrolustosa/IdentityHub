@@ -5,11 +5,11 @@ using IdentityHub.Application.Features.Users.Query;
 
 namespace IdentityHub.Application.Features.Users.Handler;
 
-public class GetCurrentUserQueryHandler(IIdentityService identity) : IQueryHandler<GetCurrentUserQuery, UserDto>
+public class GetCurrentUserQueryHandler(IAccountService accountService) : IQueryHandler<GetCurrentUserQuery, UserDto>
 {
     public async Task<Result<UserDto>> HandleAsync(GetCurrentUserQuery query, CancellationToken cancellationToken)
     {
-        var user = await identity.FindByIdAsync(query.UserId);
+        var user = await accountService.FindByIdAsync(query.UserId);
 
         return user is null
             ? Result<UserDto>.Failure(ErrorKind.NotFound, "User not found.")

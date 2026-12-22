@@ -17,38 +17,39 @@ public class TwoFactorCommandHandlerTests
     private static readonly IReadOnlyList<string> Codes =
         ["AAAAA-11111", "BBBBB-22222", "CCCCC-33333", "DDDDD-44444", "EEEEE-55555", "FFFFF-66666", "GGGGG-77777", "HHHHH-88888"];
 
-    private readonly Mock<IIdentityService> identity = new();
+    private readonly Mock<ICredentialService> credentialService = new();
+    private readonly Mock<ITwoFactorService> twoFactorService = new();
     private readonly Mock<IRefreshTokenRepository> refreshTokens = new();
     private readonly Mock<IAuditService> audit = new();
     private readonly List<AuditEntry> recorded = [];
 
     public TwoFactorCommandHandlerTests()
     {
-        identity.Setup(service => service.VerifyTwoFactorCodeAsync(
+        twoFactorService.Setup(service => service.VerifyTwoFactorCodeAsync(
                 UserId, ValidCode, It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success());
-        identity.Setup(service => service.VerifyTwoFactorCodeAsync(
+        twoFactorService.Setup(service => service.VerifyTwoFactorCodeAsync(
                 UserId, "000000", It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure(ErrorKind.Validation, "Invalid verification code.", ErrorCodes.InvalidTwoFactorCode));
-        identity.Setup(service => service.VerifyCurrentPasswordAsync(
+        credentialService.Setup(service => service.VerifyCurrentPasswordAsync(
                 UserId, "Password1", It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success());
-        identity.Setup(service => service.VerifyCurrentPasswordAsync(
+        credentialService.Setup(service => service.VerifyCurrentPasswordAsync(
                 UserId, "wrong", It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure(ErrorKind.Validation, "Invalid password.", ErrorCodes.InvalidPassword));
-        identity.Setup(service => service.VerifyAuthenticatorOrRecoveryAsync(
+        twoFactorService.Setup(service => service.VerifyAuthenticatorOrRecoveryAsync(
                 UserId, ValidCode, It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success());
-        identity.Setup(service => service.VerifyAuthenticatorOrRecoveryAsync(
+        twoFactorService.Setup(service => service.VerifyAuthenticatorOrRecoveryAsync(
                 UserId, "999999", It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure(ErrorKind.Validation, "Invalid verification code.", ErrorCodes.InvalidTwoFactorCode));
-        identity.Setup(service => service.VerifyAuthenticatorOrRecoveryAsync(
+        twoFactorService.Setup(service => service.VerifyAuthenticatorOrRecoveryAsync(
                 UserId, Codes[0], It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success());
-        identity.Setup(service => service.EnableTwoFactorAsync(UserId)).ReturnsAsync(Codes);
-        identity.Setup(service => service.GenerateRecoveryCodesAsync(UserId)).ReturnsAsync(Codes);
-        identity.Setup(service => service.DisableTwoFactorAsync(UserId)).ReturnsAsync(true);
-        identity.Setup(service => service.ResetAuthenticatorAsync(UserId))
+        twoFactorService.Setup(service => service.EnableTwoFactorAsync(UserId)).ReturnsAsync(Codes);
+        twoFactorService.Setup(service => service.GenerateRecoveryCodesAsync(UserId)).ReturnsAsync(Codes);
+        twoFactorService.Setup(service => service.DisableTwoFactorAsync(UserId)).ReturnsAsync(true);
+        twoFactorService.Setup(service => service.ResetAuthenticatorAsync(UserId))
             .ReturnsAsync(new AuthenticatorSetupDto(SharedKey, "otpauth://totp/IdentityHub:test?secret=ABCDEFGHIJKLMNOP"));
         audit.Setup(service => service.RecordAsync(It.IsAny<AuditEntry>(), It.IsAny<CancellationToken>()))
             .Callback<AuditEntry, CancellationToken>((entry, _) => recorded.Add(entry))
@@ -57,7 +58,7 @@ public class TwoFactorCommandHandlerTests
 
     private void SetEnabled(bool enabled)
     {
-        identity.Setup(service => service.GetTwoFactorStatusAsync(UserId))
+        twoFactorService.Setup(service => service.GetTwoFactorStatusAsync(UserId))
             .ReturnsAsync(new TwoFactorStatusDto(enabled, enabled ? 8 : 0));
     }
 
@@ -79,12 +80,12 @@ public class TwoFactorCommandHandlerTests
     {
         SetEnabled(true);
 
-        var result = await new SetupTwoFactorCommandHandler(identity.Object, audit.Object)
+        var result = await new SetupTwoFactorCommandHandler(twoFactorService.Object, audit.Object)
             .HandleAsync(new SetupTwoFactorCommand(UserId, null, null), CancellationToken.None);
 
         Assert.Equal(ErrorKind.Conflict, result.Kind);
         Assert.Equal(ErrorCodes.TwoFactorAlreadyEnabled, result.Code);
-        identity.Verify(service => service.ResetAuthenticatorAsync(It.IsAny<string>()), Times.Never);
+        twoFactorService.Verify(service => service.ResetAuthenticatorAsync(It.IsAny<string>()), Times.Never);
     }
 
     [Fact]
@@ -92,7 +93,7 @@ public class TwoFactorCommandHandlerTests
     {
         SetEnabled(false);
 
-        var result = await new SetupTwoFactorCommandHandler(identity.Object, audit.Object)
+        var result = await new SetupTwoFactorCommandHandler(twoFactorService.Object, audit.Object)
             .HandleAsync(new SetupTwoFactorCommand(UserId, null, null), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
@@ -103,7 +104,7 @@ public class TwoFactorCommandHandlerTests
             It.IsAny<CancellationToken>()), Times.Once);
     }
 
-    private EnableTwoFactorCommandHandler EnableHandler() => new(identity.Object, refreshTokens.Object, new SessionFakes(), new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object));
+    private EnableTwoFactorCommandHandler EnableHandler() => new(twoFactorService.Object, refreshTokens.Object, new SessionFakes(), new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object));
 
     [Fact]
     public async Task Enable_WithWrongCode_DoesNotEnable()
@@ -115,7 +116,7 @@ public class TwoFactorCommandHandlerTests
 
         Assert.Equal(ErrorKind.Validation, result.Kind);
         Assert.Equal(ErrorCodes.InvalidTwoFactorCode, result.Code);
-        identity.Verify(service => service.EnableTwoFactorAsync(It.IsAny<string>()), Times.Never);
+        twoFactorService.Verify(service => service.EnableTwoFactorAsync(It.IsAny<string>()), Times.Never);
         refreshTokens.Verify(repository => repository.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
         Assert.False(Assert.Single(recorded).Succeeded);
     }
@@ -159,7 +160,7 @@ public class TwoFactorCommandHandlerTests
         Assert.Equal(ErrorCodes.TwoFactorAlreadyEnabled, result.Code);
     }
 
-    private DisableTwoFactorCommandHandler DisableHandler() => new(identity.Object, refreshTokens.Object, new SessionFakes(), new SessionFakes(), new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object));
+    private DisableTwoFactorCommandHandler DisableHandler() => new(credentialService.Object, twoFactorService.Object, refreshTokens.Object, new SessionFakes(), new SessionFakes(), new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object));
 
     [Fact]
     public async Task Disable_WithWrongPassword_DoesNotDisable()
@@ -171,7 +172,7 @@ public class TwoFactorCommandHandlerTests
 
         Assert.Equal(ErrorKind.Validation, result.Kind);
         Assert.Equal(ErrorCodes.InvalidPassword, result.Code);
-        identity.Verify(service => service.DisableTwoFactorAsync(It.IsAny<string>()), Times.Never);
+        twoFactorService.Verify(service => service.DisableTwoFactorAsync(It.IsAny<string>()), Times.Never);
         AssertNoSecretsRecorded();
     }
 
@@ -184,7 +185,7 @@ public class TwoFactorCommandHandlerTests
             new DisableTwoFactorCommand(UserId, null, "Password1", "999999", null, null), CancellationToken.None);
 
         Assert.Equal(ErrorCodes.InvalidTwoFactorCode, result.Code);
-        identity.Verify(service => service.DisableTwoFactorAsync(It.IsAny<string>()), Times.Never);
+        twoFactorService.Verify(service => service.DisableTwoFactorAsync(It.IsAny<string>()), Times.Never);
     }
 
     [Fact]
@@ -197,7 +198,7 @@ public class TwoFactorCommandHandlerTests
             new DisableTwoFactorCommand(UserId, sessionId, "Password1", Codes[0], null, null), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
-        identity.Verify(service => service.DisableTwoFactorAsync(UserId), Times.Once);
+        twoFactorService.Verify(service => service.DisableTwoFactorAsync(UserId), Times.Once);
         refreshTokens.Verify(repository => repository.RevokeOtherSessionsAsync(UserId, sessionId, It.IsAny<CancellationToken>()), Times.Once);
         Assert.Equal(AuditAction.TwoFactorDisabled, Assert.Single(recorded).Action);
         AssertNoSecretsRecorded();
@@ -220,7 +221,7 @@ public class TwoFactorCommandHandlerTests
         SetEnabled(true);
         var sessionId = Guid.NewGuid();
 
-        var result = await new RegenerateRecoveryCodesCommandHandler(identity.Object, refreshTokens.Object, new SessionFakes(), new SessionFakes(), new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object))
+        var result = await new RegenerateRecoveryCodesCommandHandler(twoFactorService.Object, refreshTokens.Object, new SessionFakes(), new SessionFakes(), new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object))
             .HandleAsync(new RegenerateRecoveryCodesCommand(UserId, sessionId, ValidCode, null, null), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
@@ -235,10 +236,10 @@ public class TwoFactorCommandHandlerTests
     {
         SetEnabled(true);
 
-        var result = await new RegenerateRecoveryCodesCommandHandler(identity.Object, refreshTokens.Object, new SessionFakes(), new SessionFakes(), new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object))
+        var result = await new RegenerateRecoveryCodesCommandHandler(twoFactorService.Object, refreshTokens.Object, new SessionFakes(), new SessionFakes(), new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object))
             .HandleAsync(new RegenerateRecoveryCodesCommand(UserId, null, "000000", null, null), CancellationToken.None);
 
         Assert.Equal(ErrorCodes.InvalidTwoFactorCode, result.Code);
-        identity.Verify(service => service.GenerateRecoveryCodesAsync(It.IsAny<string>()), Times.Never);
+        twoFactorService.Verify(service => service.GenerateRecoveryCodesAsync(It.IsAny<string>()), Times.Never);
     }
 }

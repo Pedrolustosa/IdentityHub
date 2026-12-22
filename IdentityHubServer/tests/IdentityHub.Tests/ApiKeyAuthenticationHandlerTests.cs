@@ -16,7 +16,7 @@ namespace IdentityHub.Tests;
 public class ApiKeyAuthenticationHandlerTests
 {
     private readonly Mock<IApiKeyRepository> apiKeys = new();
-    private readonly Mock<IIdentityService> identity = new();
+    private readonly Mock<IAccountService> accountService = new();
     private readonly ApiKeyGenerator generator = new();
     private readonly GeneratedApiKey generated;
     private readonly ApiKey apiKey;
@@ -36,9 +36,9 @@ public class ApiKeyAuthenticationHandlerTests
         };
 
         apiKeys.Setup(repository => repository.GetByHashAsync(generated.Hash, It.IsAny<CancellationToken>())).ReturnsAsync(apiKey);
-        identity.Setup(service => service.FindByIdAsync("user-1"))
+        accountService.Setup(service => service.FindByIdAsync("user-1"))
             .ReturnsAsync(new UserDto("user-1", "Test User", "test@identityhub.dev", null, ["User", "Admin"]));
-        identity.Setup(service => service.IsActiveAsync("user-1")).ReturnsAsync(true);
+        accountService.Setup(service => service.IsActiveAsync("user-1")).ReturnsAsync(true);
     }
 
     private async Task<AuthenticateResult> AuthenticateAsync(string? key)
@@ -47,7 +47,7 @@ public class ApiKeyAuthenticationHandlerTests
         options.Setup(monitor => monitor.Get(It.IsAny<string>())).Returns(new AuthenticationSchemeOptions());
 
         var handler = new ApiKeyAuthenticationHandler(
-            options.Object, NullLoggerFactory.Instance, UrlEncoder.Default, apiKeys.Object, generator, identity.Object);
+            options.Object, NullLoggerFactory.Instance, UrlEncoder.Default, apiKeys.Object, generator, accountService.Object);
 
         var context = new DefaultHttpContext();
         context.Connection.RemoteIpAddress = System.Net.IPAddress.Loopback;
@@ -116,7 +116,7 @@ public class ApiKeyAuthenticationHandlerTests
     [Fact]
     public async Task DeactivatedOwner_FailsWithGenericMessage()
     {
-        identity.Setup(service => service.IsActiveAsync("user-1")).ReturnsAsync(false);
+        accountService.Setup(service => service.IsActiveAsync("user-1")).ReturnsAsync(false);
 
         await AssertGenericFailureAsync(generated.Key);
     }
@@ -124,7 +124,7 @@ public class ApiKeyAuthenticationHandlerTests
     [Fact]
     public async Task MissingOwner_FailsWithGenericMessage()
     {
-        identity.Setup(service => service.FindByIdAsync("user-1")).ReturnsAsync((UserDto?)null);
+        accountService.Setup(service => service.FindByIdAsync("user-1")).ReturnsAsync((UserDto?)null);
 
         await AssertGenericFailureAsync(generated.Key);
     }

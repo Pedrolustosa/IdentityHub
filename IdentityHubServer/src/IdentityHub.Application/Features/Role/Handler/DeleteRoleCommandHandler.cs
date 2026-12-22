@@ -8,7 +8,7 @@ using IdentityHub.Domain.Enums;
 namespace IdentityHub.Application.Features.Role.Handler;
 
 public class DeleteRoleCommandHandler(
-    IIdentityService identity,
+    IRoleService roleService,
     IPermissionService permissions,
     IPrivilegePolicy privilege,
     ITokenVersionService versions,
@@ -19,7 +19,7 @@ public class DeleteRoleCommandHandler(
 {
     public async Task<Result<Unit>> HandleAsync(DeleteRoleCommand command, CancellationToken cancellationToken)
     {
-        var role = await identity.FindRoleByIdAsync(command.RoleId, cancellationToken);
+        var role = await roleService.FindRoleByIdAsync(command.RoleId, cancellationToken);
         if (role is null)
         {
             return Result<Unit>.Failure(ErrorKind.NotFound, "Role not found.");
@@ -84,7 +84,7 @@ public class DeleteRoleCommandHandler(
                 ErrorCodes.RoleInUse);
         }
 
-        var deleted = await identity.DeleteRoleAsync(role.Id, cancellationToken);
+        var deleted = await roleService.DeleteRoleAsync(role.Id, cancellationToken);
 
         if (!deleted.IsSuccess)
         {

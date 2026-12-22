@@ -11,7 +11,7 @@ public static class AuditServiceExtensions
         {
             await audit.RecordAsync(entry, cancellationToken);
         }
-        catch (Exception)
+        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
         }
     }

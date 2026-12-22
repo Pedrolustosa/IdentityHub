@@ -29,7 +29,7 @@ public class TwoFactorController(
     {
         var result = await getStatus.HandleAsync(new GetTwoFactorStatusQuery(User.GetUserId()), cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 
     [HttpPost("setup")]
@@ -42,7 +42,7 @@ public class TwoFactorController(
         var result = await setup.HandleAsync(
             new SetupTwoFactorCommand(User.GetUserId(), this.GetUserAgent(), this.GetIpAddress()), cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 
     [HttpPost("enable")]
@@ -59,7 +59,7 @@ public class TwoFactorController(
                 User.GetUserId(), User.GetSessionId(), request.Code, this.GetUserAgent(), this.GetIpAddress()),
             cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 
     [HttpPost("disable")]
@@ -77,7 +77,7 @@ public class TwoFactorController(
                 this.GetUserAgent(), this.GetIpAddress()),
             cancellationToken);
 
-        return result.IsSuccess ? NoContent() : this.ToProblem(result);
+        return this.ToNoContent(result);
     }
 
     [HttpPost("recovery-codes")]
@@ -95,6 +95,6 @@ public class TwoFactorController(
                 User.GetUserId(), User.GetSessionId(), request.Code, this.GetUserAgent(), this.GetIpAddress()),
             cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 }

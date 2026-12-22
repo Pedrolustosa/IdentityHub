@@ -5,13 +5,13 @@ using IdentityHub.Application.Responses;
 
 namespace IdentityHub.Application.Features.TwoFactor.Handler;
 
-public class GetTwoFactorStatusQueryHandler(IIdentityService identity)
+public class GetTwoFactorStatusQueryHandler(ITwoFactorService twoFactorService)
     : IQueryHandler<GetTwoFactorStatusQuery, TwoFactorStatusResponse>
 {
     public async Task<Result<TwoFactorStatusResponse>> HandleAsync(
         GetTwoFactorStatusQuery query, CancellationToken cancellationToken)
     {
-        var status = await identity.GetTwoFactorStatusAsync(query.UserId);
+        var status = await twoFactorService.GetTwoFactorStatusAsync(query.UserId);
         return Result<TwoFactorStatusResponse>.Success(new TwoFactorStatusResponse(status.Enabled, status.RecoveryCodesLeft));
     }
 }

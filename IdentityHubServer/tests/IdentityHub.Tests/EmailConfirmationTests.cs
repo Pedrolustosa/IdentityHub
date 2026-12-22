@@ -3,6 +3,7 @@ using System.Text.Json;
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Dtos;
 using IdentityHub.Domain.Enums;
+using IdentityHub.Infrastructure.Services;
 using IdentityHub.Infrastructure.Identity;
 using IdentityHub.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
@@ -252,7 +253,7 @@ public class EmailConfirmationTests
 
         using (var scope = factory.Services.CreateScope())
         {
-            var identity = scope.ServiceProvider.GetRequiredService<IIdentityService>();
+            var identity = scope.ServiceProvider.GetRequiredService<IdentityService>();
             token = (await identity.GeneratePasswordResetTokenAsync((await identity.FindByEmailAsync(NewEmail))!.Id))!;
         }
 
@@ -379,7 +380,7 @@ public class EmailConfirmationTests
     private static async Task<string> ResetTokenAsync(ApiTestFactory factory)
     {
         using var scope = factory.Services.CreateScope();
-        var identity = scope.ServiceProvider.GetRequiredService<IIdentityService>();
+        var identity = scope.ServiceProvider.GetRequiredService<IdentityService>();
 
         return (await identity.GeneratePasswordResetTokenAsync((await identity.FindByEmailAsync(NewEmail))!.Id))!;
     }

@@ -7,7 +7,7 @@ using IdentityHub.Domain.Enums;
 namespace IdentityHub.Application.Features.TwoFactor.Handler;
 
 public class EnableTwoFactorCommandHandler(
-    IIdentityService identity,
+    ITwoFactorService twoFactorService,
     IRefreshTokenRepository refreshTokens,
     ISessionInvalidator sessions,
     IAuditedTransaction transaction,
@@ -19,7 +19,7 @@ public class EnableTwoFactorCommandHandler(
     public async Task<Result<RecoveryCodesResponse>> HandleAsync(
         EnableTwoFactorCommand command, CancellationToken cancellationToken)
     {
-        var status = await identity.GetTwoFactorStatusAsync(command.UserId);
+        var status = await twoFactorService.GetTwoFactorStatusAsync(command.UserId);
 
         if (status.Enabled)
         {
@@ -30,7 +30,7 @@ public class EnableTwoFactorCommandHandler(
         var entry = TwoFactorSupport.Entry(
             AuditAction.TwoFactorEnabled, command.UserId, command.UserAgent, command.IpAddress);
 
-        var verified = await identity.VerifyTwoFactorCodeAsync(
+        var verified = await twoFactorService.VerifyTwoFactorCodeAsync(
             command.UserId,
             command.Code,
             Route,
@@ -50,7 +50,7 @@ public class EnableTwoFactorCommandHandler(
         var result = await transaction.ExecuteAsync(
             async token =>
             {
-                var codes = await identity.EnableTwoFactorAsync(command.UserId);
+                var codes = await twoFactorService.EnableTwoFactorAsync(command.UserId);
 
                 if (codes is null)
                 {

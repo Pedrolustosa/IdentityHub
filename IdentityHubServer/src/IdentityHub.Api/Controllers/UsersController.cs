@@ -47,7 +47,7 @@ public class UsersController(
 
         var result = await listUsers.HandleAsync(query, cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 
     [HttpGet("me")]
@@ -59,7 +59,7 @@ public class UsersController(
     {
         var result = await getCurrentUser.HandleAsync(new GetCurrentUserQuery(User.GetUserId()), cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 
     [HttpGet("me/permissions")]
@@ -69,7 +69,7 @@ public class UsersController(
     {
         var result = await getMyPermissions.HandleAsync(new GetMyPermissionsQuery(User.GetUserId(), User.GetRoles()), cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 
     [HttpPut("me")]
@@ -89,7 +89,7 @@ public class UsersController(
 
         var result = await updateProfile.HandleAsync(command, cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 
     [HttpPatch("{id}/status")]
@@ -113,7 +113,7 @@ public class UsersController(
                 this.GetIpAddress()),
             cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 
     [HttpPost("{id}/roles")]
@@ -135,7 +135,7 @@ public class UsersController(
                 this.GetIpAddress()),
             cancellationToken);
 
-        return result.IsSuccess ? NoContent() : this.ToProblem(result);
+        return this.ToNoContent(result);
     }
 
     [HttpDelete("{id}/roles/{role}")]
@@ -158,7 +158,7 @@ public class UsersController(
                 this.GetIpAddress()),
             cancellationToken);
 
-        return result.IsSuccess ? NoContent() : this.ToProblem(result);
+        return this.ToNoContent(result);
     }
 
     [HttpPut("me/avatar")]
@@ -189,7 +189,7 @@ public class UsersController(
             new UploadAvatarCommand(User.GetUserId(), content, file.Length, maxBytes, this.GetUserAgent(), this.GetIpAddress()),
             cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 
     [HttpDelete("me/avatar")]
@@ -202,7 +202,7 @@ public class UsersController(
         var result = await removeAvatar.HandleAsync(
             new RemoveAvatarCommand(User.GetUserId(), this.GetUserAgent(), this.GetIpAddress()), cancellationToken);
 
-        return result.IsSuccess ? NoContent() : this.ToProblem(result);
+        return this.ToNoContent(result);
     }
 
     [HttpGet("{id}/avatar")]

@@ -10,7 +10,8 @@ namespace IdentityHub.Tests;
 
 public class RegisterCommandHandlerTests
 {
-    private readonly Mock<IIdentityService> identity = new();
+    private readonly Mock<IAccountService> accountService = new();
+    private readonly Mock<ICredentialService> credentialService = new();
     private readonly Mock<IAuditService> audit = new();
     private readonly Mock<IRegistrationPolicy> policy = new();
 
@@ -22,7 +23,7 @@ public class RegisterCommandHandlerTests
 
     private readonly Mock<IEmailDispatcher> emails = new();
 
-    private RegisterCommandHandler CreateHandler() => new(identity.Object, policy.Object, emails.Object, audit.Object);
+    private RegisterCommandHandler CreateHandler() => new(accountService.Object, credentialService.Object, policy.Object, emails.Object, audit.Object);
 
     [Theory]
     [InlineData("User", "User")]
@@ -31,7 +32,7 @@ public class RegisterCommandHandlerTests
     {
         var user = TestData.User();
 
-        identity.Setup(service => service.CreateUserAsync(
+        accountService.Setup(service => service.CreateUserAsync(
                 "Test User", "test@identityhub.dev", "+5581999999999", "Password1", roleName))
             .ReturnsAsync(Result<UserDto>.Success(user));
 
@@ -41,7 +42,7 @@ public class RegisterCommandHandlerTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal(user, result.Value!.User);
-        identity.Verify(service => service.CreateUserAsync(
+        accountService.Verify(service => service.CreateUserAsync(
             "Test User", "test@identityhub.dev", "+5581999999999", "Password1", roleName), Times.Once);
     }
 
@@ -60,7 +61,8 @@ public class RegisterCommandHandlerTests
         Assert.Equal(ErrorKind.Forbidden, result.Kind);
         Assert.Equal(ErrorCodes.RegistrationClosed, result.Code);
         Assert.Equal(RegisterCommandHandler.ClosedMessage, result.Error);
-        identity.VerifyNoOtherCalls();
+        accountService.VerifyNoOtherCalls();
+        credentialService.VerifyNoOtherCalls();
         audit.VerifyNoOtherCalls();
         emails.VerifyNoOtherCalls();
     }
@@ -77,13 +79,14 @@ public class RegisterCommandHandlerTests
 
         Assert.Equal(ErrorKind.Forbidden, result.Kind);
         Assert.Equal(ErrorCodes.RoleNotAllowed, result.Code);
-        identity.VerifyNoOtherCalls();
+        accountService.VerifyNoOtherCalls();
+        credentialService.VerifyNoOtherCalls();
     }
 
     [Fact]
     public async Task Register_WhenEmailAlreadyExists_ReturnsConflict()
     {
-        identity.Setup(service => service.CreateUserAsync(
+        accountService.Setup(service => service.CreateUserAsync(
                 It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string>(), It.IsAny<string>()))
             .ReturnsAsync(Result<UserDto>.Failure(ErrorKind.Conflict, "Email already registered."));
 
@@ -99,7 +102,7 @@ public class RegisterCommandHandlerTests
     public async Task Register_WhenAuditServiceThrows_StillSucceeds()
     {
         var created = new UserDto("user-1", "Test User", "test@identityhub.dev", null, ["User"]);
-        identity.Setup(service => service.CreateUserAsync(
+        accountService.Setup(service => service.CreateUserAsync(
                 It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string>(), It.IsAny<string>()))
             .ReturnsAsync(Result<UserDto>.Success(created));
         audit.Setup(service => service.RecordAsync(It.IsAny<AuditEntry>(), It.IsAny<CancellationToken>()))
@@ -117,7 +120,7 @@ public class RegisterCommandHandlerTests
     public async Task Register_RecordsRegisterWithTheChosenRole()
     {
         var created = new UserDto("user-1", "Test User", "test@identityhub.dev", null, ["Partner"]);
-        identity.Setup(service => service.CreateUserAsync(
+        accountService.Setup(service => service.CreateUserAsync(
                 It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string>(), It.IsAny<string>()))
             .ReturnsAsync(Result<UserDto>.Success(created));
 

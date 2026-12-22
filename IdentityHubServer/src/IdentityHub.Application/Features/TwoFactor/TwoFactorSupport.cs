@@ -27,7 +27,7 @@ public static class TwoFactorSupport
         return new AuditEntry(action, userId, null, userId, null, ipAddress, userAgent, null, true);
     }
 
-    public static async Task<bool> VerifyCodeOrRecoveryAsync(this IIdentityService identity, string userId, string code)
+    public static async Task<bool> VerifyCodeOrRecoveryAsync(this ITwoFactorService identity, string userId, string code)
     {
         var trimmed = code.Trim();
 

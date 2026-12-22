@@ -14,12 +14,12 @@ public class PrivilegePolicyTests : IDisposable
     private readonly MetricCollector telemetry = new();
 
     private readonly Mock<IPermissionService> permissions = new();
-    private readonly Mock<IIdentityService> identity = new();
+    private readonly Mock<IAccountService> accountService = new();
     private readonly Mock<IAuditService> audit = new();
     private readonly Mock<IRegistrationPolicy> registration = new();
 
     private PrivilegePolicy Create() =>
-        new(permissions.Object, identity.Object, registration.Object, audit.Object, telemetry.Metrics);
+        new(permissions.Object, accountService.Object, registration.Object, audit.Object, telemetry.Metrics);
 
     [Fact]
     public async Task CanGrant_WithAllOwnedPermissions_Allows()
@@ -97,7 +97,7 @@ public class PrivilegePolicyTests : IDisposable
     [Fact]
     public async Task CanModifyUser_NonAdminTarget_Allows()
     {
-        identity.Setup(service => service.FindByIdAsync("user-1"))
+        accountService.Setup(service => service.FindByIdAsync("user-1"))
             .ReturnsAsync(new UserDto("user-1", "Member", "m@test", null, [Roles.User]));
 
         Assert.True(await Create().CanModifyUserAsync("actor", ["User"], "user-1"));
@@ -106,7 +106,7 @@ public class PrivilegePolicyTests : IDisposable
     [Fact]
     public async Task CanModifyUser_AdminTargetByNonAdmin_Denies()
     {
-        identity.Setup(service => service.FindByIdAsync("admin-2"))
+        accountService.Setup(service => service.FindByIdAsync("admin-2"))
             .ReturnsAsync(new UserDto("admin-2", "Admin", "a@test", null, [Roles.Admin]));
 
         Assert.False(await Create().CanModifyUserAsync("actor", ["User"], "admin-2"));
@@ -115,7 +115,7 @@ public class PrivilegePolicyTests : IDisposable
     [Fact]
     public async Task CanModifyUser_AdminTargetByAdmin_Allows()
     {
-        identity.Setup(service => service.FindByIdAsync("admin-2"))
+        accountService.Setup(service => service.FindByIdAsync("admin-2"))
             .ReturnsAsync(new UserDto("admin-2", "Admin", "a@test", null, [Roles.Admin]));
 
         Assert.True(await Create().CanModifyUserAsync("actor", [Roles.Admin], "admin-2"));
@@ -139,7 +139,7 @@ public class PrivilegePolicyTests : IDisposable
     [Fact]
     public async Task EnsureCanModifyUser_AdminTargetByNonAdmin_RecordsOneBlockedEscalation()
     {
-        identity.Setup(service => service.FindByIdAsync("admin-2"))
+        accountService.Setup(service => service.FindByIdAsync("admin-2"))
             .ReturnsAsync(new UserDto("admin-2", "Admin", "a@test", null, [Roles.Admin]));
 
         var result = await Create().EnsureCanModifyUserAsync("actor", ["User"], "admin-2", null, null, null);
@@ -200,7 +200,7 @@ public class PrivilegePolicyTests : IDisposable
     [Fact]
     public async Task EnsureCanManageUser_ComparesThePermanentPermissionsOfTheTarget()
     {
-        identity.Setup(service => service.FindByIdAsync("user-2"))
+        accountService.Setup(service => service.FindByIdAsync("user-2"))
             .ReturnsAsync(new UserDto("user-2", "Member", "m@test", null, ["Operators"]));
         permissions.Setup(service => service.GetPermissionsAsync(
                 It.Is<IEnumerable<string>>(roles => roles.Contains("Operators")), It.IsAny<CancellationToken>()))

@@ -43,7 +43,7 @@ public sealed class ApiKeyRevocationTests : IDisposable
     {
         var email = $"member-{Guid.NewGuid():N}@example.test";
         using var scope = factory.Services.CreateScope();
-        var created = await scope.ServiceProvider.GetRequiredService<IIdentityService>()
+        var created = await scope.ServiceProvider.GetRequiredService<IAccountService>()
             .CreateUserAsync("Member", email, null, password, Roles.User);
 
         return (created.Value!.Id, email, await LoginAsync(email, password));
@@ -98,7 +98,7 @@ public sealed class ApiKeyRevocationTests : IDisposable
                 string token;
                 using (var scope = factory.Services.CreateScope())
                 {
-                    token = (await scope.ServiceProvider.GetRequiredService<IIdentityService>()
+                    token = (await scope.ServiceProvider.GetRequiredService<ICredentialService>()
                         .GeneratePasswordResetTokenAsync(user.UserId))!;
                 }
 
@@ -145,7 +145,7 @@ public sealed class ApiKeyRevocationTests : IDisposable
     {
         var claims = new JwtSecurityTokenHandler().ReadJwtToken(token).Claims.ToList();
         using var scope = factory.Services.CreateScope();
-        var user = await scope.ServiceProvider.GetRequiredService<IIdentityService>()
+        var user = await scope.ServiceProvider.GetRequiredService<IAccountService>()
             .FindByIdAsync(claims.Single(claim => claim.Type == "sub").Value);
 
         return scope.ServiceProvider.GetRequiredService<ITokenService>()

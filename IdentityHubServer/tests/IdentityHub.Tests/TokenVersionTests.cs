@@ -33,7 +33,7 @@ public sealed class TokenVersionTests : IDisposable
             }
         }
 
-        var created = await services.GetRequiredService<IIdentityService>()
+        var created = await services.GetRequiredService<IAccountService>()
             .CreateUserAsync("Member", email, null, TestSecrets.NewPassword(), Roles.User);
 
         return created.Value!.Id;
@@ -49,7 +49,8 @@ public sealed class TokenVersionTests : IDisposable
 
     private Task<Result<Unit>> AssignAsync(string userId, ISessionInvalidator sessions) => host.ScopedAsync(services =>
         new AssignRoleCommandHandler(
-            services.GetRequiredService<IIdentityService>(),
+            services.GetRequiredService<IAccountService>(),
+            services.GetRequiredService<IRoleService>(),
             services.GetRequiredService<IPrivilegePolicy>(),
             services.GetRequiredService<ITokenVersionService>(),
             sessions,
@@ -88,8 +89,8 @@ public sealed class TokenVersionTests : IDisposable
     [Fact]
     public async Task Change_ThatFails_DoesNotIncrement()
     {
-        var identity = new Mock<IIdentityService>();
-        identity.Setup(service => service.VerifyCurrentPasswordAsync(
+        var credentialService = new Mock<ICredentialService>();
+        credentialService.Setup(service => service.VerifyCurrentPasswordAsync(
                 "user-1", "old", It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure(ErrorKind.Validation, "Invalid.", ErrorCodes.InvalidPassword));
         var audit = new Mock<IAuditService>();
@@ -97,7 +98,7 @@ public sealed class TokenVersionTests : IDisposable
         var fakes = new SessionFakes(seen.Add);
 
         await new ChangePasswordCommandHandler(
-            identity.Object, Mock.Of<IRefreshTokenRepository>(), fakes, fakes, fakes, fakes,
+            credentialService.Object, Mock.Of<IRefreshTokenRepository>(), fakes, fakes, fakes, fakes,
             new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object), TestMetrics.None)
             .HandleAsync(new ChangePasswordCommand("user-1", "old", "new", null, null), CancellationToken.None);
 

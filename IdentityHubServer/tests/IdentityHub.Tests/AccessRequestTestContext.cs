@@ -74,7 +74,9 @@ public sealed class AccessRequestTestContext : IDisposable
             options.PendingExpirationHours = PendingHours;
         });
         services.AddSingleton<PasswordDecoy>();
-        services.AddScoped<IIdentityService, IdentityService>();
+        services.AddScoped<IdentityService>();
+        services.AddScoped<IAccountService>(provider => provider.GetRequiredService<IdentityService>());
+        services.AddScoped<IRoleService>(provider => provider.GetRequiredService<IdentityService>());
         services.AddScoped(_ => TestData.LoginThrottle().Object);
         services.AddSingleton(new TotpKeyCipher(new EphemeralDataProtectionProvider()));
         services.AddScoped<IPermissionService, PermissionService>();
@@ -133,7 +135,7 @@ public sealed class AccessRequestTestContext : IDisposable
 
     public IPermissionService PermissionService => Services.GetRequiredService<IPermissionService>();
 
-    public IIdentityService Identity => Services.GetRequiredService<IIdentityService>();
+    public IdentityService Identity => Services.GetRequiredService<IdentityService>();
 
     public IServiceProvider Root => provider;
 
@@ -149,7 +151,7 @@ public sealed class AccessRequestTestContext : IDisposable
     }
 
     public CreateAccessRequestCommandHandler CreateHandler(IServiceProvider? services = null) =>
-        new(RepositoryOf(services), IdentityOf(services), Audit.Object, Telemetry.Metrics, Clock);
+        new(RepositoryOf(services), AccountsOf(services), RolesOf(services), Audit.Object, Telemetry.Metrics, Clock);
 
     public CancelAccessRequestCommandHandler CancelHandler(IServiceProvider? services = null) =>
         new(RepositoryOf(services), Audit.Object, Telemetry.Metrics, Clock);
@@ -157,10 +159,11 @@ public sealed class AccessRequestTestContext : IDisposable
     public ApproveAccessRequestCommandHandler ApproveHandler(IServiceProvider? services = null) =>
         new(
             RepositoryOf(services),
-            IdentityOf(services),
+            AccountsOf(services),
+            RolesOf(services),
             PermissionsOf(services),
             new PrivilegePolicy(
-                PermissionsOf(services), IdentityOf(services), Mock.Of<IRegistrationPolicy>(), Audit.Object,
+                PermissionsOf(services), AccountsOf(services), Mock.Of<IRegistrationPolicy>(), Audit.Object,
                 Telemetry.Metrics),
             Sessions,
             Sessions,
@@ -172,7 +175,7 @@ public sealed class AccessRequestTestContext : IDisposable
     public DenyAccessRequestCommandHandler DenyHandler(IServiceProvider? services = null) =>
         new(
             RepositoryOf(services),
-            IdentityOf(services),
+            AccountsOf(services),
             new FakeAuditedTransaction(Audit.Object),
             new AuditFailureRecorder(Audit.Object),
             Telemetry.Metrics,
@@ -243,8 +246,11 @@ public sealed class AccessRequestTestContext : IDisposable
     private IAccessRequestRepository RepositoryOf(IServiceProvider? services) =>
         (services ?? Services).GetRequiredService<IAccessRequestRepository>();
 
-    private IIdentityService IdentityOf(IServiceProvider? services) =>
-        (services ?? Services).GetRequiredService<IIdentityService>();
+    private IAccountService AccountsOf(IServiceProvider? services) =>
+        (services ?? Services).GetRequiredService<IAccountService>();
+
+    private IRoleService RolesOf(IServiceProvider? services) =>
+        (services ?? Services).GetRequiredService<IRoleService>();
 
     private IPermissionService PermissionsOf(IServiceProvider? services) =>
         (services ?? Services).GetRequiredService<IPermissionService>();

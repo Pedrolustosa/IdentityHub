@@ -28,7 +28,7 @@ public class AdminOperationsController(
     {
         var result = await getHealth.HandleAsync(new GetHealthQuery(), cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 
     [HttpPost("backups")]
@@ -42,7 +42,7 @@ public class AdminOperationsController(
         var result = await startBackup.HandleAsync(
             new StartBackupCommand(User.GetUserId(), this.GetUserAgent(), this.GetIpAddress()), cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 
     [HttpPost("security/revoke-all-sessions")]
@@ -59,6 +59,6 @@ public class AdminOperationsController(
                 this.GetUserAgent(), this.GetIpAddress()),
             cancellationToken);
 
-        return result.IsSuccess ? NoContent() : this.ToProblem(result);
+        return this.ToNoContent(result);
     }
 }

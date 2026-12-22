@@ -9,7 +9,8 @@ using IdentityHub.Domain.Enums;
 namespace IdentityHub.Application.Features.Auth.Handler;
 
 public class ResetPasswordCommandHandler(
-    IIdentityService identity,
+    IAccountService accountService,
+    ICredentialService credentialService,
     IRefreshTokenRepository refreshTokens,
     IApiKeyRevoker apiKeys,
     ITokenVersionService versions,
@@ -22,7 +23,7 @@ public class ResetPasswordCommandHandler(
 {
     public async Task<Result<MessageResponse>> HandleAsync(ResetPasswordCommand command, CancellationToken cancellationToken)
     {
-        var user = await identity.FindByEmailAsync(command.Email);
+        var user = await accountService.FindByEmailAsync(command.Email);
         var entry = new AuditEntry(
             AuditAction.PasswordReset, user?.Id, user?.Email ?? command.Email, null, null,
             command.IpAddress, command.UserAgent, null, true);
@@ -58,7 +59,7 @@ public class ResetPasswordCommandHandler(
                 ErrorKind.Validation, "Invalid or expired token.", ErrorCodes.InvalidResetToken);
         }
 
-        var reset = await identity.ResetPasswordAsync(userId, command.Token, command.NewPassword);
+        var reset = await credentialService.ResetPasswordAsync(userId, command.Token, command.NewPassword);
 
         if (!reset.IsSuccess)
         {

@@ -31,6 +31,6 @@ public class AssistantController(
 
         var result = await chat.HandleAsync(command, cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 }
