@@ -25,7 +25,7 @@ public class ExplainAccessQueryHandler(
 
         if ((query.Check is null) == (query.Simulate is null))
         {
-            return Result<ExplainResponse>.Failure(ErrorKind.Validation, "Send exactly one of check or simulate.");
+            return Result<ExplainResponse>.Failure(ErrorKind.Validation, "Send exactly one of check or simulate.", ErrorCodes.InvalidExplainRequest);
         }
 
         var anonymizer = new AccessAnonymizer();
@@ -38,7 +38,7 @@ public class ExplainAccessQueryHandler(
 
             if (!outcome.IsSuccess)
             {
-                return Result<ExplainResponse>.Failure(outcome.Kind!.Value, outcome.Error!, outcome.Code);
+                return Result<ExplainResponse>.Failure(outcome.Kind!.Value, outcome.Error!, outcome.Code!);
             }
 
             kind = "access check";
@@ -52,7 +52,7 @@ public class ExplainAccessQueryHandler(
 
             if (!outcome.IsSuccess)
             {
-                return Result<ExplainResponse>.Failure(outcome.Kind!.Value, outcome.Error!, outcome.Code);
+                return Result<ExplainResponse>.Failure(outcome.Kind!.Value, outcome.Error!, outcome.Code!);
             }
 
             kind = "access simulation";

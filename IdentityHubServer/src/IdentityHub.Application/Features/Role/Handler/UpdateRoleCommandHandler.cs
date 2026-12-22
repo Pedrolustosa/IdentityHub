@@ -27,7 +27,7 @@ public class UpdateRoleCommandHandler(
 
         if (!allowed.IsSuccess)
         {
-            return Result<RoleDto>.Failure(allowed.Kind!.Value, allowed.Error!, allowed.Code);
+            return Result<RoleDto>.Failure(allowed.Kind!.Value, allowed.Error!, allowed.Code!);
         }
 
         IReadOnlyList<string> affected = [];
@@ -105,7 +105,7 @@ public class UpdateRoleCommandHandler(
     {
         if (role is null)
         {
-            return Result<RoleDto>.Failure(ErrorKind.NotFound, "Role not found.");
+            return Result<RoleDto>.Failure(ErrorKind.NotFound, "Role not found.", ErrorCodes.RoleNotFound);
         }
 
         var description = RoleRules.NormalizeDescription(command.Description);
@@ -120,7 +120,7 @@ public class UpdateRoleCommandHandler(
 
         if (invalid is not null)
         {
-            return Result<RoleDto>.Failure(invalid.Kind!.Value, invalid.Error!, invalid.Code);
+            return Result<RoleDto>.Failure(invalid.Kind!.Value, invalid.Error!, invalid.Code!);
         }
 
         if (await roleService.RoleNameExistsAsync(name, role.Id, cancellationToken))

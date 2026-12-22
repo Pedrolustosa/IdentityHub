@@ -37,7 +37,7 @@ public class RotateClientSecretCommandHandler(
 
         if (existing.Type != OidcClientType.Confidential)
         {
-            return Result<OidcClientSecretResponse>.Failure(ErrorKind.Validation, "Public clients do not have a secret.");
+            return Result<OidcClientSecretResponse>.Failure(ErrorKind.Validation, "Public clients do not have a secret.", ErrorCodes.PublicClientWithoutSecret);
         }
 
         var secret = OidcSecretGenerator.Generate();

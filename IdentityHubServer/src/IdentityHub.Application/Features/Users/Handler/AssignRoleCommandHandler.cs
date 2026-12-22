@@ -43,14 +43,14 @@ public class AssignRoleCommandHandler(
 
         if (!modify.IsSuccess)
         {
-            return Result<Unit>.Failure(modify.Kind!.Value, modify.Error!, modify.Code);
+            return Result<Unit>.Failure(modify.Kind!.Value, modify.Error!, modify.Code!);
         }
 
         var rolePermissions = await ResolveRolePermissionsAsync(role, cancellationToken);
 
         if (rolePermissions is null)
         {
-            var missing = Result<Unit>.Failure(ErrorKind.NotFound, "Role not found.");
+            var missing = Result<Unit>.Failure(ErrorKind.NotFound, "Role not found.", ErrorCodes.RoleNotFound);
             await failures.RecordAsync(missing, entry, cancellationToken);
             return missing;
         }
@@ -67,7 +67,7 @@ public class AssignRoleCommandHandler(
 
         if (!grant.IsSuccess)
         {
-            return Result<Unit>.Failure(grant.Kind!.Value, grant.Error!, grant.Code);
+            return Result<Unit>.Failure(grant.Kind!.Value, grant.Error!, grant.Code!);
         }
 
         var result = await transaction.ExecuteAsync(
@@ -90,7 +90,7 @@ public class AssignRoleCommandHandler(
 
         if (!result.IsSuccess)
         {
-            return Result<Unit>.Failure(result.Kind!.Value, result.Error!, result.Code);
+            return Result<Unit>.Failure(result.Kind!.Value, result.Error!, result.Code!);
         }
 
         await versions.IncrementForUserAsync(command.UserId, cancellationToken);

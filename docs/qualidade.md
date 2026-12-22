@@ -81,7 +81,7 @@ UPDATE_OPENAPI_SNAPSHOT=1 dotnet test --filter FullyQualifiedName~OpenApiContrac
 
 No PowerShell: `$env:UPDATE_OPENAPI_SNAPSHOT = "1"` antes do mesmo `dotnet test`, e `Remove-Item Env:UPDATE_OPENAPI_SNAPSHOT` depois.
 
-Os outros testes de contrato exigem, em toda operação: `summary` e `operationId` (`Controller_Action`) únicos, resposta de sucesso com schema quando há corpo, `401` e `403` quando há autorização, `429` quando há política de limite, e erros como `ProblemDetails` com `code` e `correlationId`. A lista de rotas anônimas está escrita no teste: uma rota anônima nova faz o teste falhar até alguém confirmá-la ali.
+Os outros testes de contrato exigem, em toda operação: `summary` e `operationId` (`Controller_Action`) únicos, resposta de sucesso com schema quando há corpo, `401` e `403` quando há autorização, `429` quando há política de limite, e erros como `ProblemDetails` com `code` e `correlationId`. Que todo erro tem mesmo `code` é garantido em três camadas, descritas em [Erros da API](erros.md#como-a-garantia-funciona): o compilador (`Result.Failure` exige o código), o código padrão por status para as respostas sem corpo e os testes de contrato (`ErrorContractTests`, `error-codes.spec.ts` e o E2E `error-contract.spec.ts`). A lista de rotas anônimas está escrita no teste: uma rota anônima nova faz o teste falhar até alguém confirmá-la ali.
 
 Como documentar uma action nova:
 
@@ -188,6 +188,7 @@ Fora do Windows, o `playwright.config.ts` pede o encerramento das duas APIs com 
 | `login-unknown-identifier-audit.spec.ts` | Logins falhos com e-mail inexistente (pela tela e pela API), com texto sem `@` e com texto que não é e-mail, vindos de um prefixo IPv6 aleatório: a auditoria (API e tela) mostra só o identificador mascarado (`t***@dominio`), o texto digitado nunca aparece, a partir do teto (`UnknownAccountAuditLimit = 5`) os eventos extras não aparecem e há exatamente um `LoginBlocked` com `security.login_flood_detected` para a conexão. Com o mascaramento desligado, o teste falha | SEC-17 |
 | `registration-closed.spec.ts` | Na instância fechada, o login esconde o link de cadastro, `/register` volta ao login com a mensagem e `register` responde o mesmo `403 registration_closed` para e-mail novo e existente; na instância aberta, o link e a tela continuam | SEC-08 |
 | `api-security-headers.spec.ts` | Cabeçalhos de segurança da API; nenhuma resposta (200, 401 e 404) traz `Server`, `X-Powered-By`, `X-AspNet-Version` ou `X-AspNetMvc-Version`; `ProblemDetails` com `code` e `correlationId` | SEC-16 |
+| `error-contract.spec.ts` | `401` sem token, com token inválido e com chave de API inválida trazem o mesmo `ProblemDetails` com `authentication_required` e `correlationId`, mantendo `WWW-Authenticate`; rota inexistente responde `404 not_found`; cadastro repetido responde `409 registration_conflict`. Sem `UseStatusCodePages`, o teste falha | QLD-04 |
 | `jit-access.spec.ts` | Acesso temporário aprovado passa a valer (após novo login); negado não concede nada | SEC-01 |
 | `support-contracts.spec.ts` | Vetores RFC 4226/6238 do helper TOTP e a CSP de `deployment.md` igual à servida nos testes | — |
 
@@ -241,6 +242,7 @@ Riscos que ficam, e por quê:
 ### Estado após a quarta auditoria
 
 - **SEC-17 (resolvido):** login falho com conta inexistente grava o identificador mascarado, e só as primeiras `UnknownAccountAuditLimit` falhas por conexão e janela viram evento. O mesmo mascaramento vale para `forgot-password` e `reset-password` com e-mail inexistente. Ver [What a failed sign-in records](authentication.md#what-a-failed-sign-in-records).
+- **QLD-04 (resolvido):** toda resposta de erro traz `code` e `correlationId`. `Result.Failure` exige o código, os 63 pontos que não tinham código ganharam um do catálogo `ErrorCodes`, e as respostas sem corpo (`401`, `403`, `404`, `405`, `413`, `415`, `500`) viram `ProblemDetails` com o código do status. O `401` tem o mesmo corpo para qualquer causa (`authentication_required`). Ver [Erros da API](erros.md).
 - **OPS-05 (resolvido):** `LoginThrottles` tem teto (`MaxEntries`), limpeza oportunista em lote e remoção das linhas antigas sem bloqueio vigente. Ver [Tabela de bloqueio de login](operacao.md#tabela-de-bloqueio-de-login).
 
 O que continua:
@@ -248,4 +250,6 @@ O que continua:
 - **Eventos antigos com o identificador cru**: a cadeia HMAC não permite reescrevê-los.
 - **Atacante com muitos prefixos**: cada conexão nova ganha o próprio teto de auditoria e consome linhas de bloqueio (duas por conexão no pior caso) até `MaxEntries`; o que o segura é o limite de requisições por conexão.
 - **Uma diferença de tempo depois do teto**: passada a cota de uma conexão, um login com conta inexistente deixa de gravar um evento de auditoria que um login com conta existente ainda grava. Os dois caminhos fazem a mesma consulta ao contador, mas não a mesma escrita na auditoria. A diferença é de uma inserção no SQLite, pequena perto do hash da senha, e só aparece para quem já passou do teto naquela conexão.
+- **Erros fora do contrato `ProblemDetails`**: os endpoints do protocolo OIDC (`/connect/*`) respondem no formato OAuth 2.0 do OpenIddict, e `/health/*` no formato do health check. Os dois seguem as próprias especificações e ficam fora de [Erros da API](erros.md).
+- **`500` sem teste por HTTP**: o código `internal_error` é verificado na tabela de status, mas nenhum teste provoca uma exceção real numa rota.
 - **`forgot-password` sem teto por conexão**: o identificador é mascarado, mas cada pedido com e-mail inexistente ainda grava um evento; o limite é o de requisições por conexão.

@@ -24,7 +24,7 @@ public class SetRolePermissionsCommandHandler(
 
         if (role is null)
         {
-            return Result<RoleDto>.Failure(ErrorKind.NotFound, "Role not found.");
+            return Result<RoleDto>.Failure(ErrorKind.NotFound, "Role not found.", ErrorCodes.RoleNotFound);
         }
 
         var requested = command.Permissions
@@ -62,7 +62,7 @@ public class SetRolePermissionsCommandHandler(
 
         if (!allowed.IsSuccess)
         {
-            return Result<RoleDto>.Failure(allowed.Kind!.Value, allowed.Error!, allowed.Code);
+            return Result<RoleDto>.Failure(allowed.Kind!.Value, allowed.Error!, allowed.Code!);
         }
 
         var grant = await privilege.EnsureCanGrantPermanentlyAsync(
@@ -77,7 +77,7 @@ public class SetRolePermissionsCommandHandler(
 
         if (!grant.IsSuccess)
         {
-            return Result<RoleDto>.Failure(grant.Kind!.Value, grant.Error!, grant.Code);
+            return Result<RoleDto>.Failure(grant.Kind!.Value, grant.Error!, grant.Code!);
         }
 
         var owns = await privilege.EnsureOwnsAsync(
@@ -85,7 +85,7 @@ public class SetRolePermissionsCommandHandler(
 
         if (!owns.IsSuccess)
         {
-            return Result<RoleDto>.Failure(owns.Kind!.Value, owns.Error!, owns.Code);
+            return Result<RoleDto>.Failure(owns.Kind!.Value, owns.Error!, owns.Code!);
         }
 
         IReadOnlyList<string> affected = [];

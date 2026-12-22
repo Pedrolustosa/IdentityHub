@@ -17,7 +17,7 @@ public class RevokeSessionCommandHandler(
             {
                 if (!await refreshTokens.RevokeSessionAsync(command.UserId, command.SessionId, token))
                 {
-                    return Result<Unit>.Failure(ErrorKind.NotFound, "Session not found.");
+                    return Result<Unit>.Failure(ErrorKind.NotFound, "Session not found.", ErrorCodes.SessionNotFound);
                 }
 
                 await refreshTokens.SaveChangesAsync(token);

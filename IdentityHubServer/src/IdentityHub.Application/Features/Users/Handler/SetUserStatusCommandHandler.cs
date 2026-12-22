@@ -46,7 +46,7 @@ public class SetUserStatusCommandHandler(
 
         if (!modify.IsSuccess)
         {
-            return Result<UserListItemDto>.Failure(modify.Kind!.Value, modify.Error!, modify.Code);
+            return Result<UserListItemDto>.Failure(modify.Kind!.Value, modify.Error!, modify.Code!);
         }
 
         var changed = await transaction.ExecuteWithEntriesAsync(
@@ -59,7 +59,7 @@ public class SetUserStatusCommandHandler(
             cancellationToken);
         var result = changed.IsSuccess
             ? Result<UserListItemDto>.Success(changed.Value!.User)
-            : Result<UserListItemDto>.Failure(changed.Kind!.Value, changed.Error!, changed.Code);
+            : Result<UserListItemDto>.Failure(changed.Kind!.Value, changed.Error!, changed.Code!);
 
         if (result.IsSuccess)
         {
@@ -91,7 +91,7 @@ public class SetUserStatusCommandHandler(
 
             if (user is null)
             {
-                return Result<StatusChange>.Failure(ErrorKind.NotFound, "User not found.");
+                return Result<StatusChange>.Failure(ErrorKind.NotFound, "User not found.", ErrorCodes.UserNotFound);
             }
 
             if (user.Roles.Contains(Roles.Admin) && await accountService.CountActiveAdminsAsync(command.UserId) == 0)
@@ -105,7 +105,7 @@ public class SetUserStatusCommandHandler(
 
         if (!result.IsSuccess)
         {
-            return Result<StatusChange>.Failure(result.Kind!.Value, result.Error!, result.Code);
+            return Result<StatusChange>.Failure(result.Kind!.Value, result.Error!, result.Code!);
         }
 
         await versions.IncrementForUserAsync(command.UserId, cancellationToken);

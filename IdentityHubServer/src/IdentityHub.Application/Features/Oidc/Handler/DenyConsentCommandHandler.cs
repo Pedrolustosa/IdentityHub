@@ -16,7 +16,7 @@ public class DenyConsentCommandHandler(IOidcClientService clients, IAuditService
 
         if (!validation.IsSuccess)
         {
-            return Result<DenyConsentResponse>.Failure(validation.Kind!.Value, validation.Error!, validation.Code);
+            return Result<DenyConsentResponse>.Failure(validation.Kind!.Value, validation.Error!, validation.Code!);
         }
 
         var redirectUri = command.Request.RedirectUri!;

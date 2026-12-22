@@ -36,7 +36,7 @@ public class Result
 
     public static Result Success() => new(true, null, null, null);
 
-    public static Result Failure(ErrorKind kind, string error, string? code = null) => new(false, kind, error, code);
+    public static Result Failure(ErrorKind kind, string error, string code) => new(false, kind, error, code);
 
     public static Result Throttled(TimeSpan retryAfter, string error, string code) =>
         new(false, ErrorKind.TooManyRequests, error, code, retryAfter);
@@ -58,7 +58,7 @@ public class Result<T> : Result
 
     public static Result<T> Success(T value) => new(value);
 
-    public new static Result<T> Failure(ErrorKind kind, string error, string? code = null) => new(kind, error, code);
+    public new static Result<T> Failure(ErrorKind kind, string error, string code) => new(kind, error, code);
 
     public new static Result<T> Throttled(TimeSpan retryAfter, string error, string code) =>
         new(ErrorKind.TooManyRequests, error, code, retryAfter);

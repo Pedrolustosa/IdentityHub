@@ -46,12 +46,12 @@ public class AccessInspector(IAccessSnapshotReader reader)
         if (changes.Count is 0 or > MaxChanges)
         {
             return Result<AccessSimulationOutcome>.Failure(
-                ErrorKind.Validation, $"Send between 1 and {MaxChanges} changes.");
+                ErrorKind.Validation, $"Send between 1 and {MaxChanges} changes.", ErrorCodes.InvalidSimulationChanges);
         }
 
         if (changes.Any(change => !ScenarioChangeTypes.IsKnown(change.Type)))
         {
-            return Result<AccessSimulationOutcome>.Failure(ErrorKind.Validation, "Unknown change type.");
+            return Result<AccessSimulationOutcome>.Failure(ErrorKind.Validation, "Unknown change type.", ErrorCodes.UnknownChangeType);
         }
 
         var roles = await reader.LoadRolesAsync(cancellationToken);

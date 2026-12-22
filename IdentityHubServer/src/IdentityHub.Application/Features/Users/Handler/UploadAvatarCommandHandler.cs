@@ -48,7 +48,7 @@ public class UploadAvatarCommandHandler(
 
         if (!validation.IsValid)
         {
-            return Result<UserDto>.Failure(ErrorKind.Validation, "The image is not valid.", validation.ErrorCode);
+            return Result<UserDto>.Failure(ErrorKind.Validation, "The image is not valid.", validation.ErrorCode!);
         }
 
         var previous = await profileService.GetAvatarAsync(command.UserId);
@@ -62,7 +62,7 @@ public class UploadAvatarCommandHandler(
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             await TryDeleteAsync(fileName, cancellationToken);
-            return Result<UserDto>.Failure(ErrorKind.Unavailable, "The image could not be saved.");
+            return Result<UserDto>.Failure(ErrorKind.Unavailable, "The image could not be saved.", ErrorCodes.AvatarStorageUnavailable);
         }
 
         var updated = await profileService.SetAvatarAsync(command.UserId, fileName, timeProvider.GetUtcNow().UtcDateTime);

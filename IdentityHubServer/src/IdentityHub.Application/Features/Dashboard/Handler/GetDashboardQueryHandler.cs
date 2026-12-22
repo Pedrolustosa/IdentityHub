@@ -22,7 +22,7 @@ public class GetDashboardQueryHandler(IDashboardReader reader, IMemoryCache cach
         if (!DashboardPeriods.Allowed.Contains(query.Days))
         {
             return Result<DashboardResponse>.Failure(
-                ErrorKind.Validation, $"'days' must be one of: {string.Join(", ", DashboardPeriods.Allowed)}.");
+                ErrorKind.Validation, $"'days' must be one of: {string.Join(", ", DashboardPeriods.Allowed)}.", ErrorCodes.InvalidDashboardPeriod);
         }
 
         var response = await cache.GetOrCreateAsync(

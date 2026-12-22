@@ -32,7 +32,7 @@ public partial class IdentityService
 
         return errors.Count == 0
             ? Result.Success()
-            : Result.Failure(ErrorKind.Validation, JoinErrors(IdentityResult.Failed([.. errors])));
+            : Result.Failure(ErrorKind.Validation, JoinErrors(IdentityResult.Failed([.. errors])), ErrorCodes.PasswordPolicy);
     }
 
     public Task<Result> VerifyCurrentPasswordAsync(
@@ -54,7 +54,7 @@ public partial class IdentityService
 
         if (user is null)
         {
-            return Result.Failure(ErrorKind.NotFound, "User not found.");
+            return Result.Failure(ErrorKind.NotFound, "User not found.", ErrorCodes.UserNotFound);
         }
 
         var mustChangePassword = user.MustChangePassword;
@@ -74,7 +74,7 @@ public partial class IdentityService
         return Result.Failure(
             ErrorKind.Validation,
             JoinErrors(changed),
-            changed.Errors.Any(error => error.Code == mismatch) ? ErrorCodes.InvalidPassword : null);
+            changed.Errors.Any(error => error.Code == mismatch) ? ErrorCodes.InvalidPassword : ErrorCodes.PasswordPolicy);
     }
 
     public async Task<string?> GeneratePasswordResetTokenAsync(string userId)
@@ -111,7 +111,7 @@ public partial class IdentityService
 
         return reset.Errors.Any(error => error.Code == invalidToken)
             ? Result.Failure(ErrorKind.Validation, "Invalid or expired token.", ErrorCodes.InvalidResetToken)
-            : Result.Failure(ErrorKind.Validation, JoinErrors(reset));
+            : Result.Failure(ErrorKind.Validation, JoinErrors(reset), ErrorCodes.PasswordPolicy);
     }
 
     public async Task<bool> IsLockedOutAsync(string userId)

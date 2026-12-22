@@ -55,6 +55,6 @@ public class RemoveAvatarCommandHandler(
 
         return updated.IsSuccess
             ? Result<Unit>.Success(Unit.Value)
-            : Result<Unit>.Failure(updated.Kind!.Value, updated.Error!, updated.Code);
+            : Result<Unit>.Failure(updated.Kind!.Value, updated.Error!, updated.Code!);
     }
 }

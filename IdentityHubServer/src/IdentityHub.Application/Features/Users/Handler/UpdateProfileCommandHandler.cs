@@ -23,7 +23,7 @@ public class UpdateProfileCommandHandler(
 
         return result.IsSuccess
             ? Result<UserDto>.Success(result.Value.User)
-            : Result<UserDto>.Failure(result.Kind!.Value, result.Error!, result.Code);
+            : Result<UserDto>.Failure(result.Kind!.Value, result.Error!, result.Code!);
     }
 
     private async Task<Result<(UserDto User, string? ChangedFields)>> ExecuteAsync(
@@ -34,7 +34,7 @@ public class UpdateProfileCommandHandler(
 
         return result.IsSuccess
             ? Result<(UserDto, string?)>.Success((result.Value!, ChangedFields(before, result.Value!)))
-            : Result<(UserDto, string?)>.Failure(result.Kind!.Value, result.Error!, result.Code);
+            : Result<(UserDto, string?)>.Failure(result.Kind!.Value, result.Error!, result.Code!);
     }
 
     private static string? ChangedFields(UserDto? before, UserDto after)

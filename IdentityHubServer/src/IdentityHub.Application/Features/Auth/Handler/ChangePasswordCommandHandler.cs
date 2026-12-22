@@ -57,7 +57,7 @@ public class ChangePasswordCommandHandler(
             cancellationToken);
         var result = revoked.IsSuccess
             ? Result<Unit>.Success(Unit.Value)
-            : Result<Unit>.Failure(revoked.Kind!.Value, revoked.Error!, revoked.Code);
+            : Result<Unit>.Failure(revoked.Kind!.Value, revoked.Error!, revoked.Code!);
 
         if (result.IsSuccess)
         {
@@ -79,7 +79,7 @@ public class ChangePasswordCommandHandler(
 
         if (!changed.IsSuccess)
         {
-            return Result<ApiKeyRevocation>.Failure(changed.Kind!.Value, changed.Error!, changed.Code);
+            return Result<ApiKeyRevocation>.Failure(changed.Kind!.Value, changed.Error!, changed.Code!);
         }
 
         await refreshTokens.RevokeAllForUserAsync(command.UserId, cancellationToken);

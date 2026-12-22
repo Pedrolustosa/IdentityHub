@@ -28,7 +28,7 @@ public class ListPermissionHoldersQueryHandler(IAccessSnapshotReader reader)
 
         if (query.Page < 1 || query.PageSize is < 1 or > MaxPageSize)
         {
-            return Result<PagedResponse<PermissionHolderDto>>.Failure(ErrorKind.Validation, "Invalid page.");
+            return Result<PagedResponse<PermissionHolderDto>>.Failure(ErrorKind.Validation, "Invalid page.", ErrorCodes.InvalidPage);
         }
 
         var roles = await reader.LoadRolesAsync(cancellationToken);

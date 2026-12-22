@@ -381,7 +381,7 @@ public sealed class RefreshCookieEndpointTests : IDisposable
         public Task<Result<AuthTokens>> HandleAsync(RefreshTokenCommand command, CancellationToken cancellationToken) =>
             throws
                 ? throw new InvalidOperationException("Simulated failure.")
-                : Task.FromResult(Result<AuthTokens>.Failure(ErrorKind.Unavailable, "Simulated outage."));
+                : Task.FromResult(Result<AuthTokens>.Failure(ErrorKind.Unavailable, "Simulated outage.", ErrorCodes.SessionValidationUnavailable));
     }
 
     public sealed class CountingCookie(IRefreshCookie inner, CountingCookie.Counter reads) : IRefreshCookie

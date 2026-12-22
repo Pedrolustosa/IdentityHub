@@ -22,7 +22,7 @@ public class DeleteRoleCommandHandler(
         var role = await roleService.FindRoleByIdAsync(command.RoleId, cancellationToken);
         if (role is null)
         {
-            return Result<Unit>.Failure(ErrorKind.NotFound, "Role not found.");
+            return Result<Unit>.Failure(ErrorKind.NotFound, "Role not found.", ErrorCodes.RoleNotFound);
         }
 
         var entry = new AuditEntry(
@@ -39,7 +39,7 @@ public class DeleteRoleCommandHandler(
 
         if (!allowed.IsSuccess)
         {
-            return Result<Unit>.Failure(allowed.Kind!.Value, allowed.Error!, allowed.Code);
+            return Result<Unit>.Failure(allowed.Kind!.Value, allowed.Error!, allowed.Code!);
         }
 
         IReadOnlyList<string> affected = [];
@@ -88,7 +88,7 @@ public class DeleteRoleCommandHandler(
 
         if (!deleted.IsSuccess)
         {
-            return Result<Unit>.Failure(deleted.Kind!.Value, deleted.Error!, deleted.Code);
+            return Result<Unit>.Failure(deleted.Kind!.Value, deleted.Error!, deleted.Code!);
         }
 
         return Result<Unit>.Success(Unit.Value);

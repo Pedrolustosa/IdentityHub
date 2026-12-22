@@ -33,7 +33,7 @@ public class OidcSessionController(
             || !await accountService.IsActiveAsync(userId)
             || await credentialService.IsLockedOutAsync(userId))
         {
-            return this.ToProblem(Result.Failure(ErrorKind.Forbidden, "This account cannot start a session."));
+            return this.ToProblem(Result.Failure(ErrorKind.Forbidden, "This account cannot start a session.", ErrorCodes.SessionNotAllowed));
         }
 
         var now = timeProvider.GetUtcNow();

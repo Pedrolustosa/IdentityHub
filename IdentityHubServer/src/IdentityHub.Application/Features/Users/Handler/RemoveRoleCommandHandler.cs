@@ -36,7 +36,7 @@ public class RemoveRoleCommandHandler(
 
         if (!modify.IsSuccess)
         {
-            return Result<Unit>.Failure(modify.Kind!.Value, modify.Error!, modify.Code);
+            return Result<Unit>.Failure(modify.Kind!.Value, modify.Error!, modify.Code!);
         }
 
         if (!string.Equals(role, Roles.Admin, StringComparison.OrdinalIgnoreCase))
@@ -50,7 +50,7 @@ public class RemoveRoleCommandHandler(
 
             if (!owns.IsSuccess)
             {
-                return Result<Unit>.Failure(owns.Kind!.Value, owns.Error!, owns.Code);
+                return Result<Unit>.Failure(owns.Kind!.Value, owns.Error!, owns.Code!);
             }
         }
 
@@ -99,7 +99,7 @@ public class RemoveRoleCommandHandler(
 
         if (!result.IsSuccess)
         {
-            return Result<Unit>.Failure(result.Kind!.Value, result.Error!, result.Code);
+            return Result<Unit>.Failure(result.Kind!.Value, result.Error!, result.Code!);
         }
 
         await versions.IncrementForUserAsync(command.UserId, cancellationToken);

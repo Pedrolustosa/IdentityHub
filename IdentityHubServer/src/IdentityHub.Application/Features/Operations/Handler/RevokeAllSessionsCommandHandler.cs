@@ -19,7 +19,7 @@ public class RevokeAllSessionsCommandHandler(
     {
         if (command is { KeepCurrentSession: true, CurrentSessionId: null })
         {
-            return Result<Unit>.Failure(ErrorKind.Unauthorized, "Current session could not be identified.");
+            return Result<Unit>.Failure(ErrorKind.Unauthorized, "Current session could not be identified.", ErrorCodes.SessionNotIdentified);
         }
 
         var revoked = await transaction.ExecuteWithEntriesAsync(
@@ -41,7 +41,7 @@ public class RevokeAllSessionsCommandHandler(
             cancellationToken);
         var result = revoked.IsSuccess
             ? Result<Unit>.Success(Unit.Value)
-            : Result<Unit>.Failure(revoked.Kind!.Value, revoked.Error!, revoked.Code);
+            : Result<Unit>.Failure(revoked.Kind!.Value, revoked.Error!, revoked.Code!);
 
         if (result.IsSuccess)
         {

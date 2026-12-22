@@ -261,6 +261,7 @@ Each `*.spec.ts` sits next to the file it tests, shared helpers live in `src/tes
 | [OpenID Connect](docs/openid-connect.md) | Registering apps, endpoints, scopes, test with curl |
 | [Client app](docs/client-app.md) | Profile picture, PWA, notifications, theme, languages |
 | [Development](docs/development.md) | Tests, CI, dependencies, GitHub settings |
+| [API errors](docs/erros.md) (in Portuguese) | Error format, every `code` with its status and screen text, stability rules |
 | [Quality](docs/qualidade.md) (in Portuguese) | Lint, formatting, coverage floors, OpenAPI snapshot, locked restore, pinned Actions |
 
 ## Author and support

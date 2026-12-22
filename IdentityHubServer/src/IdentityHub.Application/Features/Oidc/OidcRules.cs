@@ -23,7 +23,7 @@ public static class OidcRules
 
         if (name.Length is < 3 or > 80)
         {
-            return Result<OidcClientData>.Failure(ErrorKind.Validation, "The display name must have between 3 and 80 characters.");
+            return Result<OidcClientData>.Failure(ErrorKind.Validation, "The display name must have between 3 and 80 characters.", ErrorCodes.InvalidDisplayName);
         }
 
         if (!RedirectUriValidator.IsValidList(redirectUris, 1, MaxRedirectUris)

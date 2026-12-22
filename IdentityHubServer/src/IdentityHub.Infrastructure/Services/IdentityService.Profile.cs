@@ -20,7 +20,7 @@ public partial class IdentityService
 
         if (user is null)
         {
-            return Result<UserDto>.Failure(ErrorKind.NotFound, "User not found.");
+            return Result<UserDto>.Failure(ErrorKind.NotFound, "User not found.", ErrorCodes.UserNotFound);
         }
 
         user.AvatarFileName = fileName;
@@ -30,7 +30,7 @@ public partial class IdentityService
 
         return updated.Succeeded
             ? Result<UserDto>.Success(await ToDtoAsync(user))
-            : Result<UserDto>.Failure(ErrorKind.Validation, JoinErrors(updated));
+            : Result<UserDto>.Failure(ErrorKind.Validation, JoinErrors(updated), ErrorCodes.AccountUpdateRejected);
     }
 
     public async Task<Result<UserDto>> UpdateProfileAsync(string userId, string fullName, string? phoneNumber)
@@ -39,7 +39,7 @@ public partial class IdentityService
 
         if (user is null)
         {
-            return Result<UserDto>.Failure(ErrorKind.NotFound, "User not found.");
+            return Result<UserDto>.Failure(ErrorKind.NotFound, "User not found.", ErrorCodes.UserNotFound);
         }
 
         user.FullName = fullName;
@@ -49,6 +49,6 @@ public partial class IdentityService
 
         return updated.Succeeded
             ? Result<UserDto>.Success(await ToDtoAsync(user))
-            : Result<UserDto>.Failure(ErrorKind.Validation, JoinErrors(updated));
+            : Result<UserDto>.Failure(ErrorKind.Validation, JoinErrors(updated), ErrorCodes.AccountUpdateRejected);
     }
 }

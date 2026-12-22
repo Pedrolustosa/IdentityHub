@@ -71,7 +71,7 @@ public partial class IdentityService
 
         return created.Succeeded
             ? Result<RoleDto>.Success(ToRoleDto(role, 0, []))
-            : Result<RoleDto>.Failure(ErrorKind.Validation, JoinErrors(created));
+            : Result<RoleDto>.Failure(ErrorKind.Validation, JoinErrors(created), CodeOf(created, ErrorCodes.RoleUpdateRejected));
     }
 
     public async Task<Result<RoleDto>> UpdateRoleAsync(
@@ -82,7 +82,7 @@ public partial class IdentityService
 
         if (role is null)
         {
-            return Result<RoleDto>.Failure(ErrorKind.NotFound, "Role not found.");
+            return Result<RoleDto>.Failure(ErrorKind.NotFound, "Role not found.", ErrorCodes.RoleNotFound);
         }
 
         role.Name = name;
@@ -94,7 +94,7 @@ public partial class IdentityService
 
         if (!updated.Succeeded)
         {
-            return Result<RoleDto>.Failure(ErrorKind.Validation, JoinErrors(updated));
+            return Result<RoleDto>.Failure(ErrorKind.Validation, JoinErrors(updated), CodeOf(updated, ErrorCodes.RoleUpdateRejected));
         }
 
         var dto = await FindRoleByIdAsync(role.Id, cancellationToken);
@@ -121,12 +121,12 @@ public partial class IdentityService
 
         if (role is null)
         {
-            return Result.Failure(ErrorKind.NotFound, "Role not found.");
+            return Result.Failure(ErrorKind.NotFound, "Role not found.", ErrorCodes.RoleNotFound);
         }
 
         var deleted = await roleManager.DeleteAsync(role);
 
-        return deleted.Succeeded ? Result.Success() : Result.Failure(ErrorKind.Validation, JoinErrors(deleted));
+        return deleted.Succeeded ? Result.Success() : Result.Failure(ErrorKind.Validation, JoinErrors(deleted), ErrorCodes.RoleUpdateRejected);
     }
 
     private RoleDto ToRoleDto(ApplicationRole role, int userCount, IEnumerable<string> permissions)

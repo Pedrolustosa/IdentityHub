@@ -76,7 +76,7 @@ public partial class IdentityService
 
         if (user is null)
         {
-            return Result<UserListItemDto>.Failure(ErrorKind.NotFound, "User not found.");
+            return Result<UserListItemDto>.Failure(ErrorKind.NotFound, "User not found.", ErrorCodes.UserNotFound);
         }
 
         if (!isActive)
@@ -85,7 +85,7 @@ public partial class IdentityService
 
             if (!enabled.Succeeded)
             {
-                return Result<UserListItemDto>.Failure(ErrorKind.Validation, JoinErrors(enabled));
+                return Result<UserListItemDto>.Failure(ErrorKind.Validation, JoinErrors(enabled), ErrorCodes.AccountUpdateRejected);
             }
         }
 
@@ -93,7 +93,7 @@ public partial class IdentityService
 
         if (!updated.Succeeded)
         {
-            return Result<UserListItemDto>.Failure(ErrorKind.Validation, JoinErrors(updated));
+            return Result<UserListItemDto>.Failure(ErrorKind.Validation, JoinErrors(updated), ErrorCodes.AccountUpdateRejected);
         }
 
         var roles = await userManager.GetRolesAsync(user);
@@ -135,7 +135,7 @@ public partial class IdentityService
     {
         if (await userManager.FindByEmailAsync(email) is not null)
         {
-            return Result<UserDto>.Failure(ErrorKind.Conflict, "Email already registered.");
+            return Result<UserDto>.Failure(ErrorKind.Conflict, "Email already registered.", ErrorCodes.RegistrationConflict);
         }
 
         if (!await roleManager.RoleExistsAsync(role))
@@ -155,7 +155,7 @@ public partial class IdentityService
 
         if (!created.Succeeded)
         {
-            return Result<UserDto>.Failure(ErrorKind.Validation, JoinErrors(created));
+            return Result<UserDto>.Failure(ErrorKind.Validation, JoinErrors(created), CodeOf(created, ErrorCodes.AccountUpdateRejected));
         }
 
         var added = await userManager.AddToRoleAsync(user, role);
@@ -163,7 +163,7 @@ public partial class IdentityService
         if (!added.Succeeded)
         {
             await userManager.DeleteAsync(user);
-            return Result<UserDto>.Failure(ErrorKind.Validation, JoinErrors(added));
+            return Result<UserDto>.Failure(ErrorKind.Validation, JoinErrors(added), ErrorCodes.RoleAssignmentRejected);
         }
 
         return Result<UserDto>.Success(await ToDtoAsync(user));
@@ -211,12 +211,12 @@ public partial class IdentityService
 
         if (user is null)
         {
-            return Result.Failure(ErrorKind.NotFound, "User not found.");
+            return Result.Failure(ErrorKind.NotFound, "User not found.", ErrorCodes.UserNotFound);
         }
 
         if (!await roleManager.RoleExistsAsync(role))
         {
-            return Result.Failure(ErrorKind.NotFound, "Role not found.");
+            return Result.Failure(ErrorKind.NotFound, "Role not found.", ErrorCodes.RoleNotFound);
         }
 
         if (await userManager.IsInRoleAsync(user, role))
@@ -226,7 +226,7 @@ public partial class IdentityService
 
         var added = await userManager.AddToRoleAsync(user, role);
 
-        return added.Succeeded ? Result.Success() : Result.Failure(ErrorKind.Validation, JoinErrors(added));
+        return added.Succeeded ? Result.Success() : Result.Failure(ErrorKind.Validation, JoinErrors(added), ErrorCodes.RoleAssignmentRejected);
     }
 
     public async Task<Result> RemoveFromRoleAsync(string userId, string role)
@@ -235,12 +235,12 @@ public partial class IdentityService
 
         if (user is null)
         {
-            return Result.Failure(ErrorKind.NotFound, "User not found.");
+            return Result.Failure(ErrorKind.NotFound, "User not found.", ErrorCodes.UserNotFound);
         }
 
         if (!await roleManager.RoleExistsAsync(role))
         {
-            return Result.Failure(ErrorKind.NotFound, "Role not found.");
+            return Result.Failure(ErrorKind.NotFound, "Role not found.", ErrorCodes.RoleNotFound);
         }
 
         if (!await userManager.IsInRoleAsync(user, role))
@@ -250,6 +250,6 @@ public partial class IdentityService
 
         var removed = await userManager.RemoveFromRoleAsync(user, role);
 
-        return removed.Succeeded ? Result.Success() : Result.Failure(ErrorKind.Validation, JoinErrors(removed));
+        return removed.Succeeded ? Result.Success() : Result.Failure(ErrorKind.Validation, JoinErrors(removed), ErrorCodes.RoleAssignmentRejected);
     }
 }

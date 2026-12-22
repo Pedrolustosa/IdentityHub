@@ -31,5 +31,5 @@ public class GetAvatarQueryHandler(IProfileService profileService, IFileStorage 
             : Result<AvatarFileDto>.Success(new AvatarFileDto(content, contentType, stored.UpdatedAt.Ticks));
     }
 
-    private static Result<AvatarFileDto> NotFound() => Result<AvatarFileDto>.Failure(ErrorKind.NotFound, "Avatar not found.");
+    private static Result<AvatarFileDto> NotFound() => Result<AvatarFileDto>.Failure(ErrorKind.NotFound, "Avatar not found.", ErrorCodes.AvatarNotFound);
 }
