@@ -14,7 +14,7 @@ public class CheckAccessQueryHandler(AccessInspector inspector) : IQueryHandler<
 
         if (!outcome.IsSuccess)
         {
-            return Result<CheckAccessResponse>.Failure(outcome.Kind!.Value, outcome.Error!, outcome.Code);
+            return Result<CheckAccessResponse>.Failure(outcome.Kind!.Value, outcome.Error!, outcome.Code!);
         }
 
         var result = outcome.Value!.Result;

@@ -14,6 +14,7 @@ Sign-in, password reset, two-factor authentication, sessions and API keys.
 - [Two-factor authentication](#two-factor-authentication)
 - [Sessions](#sessions)
   - [Session revocation](#session-revocation)
+  - [Unauthenticated requests](#unauthenticated-requests)
   - [Provider session and relying-party tokens](#provider-session-and-relying-party-tokens)
 - [Armazenamento de tokens no cliente](#armazenamento-de-tokens-no-cliente)
   - [Refresh cookie](#refresh-cookie)
@@ -276,6 +277,23 @@ The client app already handles the three. Both `401` responses carry `WWW-Authen
 - The check covers the tokens of the IdentityHub API. Tokens issued to other apps through [OpenID Connect](openid-connect.md#token-lifetimes) are not affected and follow their own lifetimes.
 - [API keys](#api-keys) do not use this cache: the key and its owner are read from the database on every request, so revoking a key or deactivating its owner is also immediate.
 - Access tokens issued before this check existed have no `tv` claim. They are refused as `token_outdated` and renewed once, without a new sign-in.
+
+### Unauthenticated requests
+
+A request without a token, with a malformed token, with a bad signature, with an expired token or with an unknown API key gets the same `401` body, so the answer does not say which check failed:
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+  "title": "Unauthorized",
+  "status": 401,
+  "code": "authentication_required",
+  "correlationId": "…",
+  "traceId": "…"
+}
+```
+
+`WWW-Authenticate` is unchanged: `Bearer` without a token, and `Bearer error="invalid_token"` (with `error_description` for a bad signature or an expired token) for a rejected JWT. A rejected API key has no `WWW-Authenticate`. The `401` answers with their own code (`token_outdated`, `session_revoked`, `invalid_credentials`, `refresh_token_missing`, `refresh_token_reused`) keep it. A signed-in request without the permission gets `403` with `permission_denied`; a read-only API key on a write route gets `403` with `api_key_read_only`. Every code is listed in [API errors](erros.md) (in Portuguese).
 
 ### Provider session and relying-party tokens
 

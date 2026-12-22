@@ -90,7 +90,7 @@ public class RemoveRoleCommandHandlerTests
     public async Task RemoveUnknownRole_ReturnsNotFound()
     {
         accountService.Setup(service => service.RemoveFromRoleAsync("user-1", "Ghost"))
-            .ReturnsAsync(Result.Failure(ErrorKind.NotFound, "Role not found."));
+            .ReturnsAsync(Result.Failure(ErrorKind.NotFound, "Role not found.", ErrorCodes.RoleNotFound));
 
         var result = await CreateHandler().HandleAsync(
             Command("user-1", "Ghost", "manager-1", false), CancellationToken.None);

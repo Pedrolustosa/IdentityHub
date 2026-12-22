@@ -88,7 +88,7 @@ public class RegisterCommandHandlerTests
     {
         accountService.Setup(service => service.CreateUserAsync(
                 It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string>(), It.IsAny<string>()))
-            .ReturnsAsync(Result<UserDto>.Failure(ErrorKind.Conflict, "Email already registered."));
+            .ReturnsAsync(Result<UserDto>.Failure(ErrorKind.Conflict, "Email already registered.", ErrorCodes.RegistrationConflict));
 
         var command = new RegisterCommand("Test User", "test@identityhub.dev", null, "Password1", "User", null, null);
 

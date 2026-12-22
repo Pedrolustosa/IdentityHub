@@ -318,7 +318,7 @@ public class RefreshTokenCommandHandlerTests : IDisposable
             new RefreshTokenCommand(plaintext, null, null), CancellationToken.None);
 
         Assert.Equal(ErrorKind.Unauthorized, result.Kind);
-        Assert.Null(result.Code);
+        Assert.Equal(ErrorCodes.InvalidRefreshToken, result.Code);
         transaction.VerifyNoOtherCalls();
         sessions.VerifyNoOtherCalls();
         Assert.Equal("expired", telemetry.Single(MetricNames.Refresh).Tag(MetricNames.ResultTag));

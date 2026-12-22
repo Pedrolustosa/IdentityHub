@@ -187,7 +187,7 @@ public class RefreshTokenCommandHandler(
 
         if (!result.IsSuccess)
         {
-            return Result<AuthTokens>.Failure(result.Kind!.Value, result.Error!, result.Code);
+            return Result<AuthTokens>.Failure(result.Kind!.Value, result.Error!, result.Code!);
         }
 
         return Result<AuthTokens>.Failure(
@@ -197,5 +197,5 @@ public class RefreshTokenCommandHandler(
     }
 
     private static Result<AuthTokens> Invalid() =>
-        Result<AuthTokens>.Failure(ErrorKind.Unauthorized, "Invalid refresh token.");
+        Result<AuthTokens>.Failure(ErrorKind.Unauthorized, "Invalid refresh token.", ErrorCodes.InvalidRefreshToken);
 }

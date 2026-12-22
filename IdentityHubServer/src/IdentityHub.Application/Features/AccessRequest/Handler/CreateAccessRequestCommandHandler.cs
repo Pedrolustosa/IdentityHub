@@ -52,7 +52,7 @@ public class CreateAccessRequestCommandHandler(
         {
             return (Result<AccessRequestDto>.Failure(
                 ErrorKind.Validation,
-                $"The reason must have {Entity.ReasonMinLength} to {Entity.ReasonMaxLength} characters."), null);
+                $"The reason must have {Entity.ReasonMinLength} to {Entity.ReasonMaxLength} characters.", ErrorCodes.InvalidReasonLength), null);
         }
 
         if (role is null)
@@ -69,7 +69,7 @@ public class CreateAccessRequestCommandHandler(
         if (command.Hours < Entity.MinHours || command.Hours > role.MaxGrantHours)
         {
             return (Result<AccessRequestDto>.Failure(
-                ErrorKind.Validation, $"Hours must be between {Entity.MinHours} and {role.MaxGrantHours}."), null);
+                ErrorKind.Validation, $"Hours must be between {Entity.MinHours} and {role.MaxGrantHours}.", ErrorCodes.InvalidGrantHours), null);
         }
 
         var user = await accountService.FindByIdAsync(command.RequesterId);

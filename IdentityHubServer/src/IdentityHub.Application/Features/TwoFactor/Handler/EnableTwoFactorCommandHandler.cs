@@ -54,7 +54,7 @@ public class EnableTwoFactorCommandHandler(
 
                 if (codes is null)
                 {
-                    return Result<RecoveryCodesResponse>.Failure(ErrorKind.NotFound, "User not found.");
+                    return Result<RecoveryCodesResponse>.Failure(ErrorKind.NotFound, "User not found.", ErrorCodes.UserNotFound);
                 }
 
                 await refreshTokens.RevokeOtherSessionsAsync(command.UserId, command.SessionId, token);

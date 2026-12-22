@@ -630,6 +630,7 @@
       "ai_unavailable": "The assistant is unavailable right now. Please try again shortly.",
       "invalid_two_factor_code": "Invalid verification code.",
       "invalid_challenge": "Your verification expired. Please sign in again.",
+      "two_factor_not_enabled": "Two-step verification is not enabled.",
       "two_factor_already_enabled": "Two-step verification is already enabled.",
       "invalid_password": "Incorrect password.",
       "two_factor_locked_out": "Too many invalid attempts. Wait a few minutes and try again.",

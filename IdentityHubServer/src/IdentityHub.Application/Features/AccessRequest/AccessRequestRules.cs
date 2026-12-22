@@ -80,7 +80,7 @@ internal static class AccessRequestRules
     }
 
     public static Result<AccessRequestDto> NotFound() =>
-        Result<AccessRequestDto>.Failure(ErrorKind.NotFound, "Access request not found.");
+        Result<AccessRequestDto>.Failure(ErrorKind.NotFound, "Access request not found.", ErrorCodes.AccessRequestNotFound);
 
     public static Result<AccessRequestDto> NotPending() =>
         Result<AccessRequestDto>.Failure(ErrorKind.Conflict, "The access request is no longer pending.", ErrorCodes.RequestNotPending);

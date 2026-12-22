@@ -16,7 +16,7 @@ public class GetAuthorizeInfoQueryHandler(IOidcClientService clients, IOidcConse
 
         if (!validation.IsSuccess)
         {
-            return Result<AuthorizeInfoResponse>.Failure(validation.Kind!.Value, validation.Error!, validation.Code);
+            return Result<AuthorizeInfoResponse>.Failure(validation.Kind!.Value, validation.Error!, validation.Code!);
         }
 
         var (client, scopes) = validation.Value;

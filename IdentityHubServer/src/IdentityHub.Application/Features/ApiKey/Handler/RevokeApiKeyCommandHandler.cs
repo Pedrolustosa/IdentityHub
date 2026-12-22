@@ -15,7 +15,7 @@ public class RevokeApiKeyCommandHandler(IApiKeyRepository apiKeys, IAuditedTrans
 
         if (apiKey is null)
         {
-            return Result<Unit>.Failure(ErrorKind.NotFound, "API key not found.");
+            return Result<Unit>.Failure(ErrorKind.NotFound, "API key not found.", ErrorCodes.ApiKeyNotFound);
         }
 
         if (apiKey.IsRevoked)

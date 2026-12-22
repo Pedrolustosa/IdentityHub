@@ -93,6 +93,8 @@ app.UseExceptionHandler(new ExceptionHandlerOptions
         : StatusCodes.Status500InternalServerError
 });
 
+app.UseStatusCodePages();
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseHsts();

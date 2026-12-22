@@ -15,7 +15,31 @@ const CODE_KEYS: Readonly<Record<string, string>> = {
   admin_account_restricted: 'errors.adminAccountRestricted',
   email_not_confirmed: 'errors.emailNotConfirmed',
   registration_closed: 'errors.registrationClosed',
+  authentication_required: 'errors.unauthorized',
+  invalid_credentials: 'errors.unauthorized',
+  token_outdated: 'errors.unauthorized',
+  refresh_token_missing: 'errors.unauthorized',
+  invalid_refresh_token: 'errors.unauthorized',
+  session_not_identified: 'errors.unauthorized',
+  permission_denied: 'errors.forbidden',
+  session_not_allowed: 'errors.forbidden',
+  not_found: 'errors.notFound',
+  access_request_not_found: 'errors.notFound',
+  api_key_not_found: 'errors.notFound',
+  oidc_authorization_not_found: 'errors.notFound',
+  session_not_found: 'errors.notFound',
+  avatar_not_found: 'errors.notFound',
+  registration_conflict: 'errors.conflict',
+  method_not_allowed: 'errors.generic',
+  request_too_large: 'errors.generic',
+  unsupported_media_type: 'errors.generic',
+  avatar_storage_unavailable: 'errors.generic',
+  internal_error: 'errors.generic',
 };
+
+export function errorCodeKey(code: string): string {
+  return CODE_KEYS[code] ?? `errors.codes.${code}`;
+}
 
 export function hasErrorCode(error: unknown, code: string): boolean {
   return error instanceof HttpErrorResponse && error.error?.code === code;
@@ -50,7 +74,7 @@ function describeError(error: HttpErrorResponse, translate: TranslateService): s
   const code: unknown = error.error?.code;
 
   if (typeof code === 'string') {
-    const key = CODE_KEYS[code] ?? `errors.codes.${code}`;
+    const key = errorCodeKey(code);
     const message: string = translate.instant(key);
 
     if (message !== key) {

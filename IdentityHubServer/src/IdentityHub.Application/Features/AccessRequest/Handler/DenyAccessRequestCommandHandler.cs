@@ -50,7 +50,7 @@ public class DenyAccessRequestCommandHandler(
         {
             return Result<AccessRequestDto>.Failure(
                 ErrorKind.Validation,
-                $"The note must have {Entity.NoteMinLength} to {Entity.NoteMaxLength} characters.");
+                $"The note must have {Entity.NoteMinLength} to {Entity.NoteMaxLength} characters.", ErrorCodes.InvalidNoteLength);
         }
 
         if (request.RequesterId == command.ActorUserId)

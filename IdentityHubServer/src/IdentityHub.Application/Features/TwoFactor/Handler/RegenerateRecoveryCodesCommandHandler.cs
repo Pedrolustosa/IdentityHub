@@ -24,7 +24,7 @@ public class RegenerateRecoveryCodesCommandHandler(
 
         if (!status.Enabled)
         {
-            return Result<RecoveryCodesResponse>.Failure(ErrorKind.Conflict, "Two-factor authentication is not enabled.");
+            return Result<RecoveryCodesResponse>.Failure(ErrorKind.Conflict, "Two-factor authentication is not enabled.", ErrorCodes.TwoFactorNotEnabled);
         }
 
         var entry = TwoFactorSupport.Entry(
@@ -54,7 +54,7 @@ public class RegenerateRecoveryCodesCommandHandler(
 
                 if (codes is null)
                 {
-                    return Result<RecoveryCodesResponse>.Failure(ErrorKind.NotFound, "User not found.");
+                    return Result<RecoveryCodesResponse>.Failure(ErrorKind.NotFound, "User not found.", ErrorCodes.UserNotFound);
                 }
 
                 await versions.IncrementForUserAsync(command.UserId, token);

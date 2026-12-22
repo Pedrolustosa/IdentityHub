@@ -12,7 +12,7 @@ public class GetCurrentUserQueryHandler(IAccountService accountService) : IQuery
         var user = await accountService.FindByIdAsync(query.UserId);
 
         return user is null
-            ? Result<UserDto>.Failure(ErrorKind.NotFound, "User not found.")
+            ? Result<UserDto>.Failure(ErrorKind.NotFound, "User not found.", ErrorCodes.UserNotFound)
             : Result<UserDto>.Success(user);
     }
 }

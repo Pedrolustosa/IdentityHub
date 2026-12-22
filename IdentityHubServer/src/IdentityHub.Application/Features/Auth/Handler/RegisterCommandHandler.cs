@@ -43,7 +43,7 @@ public class RegisterCommandHandler(
 
         if (!result.IsSuccess)
         {
-            return Result<RegistrationOutcome>.Failure(result.Kind!.Value, result.Error!, result.Code);
+            return Result<RegistrationOutcome>.Failure(result.Kind!.Value, result.Error!, result.Code!);
         }
 
         await RecordRegisterAsync(command, result.Value!, role, cancellationToken);
@@ -58,7 +58,7 @@ public class RegisterCommandHandler(
 
         if (!password.IsSuccess)
         {
-            return Result<RegistrationOutcome>.Failure(password.Kind!.Value, password.Error!, password.Code);
+            return Result<RegistrationOutcome>.Failure(password.Kind!.Value, password.Error!, password.Code!);
         }
 
         var existing = await accountService.FindByEmailAsync(command.Email);
@@ -85,14 +85,14 @@ public class RegisterCommandHandler(
 
             if (created.Kind != ErrorKind.Conflict)
             {
-                return Result<RegistrationOutcome>.Failure(created.Kind!.Value, created.Error!, created.Code);
+                return Result<RegistrationOutcome>.Failure(created.Kind!.Value, created.Error!, created.Code!);
             }
 
             existing = await accountService.FindByEmailAsync(command.Email);
 
             if (existing is null)
             {
-                return Result<RegistrationOutcome>.Failure(created.Kind.Value, created.Error!, created.Code);
+                return Result<RegistrationOutcome>.Failure(created.Kind.Value, created.Error!, created.Code!);
             }
         }
 

@@ -34,7 +34,7 @@ internal static class RoleRules
         return maxGrantHours is null or < AccessRequestEntity.MinHours or > AccessRequestEntity.MaxHours
             ? Result.Failure(
                 ErrorKind.Validation,
-                $"Max hours must be between {AccessRequestEntity.MinHours} and {AccessRequestEntity.MaxHours} for a requestable role.")
+                $"Max hours must be between {AccessRequestEntity.MinHours} and {AccessRequestEntity.MaxHours} for a requestable role.", ErrorCodes.InvalidMaxGrantHours)
             : null;
     }
 

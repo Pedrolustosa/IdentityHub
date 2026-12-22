@@ -36,7 +36,7 @@ public class RotateOidcKeysCommandHandler(
 
         if (!result.IsSuccess)
         {
-            return Result<OidcKeysResponse>.Failure(result.Kind!.Value, result.Error!, result.Code);
+            return Result<OidcKeysResponse>.Failure(result.Kind!.Value, result.Error!, result.Code!);
         }
 
         rotation.Apply();

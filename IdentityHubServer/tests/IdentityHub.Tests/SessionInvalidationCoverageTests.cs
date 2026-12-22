@@ -65,7 +65,7 @@ public class SessionInvalidationCoverageTests
         twoFactorService.Setup(service => service.GetTwoFactorStatusAsync("user-1")).ReturnsAsync(new TwoFactorStatusDto(true, 1));
         twoFactorService.Setup(service => service.VerifyTwoFactorCodeAsync(
                 "user-1", "123456", It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(validCode ? Result.Success() : Result.Failure(ErrorKind.Validation, "Invalid verification code."));
+            .ReturnsAsync(validCode ? Result.Success() : Result.Failure(ErrorKind.Validation, "Invalid verification code.", ErrorCodes.InvalidTwoFactorCode));
         twoFactorService.Setup(service => service.GenerateRecoveryCodesAsync("user-1")).ReturnsAsync(["code"]);
         var audit = new Mock<IAuditService>();
         var events = new List<string>();

@@ -46,6 +46,34 @@ describe.each(['pt', 'en'] as const)('getErrorMessage in %s', (language) => {
     expect(message(httpError(403, { code }))).toBe(expected);
   });
 
+  it.each([
+    [401, 'authentication_required', 'unauthorized'],
+    [401, 'invalid_credentials', 'unauthorized'],
+    [401, 'invalid_refresh_token', 'unauthorized'],
+    [403, 'permission_denied', 'forbidden'],
+    [404, 'not_found', 'notFound'],
+    [404, 'api_key_not_found', 'notFound'],
+    [409, 'registration_conflict', 'conflict'],
+    [415, 'unsupported_media_type', 'generic'],
+  ])('status %i_WithCode %s_KeepsTheStatusText %s', (status, code, key) => {
+    expect(message(httpError(status, { code }))).toBe(errors[key]);
+  });
+
+  it.each(['invalid_request', 'password_policy', 'invalid_page'])(
+    'badRequest_WithCodeWithoutKey %s_KeepsTheServerDetail',
+    (code) => {
+      expect(message(httpError(400, { code, detail: 'Fictitious detail' }))).toBe(
+        'Fictitious detail',
+      );
+    },
+  );
+
+  it('internalError_KeepsTheSupportCode', () => {
+    expect(message(httpError(500, { code: 'internal_error', correlationId: 'abc-123' }))).toBe(
+      `${errors['generic']} ${language === 'pt' ? 'Código de suporte' : 'Support code'}: abc-123`,
+    );
+  });
+
   it('unknownCode_FallsBackToTheStatus', () => {
     expect(message(httpError(409, { code: 'never_seen' }))).toBe(errors['conflict']);
   });

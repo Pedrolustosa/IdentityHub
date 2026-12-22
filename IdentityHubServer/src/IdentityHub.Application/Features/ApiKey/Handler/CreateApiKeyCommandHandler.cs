@@ -28,17 +28,17 @@ public class CreateApiKeyCommandHandler(
 
         if (name.Length is < 3 or > 80)
         {
-            return Result<CreateApiKeyResponse>.Failure(ErrorKind.Validation, "The name must have between 3 and 80 characters.");
+            return Result<CreateApiKeyResponse>.Failure(ErrorKind.Validation, "The name must have between 3 and 80 characters.", ErrorCodes.InvalidApiKeyName);
         }
 
         if (command.ExpiresInDays is < 1 or > ApiKeyMapping.MaxExpiresInDays)
         {
-            return Result<CreateApiKeyResponse>.Failure(ErrorKind.Validation, "The expiration must be between 1 and 365 days.");
+            return Result<CreateApiKeyResponse>.Failure(ErrorKind.Validation, "The expiration must be between 1 and 365 days.", ErrorCodes.InvalidApiKeyExpiration);
         }
 
         if (!Enum.IsDefined(command.Scope))
         {
-            return Result<CreateApiKeyResponse>.Failure(ErrorKind.Validation, "Invalid scope.");
+            return Result<CreateApiKeyResponse>.Failure(ErrorKind.Validation, "Invalid scope.", ErrorCodes.InvalidApiKeyScope);
         }
 
         var now = DateTime.UtcNow;

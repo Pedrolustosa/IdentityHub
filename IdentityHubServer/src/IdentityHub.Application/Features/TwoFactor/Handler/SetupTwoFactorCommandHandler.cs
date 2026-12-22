@@ -24,7 +24,7 @@ public class SetupTwoFactorCommandHandler(ITwoFactorService twoFactorService, IA
 
         if (setup is null)
         {
-            return Result<TwoFactorSetupResponse>.Failure(ErrorKind.NotFound, "User not found.");
+            return Result<TwoFactorSetupResponse>.Failure(ErrorKind.NotFound, "User not found.", ErrorCodes.UserNotFound);
         }
 
         await audit.TryRecordAsync(

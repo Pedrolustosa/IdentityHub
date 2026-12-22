@@ -17,7 +17,7 @@ public class SimulateAccessQueryHandler(AccessInspector inspector) : IQueryHandl
 
         if (!outcome.IsSuccess)
         {
-            return Result<SimulationResponse>.Failure(outcome.Kind!.Value, outcome.Error!, outcome.Code);
+            return Result<SimulationResponse>.Failure(outcome.Kind!.Value, outcome.Error!, outcome.Code!);
         }
 
         var simulation = outcome.Value!;

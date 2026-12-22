@@ -15,7 +15,7 @@ public class RevokeAuthorizationCommandHandler(IOidcConsentService consents, IAu
         var result = await transaction.ExecuteAsync(
             async token => await consents.RevokeAsync(command.UserId, command.AuthorizationId, token) is { } revoked
                 ? Result<OidcAuthorizationDto>.Success(revoked)
-                : Result<OidcAuthorizationDto>.Failure(ErrorKind.NotFound, "Authorization not found."),
+                : Result<OidcAuthorizationDto>.Failure(ErrorKind.NotFound, "Authorization not found.", ErrorCodes.OidcAuthorizationNotFound),
             revoked => new AuditEntry(
                 AuditAction.OidcConsentRevoked, command.UserId, null, command.UserId, null,
                 command.IpAddress, command.UserAgent, revoked.ClientId, true),
@@ -23,6 +23,6 @@ public class RevokeAuthorizationCommandHandler(IOidcConsentService consents, IAu
 
         return result.IsSuccess
             ? Result<Unit>.Success(Unit.Value)
-            : Result<Unit>.Failure(result.Kind!.Value, result.Error!, result.Code);
+            : Result<Unit>.Failure(result.Kind!.Value, result.Error!, result.Code!);
     }
 }

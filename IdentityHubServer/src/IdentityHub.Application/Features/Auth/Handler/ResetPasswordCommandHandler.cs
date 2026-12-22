@@ -34,7 +34,7 @@ public class ResetPasswordCommandHandler(
             cancellationToken);
         var result = revoked.IsSuccess
             ? Result<MessageResponse>.Success(new MessageResponse("Password reset successfully."))
-            : Result<MessageResponse>.Failure(revoked.Kind!.Value, revoked.Error!, revoked.Code);
+            : Result<MessageResponse>.Failure(revoked.Kind!.Value, revoked.Error!, revoked.Code!);
 
         if (result.IsSuccess && user is not null)
         {
@@ -45,7 +45,7 @@ public class ResetPasswordCommandHandler(
         }
 
         await failures.RecordAsync(
-            result, entry with { Details = result.Code is null ? ErrorCodes.InvalidPassword : null }, cancellationToken);
+            result, entry with { Details = result.Code == ErrorCodes.PasswordPolicy ? ErrorCodes.InvalidPassword : null }, cancellationToken);
 
         return result;
     }
@@ -63,7 +63,7 @@ public class ResetPasswordCommandHandler(
 
         if (!reset.IsSuccess)
         {
-            return Result<ApiKeyRevocation>.Failure(reset.Kind!.Value, reset.Error!, reset.Code);
+            return Result<ApiKeyRevocation>.Failure(reset.Kind!.Value, reset.Error!, reset.Code!);
         }
 
         await refreshTokens.RevokeAllForUserAsync(userId, cancellationToken);

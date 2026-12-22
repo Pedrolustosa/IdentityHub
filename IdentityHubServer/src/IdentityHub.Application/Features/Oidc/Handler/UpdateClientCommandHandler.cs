@@ -45,7 +45,7 @@ public class UpdateClientCommandHandler(
 
         if (!validation.IsSuccess)
         {
-            return Result<OidcClientDto>.Failure(validation.Kind!.Value, validation.Error!, validation.Code);
+            return Result<OidcClientDto>.Failure(validation.Kind!.Value, validation.Error!, validation.Code!);
         }
 
         var updated = await clients.UpdateAsync(command.Id, validation.Value!, cancellationToken);

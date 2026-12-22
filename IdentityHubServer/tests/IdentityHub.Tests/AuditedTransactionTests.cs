@@ -120,7 +120,7 @@ public sealed class AuditedTransactionTests : IDisposable
                 {
                     context.Roles.Add(new ApplicationRole("Support"));
                     await context.SaveChangesAsync(token);
-                    return Result.Failure(ErrorKind.Conflict, "Refused.");
+                    return Result.Failure(ErrorKind.Conflict, "Refused.", ErrorCodes.RoleInUse);
                 },
                 () => AuditTestHost.Entry(),
                 CancellationToken.None);

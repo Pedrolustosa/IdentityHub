@@ -18,7 +18,7 @@ public class ListAccessRequestsQueryHandler(
     {
         if (query.Page < 1 || query.PageSize is < 1 or > MaxPageSize)
         {
-            return Result<PagedResponse<AccessRequestDto>>.Failure(ErrorKind.Validation, "Invalid page.");
+            return Result<PagedResponse<AccessRequestDto>>.Failure(ErrorKind.Validation, "Invalid page.", ErrorCodes.InvalidPage);
         }
 
         var now = timeProvider.GetUtcNow().UtcDateTime;

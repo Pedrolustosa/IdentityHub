@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using IdentityHub.Application.Common;
 
 namespace IdentityHub.Api.Observability;
 
@@ -49,6 +50,26 @@ public static class StructuredLoggingExtensions
     public static IServiceCollection AddCorrelatedProblemDetails(this IServiceCollection services)
     {
         return services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
-            context.ProblemDetails.Extensions["correlationId"] = CorrelationIdMiddleware.Find(context.HttpContext));
+        {
+            context.ProblemDetails.Extensions["correlationId"] = CorrelationIdMiddleware.Find(context.HttpContext);
+            context.ProblemDetails.Extensions.TryAdd(
+                "code", DefaultCode(context.ProblemDetails.Status ?? context.HttpContext.Response.StatusCode));
+        });
+    }
+
+    public static string DefaultCode(int status)
+    {
+        return status switch
+        {
+            StatusCodes.Status401Unauthorized => ErrorCodes.AuthenticationRequired,
+            StatusCodes.Status403Forbidden => ErrorCodes.PermissionDenied,
+            StatusCodes.Status404NotFound => ErrorCodes.NotFound,
+            StatusCodes.Status405MethodNotAllowed => ErrorCodes.MethodNotAllowed,
+            StatusCodes.Status413PayloadTooLarge => ErrorCodes.RequestTooLarge,
+            StatusCodes.Status415UnsupportedMediaType => ErrorCodes.UnsupportedMediaType,
+            StatusCodes.Status429TooManyRequests => ErrorCodes.RateLimited,
+            >= StatusCodes.Status500InternalServerError => ErrorCodes.InternalError,
+            _ => ErrorCodes.InvalidRequest,
+        };
     }
 }

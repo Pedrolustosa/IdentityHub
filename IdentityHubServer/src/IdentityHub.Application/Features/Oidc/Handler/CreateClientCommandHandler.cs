@@ -37,7 +37,7 @@ public class CreateClientCommandHandler(
 
         if (!validation.IsSuccess)
         {
-            return Result<OidcClientSecretResponse>.Failure(validation.Kind!.Value, validation.Error!, validation.Code);
+            return Result<OidcClientSecretResponse>.Failure(validation.Kind!.Value, validation.Error!, validation.Code!);
         }
 
         if (await clients.FindByClientIdAsync(command.ClientId, cancellationToken) is not null)

@@ -37,7 +37,7 @@ public class ApproveAccessRequestCommandHandler(
 
         if (!owns.IsSuccess)
         {
-            return Result<AccessRequestDto>.Failure(owns.Kind!.Value, owns.Error!, owns.Code);
+            return Result<AccessRequestDto>.Failure(owns.Kind!.Value, owns.Error!, owns.Code!);
         }
 
         var result = await transaction.ExecuteAsync(
@@ -101,7 +101,7 @@ public class ApproveAccessRequestCommandHandler(
         if (command.Hours < Entity.MinHours || command.Hours > request.RequestedHours)
         {
             return Result<AccessRequestDto>.Failure(
-                ErrorKind.Validation, $"Hours must be between {Entity.MinHours} and {request.RequestedHours}.");
+                ErrorKind.Validation, $"Hours must be between {Entity.MinHours} and {request.RequestedHours}.", ErrorCodes.InvalidGrantHours);
         }
 
         var role = await roleService.FindRoleByIdAsync(request.RoleId, cancellationToken);

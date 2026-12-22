@@ -24,7 +24,7 @@ public class CreateRoleCommandHandler(
 
         if (!allowed.IsSuccess)
         {
-            return Result<RoleDto>.Failure(allowed.Kind!.Value, allowed.Error!, allowed.Code);
+            return Result<RoleDto>.Failure(allowed.Kind!.Value, allowed.Error!, allowed.Code!);
         }
 
         var result = await transaction.ExecuteAsync(
@@ -41,7 +41,7 @@ public class CreateRoleCommandHandler(
 
         if (invalid is not null)
         {
-            return Result<RoleDto>.Failure(invalid.Kind!.Value, invalid.Error!, invalid.Code);
+            return Result<RoleDto>.Failure(invalid.Kind!.Value, invalid.Error!, invalid.Code!);
         }
 
         if (await roleService.RoleNameExistsAsync(name, null, cancellationToken))

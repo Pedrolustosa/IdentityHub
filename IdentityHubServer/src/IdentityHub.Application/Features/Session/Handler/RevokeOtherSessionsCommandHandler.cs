@@ -14,7 +14,7 @@ public class RevokeOtherSessionsCommandHandler(
     {
         if (command.CurrentSessionId is not { } currentSessionId || currentSessionId == Guid.Empty)
         {
-            return Result<Unit>.Failure(ErrorKind.Unauthorized, "Current session could not be identified.");
+            return Result<Unit>.Failure(ErrorKind.Unauthorized, "Current session could not be identified.", ErrorCodes.SessionNotIdentified);
         }
 
         var result = await transaction.ExecuteAsync(

@@ -90,6 +90,21 @@ public partial class IdentityService(
             user.EmailConfirmed);
     }
 
+    private static string CodeOf(IdentityResult result, string fallback)
+    {
+        return result.Errors.Select(error => error.Code).FirstOrDefault() switch
+        {
+            nameof(IdentityErrorDescriber.DuplicateEmail) or nameof(IdentityErrorDescriber.DuplicateUserName)
+                => ErrorCodes.RegistrationConflict,
+            nameof(IdentityErrorDescriber.DuplicateRoleName) => ErrorCodes.RoleNameInUse,
+            nameof(IdentityErrorDescriber.InvalidEmail) or nameof(IdentityErrorDescriber.InvalidUserName)
+                => ErrorCodes.InvalidEmail,
+            nameof(IdentityErrorDescriber.InvalidRoleName) => ErrorCodes.InvalidRoleName,
+            { } code when code.StartsWith("Password", StringComparison.Ordinal) => ErrorCodes.PasswordPolicy,
+            _ => fallback,
+        };
+    }
+
     private static string JoinErrors(IdentityResult result)
     {
         return string.Join(" ", result.Errors.Select(error => error.Description));

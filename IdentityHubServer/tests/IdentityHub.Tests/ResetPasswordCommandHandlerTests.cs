@@ -65,13 +65,13 @@ public class ResetPasswordCommandHandlerTests : IDisposable
         var user = TestData.User();
         accountService.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
         credentialService.Setup(service => service.ResetPasswordAsync(user.Id, "valid-token", "weakpassword"))
-            .ReturnsAsync(Result.Failure(ErrorKind.Validation, "Passwords must have at least one uppercase ('A'-'Z')."));
+            .ReturnsAsync(Result.Failure(ErrorKind.Validation, "Passwords must have at least one uppercase ('A'-'Z').", ErrorCodes.PasswordPolicy));
 
         var result = await CreateHandler().HandleAsync(
             new ResetPasswordCommand(user.Email, "valid-token", "weakpassword", null, null), CancellationToken.None);
 
         Assert.Equal(ErrorKind.Validation, result.Kind);
-        Assert.Null(result.Code);
+        Assert.Equal(ErrorCodes.PasswordPolicy, result.Code);
         Assert.Equal("Passwords must have at least one uppercase ('A'-'Z').", result.Error);
         refreshTokens.Verify(
             repository => repository.RevokeAllForUserAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()),

@@ -630,6 +630,7 @@
       "ai_unavailable": "O assistente está indisponível no momento. Tente novamente em instantes.",
       "invalid_two_factor_code": "Código de verificação inválido.",
       "invalid_challenge": "Sua verificação expirou. Faça login novamente.",
+      "two_factor_not_enabled": "A verificação em duas etapas não está ativada.",
       "two_factor_already_enabled": "A verificação em duas etapas já está ativada.",
       "invalid_password": "Senha incorreta.",
       "two_factor_locked_out": "Muitas tentativas inválidas. Aguarde alguns minutos e tente novamente.",

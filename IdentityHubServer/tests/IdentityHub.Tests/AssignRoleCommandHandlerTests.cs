@@ -72,7 +72,7 @@ public class AssignRoleCommandHandlerTests
         audit.Verify(
             service => service.RecordAsync(
                 It.Is<AuditEntry>(entry =>
-                    entry.Action == AuditAction.RoleAssigned && !entry.Succeeded && entry.Details == "Owner: NotFound"),
+                    entry.Action == AuditAction.RoleAssigned && !entry.Succeeded && entry.Details == "Owner: role_not_found"),
                 It.IsAny<CancellationToken>()),
             Times.Once);
     }
