@@ -14,6 +14,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
     public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
     public DbSet<AccessRequest> AccessRequests => Set<AccessRequest>();
+    public DbSet<LoginThrottle> LoginThrottles => Set<LoginThrottle>();
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
@@ -36,6 +37,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.Entity<ApplicationRole>(entity =>
         {
             entity.Property(role => role.Description).HasMaxLength(200);
+        });
+
+        builder.Entity<LoginThrottle>(entity =>
+        {
+            entity.HasKey(throttle => throttle.Id);
+            entity.Property(throttle => throttle.KeyHash).IsRequired().HasMaxLength(LoginThrottle.KeyHashLength);
+            entity.HasIndex(throttle => throttle.KeyHash).IsUnique();
+            entity.HasIndex(throttle => throttle.UpdatedAt);
         });
 
         builder.Entity<AccessRequest>(entity =>

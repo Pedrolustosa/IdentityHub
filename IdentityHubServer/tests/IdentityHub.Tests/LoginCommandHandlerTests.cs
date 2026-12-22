@@ -23,13 +23,14 @@ public class LoginCommandHandlerTests : IDisposable
     private readonly Mock<IRefreshTokenRepository> refreshTokens = new();
     private readonly Mock<ITokenService> tokens = TestData.TokenService();
     private readonly Mock<IRegistrationPolicy> registration = new();
+    private readonly Mock<ILoginThrottle> throttle = TestData.LoginThrottle();
 
     private LoginCommandHandler CreateHandler()
     {
         var issuer = new AuthTokenIssuer(tokens.Object, refreshTokens.Object, TimeProvider.System);
         return new LoginCommandHandler(
             identity.Object, tokens.Object, issuer, refreshTokens.Object, audit.Object, registration.Object,
-            telemetry.Metrics);
+            throttle.Object, telemetry.Metrics);
     }
 
     [Fact]
@@ -255,7 +256,12 @@ public class LoginCommandHandlerTests : IDisposable
         var user = TestData.User() with { TwoFactorEnabled = scenario == "two_factor_required" };
         identity.Setup(service => service.FindByEmailAsync(user.Email))
             .ReturnsAsync(scenario == "unknown_email" ? null : user);
-        identity.Setup(service => service.IsLockedOutAsync(user.Id)).ReturnsAsync(scenario == "locked");
+        if (scenario == "locked")
+        {
+            throttle.Setup(service => service.GetBlockAsync(It.IsAny<LoginThrottleSubject>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(TimeSpan.FromMinutes(1));
+        }
+
         identity.Setup(service => service.CheckPasswordAsync(user.Id, "Password1"))
             .ReturnsAsync(scenario != "invalid_credentials");
         identity.Setup(service => service.IsActiveAsync(user.Id)).ReturnsAsync(scenario != "inactive");
@@ -271,7 +277,60 @@ public class LoginCommandHandlerTests : IDisposable
         Assert.True(duration.Value >= 0);
         identity.Verify(
             service => service.VerifyDecoyPassword(It.IsAny<string>()),
-            scenario is "unknown_email" or "locked" ? Times.Once() : Times.Never());
+            scenario is "unknown_email" ? Times.Once() : Times.Never());
+    }
+
+    [Fact]
+    public async Task Login_WhileBlocked_NeitherLooksUpTheUserNorChecksAPassword()
+    {
+        throttle.Setup(service => service.GetBlockAsync(
+                LoginThrottleSubject.ForIdentifier("Someone@Example.Test"), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(TimeSpan.FromSeconds(42));
+
+        var result = await CreateHandler().HandleAsync(
+            new LoginCommand("someone@example.test", "Password1", UserAgent, IpAddress), CancellationToken.None);
+
+        Assert.Equal(ErrorKind.TooManyRequests, result.Kind);
+        Assert.Equal(ErrorCodes.LoginTemporarilyBlocked, result.Code);
+        Assert.Equal(TimeSpan.FromSeconds(42), result.RetryAfter);
+        Assert.Empty(identity.Invocations);
+        Assert.Empty(audit.Invocations);
+        throttle.Verify(
+            service => service.RecordFailureAsync(It.IsAny<LoginThrottleSubject>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task Login_ThatStartsABlock_AuditsItOnceWithoutTheTypedIdentifier()
+    {
+        var recorded = new List<AuditEntry>();
+        audit.Setup(service => service.RecordAsync(It.IsAny<AuditEntry>(), It.IsAny<CancellationToken>()))
+            .Callback<AuditEntry, CancellationToken>((entry, _) => recorded.Add(entry))
+            .Returns(Task.CompletedTask);
+        throttle.Setup(service => service.RecordFailureAsync(It.IsAny<LoginThrottleSubject>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new LoginThrottleFailure(true, TimeSpan.FromMinutes(1)));
+
+        await CreateHandler().HandleAsync(
+            new LoginCommand("ghost@example.test", "Password1", UserAgent, IpAddress), CancellationToken.None);
+
+        var blocked = Assert.Single(recorded, entry => entry.Action == AuditAction.LoginBlocked);
+        Assert.DoesNotContain("ghost@example.test", blocked.ToString(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Login_Success_ClearsTheIdentifierForThatOrigin()
+    {
+        var user = TestData.User();
+        identity.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
+        identity.Setup(service => service.CheckPasswordAsync(user.Id, "Password1")).ReturnsAsync(true);
+        identity.Setup(service => service.IsActiveAsync(user.Id)).ReturnsAsync(true);
+
+        await CreateHandler().HandleAsync(
+            new LoginCommand(user.Email, "Password1", UserAgent, IpAddress), CancellationToken.None);
+
+        throttle.Verify(
+            service => service.RecordSuccessAsync(LoginThrottleSubject.ForIdentifier(user.Email), It.IsAny<CancellationToken>()),
+            Times.Once);
     }
 
     public void Dispose() => telemetry.Dispose();

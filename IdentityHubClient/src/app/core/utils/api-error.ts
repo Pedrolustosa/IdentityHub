@@ -14,6 +14,7 @@ const CODE_KEYS: Readonly<Record<string, string>> = {
   privilege_escalation: 'errors.privilegeEscalation',
   admin_account_restricted: 'errors.adminAccountRestricted',
   email_not_confirmed: 'errors.emailNotConfirmed',
+  registration_closed: 'errors.registrationClosed',
 };
 
 export function hasErrorCode(error: unknown, code: string): boolean {
@@ -34,6 +35,12 @@ export function getErrorMessage(error: unknown, translate: TranslateService): st
 function describeError(error: HttpErrorResponse, translate: TranslateService): string {
   if (error.status === 429) {
     const seconds = getRetryAfterSeconds(error);
+
+    if (error.error?.code === 'login_temporarily_blocked') {
+      return translate.instant('errors.loginTemporarilyBlocked', {
+        minutes: Math.max(1, Math.ceil((seconds ?? 60) / 60)),
+      });
+    }
 
     return seconds === null
       ? translate.instant('errors.tooManyRequests')

@@ -46,7 +46,7 @@ public class ChangePasswordCommandHandler(
 
         if (!verified.IsSuccess)
         {
-            var failed = Result<Unit>.Failure(verified.Kind!.Value, verified.Error!, verified.Code);
+            var failed = Result<Unit>.FailureFrom(verified);
             await failures.RecordAsync(failed, entry, cancellationToken);
             return failed;
         }

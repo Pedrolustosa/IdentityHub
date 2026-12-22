@@ -58,7 +58,8 @@ public static class StartupWarnings
             return warnings;
         }
 
-        if (!configuration.GetValue("Registration:RequireEmailConfirmation", false))
+        if (configuration.GetValue<bool?>("Registration:PublicEnabled") == true
+            && !configuration.GetValue("Registration:RequireEmailConfirmation", false))
         {
             warnings.Add(RegistrationEnumerationOpen);
         }

@@ -5,6 +5,7 @@ using IdentityHub.Api.Authentication;
 using IdentityHub.Api.Authorization;
 using IdentityHub.Api.Observability;
 using IdentityHub.Api.Security;
+using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Common;
 using IdentityHub.Infrastructure.Services;
 using Microsoft.AspNetCore.Authentication;
@@ -12,6 +13,7 @@ using IdentityHub.Infrastructure.Settings;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -174,6 +176,14 @@ public static class ServiceCollectionExtensions
     {
         services.Configure<RefreshCookieOptions>(configuration.GetSection(RefreshCookieOptions.SectionName));
         services.AddSingleton<IRefreshCookie, RefreshCookie>();
+
+        return services;
+    }
+
+    public static IServiceCollection AddClientOrigin(this IServiceCollection services)
+    {
+        services.AddHttpContextAccessor();
+        services.Replace(ServiceDescriptor.Scoped<IClientOrigin, HttpClientOrigin>());
 
         return services;
     }

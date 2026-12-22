@@ -10,6 +10,7 @@ using IdentityHub.Infrastructure.Identity;
 using IdentityHub.Infrastructure.Persistence;
 using IdentityHub.Infrastructure.Services;
 using IdentityHub.Infrastructure.Settings;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -74,6 +75,8 @@ public sealed class AccessRequestTestContext : IDisposable
         });
         services.AddSingleton<PasswordDecoy>();
         services.AddScoped<IIdentityService, IdentityService>();
+        services.AddScoped(_ => TestData.LoginThrottle().Object);
+        services.AddSingleton(new TotpKeyCipher(new EphemeralDataProtectionProvider()));
         services.AddScoped<IPermissionService, PermissionService>();
         services.AddSingleton<ISessionInvalidator>(Sessions);
         services.AddScoped<IAccessRequestRepository, AccessRequestRepository>();

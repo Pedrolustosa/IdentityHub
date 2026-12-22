@@ -11,9 +11,30 @@ import {
   API_PROJECT_DIR,
   API_RELEASE_DIR,
   CLIENT_ORIGIN,
+  CLOSED_API_DATA_DIR,
+  CLOSED_API_ORIGIN,
+  CLOSED_API_PORT,
+  CLOSED_RUN_FILE,
   RUN_FILE,
   TMP_DIR,
 } from './env.mjs';
+
+const CLOSED = process.argv.includes('--registration-closed');
+const INSTANCE = CLOSED
+  ? {
+      origin: CLOSED_API_ORIGIN,
+      port: CLOSED_API_PORT,
+      dataDir: CLOSED_API_DATA_DIR,
+      runFile: CLOSED_RUN_FILE,
+      label: 'E2E API (registration closed)',
+    }
+  : {
+      origin: API_ORIGIN,
+      port: API_PORT,
+      dataDir: API_DATA_DIR,
+      runFile: RUN_FILE,
+      label: 'E2E API',
+    };
 
 const RATE_LIMIT_POLICIES = [
   'GlobalAnonymous',
@@ -55,11 +76,11 @@ function newPassword() {
 }
 
 function prepareDataDirectory() {
-  if (!insideTmp(API_DATA_DIR)) {
+  if (!insideTmp(INSTANCE.dataDir)) {
     throw new Error('The E2E data directory must be inside e2e/.tmp.');
   }
-  rmSync(API_DATA_DIR, { recursive: true, force: true });
-  mkdirSync(join(API_DATA_DIR, 'keys'), { recursive: true });
+  rmSync(INSTANCE.dataDir, { recursive: true, force: true });
+  mkdirSync(join(INSTANCE.dataDir, 'keys'), { recursive: true });
 }
 
 function apiCommand() {
@@ -77,10 +98,10 @@ function apiEnvironment(admin, jwtKey, auditKey) {
   const env = {
     ...process.env,
     ASPNETCORE_ENVIRONMENT: 'Development',
-    ASPNETCORE_URLS: API_ORIGIN,
+    ASPNETCORE_URLS: INSTANCE.origin,
     DOTNET_NOLOGO: 'true',
     DOTNET_CLI_TELEMETRY_OPTOUT: 'true',
-    ConnectionStrings__Default: `Data Source=${join(API_DATA_DIR, 'identityhub.db')}`,
+    ConnectionStrings__Default: `Data Source=${join(INSTANCE.dataDir, 'identityhub.db')}`,
     Jwt__Key: jwtKey,
     Jwt__AccessTokenMinutes: '60',
     Audit__IntegrityKey: auditKey,
@@ -95,15 +116,16 @@ function apiEnvironment(admin, jwtKey, auditKey) {
     Auth__RefreshCookie__AllowCrossSite: 'false',
     App__ClientBaseUrl: CLIENT_ORIGIN,
     Oidc__LoginUiUrl: CLIENT_ORIGIN,
-    Oidc__SigningKeyPath: join(API_DATA_DIR, 'keys', 'oidc-signing.pem'),
-    Oidc__EncryptionKeyPath: join(API_DATA_DIR, 'keys', 'oidc-encryption.pem'),
-    DataProtection__KeysPath: join(API_DATA_DIR, 'keys', 'dataprotection'),
-    Storage__AvatarsPath: join(API_DATA_DIR, 'avatars'),
+    Oidc__SigningKeyPath: join(INSTANCE.dataDir, 'keys', 'oidc-signing.pem'),
+    Oidc__EncryptionKeyPath: join(INSTANCE.dataDir, 'keys', 'oidc-encryption.pem'),
+    DataProtection__KeysPath: join(INSTANCE.dataDir, 'keys', 'dataprotection'),
+    Storage__AvatarsPath: join(INSTANCE.dataDir, 'avatars'),
     Backup__Enabled: 'false',
     Email__Provider: 'Log',
     Ai__Provider: 'Disabled',
     Telemetry__Enabled: 'false',
     Registration__RequireEmailConfirmation: 'false',
+    Registration__PublicEnabled: CLOSED ? 'false' : 'true',
     Logging__LogLevel__Default: 'Warning',
     'Logging__LogLevel__Microsoft.EntityFrameworkCore.Database.Command': 'Warning',
   };
@@ -115,7 +137,7 @@ function apiEnvironment(admin, jwtKey, auditKey) {
 
 async function isReady() {
   try {
-    const response = await fetch(`${API_ORIGIN}/health/ready`);
+    const response = await fetch(`${INSTANCE.origin}/health/ready`);
     return response.ok;
   } catch {
     return false;
@@ -130,9 +152,9 @@ function main() {
     password: newPassword(),
   };
   writeFileSync(
-    RUN_FILE,
+    INSTANCE.runFile,
     JSON.stringify({
-      apiUrl: API_ORIGIN,
+      apiUrl: INSTANCE.origin,
       clientUrl: CLIENT_ORIGIN,
       admin,
       createdAt: new Date().toISOString(),
@@ -142,7 +164,7 @@ function main() {
 
   const { command, args, cwd } = apiCommand();
   console.log(
-    `E2E API starting on ${API_HOST}:${API_PORT} (${args[0] === 'run' ? 'dotnet run' : 'Release build'}).`,
+    `${INSTANCE.label} starting on ${API_HOST}:${INSTANCE.port} (${args[0] === 'run' ? 'dotnet run' : 'Release build'}).`,
   );
   const child = spawn(command, args, {
     cwd,
@@ -155,7 +177,7 @@ function main() {
     if (!ready && (await isReady())) {
       ready = true;
       clearInterval(poll);
-      console.log('E2E API ready.');
+      console.log(`${INSTANCE.label} ready.`);
     }
   }, 500);
 

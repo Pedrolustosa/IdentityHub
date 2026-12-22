@@ -38,6 +38,7 @@ public class RegistrationSettings
 {
     public List<string> SelfAssignableRoles { get; set; } = [];
     public bool RequireEmailConfirmation { get; set; }
+    public bool? PublicEnabled { get; set; }
 }
 
 public class RateLimitRule

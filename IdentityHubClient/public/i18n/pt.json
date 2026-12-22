@@ -512,7 +512,9 @@
       "RegistrationAttemptExistingEmail": "Tentativa de cadastro com e-mail existente",
       "ApiKeysRevoked": "Chaves de API revogadas",
       "PublicRoleProtected": "Alteração de perfil público bloqueada",
-      "AssistantToolDenied": "Ferramenta do assistente negada"
+      "AssistantToolDenied": "Ferramenta do assistente negada",
+      "LoginBlocked": "Entrada bloqueada temporariamente",
+      "TotpKeyUnreadable": "Chave do autenticador ilegível"
     },
     "reasons": {
       "invalid_credentials": "Credenciais inválidas",
@@ -615,6 +617,8 @@
     "privilegeEscalation": "Você só pode conceder ou gerenciar acessos que possui de forma permanente.",
     "adminAccountRestricted": "Somente administradores podem alterar contas de administrador.",
     "invalidRole": "Este perfil não existe.",
+    "loginTemporarilyBlocked": "Muitas tentativas sem sucesso a partir desta conexão. Tente novamente em {{minutes}} min.",
+    "registrationClosed": "O cadastro público está fechado. Peça a um administrador para criar a sua conta.",
     "codes": {
       "self_deactivation": "Você não pode desativar a sua própria conta.",
       "self_role_removal": "Você não pode remover o seu próprio perfil de Administrador.",

@@ -5,6 +5,8 @@
 Sign-in, password reset, two-factor authentication, sessions and API keys.
 
 - [Authentication and password reset](#authentication-and-password-reset)
+  - [Public registration](#public-registration)
+  - [Sign-in blocking](#sign-in-blocking)
   - [Password reset](#password-reset)
   - [Email delivery](#email-delivery)
   - [Email confirmation](#email-confirmation)
@@ -48,9 +50,40 @@ Trade-off: inside the grace window, anyone who still holds a just-rotated token 
 
 The roles allowed at registration come from `Registration:SelfAssignableRoles` (default: only `User`). `Admin` can never be in that list; it is granted only by another Admin.
 
-After 5 wrong passwords in a row the account is locked for 15 minutes. The response is the same `401` with `code = invalid_credentials` for an unknown email, a wrong password and a locked account, and each of these runs exactly one password-hash check, so neither the answer nor its time reveals which one happened. See [Account enumeration](#account-enumeration).
+The response is the same `401` with `code = invalid_credentials` for an unknown email and a wrong password, and each runs exactly one password-hash check, so neither the answer nor its time reveals which one happened. See [Account enumeration](#account-enumeration).
 
-Wrong current passwords and 2FA codes on signed-in routes (`change-password`, `two-factor/disable`, `two-factor/enable`, `two-factor/recovery-codes`) use the same failure counter as login. A stolen session can therefore lock the owner out of password login for those 15 minutes; that is accepted, and it already applied to failed login attempts.
+### Public registration
+
+`Registration:PublicEnabled` decides whether anyone can create an account with `POST /api/auth/register`. When it is not set, it is `true` in Development and `false` in every other environment.
+
+- When it is `false`, `register` answers `403` with `code = registration_closed` for every email, before any database query, and writes no audit entry. `GET /api/auth/registration-options` returns `"open": false`, the login screen hides **Create one** and opening `/register` goes back to sign-in with a message.
+- When it is `true`, see [Email confirmation](#email-confirmation): with `RequireEmailConfirmation = true` the answer is always the same `202`; without it, an email in use gets `409`.
+- There is no endpoint yet for an Admin to create accounts. With registration closed, new accounts come only from `SeedAdmin` (the first Admin) or from opening registration for a while.
+
+### Sign-in blocking
+
+Failed sign-ins are counted per **login identifier and connection**, never per account. The connection is the client IP, or its /64 prefix for IPv6, the same key as the [request limits](configuration.md#request-limits). An attacker who types wrong passwords for the Admin blocks only their own connection; the Admin signs in normally from anywhere else.
+
+- After 5 failures within 15 minutes, that identifier is blocked from that connection for 1 minute. Each new block in a row lasts longer: 5, 15 and then 30 minutes, the maximum. A successful sign-in from that connection clears its count; the escalation also resets after 1 hour without failures.
+- While blocked, `login` answers `429` with `code = login_temporarily_blocked` and `Retry-After` in seconds. It does not look up the user, does not check the password and does not count the attempt. The answer is the same for an existing and an unknown email, and unknown emails are counted the same way.
+- Wrong 2FA codes at sign-in, and wrong current passwords or codes on signed-in routes (`change-password`, `two-factor/enable`, `two-factor/disable`, `two-factor/recovery-codes`), count under the user plus the connection, with the same rules and the same `429`.
+- Only an HMAC-SHA256 of the normalized identifier and the connection is stored, in the `LoginThrottles` table. The HMAC key is random, protected by Data Protection and kept as `login-throttle.key` in `DataProtection:KeysPath`. No email, user name, IP or password is stored, logged, audited or used as a metric tag. Old rows are removed by the periodic cleanup.
+- The start of a block is audited once as `LoginBlocked` (best effort), without the identifier, and counted in `identityhub.auth.lockouts`.
+- ASP.NET Core Identity's own failure lockout is no longer used. Deactivating an account by an Admin still blocks it, and wrong passwords never change that.
+
+Settings in `Auth:LoginThrottle`, checked at startup (positive values; durations strictly increasing):
+
+| Key | Default |
+|---|---|
+| `MaxFailures` | `5` |
+| `Window` | `00:15:00` |
+| `LockDurations` | `00:01:00`, `00:05:00`, `00:15:00`, `00:30:00` (the last one repeats) |
+| `ResetAfter` | `01:00:00` |
+
+Limits:
+
+- **Same connection.** Whoever shares the owner's IP or IPv6 /64 (the same NAT or office network, for example) blocks the owner too, from that connection only.
+- **Distributed attacks.** Each new address gets its own 5 attempts per window. Many addresses are slowed only by the per-IP request limits and by password strength.
 
 ### Password reset
 
@@ -84,7 +117,7 @@ Emails are never sent while the request waits. The API puts each message in an i
 
 `Registration:RequireEmailConfirmation` (default `false`) decides whether new accounts must confirm their email before they can sign in. It depends on working email delivery: turn it on only with `Email:Provider = Smtp` and a correct `App:ClientBaseUrl`.
 
-When it is `false`, registration works as before, including `409` for an email already in use. That answer tells anyone whether an email has an account; it is an accepted risk while the option is off, and the API logs the warning `REGISTRATION_ENUMERATION_OPEN` on startup outside Development when SMTP is configured, as a reminder that it could be turned on.
+When it is `false`, registration works as before, including `409` for an email already in use. That answer tells anyone whether an email has an account. Outside Development, public registration is closed by default ([Public registration](#public-registration)); if it is opened (`Registration:PublicEnabled = true`) with this option off, the API logs the warning `REGISTRATION_ENUMERATION_OPEN` on startup.
 
 When it is `true`:
 
@@ -108,17 +141,18 @@ These are all the anonymous routes that receive an email or a user name, and wha
 
 | Route | Different answer? | Different time? | How it is handled |
 |---|---|---|---|
-| `POST /api/auth/login` | No: unknown email, wrong password and locked account give the same `401` `invalid_credentials` | No: each path runs one password-hash check, using a decoy hash for unknown emails and locked accounts | Accepted residues below |
+| `POST /api/auth/login` | No: unknown email and wrong password give the same `401` `invalid_credentials`; a blocked identifier gets the same `429` whether it exists or not | No: each failure runs one password-hash check, using a decoy hash for unknown emails; a blocked identifier runs none, existing or not | Accepted residues below |
 | `POST /api/auth/forgot-password` | No: always the same message | Small: only known emails create a reset token; the email is queued, never sent while the request waits | Accepted; measured below the hash cost |
-| `POST /api/auth/register` (confirmation off) | Yes: `409` when the email is in use | Yes | Accepted while the option is off; `REGISTRATION_ENUMERATION_OPEN` warning |
-| `POST /api/auth/register` (confirmation on) | No: always `202` with the same body | No: a new email hashes the password; an email in use hashes it against a decoy | Handled |
+| `POST /api/auth/register` (closed, the default outside Development) | No: always `403` `registration_closed` | No: answers before any database query | Handled |
+| `POST /api/auth/register` (open, confirmation off) | Yes: `409` when the email is in use | Yes | Accepted only if someone opens it; `REGISTRATION_ENUMERATION_OPEN` warning |
+| `POST /api/auth/register` (open, confirmation on) | No: always `202` with the same body | No: a new email hashes the password; an email in use hashes it against a decoy | Handled |
 | `POST /api/auth/resend-confirmation` | No: always `202` | Small: only unconfirmed accounts create a token; the email is queued | Accepted |
 | `POST /api/auth/reset-password` | No: unknown email and wrong token give the same `invalid_reset_token` | Small: only a database lookup | Accepted; requires a valid token to do anything |
 | `POST /api/auth/confirm-email`, `POST /api/auth/login/two-factor` | Do not receive an email (user id plus token, or a challenge token) | — | Generic errors |
 
 Accepted residues:
 
-- **Lockout is only reachable for real accounts.** Five wrong passwords lock an existing account, so its owner cannot sign in for 15 minutes; an unknown email never locks. The answer stays the same `401`, but the owner can notice it. Kept, because removing it would weaken brute-force protection.
+- **The block follows the connection.** Someone on the owner's IP or IPv6 /64 can block the owner from that connection; from anywhere else the owner signs in normally. Unknown and existing identifiers are blocked the same way, so the block reveals nothing.
 - **A deactivated account with the right password** gets its own answer, because the caller already proved they know the password.
 - **An unconfirmed email with the right password** gets `email_not_confirmed`, for the same reason.
 - **The time of a successful operation** (a correct login, a new registration) differs from a failure; it requires the right password or a new email, so it reveals nothing new.
@@ -137,7 +171,7 @@ Login with 2FA has two steps:
 
 Without 2FA, `login` returns `{ "requiresTwoFactor": false, "auth": { ... } }`.
 
-Wrong codes count as failed attempts. After 5 in a row the account is temporarily locked (15 minutes, code `two_factor_locked_out`). A deactivated account stays blocked even with a valid code. `login/two-factor`, `two-factor/enable` and `two-factor/recovery-codes` share a limit of 5 requests per minute per IP. Routes that check the current password (`change-password`, `two-factor/disable`) use the change-password limit (5 per 15 minutes per user).
+Wrong codes count as failed attempts for that user from that connection ([Sign-in blocking](#sign-in-blocking)): after 5, the second step answers `429` with `code = login_temporarily_blocked` and `Retry-After`. A deactivated account stays blocked even with a valid code. `login/two-factor`, `two-factor/enable` and `two-factor/recovery-codes` share a limit of 5 requests per minute per IP. Routes that check the current password (`change-password`, `two-factor/disable`) use the change-password limit (5 per 15 minutes per user).
 
 Endpoints for the signed-in user (`/api/two-factor`):
 
@@ -152,6 +186,12 @@ Endpoints for the signed-in user (`/api/two-factor`):
 Enabling, disabling or regenerating codes ends your other sessions. Keys, URIs and recovery codes are never written to the logs or the audit log.
 
 The name shown in the authenticator app comes from `TwoFactor:Issuer` (default `IdentityHub`).
+
+### Authenticator keys at rest
+
+The authenticator key is encrypted with Data Protection (purpose `IdentityHub.TotpKey.v1`) and stored with the prefix `enc:v1:`. Keys saved in plain text by older versions are still read, and the API encrypts them on its next start, inside one transaction, logging `TOTP_KEYS_PROTECTED count=N failed=M`. Later starts find nothing to do and log nothing. Recovery codes are kept by ASP.NET Core Identity as before.
+
+Codes from the app can only be checked with the same Data Protection key ring. If the key ring is lost or replaced, every app code fails with the usual `invalid_two_factor_code`, and the audit log records `TotpKeyUnreadable` (best effort, no value). The user signs in with a recovery code and turns 2FA off and on again. There is no Admin action yet to reset another user's 2FA, so a user without recovery codes needs the key ring restored. Back up the key ring together with the database (see [O que salvar](operacao.md#o-que-salvar)).
 
 ## Sessions
 

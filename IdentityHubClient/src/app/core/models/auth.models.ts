@@ -59,6 +59,7 @@ export interface RegisterRequest {
 export interface RegistrationOptions {
   roles: RoleName[];
   requireEmailConfirmation: boolean;
+  open: boolean;
 }
 
 export interface ConfirmEmailRequest {

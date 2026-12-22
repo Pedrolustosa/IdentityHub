@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using IdentityHub.Api.Extensions;
 using IdentityHub.Api.Observability;
 using IdentityHub.Api.Security;
+using IdentityHub.Application.Options;
 using IdentityHub.Domain.Constants;
 using IdentityHub.Infrastructure.Persistence;
 using IdentityHub.Infrastructure.Settings;
@@ -99,6 +100,7 @@ public static partial class StartupSecurityValidator
         ValidateBackup(context, problems);
         ValidateTelemetry(configuration, context.IsDevelopment, problems);
         ValidateRefreshCookie(configuration, context.IsDevelopment, problems);
+        ValidateLoginThrottle(configuration, problems);
 
         if (!context.IsDevelopment)
         {
@@ -711,6 +713,47 @@ public static partial class StartupSecurityValidator
         var host = new HostString(entry).Host;
 
         return host.StartsWith("*.", StringComparison.Ordinal) ? host[2..] : host;
+    }
+
+    private static void ValidateLoginThrottle(IConfiguration configuration, List<string> problems)
+    {
+        var section = LoginThrottleOptions.SectionName;
+        LoginThrottleOptions? options;
+
+        try
+        {
+            options = configuration.GetSection(section).Get<LoginThrottleOptions>();
+        }
+        catch (InvalidOperationException)
+        {
+            problems.Add($"{section} has a value that is not a number or a time span.");
+            return;
+        }
+
+        options ??= new LoginThrottleOptions();
+
+        if (options.MaxFailures <= 0)
+        {
+            problems.Add($"{section}:MaxFailures must be greater than zero.");
+        }
+
+        if (options.Window <= TimeSpan.Zero)
+        {
+            problems.Add($"{section}:Window must be greater than zero.");
+        }
+
+        if (options.ResetAfter <= TimeSpan.Zero)
+        {
+            problems.Add($"{section}:ResetAfter must be greater than zero.");
+        }
+
+        var durations = options.ResolvedLockDurations;
+
+        if (durations.Any(duration => duration <= TimeSpan.Zero)
+            || durations.Zip(durations.Skip(1)).Any(pair => pair.Second <= pair.First))
+        {
+            problems.Add($"{section}:LockDurations must be positive and increasing.");
+        }
     }
 
     private static void ValidateRefreshCookie(IConfiguration configuration, bool isDevelopment, List<string> problems)

@@ -9,6 +9,7 @@ Audit log, dashboard and AI assistant.
   - [Integrity](#integrity)
   - [Monitoring](#monitoring)
   - [Retention and limitations](#retention-and-limitations)
+- [Sign-in blocks and accounts](#sign-in-blocks-and-accounts)
 - [Admin dashboard](#admin-dashboard)
 - [AI assistant](#ai-assistant)
 
@@ -20,11 +21,11 @@ Recorded events:
 
 | Area | Events |
 |---|---|
-| Account | `Register`, `LoginSuccess`, `LoginFailed`, `TokenRefreshed`, `Logout`, `ProfileUpdated`, `PasswordResetRequested`, `PasswordReset`, `PasswordChanged`, `AvatarUpdated`, `AvatarRemoved`, `EmailConfirmed`, `RegistrationAttemptExistingEmail` |
+| Account | `Register`, `LoginSuccess`, `LoginFailed`, `LoginBlocked`, `TokenRefreshed`, `Logout`, `ProfileUpdated`, `PasswordResetRequested`, `PasswordReset`, `PasswordChanged`, `AvatarUpdated`, `AvatarRemoved`, `EmailConfirmed`, `RegistrationAttemptExistingEmail` |
 | User administration | `RoleAssigned`, `RoleRemoved`, `UserActivated`, `UserDeactivated`, `AdminBootstrapCreated` |
 | Roles | `RoleCreated`, `RoleUpdated`, `RoleDeleted`, `RolePermissionsChanged` |
 | Sessions | `SessionRevoked`, `OtherSessionsRevoked`, `TokenRejected` |
-| Two-factor | `TwoFactorSetupStarted`, `TwoFactorEnabled`, `TwoFactorDisabled`, `TwoFactorRecoveryCodesRegenerated`, `TwoFactorLoginFailed` |
+| Two-factor | `TwoFactorSetupStarted`, `TwoFactorEnabled`, `TwoFactorDisabled`, `TwoFactorRecoveryCodesRegenerated`, `TwoFactorLoginFailed`, `TotpKeyUnreadable` |
 | API keys | `ApiKeyCreated`, `ApiKeyRevoked` |
 | Temporary access | `AccessRequested`, `AccessApproved`, `AccessDenied`, `AccessCancelled`, `AccessRevoked`, `AccessExpired` |
 | AI assistant | `AssistantQuery` |
@@ -97,6 +98,15 @@ Permission `audit.verify`:
 - `POST /api/audit-logs/verify`: checks the whole chain now. Limited to 2 requests per minute per user and recorded as `AuditVerified`.
 
 In the client, the **Audit** page shows the integrity status above the list, with a **Verify integrity** button for those who have the permission, and the sequence number and the start of the hash of each entry.
+
+## Sign-in blocks and accounts
+
+- Wrong passwords block an identifier only from the connection that typed them ([Sign-in blocking](authentication.md#sign-in-blocking)). An Admin is never locked out by someone else's attempts and can sign in from another connection.
+- A block ends by itself (30 minutes at most). There is no screen to lift it; in an emergency, stopping the API and deleting the rows of the `LoginThrottles` table lifts every block at once.
+- **Deactivate** in user management is not affected: a deactivated account stays blocked and wrong passwords never reactivate it.
+- `LoginBlocked` in the audit log marks the start of a block. It carries the user only for blocks on 2FA codes or signed-in routes, never the typed email.
+- `TotpKeyUnreadable` means the authenticator key of that user cannot be decrypted with the current Data Protection key ring ([Authenticator keys at rest](authentication.md#authenticator-keys-at-rest)). The user can still sign in with a recovery code. There is no Admin action yet to reset another user's 2FA.
+- With public registration closed (the default outside Development), there is no endpoint yet for an Admin to create accounts. See [Public registration](authentication.md#public-registration).
 
 ## Admin dashboard
 

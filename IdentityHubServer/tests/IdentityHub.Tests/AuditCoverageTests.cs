@@ -106,7 +106,9 @@ public class AuditCoverageTests
         AuditAction.TwoFactorVerificationFailed,
         AuditAction.AccountLocked,
         AuditAction.RefreshTokenReuseDetected,
-        AuditAction.PublicRoleProtected
+        AuditAction.PublicRoleProtected,
+        AuditAction.LoginBlocked,
+        AuditAction.TotpKeyUnreadable
     ];
 
     private static IEnumerable<string> WriteActions() => typeof(AuditLogsController).Assembly.GetTypes()

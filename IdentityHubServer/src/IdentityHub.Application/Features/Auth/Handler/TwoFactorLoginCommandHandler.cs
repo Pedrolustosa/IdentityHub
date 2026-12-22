@@ -14,6 +14,7 @@ public class TwoFactorLoginCommandHandler(
     AuthTokenIssuer tokenIssuer,
     IRefreshTokenRepository refreshTokens,
     IAuditService audit,
+    ILoginThrottle throttle,
     IAuthMetrics metrics)
     : ICommandHandler<TwoFactorLoginCommand, AuthTokens>
 {
@@ -34,11 +35,12 @@ public class TwoFactorLoginCommandHandler(
             return Result<AuthTokens>.Failure(ErrorKind.Forbidden, "Account is deactivated.", ErrorCodes.AccountDeactivated);
         }
 
-        if (await identity.IsLockedOutAsync(user.Id))
+        var subject = LoginThrottleSubject.ForUser(user.Id);
+
+        if (await throttle.GetBlockAsync(subject, cancellationToken) is { } remaining)
         {
-            await RecordFailureAsync(command, user, ErrorCodes.TwoFactorLockedOut, cancellationToken);
-            return Result<AuthTokens>.Failure(
-                ErrorKind.Unauthorized, "Too many invalid codes. Try again later.", ErrorCodes.TwoFactorLockedOut);
+            return Result<AuthTokens>.Throttled(
+                remaining, "Too many failed attempts. Try again later.", ErrorCodes.LoginTemporarilyBlocked);
         }
 
         var usesRecoveryCode = string.IsNullOrWhiteSpace(command.Code);
@@ -48,14 +50,23 @@ public class TwoFactorLoginCommandHandler(
 
         if (!valid)
         {
-            await identity.RecordAccessFailedAsync(user.Id);
             metrics.TwoFactorFailed();
             await RecordFailureAsync(command, user, ErrorCodes.InvalidTwoFactorCode, cancellationToken);
+
+            if ((await throttle.RecordFailureAsync(subject, cancellationToken)).BlockedNow)
+            {
+                await audit.TryRecordAsync(
+                    new AuditEntry(
+                        AuditAction.LoginBlocked, user.Id, null, null, null, command.IpAddress, command.UserAgent,
+                        "two_factor", false),
+                    cancellationToken);
+            }
+
             return Result<AuthTokens>.Failure(
                 ErrorKind.Unauthorized, "Invalid verification code.", ErrorCodes.InvalidTwoFactorCode);
         }
 
-        await identity.ResetAccessFailedCountAsync(user.Id);
+        await throttle.RecordSuccessAsync(subject, cancellationToken);
 
         var issued = await tokenIssuer.IssueAsync(
             user, Guid.NewGuid(), DateTime.UtcNow, command.UserAgent, command.IpAddress, cancellationToken);

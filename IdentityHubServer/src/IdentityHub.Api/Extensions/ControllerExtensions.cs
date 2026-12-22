@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using IdentityHub.Application.Common;
 using IdentityHub.Domain.Constants;
@@ -48,6 +49,7 @@ public static class ControllerExtensions
             ErrorKind.Conflict => (StatusCodes.Status409Conflict, "Conflict"),
             ErrorKind.Unavailable => (StatusCodes.Status503ServiceUnavailable, "Service unavailable"),
             ErrorKind.BadGateway => (StatusCodes.Status502BadGateway, "Bad gateway"),
+            ErrorKind.TooManyRequests => (StatusCodes.Status429TooManyRequests, "Too many requests"),
             _ => (StatusCodes.Status500InternalServerError, "Error")
         };
 
@@ -56,6 +58,12 @@ public static class ControllerExtensions
         if (result.Code is not null && problem.Value is ProblemDetails details)
         {
             details.Extensions["code"] = result.Code;
+        }
+
+        if (result.RetryAfter is { } retryAfter)
+        {
+            controller.Response.Headers.RetryAfter =
+                Math.Max(1, (long)Math.Ceiling(retryAfter.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
         }
 
         return problem;

@@ -1,14 +1,23 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  OnInit,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import { finalize } from 'rxjs';
+import { catchError, finalize, map, of } from 'rxjs';
 import { PermissionNames } from '../../../core/models/role.models';
 import { AuthService } from '../../../core/services/auth.service';
 import { LanguageService } from '../../../core/services/language.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { PermissionService } from '../../../core/services/permission.service';
 import { hasErrorCode } from '../../../core/utils/api-error';
+import { LoginBlock } from '../../../core/utils/login-block';
 import { LanguageSwitcherComponent } from '../../../shared/language-switcher/language-switcher.component';
 import { ThemeToggleComponent } from '../../../shared/theme-toggle/theme-toggle.component';
 
@@ -42,6 +51,19 @@ export class LoginComponent implements OnInit {
   protected readonly loading = signal(false);
   protected readonly unconfirmedEmail = signal<string | null>(null);
   protected readonly resending = signal(false);
+  protected readonly registrationOpen = signal(false);
+  protected readonly block = new LoginBlock(this.form, inject(DestroyRef));
+
+  constructor() {
+    this.auth
+      .registrationOptions()
+      .pipe(
+        map((options) => options.open),
+        catchError(() => of(false)),
+        takeUntilDestroyed(),
+      )
+      .subscribe((open) => this.registrationOpen.set(open));
+  }
 
   ngOnInit(): void {
     const query = this.route.snapshot.queryParamMap;
@@ -75,6 +97,10 @@ export class LoginComponent implements OnInit {
   }
 
   protected submit(): void {
+    if (this.block.minutes() !== null) {
+      return;
+    }
+
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -103,6 +129,10 @@ export class LoginComponent implements OnInit {
         error: (error) => {
           if (hasErrorCode(error, 'email_not_confirmed')) {
             this.unconfirmedEmail.set(this.form.getRawValue().email);
+            return;
+          }
+
+          if (this.block.handle(error)) {
             return;
           }
 

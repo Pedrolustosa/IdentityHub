@@ -54,6 +54,40 @@ describe('TwoFactorLoginComponent', () => {
     expectNoRequest(ENDPOINT);
   });
 
+  it('submit_WhenTheUserIsBlocked_ShowsTheMinutesAndLocksTheCodeUntilTheEnd', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    try {
+      const { fixture, toastr } = setup();
+      fill(fixture, { code: '123456' });
+      submit(fixture);
+
+      failWith(
+        expectRequest('POST', ENDPOINT),
+        429,
+        { code: 'login_temporarily_blocked' },
+        { 'Retry-After': '300' },
+      );
+      fixture.detectChanges();
+      expect(get(fixture, '[data-testid="login-blocked"]').textContent?.trim()).toBe(
+        'Bloqueado por 5 min',
+      );
+      expect(toastr.error).not.toHaveBeenCalled();
+      expect(get<HTMLInputElement>(fixture, '[formControlName="code"]').disabled).toBe(true);
+      expect(get<HTMLButtonElement>(fixture, 'button[type="submit"]').disabled).toBe(true);
+
+      submit(fixture);
+      expectNoRequest(ENDPOINT);
+
+      vi.advanceTimersByTime(300_000);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('[data-testid="login-blocked"]')).toBeNull();
+      expect(get<HTMLInputElement>(fixture, '[formControlName="code"]').disabled).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('codeInput_DropsNonDigits', () => {
     const { fixture } = setup();
 

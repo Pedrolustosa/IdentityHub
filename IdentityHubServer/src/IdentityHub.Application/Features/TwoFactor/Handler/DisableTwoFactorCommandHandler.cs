@@ -38,7 +38,7 @@ public class DisableTwoFactorCommandHandler(
 
         if (!password.IsSuccess)
         {
-            var failed = Result<Unit>.Failure(password.Kind!.Value, password.Error!, password.Code);
+            var failed = Result<Unit>.FailureFrom(password);
             await failures.RecordAsync(failed, entry, cancellationToken);
             return failed;
         }
@@ -53,7 +53,7 @@ public class DisableTwoFactorCommandHandler(
 
         if (!code.IsSuccess)
         {
-            var failed = Result<Unit>.Failure(code.Kind!.Value, code.Error!, code.Code);
+            var failed = Result<Unit>.FailureFrom(code);
             await failures.RecordAsync(failed, entry, cancellationToken);
             return failed;
         }

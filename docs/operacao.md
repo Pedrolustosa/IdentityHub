@@ -293,7 +293,8 @@ As mensagens abaixo são estáveis e podem ser usadas em alertas:
 | `EMAIL_DELIVERY_FAILED` | Error | Um e-mail falhou depois de 4 tentativas (espera de 1, 5 e 30 s). A mensagem traz o tipo, o destinatário mascarado e o tipo da exceção. Verificar o servidor SMTP, a credencial e `Email:Smtp:SecurityMode`. O usuário precisa pedir de novo |
 | `EMAIL_QUEUE_FULL` | Error | A fila de e-mails (1000 mensagens) está cheia e a mensagem foi descartada; a resposta HTTP não muda. Indica SMTP lento ou fora do ar, ou um volume anormal de pedidos |
 | `EMAIL_QUEUE_CLOSED` | Warning | Um e-mail foi pedido durante o desligamento da API e não foi enfileirado |
-| `REGISTRATION_ENUMERATION_OPEN` | Warning | Aparece na inicialização, fora de Development, com SMTP configurado e `Registration:RequireEmailConfirmation = false`: o cadastro revela se um e-mail já tem conta. Risco aceito enquanto a opção estiver desligada |
+| `REGISTRATION_ENUMERATION_OPEN` | Warning | Aparece na inicialização, fora de Development, com o cadastro público aberto (`Registration:PublicEnabled = true`) e `Registration:RequireEmailConfirmation = false`: o cadastro revela se um e-mail já tem conta. Fechar o cadastro ou ligar a confirmação remove o aviso |
+| `TOTP_KEYS_PROTECTED` | Information | Aparece na primeira subida depois da atualização, com `count` (chaves TOTP em texto puro que foram cifradas) e `failed`. Nas subidas seguintes não aparece. `failed` maior que zero: conferir as chaves do Data Protection |
 | `SMTP_SECURITY_MODE_PORT_MISMATCH` | Warning | Aparece na inicialização, fora de Development: `StartTls` com a porta 465, ou `SslOnConnect` com 587 ou 25. Conferir a porta e o modo |
 
 `BACKUP_COMPLETED` (Information) confirma cada backup. Um dia sem essa mensagem também merece um alerta. `CLEANUP_COMPLETED` (Information) confirma cada limpeza (quantidades e duração). Um intervalo sem essa mensagem, com `Cleanup:Enabled`, degrada o `ready`.
@@ -344,7 +345,7 @@ Instrumentos próprios, no meter `IdentityHub`:
 | `identityhub.auth.logins` | Contador | `result`: `success`, `invalid_credentials`, `inactive`, `locked`, `two_factor_required`, `email_not_confirmed` | Resultado final de cada `POST /api/auth/login`. E-mail inexistente conta como `invalid_credentials` |
 | `identityhub.auth.login.duration` | Histograma (s) | `result` | Duração do caso de uso de login |
 | `identityhub.auth.refresh` | Contador | `result`: `success`, `expired`, `invalid`, `reused`, `unavailable`, `csrf_rejected` | Uma medição por pedido de renovação. `invalid` inclui token desconhecido, revogado e usuário inativo. `csrf_rejected` conta os pedidos de `refresh-token` e `logout` recusados pelas checagens entre sites. Um pedido sem cookie (`refresh_token_missing`) não é medido |
-| `identityhub.auth.lockouts` | Contador | — | Contas bloqueadas depois de tentativas erradas (senha ou código) |
+| `identityhub.auth.lockouts` | Contador | — | Bloqueios iniciados depois de tentativas erradas (senha ou código), por identificador e conexão. Não identifica a conta nem o IP |
 | `identityhub.auth.two_factor_failures` | Contador | — | Códigos de dois fatores ou de recuperação errados, no login e nas rotas que pedem o código |
 | `identityhub.auth.password_changes` | Contador | `source`: `change`, `reset` | Trocas e redefinições concluídas |
 | `identityhub.security.refresh_reuse_detected` | Contador | — | Reuso de refresh token fora da tolerância (sessão revogada) |
@@ -407,7 +408,7 @@ Os números são pontos de partida. Calibre cada um com a linha de base real, de
 | `identityhub.email.delivery_failures` | Mais de 5 em 15 minutos | Igual a `EMAIL_DELIVERY_FAILED`: servidor SMTP, credencial e `Email:Smtp:SecurityMode` |
 | `identityhub.email.queue.length` | Acima de 500 por 10 minutos | A fila não está sendo esvaziada; ver o SMTP antes que ela encha |
 | `identityhub.cleanup.runs{result=failure}` | Duas execuções seguidas com falha | Igual a `CLEANUP_FAILED`: disco, banco e logs |
-| `identityhub.auth.logins{result=invalid_credentials}` ou `{result=locked}`, e `identityhub.auth.lockouts` | Mais de 3 vezes a média do mesmo horário na semana anterior, por 15 minutos | Indício de força bruta ou de credential stuffing. Ver os eventos `LoginFailed` e `AccountLocked` na auditoria e os `429` abaixo |
+| `identityhub.auth.logins{result=invalid_credentials}` ou `{result=locked}`, e `identityhub.auth.lockouts` | Mais de 3 vezes a média do mesmo horário na semana anterior, por 15 minutos | Indício de força bruta ou de credential stuffing. Ver os eventos `LoginFailed` e `LoginBlocked` na auditoria e os `429` abaixo (`login_temporarily_blocked` é o bloqueio por identificador e conexão) |
 | `identityhub.security.privilege_escalation_blocked` | Qualquer aumento | Ver na auditoria os eventos `PrivilegeEscalationBlocked` e `AdminAccountProtected` e quem os gerou |
 | `identityhub.auth.refresh{result=unavailable}` | Qualquer aumento | A auditoria recusou a revogação de um reuso. Mesma ação de `AUDIT_WRITE_FAILED` |
 | `aspnetcore.rate_limiting.requests` com resultado diferente de `acquired` | Mais de 5% das requisições por 10 minutos | Mesma análise dos [picos de `429`](#alertas): força bruta, cliente em loop ou proxy fora de `KnownProxies` |
@@ -457,7 +458,7 @@ A telemetria **nunca** contém: e-mail, nome, id de usuário ou de sessão, ende
 | Segredos (`Jwt`, `Audit`, SMTP, IA, senha do certificado do Data Protection) | Cofre de segredos |
 | Avatares (`Storage:AvatarsPath`) | Cópia da pasta |
 
-**O backup do banco não substitui os outros.** Sem as chaves OIDC, os tokens já emitidos para os aplicativos deixam de valer. Sem as chaves do Data Protection, links de redefinição de senha e cookies do provedor OIDC deixam de valer após a restauração. Sem a chave de integridade, atual e anteriores, a auditoria restaurada não pode ser verificada. Não guarde essas chaves junto do backup do banco: ele contém dados pessoais, hashes de senha e os segredos de 2FA.
+**O backup do banco não substitui os outros.** Sem as chaves OIDC, os tokens já emitidos para os aplicativos deixam de valer. Sem as chaves do Data Protection, links de redefinição de senha e cookies do provedor OIDC deixam de valer após a restauração, e os códigos dos apps autenticadores deixam de ser aceitos (as chaves TOTP ficam cifradas com elas; só os códigos de recuperação funcionam). **Faça o backup do banco e das chaves do Data Protection juntos e restaure os dois juntos.** Sem a chave de integridade, atual e anteriores, a auditoria restaurada não pode ser verificada. Não guarde essas chaves junto do backup do banco: ele contém dados pessoais, hashes de senha e os segredos de 2FA.
 
 ### Configuração
 

@@ -24,6 +24,7 @@ import { LoginComponent } from './login.component';
 
 const LOGIN = '/api/auth/login';
 const RESEND = '/api/auth/resend-confirmation';
+const OPTIONS = '/api/auth/registration-options';
 const CREDENTIALS = { email: 'ana@example.test', password: VALID_PASSWORD };
 
 function success(mustChangePassword = false): LoginResponse {
@@ -45,10 +46,72 @@ const TWO_FACTOR: LoginResponse = {
 describe('LoginComponent', () => {
   useTestEnvironment();
 
-  function setup(params: Params = {}) {
+  function setup(params: Params = {}, open: boolean | null = true) {
     const context = setupComponentTest(provideQueryParams(params));
-    return { ...context, fixture: render(LoginComponent) };
+    const fixture = render(LoginComponent);
+    const options = expectRequest('GET', OPTIONS);
+
+    if (open === null) {
+      failWith(options, 500);
+    } else {
+      options.flush({ roles: ['User'], requireEmailConfirmation: false, open });
+    }
+
+    fixture.detectChanges();
+    return { ...context, fixture };
   }
+
+  it.each([
+    [true, true],
+    [false, false],
+    [null, false],
+  ])('registrationLink_WhenOpenIs %s_IsShown %s', (open, shown) => {
+    const { fixture } = setup({}, open);
+
+    expect(fixture.nativeElement.querySelector('[data-testid="register-link"]') !== null).toBe(
+      shown,
+    );
+  });
+
+  it('submit_WhenTheOriginIsBlocked_ShowsTheMinutesAndLocksTheFormUntilTheEnd', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    try {
+      const { fixture, toastr } = setup();
+      fill(fixture, CREDENTIALS);
+      submit(fixture);
+
+      failWith(
+        expectRequest('POST', LOGIN),
+        429,
+        { code: 'login_temporarily_blocked' },
+        { 'Retry-After': '90' },
+      );
+      fixture.detectChanges();
+
+      const alert = get(fixture, '[data-testid="login-blocked"]');
+      expect(alert.textContent?.trim()).toBe('Bloqueado por 2 min');
+      expect(toastr.error).not.toHaveBeenCalled();
+      expect(get<HTMLInputElement>(fixture, '#email').disabled).toBe(true);
+      expect(get<HTMLInputElement>(fixture, '#password').disabled).toBe(true);
+      expect(get<HTMLButtonElement>(fixture, 'button[type="submit"]').disabled).toBe(true);
+
+      submit(fixture);
+      expectNoRequest(LOGIN);
+
+      vi.advanceTimersByTime(89_000);
+      fixture.detectChanges();
+      expect(get<HTMLInputElement>(fixture, '#email').disabled).toBe(true);
+
+      vi.advanceTimersByTime(1_000);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('[data-testid="login-blocked"]')).toBeNull();
+      expect(get<HTMLInputElement>(fixture, '#email').disabled).toBe(false);
+      expect(get<HTMLButtonElement>(fixture, 'button[type="submit"]').disabled).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it('submit_WithEmptyForm_ShowsTheErrorsAndDoesNotCallTheApi', () => {
     const { fixture } = setup();

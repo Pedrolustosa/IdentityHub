@@ -132,7 +132,7 @@ npm run build
 npm run e2e
 ```
 
-`e2e/support/start-api.mjs` sobe a API em `127.0.0.1:5099` e grava banco, chaves e dados em `e2e/.tmp/`. Ele gera chaves e a senha do Admin semeado a cada execução e não as imprime. `e2e/support/static-server.mjs` serve `dist/` em `127.0.0.1:4300`. Os dois param ao fim da execução.
+`e2e/support/start-api.mjs` sobe a API em `127.0.0.1:5099`, com `Registration:PublicEnabled = true` explícito, e grava banco, chaves e dados em `e2e/.tmp/`. Com `--registration-closed` ele sobe uma segunda instância em `127.0.0.1:5098`, com o cadastro fechado e dados em `e2e/.tmp/api-closed/`, usada só por `registration-closed.spec.ts`. Ele gera chaves e a senha do Admin semeado a cada execução e não as imprime. `e2e/support/static-server.mjs` serve `dist/` em `127.0.0.1:4300`. Os dois param ao fim da execução.
 
 Todo teste falha se o navegador relatar uma violação de CSP. Também falha num erro de console ou de página que o próprio teste não tenha declarado como esperado, com o motivo.
 
@@ -154,6 +154,8 @@ Todo teste falha se o navegador relatar uma violação de CSP. Também falha num
 | `privilege-escalation.spec.ts` | Gestor limitado não concede permissão que não tem, não atribui perfil mais forte nem altera um Admin; não altera o perfil público `User` (aviso na tela e `public_role_restricted`); não desativa usuário com mais permissões; aprovador com a permissão só temporária não aprova; os bloqueios são auditados | SEC-01, SEC-11, SEC-12, SEC-13 |
 | `api-key-revocation.spec.ts` | Troca de senha (com aviso na tela) e desativação revogam as chaves de API do usuário (401), sem afetar as de outro usuário; o evento `ApiKeysRevoked` traz motivo e quantidade | SEC-14 |
 | `two-factor.spec.ts` | Ativação do 2FA pela chave manual, códigos de recuperação exibidos uma vez, login exige o código e rejeita o errado | — |
+| `login-throttle.spec.ts` | Cinco senhas erradas para o Admin, vindas de uma conexão, bloqueiam só essa conexão: o aviso mostra os minutos, os campos ficam desabilitados e a API responde `429 login_temporarily_blocked` com `Retry-After`; o Admin entra normalmente por outro prefixo. A conexão é simulada com `X-Forwarded-For`, aceito do loopback em Development, com um prefixo IPv6 aleatório por execução | INF-02 |
+| `registration-closed.spec.ts` | Na instância fechada, o login esconde o link de cadastro, `/register` volta ao login com a mensagem e `register` responde o mesmo `403 registration_closed` para e-mail novo e existente; na instância aberta, o link e a tela continuam | SEC-08 |
 | `api-security-headers.spec.ts` | Cabeçalhos de segurança da API e `ProblemDetails` com `code` e `correlationId` | — |
 | `jit-access.spec.ts` | Acesso temporário aprovado passa a valer (após novo login); negado não concede nada | SEC-01 |
 | `support-contracts.spec.ts` | Vetores RFC 4226/6238 do helper TOTP e a CSP de `deployment.md` igual à servida nos testes | — |
@@ -174,7 +176,7 @@ Traces e relatórios podem conter o cabeçalho `Authorization`, o cookie de reno
 - **Sem espera fixa**: nada de `waitForTimeout`. Espere por um elemento, uma URL ou uma requisição. A única exceção é `cookie-reuse-detection.spec.ts`, que espera os 10 segundos de `Auth:RefreshTokenReuseGraceSeconds` passarem: não há evento a observar, e reduzir a tolerância no E2E mudaria o comportamento das outras abas.
 - **Valores de cookie**: os testes comparam só uma impressão SHA-256 truncada do cookie de renovação (`refreshCookieFingerprint`), nunca o valor, para que ele não apareça em mensagens de falha nem no relatório.
 - **Textos da interface**: os testes usam `t()`, que lê `public/i18n/pt.json`. Não repita textos no teste.
-- **Seletores**: papel e rótulo acessíveis. `data-testid` só onde não há papel nem rótulo: a chave manual do 2FA (`two-factor-shared-key`), os avisos de chaves de API (`change-password-api-keys-notice`, `revoke-all-api-keys-warning`), o aviso do perfil público (`public-role-notice`) e a tela de sessão indisponível (`session-unavailable`).
+- **Seletores**: papel e rótulo acessíveis. `data-testid` só onde não há papel nem rótulo: a chave manual do 2FA (`two-factor-shared-key`), os avisos de chaves de API (`change-password-api-keys-notice`, `revoke-all-api-keys-warning`), o aviso do perfil público (`public-role-notice`), a tela de sessão indisponível (`session-unavailable`), o aviso de bloqueio do login e do 2FA (`login-blocked`) e o parágrafo do link de cadastro (`register-link`).
 
 ### Lacunas conhecidas
 

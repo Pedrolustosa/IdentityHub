@@ -23,6 +23,7 @@ public class TwoFactorLoginCommandHandlerTests : IDisposable
     private readonly Mock<IAuditService> audit = new();
     private readonly Mock<ITokenService> tokens = TestData.TokenService();
     private readonly List<AuditEntry> recorded = [];
+    private readonly Mock<ILoginThrottle> throttle = TestData.LoginThrottle();
     private readonly UserDto user = TestData.User() with { TwoFactorEnabled = true };
 
     public TwoFactorLoginCommandHandlerTests()
@@ -39,7 +40,7 @@ public class TwoFactorLoginCommandHandlerTests : IDisposable
     {
         var issuer = new AuthTokenIssuer(tokens.Object, refreshTokens.Object, TimeProvider.System);
         return new TwoFactorLoginCommandHandler(
-            identity.Object, tokens.Object, issuer, refreshTokens.Object, audit.Object, telemetry.Metrics);
+            identity.Object, tokens.Object, issuer, refreshTokens.Object, audit.Object, throttle.Object, telemetry.Metrics);
     }
 
     private static TwoFactorLoginCommand Command(string? code = ValidCode, string? recoveryCode = null, string challenge = TestData.ChallengeToken)
@@ -55,7 +56,9 @@ public class TwoFactorLoginCommandHandlerTests : IDisposable
         Assert.True(result.IsSuccess);
         Assert.Equal("access-token", result.Value!.AccessToken);
         Assert.Equal("new-refresh-token", result.Value.RefreshToken);
-        identity.Verify(service => service.ResetAccessFailedCountAsync(user.Id), Times.Once);
+        throttle.Verify(
+            service => service.RecordSuccessAsync(LoginThrottleSubject.ForUser(user.Id), It.IsAny<CancellationToken>()),
+            Times.Once);
         refreshTokens.Verify(repository => repository.AddAsync(It.IsAny<RefreshToken>(), It.IsAny<CancellationToken>()), Times.Once);
         Assert.Equal(AuditAction.LoginSuccess, Assert.Single(recorded).Action);
     }
@@ -68,7 +71,9 @@ public class TwoFactorLoginCommandHandlerTests : IDisposable
         Assert.False(result.IsSuccess);
         Assert.Equal(ErrorKind.Unauthorized, result.Kind);
         Assert.Equal(ErrorCodes.InvalidTwoFactorCode, result.Code);
-        identity.Verify(service => service.RecordAccessFailedAsync(user.Id), Times.Once);
+        throttle.Verify(
+            service => service.RecordFailureAsync(LoginThrottleSubject.ForUser(user.Id), It.IsAny<CancellationToken>()),
+            Times.Once);
         refreshTokens.Verify(repository => repository.AddAsync(It.IsAny<RefreshToken>(), It.IsAny<CancellationToken>()), Times.Never);
 
         var entry = Assert.Single(recorded);
@@ -86,7 +91,9 @@ public class TwoFactorLoginCommandHandlerTests : IDisposable
 
         Assert.Equal(ErrorKind.Unauthorized, result.Kind);
         Assert.Equal(ErrorCodes.InvalidChallenge, result.Code);
-        identity.Verify(service => service.RecordAccessFailedAsync(It.IsAny<string>()), Times.Never);
+        throttle.Verify(
+            service => service.RecordFailureAsync(It.IsAny<LoginThrottleSubject>(), It.IsAny<CancellationToken>()),
+            Times.Never);
     }
 
     [Fact]
@@ -116,13 +123,16 @@ public class TwoFactorLoginCommandHandlerTests : IDisposable
     }
 
     [Fact]
-    public async Task LockedOutUser_IsRejectedWithoutCheckingCode()
+    public async Task BlockedUser_IsRejectedWithoutCheckingCode()
     {
-        identity.Setup(service => service.IsLockedOutAsync(user.Id)).ReturnsAsync(true);
+        throttle.Setup(service => service.GetBlockAsync(LoginThrottleSubject.ForUser(user.Id), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(TimeSpan.FromMinutes(5));
 
         var result = await CreateHandler().HandleAsync(Command(), CancellationToken.None);
 
-        Assert.Equal(ErrorCodes.TwoFactorLockedOut, result.Code);
+        Assert.Equal(ErrorKind.TooManyRequests, result.Kind);
+        Assert.Equal(ErrorCodes.LoginTemporarilyBlocked, result.Code);
+        Assert.Equal(TimeSpan.FromMinutes(5), result.RetryAfter);
         identity.Verify(service => service.VerifyAuthenticatorCodeAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
     }
 

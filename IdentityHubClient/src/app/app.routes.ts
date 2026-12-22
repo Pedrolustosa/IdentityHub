@@ -3,6 +3,7 @@ import { authGuard } from './core/guards/auth.guard';
 import { guestGuard } from './core/guards/guest.guard';
 import { passwordChangeGuard } from './core/guards/password-change.guard';
 import { permissionGuard } from './core/guards/permission.guard';
+import { registrationOpenGuard } from './core/guards/registration-open.guard';
 import { PermissionNames } from './core/models/role.models';
 
 export const routes: Routes = [
@@ -22,7 +23,7 @@ export const routes: Routes = [
   },
   {
     path: 'register',
-    canActivate: [guestGuard],
+    canActivate: [guestGuard, registrationOpenGuard],
     loadComponent: () =>
       import('./features/auth/register/register.component').then((m) => m.RegisterComponent),
   },

@@ -17,6 +17,7 @@ public class LoginCommandHandler(
     IRefreshTokenRepository refreshTokens,
     IAuditService audit,
     IRegistrationPolicy registration,
+    ILoginThrottle throttle,
     IAuthMetrics metrics)
     : ICommandHandler<LoginCommand, LoginResult>
 {
@@ -33,27 +34,31 @@ public class LoginCommandHandler(
     private async Task<(Result<LoginResult> Result, LoginOutcome Outcome)> AuthenticateAsync(
         LoginCommand command, CancellationToken cancellationToken)
     {
+        var subject = LoginThrottleSubject.ForIdentifier(command.Email);
+
+        if (await throttle.GetBlockAsync(subject, cancellationToken) is { } remaining)
+        {
+            return (Blocked(remaining), LoginOutcome.Locked);
+        }
+
         var user = await identity.FindByEmailAsync(command.Email);
 
         if (user is null)
         {
             identity.VerifyDecoyPassword(command.Password);
+            await RecordFailureAsync(command, subject, cancellationToken);
             return (await RejectAsync(command, null, ErrorCodes.InvalidCredentials, cancellationToken),
                 LoginOutcome.InvalidCredentials);
         }
 
-        if (await identity.IsLockedOutAsync(user.Id))
-        {
-            identity.VerifyDecoyPassword(command.Password);
-            return (await RejectAsync(command, user, ErrorCodes.LockedOut, cancellationToken), LoginOutcome.Locked);
-        }
-
         if (!await identity.CheckPasswordAsync(user.Id, command.Password))
         {
-            await identity.RecordAccessFailedAsync(user.Id);
+            await RecordFailureAsync(command, subject, cancellationToken);
             return (await RejectAsync(command, user, ErrorCodes.InvalidCredentials, cancellationToken),
                 LoginOutcome.InvalidCredentials);
         }
+
+        await throttle.RecordSuccessAsync(subject, cancellationToken);
 
         if (!await identity.IsActiveAsync(user.Id))
         {
@@ -76,8 +81,6 @@ public class LoginCommandHandler(
                 LoginOutcome.TwoFactorRequired);
         }
 
-        await identity.ResetAccessFailedCountAsync(user.Id);
-
         var issued = await tokenIssuer.IssueAsync(
             user, Guid.NewGuid(), DateTime.UtcNow, command.UserAgent, command.IpAddress, cancellationToken);
         await refreshTokens.SaveChangesAsync(cancellationToken);
@@ -85,6 +88,25 @@ public class LoginCommandHandler(
         await RecordAsync(command, user.Id, user.Email, null, true, cancellationToken);
 
         return (Result<LoginResult>.Success(LoginResult.Authenticated(issued.Tokens)), LoginOutcome.Success);
+    }
+
+    private static Result<LoginResult> Blocked(TimeSpan remaining) =>
+        Result<LoginResult>.Throttled(
+            remaining, "Too many failed attempts. Try again later.", ErrorCodes.LoginTemporarilyBlocked);
+
+    private async Task RecordFailureAsync(
+        LoginCommand command, LoginThrottleSubject subject, CancellationToken cancellationToken)
+    {
+        var failure = await throttle.RecordFailureAsync(subject, cancellationToken);
+
+        if (failure.BlockedNow)
+        {
+            await audit.TryRecordAsync(
+                new AuditEntry(
+                    AuditAction.LoginBlocked, null, null, null, null, command.IpAddress, command.UserAgent,
+                    "password", false),
+                cancellationToken);
+        }
     }
 
     private async Task<Result<LoginResult>> RejectAsync(

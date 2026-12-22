@@ -13,6 +13,16 @@ internal static class TestData
     public static UserDto User() =>
         new("user-1", "Test User", "test@identityhub.dev", "+5581999999999", ["User"]);
 
+    public static Mock<ILoginThrottle> LoginThrottle()
+    {
+        var throttle = new Mock<ILoginThrottle>();
+        throttle.Setup(service => service.GetBlockAsync(It.IsAny<LoginThrottleSubject>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((TimeSpan?)null);
+        throttle.Setup(service => service.RecordFailureAsync(It.IsAny<LoginThrottleSubject>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new LoginThrottleFailure(false, null));
+        return throttle;
+    }
+
     public static Mock<ITokenService> TokenService()
     {
         var tokens = new Mock<ITokenService>();

@@ -57,7 +57,7 @@ public sealed class SecretVerificationTests : IDisposable
     }
 
     [Fact]
-    public async Task ChangePassword_AfterFiveFailures_LocksTheAccount()
+    public async Task ChangePassword_AfterFiveFailures_BlocksTheUserFromThatOrigin()
     {
         var user = await CreateUserAsync();
 
@@ -77,8 +77,16 @@ public sealed class SecretVerificationTests : IDisposable
             new { currentPassword = password, newPassword = next, confirmNewPassword = next },
             user.Tokens.Access);
 
-        Assert.Equal(HttpStatusCode.Unauthorized, locked.StatusCode);
-        Assert.Equal(ErrorCodes.LockedOut, (await ApiTestFactory.ReadAsync(locked)).GetProperty("code").GetString());
+        Assert.Equal(HttpStatusCode.TooManyRequests, locked.StatusCode);
+        Assert.NotNull(locked.Headers.RetryAfter);
+        Assert.Equal(
+            ErrorCodes.LoginTemporarilyBlocked, (await ApiTestFactory.ReadAsync(locked)).GetProperty("code").GetString());
+
+        using var elsewhere = await ApiTestFactory.SendAsync(
+            client, HttpMethod.Post, "/api/auth/change-password",
+            new { currentPassword = password, newPassword = next, confirmNewPassword = next },
+            user.Tokens.Access, (ApiTestFactory.RemoteIpHeader, "198.51.100.20"));
+        Assert.Equal(HttpStatusCode.NoContent, elsewhere.StatusCode);
 
         using var scope = factory.Services.CreateScope();
         var logs = await scope.ServiceProvider.GetRequiredService<AppDbContext>().AuditLogs
@@ -86,7 +94,7 @@ public sealed class SecretVerificationTests : IDisposable
             .Select(log => log.Action)
             .ToListAsync();
         Assert.Contains(AuditAction.PasswordVerificationFailed, logs);
-        Assert.Contains(AuditAction.AccountLocked, logs);
+        Assert.Single(logs, action => action == AuditAction.LoginBlocked);
     }
 
     [Fact]
