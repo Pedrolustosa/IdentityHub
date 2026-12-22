@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Domain.Constants;
+using IdentityHub.Infrastructure.Services;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace IdentityHub.Tests;
@@ -19,7 +20,7 @@ public class ListUsersRoleFilterTests
 
         using (var scope = factory.Services.CreateScope())
         {
-            var identity = scope.ServiceProvider.GetRequiredService<IIdentityService>();
+            var identity = scope.ServiceProvider.GetRequiredService<IdentityService>();
             var created = await identity.CreateRoleAsync("SupportDesk", null, false, null, CancellationToken.None);
             await identity.SetRolePermissionsAsync(created.Value!.Id, [Permissions.UsersRead], CancellationToken.None);
 

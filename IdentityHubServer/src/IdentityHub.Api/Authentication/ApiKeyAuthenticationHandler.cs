@@ -13,7 +13,7 @@ public class ApiKeyAuthenticationHandler(
     UrlEncoder encoder,
     IApiKeyRepository apiKeys,
     IApiKeyGenerator generator,
-    IIdentityService identity)
+    IAccountService accountService)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     public const string FailureMessage = "Invalid API key.";
@@ -41,9 +41,9 @@ public class ApiKeyAuthenticationHandler(
             return AuthenticateResult.Fail(FailureMessage);
         }
 
-        var user = await identity.FindByIdAsync(apiKey.UserId);
+        var user = await accountService.FindByIdAsync(apiKey.UserId);
 
-        if (user is null || !await identity.IsActiveAsync(user.Id))
+        if (user is null || !await accountService.IsActiveAsync(user.Id))
         {
             return AuthenticateResult.Fail(FailureMessage);
         }

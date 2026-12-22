@@ -8,7 +8,7 @@ namespace IdentityHub.Application.Common;
 
 public class PrivilegePolicy(
     IPermissionService permissionService,
-    IIdentityService identity,
+    IAccountService accountService,
     IRegistrationPolicy registration,
     IAuditService audit,
     ISecurityMetrics metrics)
@@ -70,7 +70,7 @@ public class PrivilegePolicy(
         string targetUserId,
         CancellationToken cancellationToken = default)
     {
-        var target = await identity.FindByIdAsync(targetUserId);
+        var target = await accountService.FindByIdAsync(targetUserId);
 
         if (target is null || !RoleRules.ContainsAdmin(target.Roles))
         {
@@ -210,7 +210,7 @@ public class PrivilegePolicy(
             return Result.Success();
         }
 
-        var target = await identity.FindByIdAsync(targetUserId);
+        var target = await accountService.FindByIdAsync(targetUserId);
 
         if (target is null)
         {

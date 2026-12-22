@@ -31,7 +31,7 @@ public class RolesController(
     {
         var result = await listRoles.HandleAsync(new ListRolesQuery(), cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 
     [HttpPost]
@@ -49,7 +49,7 @@ public class RolesController(
                 request.IsRequestable, request.MaxGrantHours),
             cancellationToken);
 
-        return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : this.ToProblem(result);
+        return this.ToCreated(result);
     }
 
     [HttpPut("{id}")]
@@ -68,7 +68,7 @@ public class RolesController(
                 request.IsRequestable, request.MaxGrantHours),
             cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 
     [HttpPut("{id}/permissions")]
@@ -86,7 +86,7 @@ public class RolesController(
                 id, request.Permissions, User.GetUserId(), User.GetRoles(), this.GetUserAgent(), this.GetIpAddress()),
             cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 
     [HttpDelete("{id}")]
@@ -102,6 +102,6 @@ public class RolesController(
             new DeleteRoleCommand(id, User.GetUserId(), User.GetRoles(), this.GetUserAgent(), this.GetIpAddress()),
             cancellationToken);
 
-        return result.IsSuccess ? NoContent() : this.ToProblem(result);
+        return this.ToNoContent(result);
     }
 }

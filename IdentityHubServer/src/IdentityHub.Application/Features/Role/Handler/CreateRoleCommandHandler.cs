@@ -7,7 +7,7 @@ using IdentityHub.Domain.Enums;
 namespace IdentityHub.Application.Features.Role.Handler;
 
 public class CreateRoleCommandHandler(
-    IIdentityService identity, IPrivilegePolicy privilege, IAuditedTransaction transaction, IAuditFailureRecorder failures)
+    IRoleService roleService, IPrivilegePolicy privilege, IAuditedTransaction transaction, IAuditFailureRecorder failures)
     : ICommandHandler<CreateRoleCommand, RoleDto>
 {
     public async Task<Result<RoleDto>> HandleAsync(CreateRoleCommand command, CancellationToken cancellationToken)
@@ -44,12 +44,12 @@ public class CreateRoleCommandHandler(
             return Result<RoleDto>.Failure(invalid.Kind!.Value, invalid.Error!, invalid.Code);
         }
 
-        if (await identity.RoleNameExistsAsync(name, null, cancellationToken))
+        if (await roleService.RoleNameExistsAsync(name, null, cancellationToken))
         {
             return Result<RoleDto>.Failure(ErrorKind.Conflict, "A role with this name already exists.", ErrorCodes.RoleNameInUse);
         }
 
-        return await identity.CreateRoleAsync(
+        return await roleService.CreateRoleAsync(
             name,
             RoleRules.NormalizeDescription(command.Description),
             command.IsRequestable,

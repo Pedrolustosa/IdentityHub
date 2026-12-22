@@ -119,7 +119,7 @@ public sealed class PaginationOrderTests : IDisposable
         }
 
         using var listing = factory.Services.CreateScope();
-        var identity = listing.ServiceProvider.GetRequiredService<IIdentityService>();
+        var identity = listing.ServiceProvider.GetRequiredService<IAccountService>();
 
         var read = await ReadAllPagesAsync(3, async page =>
             (await identity.ListUsersAsync("tied name", null, null, page, 3, CancellationToken.None)).Items);

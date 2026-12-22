@@ -40,7 +40,7 @@ public sealed class TotpKeyProtectionTests : IDisposable
     private async Task<string> CreateUserAsync()
     {
         using var scope = factory.Services.CreateScope();
-        var created = await scope.ServiceProvider.GetRequiredService<IIdentityService>()
+        var created = await scope.ServiceProvider.GetRequiredService<IAccountService>()
             .CreateUserAsync("Totp Owner", Email, null, password, Roles.User);
 
         return created.Value!.Id;
@@ -153,7 +153,7 @@ public sealed class TotpKeyProtectionTests : IDisposable
 
         using (var scope = factory.Services.CreateScope())
         {
-            Assert.True(await scope.ServiceProvider.GetRequiredService<IIdentityService>()
+            Assert.True(await scope.ServiceProvider.GetRequiredService<ITwoFactorService>()
                 .VerifyAuthenticatorCodeAsync(userId, AuditEndpointTests.Totp(LegacyKey)));
         }
 

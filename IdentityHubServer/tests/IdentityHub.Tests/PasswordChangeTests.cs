@@ -3,6 +3,7 @@ using System.Net;
 using System.Text.Json;
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Domain.Enums;
+using IdentityHub.Infrastructure.Services;
 using IdentityHub.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -139,7 +140,7 @@ public class PasswordChangeTests
 
         using (var scope = factory.Services.CreateScope())
         {
-            var identity = scope.ServiceProvider.GetRequiredService<IIdentityService>();
+            var identity = scope.ServiceProvider.GetRequiredService<IdentityService>();
             var user = await identity.FindByEmailAsync(TestSecrets.AdminEmail);
             token = (await identity.GeneratePasswordResetTokenAsync(user!.Id))!;
         }

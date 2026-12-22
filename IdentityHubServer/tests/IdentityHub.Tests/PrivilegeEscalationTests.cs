@@ -4,6 +4,7 @@ using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Common;
 using IdentityHub.Domain.Constants;
 using IdentityHub.Domain.Enums;
+using IdentityHub.Infrastructure.Services;
 using IdentityHub.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -53,7 +54,7 @@ public sealed class PrivilegeEscalationTests : IDisposable
 
         using (var scope = factory.Services.CreateScope())
         {
-            var identity = scope.ServiceProvider.GetRequiredService<IIdentityService>();
+            var identity = scope.ServiceProvider.GetRequiredService<IdentityService>();
             var role = await identity.CreateRoleAsync($"Mgr{Guid.NewGuid():N}"[..20], null, false, null, CancellationToken.None);
             roleId = role.Value!.Id;
             await identity.SetRolePermissionsAsync(roleId, permissions, CancellationToken.None);
@@ -68,7 +69,7 @@ public sealed class PrivilegeEscalationTests : IDisposable
     private async Task<string> CreateRoleAsync(string name, params string[] permissions)
     {
         using var scope = factory.Services.CreateScope();
-        var identity = scope.ServiceProvider.GetRequiredService<IIdentityService>();
+        var identity = scope.ServiceProvider.GetRequiredService<IdentityService>();
         var role = await identity.CreateRoleAsync(name, null, false, null, CancellationToken.None);
         await identity.SetRolePermissionsAsync(role.Value!.Id, permissions, CancellationToken.None);
         scope.ServiceProvider.GetRequiredService<IPermissionService>().Invalidate();
@@ -79,7 +80,7 @@ public sealed class PrivilegeEscalationTests : IDisposable
     private async Task<string> CreateMemberAsync(params string[] roles)
     {
         using var scope = factory.Services.CreateScope();
-        var identity = scope.ServiceProvider.GetRequiredService<IIdentityService>();
+        var identity = scope.ServiceProvider.GetRequiredService<IdentityService>();
         var userId = (await identity.CreateUserAsync(
             "Member", $"member-{Guid.NewGuid():N}@example.test", null, password, Roles.User)).Value!.Id;
 
@@ -109,7 +110,7 @@ public sealed class PrivilegeEscalationTests : IDisposable
     private async Task<IReadOnlyList<string>> RolePermissionsAsync(string roleId)
     {
         using var scope = factory.Services.CreateScope();
-        var role = await scope.ServiceProvider.GetRequiredService<IIdentityService>()
+        var role = await scope.ServiceProvider.GetRequiredService<IRoleService>()
             .FindRoleByIdAsync(roleId, CancellationToken.None);
         return role!.Permissions;
     }
@@ -172,7 +173,7 @@ public sealed class PrivilegeEscalationTests : IDisposable
 
         using (var scope = factory.Services.CreateScope())
         {
-            var identity = scope.ServiceProvider.GetRequiredService<IIdentityService>();
+            var identity = scope.ServiceProvider.GetRequiredService<IdentityService>();
             var role = await identity.CreateRoleAsync($"Strong{Guid.NewGuid():N}"[..20], null, false, null, CancellationToken.None);
             strongRole = role.Value!.Name;
             await identity.SetRolePermissionsAsync(role.Value.Id, Permissions.All, CancellationToken.None);
@@ -193,7 +194,7 @@ public sealed class PrivilegeEscalationTests : IDisposable
 
         using (var scope = factory.Services.CreateScope())
         {
-            adminId = (await scope.ServiceProvider.GetRequiredService<IIdentityService>()
+            adminId = (await scope.ServiceProvider.GetRequiredService<IAccountService>()
                 .FindByEmailAsync(TestSecrets.AdminEmail))!.Id;
         }
 
@@ -212,7 +213,7 @@ public sealed class PrivilegeEscalationTests : IDisposable
 
         using (var scope = factory.Services.CreateScope())
         {
-            userId = (await scope.ServiceProvider.GetRequiredService<IIdentityService>()
+            userId = (await scope.ServiceProvider.GetRequiredService<IAccountService>()
                 .CreateUserAsync("Member", $"member-{Guid.NewGuid():N}@example.test", null, password, Roles.User))
                 .Value!.Id;
         }
@@ -346,7 +347,7 @@ public sealed class PrivilegeEscalationTests : IDisposable
             "operation user.set_status; missing roles.manage",
             await BlockedDetailsAsync(AuditAction.PrivilegeEscalationBlocked, manager.UserId));
         using var scope = factory.Services.CreateScope();
-        Assert.True(await scope.ServiceProvider.GetRequiredService<IIdentityService>().IsActiveAsync(target));
+        Assert.True(await scope.ServiceProvider.GetRequiredService<IAccountService>().IsActiveAsync(target));
     }
 
     [Fact]

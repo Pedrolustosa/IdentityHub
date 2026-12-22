@@ -8,7 +8,7 @@ using IdentityHub.Domain.Enums;
 namespace IdentityHub.Application.Features.Role.Handler;
 
 public class UpdateRoleCommandHandler(
-    IIdentityService identity,
+    IRoleService roleService,
     IPermissionService permissions,
     IPrivilegePolicy privilege,
     ITokenVersionService versions,
@@ -35,7 +35,7 @@ public class UpdateRoleCommandHandler(
         var result = await transaction.ExecuteAsync(
             async token =>
             {
-                var before = await identity.FindRoleByIdAsync(command.RoleId, token);
+                var before = await roleService.FindRoleByIdAsync(command.RoleId, token);
                 var updated = await ExecuteAsync(command, before, name, token);
 
                 if (updated.IsSuccess && before!.Name != updated.Value!.Name)
@@ -65,7 +65,7 @@ public class UpdateRoleCommandHandler(
 
     private async Task<Result> EnsureAllowedAsync(UpdateRoleCommand command, string name, CancellationToken cancellationToken)
     {
-        var current = await identity.FindRoleByIdAsync(command.RoleId, cancellationToken);
+        var current = await roleService.FindRoleByIdAsync(command.RoleId, cancellationToken);
 
         if (current is null)
         {
@@ -123,12 +123,12 @@ public class UpdateRoleCommandHandler(
             return Result<RoleDto>.Failure(invalid.Kind!.Value, invalid.Error!, invalid.Code);
         }
 
-        if (await identity.RoleNameExistsAsync(name, role.Id, cancellationToken))
+        if (await roleService.RoleNameExistsAsync(name, role.Id, cancellationToken))
         {
             return Result<RoleDto>.Failure(ErrorKind.Conflict, "A role with this name already exists.", ErrorCodes.RoleNameInUse);
         }
 
-        return await identity.UpdateRoleAsync(
+        return await roleService.UpdateRoleAsync(
             role.Id,
             role.IsSystem ? role.Name : name,
             role.IsSystem ? role.Description : description,

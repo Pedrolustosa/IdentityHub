@@ -3,25 +3,27 @@ using IdentityHub.Application.Common;
 using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Features.Users.Commands;
 using IdentityHub.Domain.Enums;
+using Microsoft.Extensions.Logging;
 
 namespace IdentityHub.Application.Features.Users.Handler;
 
 public class RemoveAvatarCommandHandler(
-    IIdentityService identity,
+    IProfileService profileService,
     IFileStorage storage,
-    IAuditService audit)
+    IAuditService audit,
+    ILogger<RemoveAvatarCommandHandler> logger)
     : ICommandHandler<RemoveAvatarCommand, Unit>
 {
     public async Task<Result<Unit>> HandleAsync(RemoveAvatarCommand command, CancellationToken cancellationToken)
     {
-        var current = await identity.GetAvatarAsync(command.UserId);
+        var current = await profileService.GetAvatarAsync(command.UserId);
 
         if (current is not { } avatar)
         {
             return Result<Unit>.Success(Unit.Value);
         }
 
-        var updated = await identity.SetAvatarAsync(command.UserId, null, null);
+        var updated = await profileService.SetAvatarAsync(command.UserId, null, null);
 
         if (updated.IsSuccess)
         {
@@ -29,8 +31,12 @@ public class RemoveAvatarCommandHandler(
             {
                 await storage.DeleteAsync(avatar.FileName, cancellationToken);
             }
-            catch (Exception)
+            catch (Exception exception) when (exception is not OperationCanceledException)
             {
+                logger.LogWarning(
+                    "AVATAR_FILE_DELETE_FAILED operation={Operation} exception={ExceptionType}",
+                    "avatar.remove",
+                    exception.GetType().Name);
             }
         }
 

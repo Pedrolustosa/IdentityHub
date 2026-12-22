@@ -86,7 +86,12 @@ public static class DependencyInjection
         services.AddSingleton<LoginThrottleKey>();
         services.TryAddScoped<IClientOrigin, UnknownClientOrigin>();
         services.AddScoped<ILoginThrottle, LoginThrottleService>();
-        services.AddScoped<IIdentityService, IdentityService>();
+        services.AddScoped<IdentityService>();
+        services.AddScoped<IAccountService>(provider => provider.GetRequiredService<IdentityService>());
+        services.AddScoped<IRoleService>(provider => provider.GetRequiredService<IdentityService>());
+        services.AddScoped<IProfileService>(provider => provider.GetRequiredService<IdentityService>());
+        services.AddScoped<ICredentialService>(provider => provider.GetRequiredService<IdentityService>());
+        services.AddScoped<ITwoFactorService>(provider => provider.GetRequiredService<IdentityService>());
         services.AddSingleton<IRegistrationPolicy, RegistrationPolicy>();
         services.AddScoped<ITokenService, TokenService>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
@@ -116,7 +121,7 @@ public static class DependencyInjection
         services.AddScoped<IAccessSnapshotReader, AccessSnapshotReader>();
         services.AddScoped<IAccessRequestRepository, AccessRequestRepository>();
         services.AddMemoryCache();
-        services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton<TimeProvider>(TimeProvider.System);
         services.AddIdentityHubMetrics();
         services.AddScoped<IPermissionService, PermissionService>();
         services.AddHostedService<AccessExpirationService>();

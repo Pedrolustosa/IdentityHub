@@ -16,7 +16,8 @@ namespace IdentityHub.Api.Controllers;
 [Authorize(AuthenticationSchemes = ApiKeyAuthenticationDefaults.JwtOnly)]
 [Route("api/oidc/session")]
 public class OidcSessionController(
-    IIdentityService identity,
+    IAccountService accountService,
+    ICredentialService credentialService,
     IOptions<OidcSettings> settings,
     TimeProvider timeProvider) : ControllerBase
 {
@@ -29,8 +30,8 @@ public class OidcSessionController(
         var tokenVersion = User.FindFirst(JwtTokenRules.TokenVersionClaim)?.Value;
 
         if (string.IsNullOrWhiteSpace(tokenVersion)
-            || !await identity.IsActiveAsync(userId)
-            || await identity.IsLockedOutAsync(userId))
+            || !await accountService.IsActiveAsync(userId)
+            || await credentialService.IsLockedOutAsync(userId))
         {
             return this.ToProblem(Result.Failure(ErrorKind.Forbidden, "This account cannot start a session."));
         }

@@ -41,7 +41,7 @@ public class AuthController(
     {
         var result = await getRegistrationRoles.HandleAsync(new GetRegistrationRolesQuery(), cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 
     [HttpGet("registration-options")]
@@ -53,7 +53,7 @@ public class AuthController(
     {
         var result = await getRegistrationOptions.HandleAsync(new GetRegistrationOptionsQuery(), cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 
     [HttpPost("register")]
@@ -93,7 +93,7 @@ public class AuthController(
             new ConfirmEmailCommand(request.UserId, request.Token, this.GetUserAgent(), this.GetIpAddress()),
             cancellationToken);
 
-        return result.IsSuccess ? NoContent() : this.ToProblem(result);
+        return this.ToNoContent(result);
     }
 
     [HttpPost("resend-confirmation")]
@@ -249,7 +249,7 @@ public class AuthController(
         var result = await forgotPassword.HandleAsync(
             new ForgotPasswordCommand(request.Email, request.Language, this.GetUserAgent(), this.GetIpAddress()), cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 
     [HttpPost("reset-password")]

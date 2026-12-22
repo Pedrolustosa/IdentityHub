@@ -5,7 +5,7 @@ using IdentityHub.Domain.Constants;
 
 namespace IdentityHub.Application.Features.Assistant.Tools;
 
-public class SearchUsersTool(IIdentityService identity) : IAssistantTool
+public class SearchUsersTool(IAccountService accountService) : IAssistantTool
 {
     public const int MaxLimit = 20;
 
@@ -24,7 +24,7 @@ public class SearchUsersTool(IIdentityService identity) : IAssistantTool
         var isActive = arguments.GetBool("isActive");
         var limit = arguments.GetInt("limit", 10, 1, MaxLimit);
 
-        var page = await identity.ListUsersAsync(query, role, isActive, 1, limit, cancellationToken);
+        var page = await accountService.ListUsersAsync(query, role, isActive, 1, limit, cancellationToken);
 
         return ToolJson.Ok(new
         {

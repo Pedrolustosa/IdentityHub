@@ -103,7 +103,7 @@ public sealed class SessionRevocationTests : IDisposable
     {
         using var scope = factory.Services.CreateScope();
 
-        return (await scope.ServiceProvider.GetRequiredService<IIdentityService>()
+        return (await scope.ServiceProvider.GetRequiredService<IAccountService>()
             .CreateUserAsync("Member", email, null, password, Roles.User)).Value!.Id;
     }
 

@@ -40,7 +40,7 @@ public class AuditLogsController(
 
         var result = await listAuditLogs.HandleAsync(query, cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 
     [HttpGet("status")]
@@ -51,7 +51,7 @@ public class AuditLogsController(
     {
         var result = await getAuditStatus.HandleAsync(new GetAuditStatusQuery(), cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 
     [HttpPost("verify")]
@@ -64,7 +64,7 @@ public class AuditLogsController(
         var result = await verifyAudit.HandleAsync(
             new VerifyAuditCommand(User.GetUserId(), this.GetUserAgent(), this.GetIpAddress()), cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 
     [HttpGet("actions")]
@@ -75,6 +75,6 @@ public class AuditLogsController(
     {
         var result = await listAuditActions.HandleAsync(new ListAuditActionsQuery(), cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 }

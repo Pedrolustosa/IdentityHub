@@ -6,12 +6,12 @@ using IdentityHub.Domain.Enums;
 
 namespace IdentityHub.Application.Features.Auth.Handler;
 
-public class ConfirmEmailCommandHandler(IIdentityService identity, IAuditService audit)
+public class ConfirmEmailCommandHandler(IAccountService accountService, IAuditService audit)
     : ICommandHandler<ConfirmEmailCommand, Unit>
 {
     public async Task<Result<Unit>> HandleAsync(ConfirmEmailCommand command, CancellationToken cancellationToken)
     {
-        var confirmed = await identity.ConfirmEmailAsync(command.UserId, command.Token);
+        var confirmed = await accountService.ConfirmEmailAsync(command.UserId, command.Token);
 
         if (!confirmed.IsSuccess)
         {

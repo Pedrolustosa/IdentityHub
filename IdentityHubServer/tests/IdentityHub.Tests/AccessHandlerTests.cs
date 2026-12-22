@@ -8,6 +8,8 @@ using IdentityHub.Application.Features.Access.Query;
 using IdentityHub.Application.Requests;
 using IdentityHub.Application.Responses;
 using IdentityHub.Domain.Constants;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using static IdentityHub.Tests.AccessTestData;
 
@@ -210,7 +212,8 @@ public class AccessHandlerTests
     {
         Add(User("u1", Support) with { FullName = "Carla Secret", Email = "carla@corp.test" });
         var ai = new FakeAiClient().ReturnsText("user_1 loses users.read.");
-        var handler = new ExplainAccessQueryHandler(ai, new AccessInspector(reader.Object));
+        var handler = new ExplainAccessQueryHandler(
+            ai, new AccessInspector(reader.Object), NullLogger<ExplainAccessQueryHandler>.Instance);
 
         var result = await handler.HandleAsync(
             new ExplainAccessQuery("en", null, new SimulateAccessQuery(
@@ -234,7 +237,8 @@ public class AccessHandlerTests
     {
         Add(User("u1", Support) with { FullName = "Dora" });
         var ai = new FakeAiClient().ReturnsText("user_1 is allowed.");
-        var handler = new ExplainAccessQueryHandler(ai, new AccessInspector(reader.Object));
+        var handler = new ExplainAccessQueryHandler(
+            ai, new AccessInspector(reader.Object), NullLogger<ExplainAccessQueryHandler>.Instance);
 
         var result = await handler.HandleAsync(
             new ExplainAccessQuery("pt", new CheckAccessQuery("u1", Permissions.UsersRead), null), CancellationToken.None);
@@ -252,7 +256,8 @@ public class AccessHandlerTests
     {
         Add(User("u1", Support));
         var ai = new FakeAiClient().ReturnsText(string.Join('\n', Enumerable.Range(1, 12).Select(index => $"line {index}")));
-        var handler = new ExplainAccessQueryHandler(ai, new AccessInspector(reader.Object));
+        var handler = new ExplainAccessQueryHandler(
+            ai, new AccessInspector(reader.Object), NullLogger<ExplainAccessQueryHandler>.Instance);
 
         var result = await handler.HandleAsync(
             new ExplainAccessQuery("en", new CheckAccessQuery("u1", Permissions.UsersRead), null), CancellationToken.None);
@@ -264,7 +269,8 @@ public class AccessHandlerTests
     public async Task Explain_AiDisabledReturnsAiDisabled()
     {
         var ai = new FakeAiClient { IsEnabled = false };
-        var handler = new ExplainAccessQueryHandler(ai, new AccessInspector(reader.Object));
+        var handler = new ExplainAccessQueryHandler(
+            ai, new AccessInspector(reader.Object), NullLogger<ExplainAccessQueryHandler>.Instance);
 
         var result = await handler.HandleAsync(
             new ExplainAccessQuery("en", new CheckAccessQuery(Actor, Permissions.UsersRead), null), CancellationToken.None);
@@ -278,13 +284,33 @@ public class AccessHandlerTests
     public async Task Explain_ProviderFailureReturnsAiUnavailable()
     {
         var ai = new FakeAiClient().Returns(() => throw new HttpRequestException("down"));
-        var handler = new ExplainAccessQueryHandler(ai, new AccessInspector(reader.Object));
+        var handler = new ExplainAccessQueryHandler(
+            ai, new AccessInspector(reader.Object), NullLogger<ExplainAccessQueryHandler>.Instance);
 
         var result = await handler.HandleAsync(
             new ExplainAccessQuery("en", new CheckAccessQuery(Actor, Permissions.UsersRead), null), CancellationToken.None);
 
         Assert.Equal(ErrorKind.BadGateway, result.Kind);
         Assert.Equal(ErrorCodes.AiUnavailable, result.Code);
+    }
+
+    [Fact]
+    public async Task Explain_ProviderFailureLogsStableWarningWithoutTheProviderMessage()
+    {
+        var logs = new CapturingLoggerProvider();
+        var ai = new FakeAiClient().Returns(() => throw new HttpRequestException("provider said: alice@corp.test"));
+        var handler = new ExplainAccessQueryHandler(
+            ai, new AccessInspector(reader.Object), new LoggerFactory([logs]).CreateLogger<ExplainAccessQueryHandler>());
+
+        var result = await handler.HandleAsync(
+            new ExplainAccessQuery("en", new CheckAccessQuery(Actor, Permissions.UsersRead), null), CancellationToken.None);
+
+        Assert.Equal(ErrorCodes.AiUnavailable, result.Code);
+        var log = Assert.Single(logs.Logs);
+        Assert.Equal(LogLevel.Warning, log.Level);
+        Assert.Equal("ASSISTANT_CHAT_FAILED operation=access.explain exception=HttpRequestException", log.Message);
+        Assert.DoesNotContain("alice", log.Message);
+        Assert.Null(log.Exception);
     }
 
     [Fact]

@@ -11,27 +11,28 @@ public class ResetPasswordCommandHandlerTests : IDisposable
 {
     private readonly MetricCollector telemetry = new();
 
-    private readonly Mock<IIdentityService> identity = new();
+    private readonly Mock<IAccountService> accountService = new();
+    private readonly Mock<ICredentialService> credentialService = new();
     private readonly Mock<IAuditService> audit = new();
     private readonly Mock<IRefreshTokenRepository> refreshTokens = new();
 
     private ResetPasswordCommandHandler CreateHandler() => new(
-        identity.Object, refreshTokens.Object, new SessionFakes(), new SessionFakes(), new SessionFakes(), new SessionFakes(),
+        accountService.Object, credentialService.Object, refreshTokens.Object, new SessionFakes(), new SessionFakes(), new SessionFakes(), new SessionFakes(),
         new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object), telemetry.Metrics);
 
     [Fact]
     public async Task ResetPassword_WithValidToken_ChangesPasswordAndRevokesRefreshTokens()
     {
         var user = TestData.User();
-        identity.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
-        identity.Setup(service => service.ResetPasswordAsync(user.Id, "valid-token", "NewPassword1"))
+        accountService.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
+        credentialService.Setup(service => service.ResetPasswordAsync(user.Id, "valid-token", "NewPassword1"))
             .ReturnsAsync(Result.Success());
 
         var result = await CreateHandler().HandleAsync(
             new ResetPasswordCommand(user.Email, "valid-token", "NewPassword1", null, null), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
-        identity.Verify(service => service.ResetPasswordAsync(user.Id, "valid-token", "NewPassword1"), Times.Once);
+        credentialService.Verify(service => service.ResetPasswordAsync(user.Id, "valid-token", "NewPassword1"), Times.Once);
         refreshTokens.Verify(
             repository => repository.RevokeAllForUserAsync(user.Id, It.IsAny<CancellationToken>()), Times.Once);
         refreshTokens.Verify(repository => repository.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
@@ -42,8 +43,8 @@ public class ResetPasswordCommandHandlerTests : IDisposable
     public async Task ResetPassword_WithInvalidToken_ReturnsInvalidResetTokenAndRevokesNothing()
     {
         var user = TestData.User();
-        identity.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
-        identity.Setup(service => service.ResetPasswordAsync(user.Id, "bad-token", "NewPassword1"))
+        accountService.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
+        credentialService.Setup(service => service.ResetPasswordAsync(user.Id, "bad-token", "NewPassword1"))
             .ReturnsAsync(Result.Failure(ErrorKind.Validation, "Invalid or expired token.", ErrorCodes.InvalidResetToken));
 
         var result = await CreateHandler().HandleAsync(
@@ -62,8 +63,8 @@ public class ResetPasswordCommandHandlerTests : IDisposable
     public async Task ResetPassword_WithPasswordRejectedByIdentity_ReturnsValidationError()
     {
         var user = TestData.User();
-        identity.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
-        identity.Setup(service => service.ResetPasswordAsync(user.Id, "valid-token", "weakpassword"))
+        accountService.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
+        credentialService.Setup(service => service.ResetPasswordAsync(user.Id, "valid-token", "weakpassword"))
             .ReturnsAsync(Result.Failure(ErrorKind.Validation, "Passwords must have at least one uppercase ('A'-'Z')."));
 
         var result = await CreateHandler().HandleAsync(

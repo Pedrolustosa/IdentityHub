@@ -6,6 +6,7 @@ using IdentityHub.Application.Features.Assistant.Tools;
 using IdentityHub.Application.Responses;
 using IdentityHub.Domain.Constants;
 using IdentityHub.Domain.Enums;
+using Microsoft.Extensions.Logging;
 using Moq;
 
 namespace IdentityHub.Tests;
@@ -14,8 +15,9 @@ public class AssistantToolsTests
 {
     private static readonly string[] SensitiveFields = ["password", "hash", "token", "securitystamp", "\"id\""];
 
-    private readonly Mock<IIdentityService> identity = new();
+    private readonly Mock<IAccountService> accountService = new();
     private readonly Mock<IAuditLogRepository> auditLogs = new();
+    private readonly CapturingLoggerProvider logs = new();
 
     private static readonly AssistantCaller Admin = new("admin-1", true, new HashSet<string>());
 
@@ -23,12 +25,12 @@ public class AssistantToolsTests
     {
         return new ToolRegistry(
         [
-            new CountUsersTool(identity.Object),
-            new SearchUsersTool(identity.Object),
-            new GetUserTool(identity.Object),
+            new CountUsersTool(accountService.Object),
+            new SearchUsersTool(accountService.Object),
+            new GetUserTool(accountService.Object),
             new ListAuditEventsTool(auditLogs.Object),
             new CountAuditEventsTool(auditLogs.Object)
-        ]);
+        ], new LoggerFactory([logs]).CreateLogger<ToolRegistry>());
     }
 
     private static JsonElement Json(string json)
@@ -58,7 +60,7 @@ public class AssistantToolsTests
     [Fact]
     public async Task SearchUsers_ReturnsOnlySafeFields()
     {
-        identity.Setup(service => service.ListUsersAsync("ali", null, true, 1, 5, It.IsAny<CancellationToken>()))
+        accountService.Setup(service => service.ListUsersAsync("ali", null, true, 1, 5, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new PagedResponse<UserListItemDto>(
                 [new UserListItemDto("user-1", "Alice", "alice@identityhub.dev", "+5581", ["Admin"], true)], 1, 5, 1, 1));
 
@@ -75,9 +77,9 @@ public class AssistantToolsTests
     [Fact]
     public async Task GetUser_ReturnsOnlySafeFields()
     {
-        identity.Setup(service => service.FindByEmailAsync("alice@identityhub.dev"))
+        accountService.Setup(service => service.FindByEmailAsync("alice@identityhub.dev"))
             .ReturnsAsync(new UserDto("user-1", "Alice", "alice@identityhub.dev", null, ["User"]));
-        identity.Setup(service => service.IsActiveAsync("user-1")).ReturnsAsync(false);
+        accountService.Setup(service => service.IsActiveAsync("user-1")).ReturnsAsync(false);
 
         var result = await CreateRegistry().ExecuteAsync(
             Admin, "get_user", Json("""{"email":"alice@identityhub.dev"}"""), CancellationToken.None);
@@ -156,7 +158,7 @@ public class AssistantToolsTests
         Assert.All(
             new IAssistantTool[]
             {
-                new CountUsersTool(identity.Object), new SearchUsersTool(identity.Object), new GetUserTool(identity.Object),
+                new CountUsersTool(accountService.Object), new SearchUsersTool(accountService.Object), new GetUserTool(accountService.Object),
                 new ListAuditEventsTool(auditLogs.Object), new CountAuditEventsTool(auditLogs.Object)
             },
             tool => Assert.Contains(tool.Permission, Permissions.All));
@@ -179,8 +181,41 @@ public class AssistantToolsTests
         Assert.True(result.IsError);
         Assert.Equal(permission, result.DeniedPermission);
         Assert.Contains("permission_denied", result.Content);
-        identity.VerifyNoOtherCalls();
+        accountService.VerifyNoOtherCalls();
         auditLogs.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task Execute_WhenTheToolThrows_LogsOnlyTheToolNameAndReturnsTheSameError()
+    {
+        accountService.Setup(service => service.ListUsersAsync(
+                It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<bool?>(), It.IsAny<int>(), It.IsAny<int>(),
+                It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("query for carla@corp.test failed"));
+
+        var result = await CreateRegistry().ExecuteAsync(
+            Admin, "search_users", Json("""{"query":"carla"}"""), CancellationToken.None);
+
+        Assert.True(result.IsError);
+        Assert.Null(result.DeniedPermission);
+        Assert.Contains("The tool failed to run.", result.Content);
+        var log = Assert.Single(logs.Logs);
+        Assert.Equal(LogLevel.Warning, log.Level);
+        Assert.Equal("ASSISTANT_TOOL_FAILED tool=search_users exception=InvalidOperationException", log.Message);
+        Assert.DoesNotContain("carla", log.Message);
+        Assert.Null(log.Exception);
+    }
+
+    [Fact]
+    public async Task Execute_WithoutThePermission_DoesNotLogAToolFailure()
+    {
+        var caller = new AssistantCaller("user-1", false, new HashSet<string>());
+
+        var result = await CreateRegistry().ExecuteAsync(caller, "count_users", Json("{}"), CancellationToken.None);
+
+        Assert.Equal(Permissions.UsersRead, result.DeniedPermission);
+        Assert.Contains("permission_denied", result.Content);
+        Assert.Empty(logs.Logs);
     }
 
     [Fact]
@@ -191,6 +226,6 @@ public class AssistantToolsTests
         var result = await CreateRegistry().ExecuteAsync(Admin, "search_users", input, CancellationToken.None);
 
         Assert.True(result.IsError);
-        identity.VerifyNoOtherCalls();
+        accountService.VerifyNoOtherCalls();
     }
 }

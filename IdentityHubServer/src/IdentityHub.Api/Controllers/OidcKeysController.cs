@@ -27,7 +27,7 @@ public class OidcKeysController(
     {
         var result = await listKeys.HandleAsync(new ListOidcKeysQuery(), cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 
     [HttpPost("rotate")]
@@ -41,6 +41,6 @@ public class OidcKeysController(
         var result = await rotateKeys.HandleAsync(
             new RotateOidcKeysCommand(User.GetUserId(), this.GetUserAgent(), this.GetIpAddress()), cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 }

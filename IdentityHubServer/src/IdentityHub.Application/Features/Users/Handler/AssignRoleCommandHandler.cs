@@ -8,7 +8,8 @@ using IdentityHub.Domain.Enums;
 namespace IdentityHub.Application.Features.Users.Handler;
 
 public class AssignRoleCommandHandler(
-    IIdentityService identity,
+    IAccountService accountService,
+    IRoleService roleService,
     IPrivilegePolicy privilege,
     ITokenVersionService versions,
     ISessionInvalidator sessions,
@@ -85,7 +86,7 @@ public class AssignRoleCommandHandler(
     private async Task<Result<Unit>> ExecuteAsync(
         AssignRoleCommand command, string role, CancellationToken cancellationToken)
     {
-        var result = await identity.AddToRoleAsync(command.UserId, role);
+        var result = await accountService.AddToRoleAsync(command.UserId, role);
 
         if (!result.IsSuccess)
         {
@@ -104,7 +105,7 @@ public class AssignRoleCommandHandler(
             return Permissions.All;
         }
 
-        var roles = await identity.ListRolesAsync(cancellationToken);
+        var roles = await roleService.ListRolesAsync(cancellationToken);
         var match = roles.FirstOrDefault(item => string.Equals(item.Name, role, StringComparison.OrdinalIgnoreCase));
 
         return match?.Permissions;

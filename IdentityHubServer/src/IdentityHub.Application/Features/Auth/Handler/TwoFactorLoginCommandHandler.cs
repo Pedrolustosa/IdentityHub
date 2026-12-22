@@ -9,7 +9,8 @@ using IdentityHub.Domain.Enums;
 namespace IdentityHub.Application.Features.Auth.Handler;
 
 public class TwoFactorLoginCommandHandler(
-    IIdentityService identity,
+    IAccountService accountService,
+    ITwoFactorService twoFactorService,
     ITokenService tokens,
     AuthTokenIssuer tokenIssuer,
     IRefreshTokenRepository refreshTokens,
@@ -21,7 +22,7 @@ public class TwoFactorLoginCommandHandler(
     public async Task<Result<AuthTokens>> HandleAsync(TwoFactorLoginCommand command, CancellationToken cancellationToken)
     {
         var userId = tokens.ValidateChallengeToken(command.ChallengeToken);
-        var user = userId is null ? null : await identity.FindByIdAsync(userId);
+        var user = userId is null ? null : await accountService.FindByIdAsync(userId);
 
         if (user is null || !user.TwoFactorEnabled)
         {
@@ -29,7 +30,7 @@ public class TwoFactorLoginCommandHandler(
                 ErrorKind.Unauthorized, "The verification session is invalid or has expired.", ErrorCodes.InvalidChallenge);
         }
 
-        if (!await identity.IsActiveAsync(user.Id))
+        if (!await accountService.IsActiveAsync(user.Id))
         {
             await RecordFailureAsync(command, user, ErrorCodes.AccountDeactivated, cancellationToken);
             return Result<AuthTokens>.Failure(ErrorKind.Forbidden, "Account is deactivated.", ErrorCodes.AccountDeactivated);
@@ -45,8 +46,8 @@ public class TwoFactorLoginCommandHandler(
 
         var usesRecoveryCode = string.IsNullOrWhiteSpace(command.Code);
         var valid = usesRecoveryCode
-            ? await identity.RedeemRecoveryCodeAsync(user.Id, command.RecoveryCode ?? string.Empty)
-            : await identity.VerifyAuthenticatorCodeAsync(user.Id, command.Code!);
+            ? await twoFactorService.RedeemRecoveryCodeAsync(user.Id, command.RecoveryCode ?? string.Empty)
+            : await twoFactorService.VerifyAuthenticatorCodeAsync(user.Id, command.Code!);
 
         if (!valid)
         {

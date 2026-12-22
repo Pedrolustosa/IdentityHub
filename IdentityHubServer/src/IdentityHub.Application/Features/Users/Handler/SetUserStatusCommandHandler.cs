@@ -9,7 +9,7 @@ using IdentityHub.Domain.Enums;
 namespace IdentityHub.Application.Features.Users.Handler;
 
 public class SetUserStatusCommandHandler(
-    IIdentityService identity,
+    IAccountService accountService,
     IPrivilegePolicy privilege,
     IRefreshTokenRepository refreshTokens,
     IApiKeyRevoker apiKeys,
@@ -87,21 +87,21 @@ public class SetUserStatusCommandHandler(
                     ErrorKind.Conflict, "You cannot deactivate your own account.", ErrorCodes.SelfDeactivation);
             }
 
-            var user = await identity.FindByIdAsync(command.UserId);
+            var user = await accountService.FindByIdAsync(command.UserId);
 
             if (user is null)
             {
                 return Result<StatusChange>.Failure(ErrorKind.NotFound, "User not found.");
             }
 
-            if (user.Roles.Contains(Roles.Admin) && await identity.CountActiveAdminsAsync(command.UserId) == 0)
+            if (user.Roles.Contains(Roles.Admin) && await accountService.CountActiveAdminsAsync(command.UserId) == 0)
             {
                 return Result<StatusChange>.Failure(
                     ErrorKind.Conflict, "The last active admin cannot be deactivated.", ErrorCodes.LastAdmin);
             }
         }
 
-        var result = await identity.SetActiveAsync(command.UserId, command.IsActive);
+        var result = await accountService.SetActiveAsync(command.UserId, command.IsActive);
 
         if (!result.IsSuccess)
         {

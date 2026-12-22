@@ -6,13 +6,13 @@ using IdentityHub.Domain.Enums;
 
 namespace IdentityHub.Application.Features.TwoFactor.Handler;
 
-public class SetupTwoFactorCommandHandler(IIdentityService identity, IAuditService audit)
+public class SetupTwoFactorCommandHandler(ITwoFactorService twoFactorService, IAuditService audit)
     : ICommandHandler<SetupTwoFactorCommand, TwoFactorSetupResponse>
 {
     public async Task<Result<TwoFactorSetupResponse>> HandleAsync(
         SetupTwoFactorCommand command, CancellationToken cancellationToken)
     {
-        var status = await identity.GetTwoFactorStatusAsync(command.UserId);
+        var status = await twoFactorService.GetTwoFactorStatusAsync(command.UserId);
 
         if (status.Enabled)
         {
@@ -20,7 +20,7 @@ public class SetupTwoFactorCommandHandler(IIdentityService identity, IAuditServi
                 ErrorKind.Conflict, "Two-factor authentication is already enabled.", ErrorCodes.TwoFactorAlreadyEnabled);
         }
 
-        var setup = await identity.ResetAuthenticatorAsync(command.UserId);
+        var setup = await twoFactorService.ResetAuthenticatorAsync(command.UserId);
 
         if (setup is null)
         {

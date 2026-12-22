@@ -19,7 +19,7 @@ public class RefreshTokenCommandHandlerTests : IDisposable
 {
     private readonly MetricCollector telemetry = new();
 
-    private readonly Mock<IIdentityService> identity = new();
+    private readonly Mock<IAccountService> accountService = new();
     private readonly Mock<IRefreshTokenRepository> refreshTokens = new();
     private readonly Mock<IAuditService> audit = new();
     private readonly Mock<IAuditedTransaction> transaction = new();
@@ -28,7 +28,7 @@ public class RefreshTokenCommandHandlerTests : IDisposable
 
     public RefreshTokenCommandHandlerTests()
     {
-        identity.Setup(service => service.IsActiveAsync(It.IsAny<string>())).ReturnsAsync(true);
+        accountService.Setup(service => service.IsActiveAsync(It.IsAny<string>())).ReturnsAsync(true);
         refreshTokens.Setup(repository => repository.TrySaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(true);
     }
 
@@ -44,7 +44,7 @@ public class RefreshTokenCommandHandlerTests : IDisposable
     {
         var issuer = new AuthTokenIssuer(TestData.TokenService().Object, refreshTokens.Object, time);
         return new RefreshTokenCommandHandler(
-            identity.Object,
+            accountService.Object,
             issuer,
             refreshTokens.Object,
             audit.Object,
@@ -105,7 +105,7 @@ public class RefreshTokenCommandHandlerTests : IDisposable
         var (stored, plaintext) = StoredToken(DateTime.UtcNow.AddDays(1));
         refreshTokens.Setup(repository => repository.GetByHashAsync(stored.TokenHash, It.IsAny<CancellationToken>()))
             .ReturnsAsync(stored);
-        identity.Setup(service => service.FindByIdAsync(stored.UserId)).ReturnsAsync(TestData.User());
+        accountService.Setup(service => service.FindByIdAsync(stored.UserId)).ReturnsAsync(TestData.User());
 
         var result = await CreateHandler().HandleAsync(new RefreshTokenCommand(plaintext, null, null), CancellationToken.None);
 
@@ -130,8 +130,8 @@ public class RefreshTokenCommandHandlerTests : IDisposable
         refreshTokens.Setup(repository => repository.GetByHashAsync(stored.TokenHash, It.IsAny<CancellationToken>()))
             .ReturnsAsync(stored);
         refreshTokens.Setup(repository => repository.TrySaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(saved);
-        identity.Setup(service => service.FindByIdAsync(stored.UserId)).ReturnsAsync(TestData.User());
-        identity.Setup(service => service.IsActiveAsync(stored.UserId)).ReturnsAsync(active);
+        accountService.Setup(service => service.FindByIdAsync(stored.UserId)).ReturnsAsync(TestData.User());
+        accountService.Setup(service => service.IsActiveAsync(stored.UserId)).ReturnsAsync(active);
 
         var result = await CreateHandler().HandleAsync(new RefreshTokenCommand(plaintext, null, null), CancellationToken.None);
 
@@ -154,7 +154,7 @@ public class RefreshTokenCommandHandlerTests : IDisposable
             .ReturnsAsync(stored);
         refreshTokens.Setup(repository => repository.AddAsync(It.IsAny<RefreshToken>(), It.IsAny<CancellationToken>()))
             .Callback((RefreshToken token, CancellationToken _) => created = token);
-        identity.Setup(service => service.FindByIdAsync(stored.UserId)).ReturnsAsync(TestData.User());
+        accountService.Setup(service => service.FindByIdAsync(stored.UserId)).ReturnsAsync(TestData.User());
 
         var before = time.GetUtcNow().UtcDateTime;
         var result = await CreateHandler().HandleAsync(
@@ -230,7 +230,7 @@ public class RefreshTokenCommandHandlerTests : IDisposable
             .ReturnsAsync(tip);
         refreshTokens.Setup(repository => repository.GetByHashAsync(tip.TokenHash, It.IsAny<CancellationToken>()))
             .ReturnsAsync(tip);
-        identity.Setup(service => service.FindByIdAsync(presented.UserId)).ReturnsAsync(TestData.User());
+        accountService.Setup(service => service.FindByIdAsync(presented.UserId)).ReturnsAsync(TestData.User());
 
         var result = await CreateHandler().HandleAsync(
             new RefreshTokenCommand(plaintext, null, null), CancellationToken.None);
@@ -298,7 +298,7 @@ public class RefreshTokenCommandHandlerTests : IDisposable
             .ReturnsAsync(tip);
         refreshTokens.Setup(repository => repository.GetByHashAsync(tip.TokenHash, It.IsAny<CancellationToken>()))
             .ReturnsAsync(tip);
-        identity.Setup(service => service.FindByIdAsync(stored.UserId)).ReturnsAsync(TestData.User());
+        accountService.Setup(service => service.FindByIdAsync(stored.UserId)).ReturnsAsync(TestData.User());
 
         var result = await CreateHandler().HandleAsync(
             new RefreshTokenCommand(plaintext, null, null), CancellationToken.None);

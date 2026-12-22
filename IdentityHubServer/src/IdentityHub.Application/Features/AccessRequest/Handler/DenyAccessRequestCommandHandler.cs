@@ -10,7 +10,7 @@ namespace IdentityHub.Application.Features.AccessRequest.Handler;
 
 public class DenyAccessRequestCommandHandler(
     IAccessRequestRepository requests,
-    IIdentityService identity,
+    IAccountService accountService,
     IAuditedTransaction transaction,
     IAuditFailureRecorder failures,
     ISecurityMetrics metrics,
@@ -66,7 +66,7 @@ public class DenyAccessRequestCommandHandler(
             return AccessRequestRules.NotPending();
         }
 
-        var decider = await identity.FindByIdAsync(command.ActorUserId);
+        var decider = await accountService.FindByIdAsync(command.ActorUserId);
 
         if (!request.Deny(command.ActorUserId, decider?.Email, note, now)
             || !await requests.TrySaveChangesAsync(cancellationToken))

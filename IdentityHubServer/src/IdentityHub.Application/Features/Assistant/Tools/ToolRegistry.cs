@@ -1,9 +1,10 @@
 using System.Text.Json;
 using IdentityHub.Application.Dtos;
+using Microsoft.Extensions.Logging;
 
 namespace IdentityHub.Application.Features.Assistant.Tools;
 
-public class ToolRegistry(IEnumerable<IAssistantTool> tools)
+public class ToolRegistry(IEnumerable<IAssistantTool> tools, ILogger<ToolRegistry> logger)
 {
     private readonly IReadOnlyDictionary<string, IAssistantTool> byName =
         tools.ToDictionary(tool => tool.Definition.Name, StringComparer.Ordinal);
@@ -41,8 +42,10 @@ public class ToolRegistry(IEnumerable<IAssistantTool> tools)
         {
             throw;
         }
-        catch (Exception)
+        catch (Exception exception)
         {
+            logger.LogWarning(
+                "ASSISTANT_TOOL_FAILED tool={Tool} exception={ExceptionType}", tool.Definition.Name, exception.GetType().Name);
             return ToolJson.Error("The tool failed to run.");
         }
     }

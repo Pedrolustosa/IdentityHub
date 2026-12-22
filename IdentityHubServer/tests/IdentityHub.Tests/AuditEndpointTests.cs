@@ -65,7 +65,7 @@ public sealed class AuditEndpointTests : IDisposable
     {
         var claims = new JwtSecurityTokenHandler().ReadJwtToken(token).Claims.ToList();
         using var scope = factory.Services.CreateScope();
-        var user = await scope.ServiceProvider.GetRequiredService<IIdentityService>()
+        var user = await scope.ServiceProvider.GetRequiredService<IAccountService>()
             .FindByIdAsync(claims.Single(claim => claim.Type == "sub").Value);
 
         return scope.ServiceProvider.GetRequiredService<ITokenService>()
@@ -75,7 +75,7 @@ public sealed class AuditEndpointTests : IDisposable
     private async Task<string> CreateUserAsync(string email = UserEmail)
     {
         using var scope = factory.Services.CreateScope();
-        var created = await scope.ServiceProvider.GetRequiredService<IIdentityService>()
+        var created = await scope.ServiceProvider.GetRequiredService<IAccountService>()
             .CreateUserAsync("Member", email, null, userPassword, Roles.User);
 
         return created.Value!.Id;
@@ -285,7 +285,7 @@ public sealed class AuditEndpointTests : IDisposable
         await SendAsync(HttpMethod.Put, "/api/users/me", user, new { fullName = "Renamed" });
 
         using var scope = factory.Services.CreateScope();
-        var token = (await scope.ServiceProvider.GetRequiredService<IIdentityService>().GeneratePasswordResetTokenAsync(userId))!;
+        var token = (await scope.ServiceProvider.GetRequiredService<ICredentialService>().GeneratePasswordResetTokenAsync(userId))!;
         await SendAsync(
             HttpMethod.Post, "/api/auth/reset-password", null, new { email = UserEmail, token, newPassword = reset });
         secrets.AddRange([changed, reset, token]);

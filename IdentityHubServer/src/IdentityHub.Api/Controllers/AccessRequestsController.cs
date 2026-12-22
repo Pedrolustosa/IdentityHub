@@ -42,7 +42,7 @@ public class AccessRequestsController(
         var result = await listRequestableRoles.HandleAsync(
             new ListRequestableRolesQuery(User.GetUserId(), PendingHours), cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 
     [HttpPost]
@@ -65,7 +65,7 @@ public class AccessRequestsController(
                 this.GetIpAddress()),
             cancellationToken);
 
-        return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : this.ToProblem(result);
+        return this.ToCreated(result);
     }
 
     [HttpGet("mine")]
@@ -75,7 +75,7 @@ public class AccessRequestsController(
     {
         var result = await listMine.HandleAsync(new ListMyAccessRequestsQuery(User.GetUserId(), PendingHours), cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 
     [HttpPost("{id:guid}/cancel")]
@@ -90,7 +90,7 @@ public class AccessRequestsController(
             new CancelAccessRequestCommand(id, User.GetUserId(), PendingHours, this.GetUserAgent(), this.GetIpAddress()),
             cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 
     [HttpGet]
@@ -103,7 +103,7 @@ public class AccessRequestsController(
             new ListAccessRequestsQuery(request.Status, request.Search, request.RoleId, request.Page, request.PageSize, PendingHours),
             cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 
     [HttpGet("pending-count")]
@@ -114,7 +114,7 @@ public class AccessRequestsController(
     {
         var result = await getPendingCount.HandleAsync(new GetPendingCountQuery(PendingHours), cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 
     [HttpPost("{id:guid}/approve")]
@@ -139,7 +139,7 @@ public class AccessRequestsController(
                 this.GetIpAddress()),
             cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 
     [HttpPost("{id:guid}/deny")]
@@ -156,7 +156,7 @@ public class AccessRequestsController(
             new DenyAccessRequestCommand(id, request.Note, User.GetUserId(), PendingHours, this.GetUserAgent(), this.GetIpAddress()),
             cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 
     [HttpPost("{id:guid}/revoke")]
@@ -173,6 +173,6 @@ public class AccessRequestsController(
             new RevokeAccessGrantCommand(id, request.Note, User.GetUserId(), PendingHours, this.GetUserAgent(), this.GetIpAddress()),
             cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 }

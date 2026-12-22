@@ -15,7 +15,8 @@ public class LoginCommandHandlerTests : IDisposable
 {
     private readonly MetricCollector telemetry = new();
 
-    private readonly Mock<IIdentityService> identity = new();
+    private readonly Mock<IAccountService> accountService = new();
+    private readonly Mock<ICredentialService> credentialService = new();
     private readonly Mock<IAuditService> audit = new();
     private const string UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0 Safari/537.36";
     private const string IpAddress = "203.0.113.10";
@@ -29,7 +30,7 @@ public class LoginCommandHandlerTests : IDisposable
     {
         var issuer = new AuthTokenIssuer(tokens.Object, refreshTokens.Object, TimeProvider.System);
         return new LoginCommandHandler(
-            identity.Object, tokens.Object, issuer, refreshTokens.Object, audit.Object, registration.Object,
+            accountService.Object, credentialService.Object, tokens.Object, issuer, refreshTokens.Object, audit.Object, registration.Object,
             throttle.Object, telemetry.Metrics);
     }
 
@@ -37,9 +38,9 @@ public class LoginCommandHandlerTests : IDisposable
     public async Task Login_WithoutTwoFactor_ReturnsTokensDirectly()
     {
         var user = TestData.User();
-        identity.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
-        identity.Setup(service => service.CheckPasswordAsync(user.Id, "Password1")).ReturnsAsync(true);
-        identity.Setup(service => service.IsActiveAsync(user.Id)).ReturnsAsync(true);
+        accountService.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
+        credentialService.Setup(service => service.CheckPasswordAsync(user.Id, "Password1")).ReturnsAsync(true);
+        accountService.Setup(service => service.IsActiveAsync(user.Id)).ReturnsAsync(true);
 
         var result = await CreateHandler().HandleAsync(
             new LoginCommand(user.Email, "Password1", UserAgent, IpAddress), CancellationToken.None);
@@ -55,9 +56,9 @@ public class LoginCommandHandlerTests : IDisposable
     public async Task Login_WithTwoFactorEnabled_ReturnsChallengeWithoutSessionTokens()
     {
         var user = TestData.User() with { TwoFactorEnabled = true };
-        identity.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
-        identity.Setup(service => service.CheckPasswordAsync(user.Id, "Password1")).ReturnsAsync(true);
-        identity.Setup(service => service.IsActiveAsync(user.Id)).ReturnsAsync(true);
+        accountService.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
+        credentialService.Setup(service => service.CheckPasswordAsync(user.Id, "Password1")).ReturnsAsync(true);
+        accountService.Setup(service => service.IsActiveAsync(user.Id)).ReturnsAsync(true);
 
         var result = await CreateHandler().HandleAsync(
             new LoginCommand(user.Email, "Password1", UserAgent, IpAddress), CancellationToken.None);
@@ -76,9 +77,9 @@ public class LoginCommandHandlerTests : IDisposable
     public async Task Login_WithTwoFactorEnabledAndDeactivatedAccount_IsBlockedBeforeSecondFactor()
     {
         var user = TestData.User() with { TwoFactorEnabled = true };
-        identity.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
-        identity.Setup(service => service.CheckPasswordAsync(user.Id, "Password1")).ReturnsAsync(true);
-        identity.Setup(service => service.IsActiveAsync(user.Id)).ReturnsAsync(false);
+        accountService.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
+        credentialService.Setup(service => service.CheckPasswordAsync(user.Id, "Password1")).ReturnsAsync(true);
+        accountService.Setup(service => service.IsActiveAsync(user.Id)).ReturnsAsync(false);
 
         var result = await CreateHandler().HandleAsync(
             new LoginCommand(user.Email, "Password1", UserAgent, IpAddress), CancellationToken.None);
@@ -90,7 +91,7 @@ public class LoginCommandHandlerTests : IDisposable
     [Fact]
     public async Task Login_WithUnknownEmail_ReturnsUnauthorized()
     {
-        identity.Setup(service => service.FindByEmailAsync("test@identityhub.dev"))
+        accountService.Setup(service => service.FindByEmailAsync("test@identityhub.dev"))
             .ReturnsAsync((IdentityHub.Application.Dtos.UserDto?)null);
 
         var result = await CreateHandler().HandleAsync(
@@ -104,8 +105,8 @@ public class LoginCommandHandlerTests : IDisposable
     public async Task Login_WithWrongPassword_ReturnsUnauthorized()
     {
         var user = TestData.User();
-        identity.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
-        identity.Setup(service => service.CheckPasswordAsync(user.Id, "wrong")).ReturnsAsync(false);
+        accountService.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
+        credentialService.Setup(service => service.CheckPasswordAsync(user.Id, "wrong")).ReturnsAsync(false);
 
         var result = await CreateHandler().HandleAsync(new LoginCommand(user.Email, "wrong", UserAgent, IpAddress), CancellationToken.None);
 
@@ -116,9 +117,9 @@ public class LoginCommandHandlerTests : IDisposable
     public async Task Login_WithValidCredentials_ReturnsTokensAndPersistsRefreshToken()
     {
         var user = TestData.User();
-        identity.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
-        identity.Setup(service => service.CheckPasswordAsync(user.Id, "Password1")).ReturnsAsync(true);
-        identity.Setup(service => service.IsActiveAsync(user.Id)).ReturnsAsync(true);
+        accountService.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
+        credentialService.Setup(service => service.CheckPasswordAsync(user.Id, "Password1")).ReturnsAsync(true);
+        accountService.Setup(service => service.IsActiveAsync(user.Id)).ReturnsAsync(true);
 
         var result = await CreateHandler().HandleAsync(new LoginCommand(user.Email, "Password1", UserAgent, IpAddress), CancellationToken.None);
 
@@ -134,9 +135,9 @@ public class LoginCommandHandlerTests : IDisposable
     public async Task Login_WithDeactivatedAccount_ReturnsForbiddenWithCode()
     {
         var user = TestData.User();
-        identity.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
-        identity.Setup(service => service.CheckPasswordAsync(user.Id, "Password1")).ReturnsAsync(true);
-        identity.Setup(service => service.IsActiveAsync(user.Id)).ReturnsAsync(false);
+        accountService.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
+        credentialService.Setup(service => service.CheckPasswordAsync(user.Id, "Password1")).ReturnsAsync(true);
+        accountService.Setup(service => service.IsActiveAsync(user.Id)).ReturnsAsync(false);
 
         var result = await CreateHandler().HandleAsync(new LoginCommand(user.Email, "Password1", UserAgent, IpAddress), CancellationToken.None);
 
@@ -151,9 +152,9 @@ public class LoginCommandHandlerTests : IDisposable
     {
         var user = TestData.User();
         RefreshToken? created = null;
-        identity.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
-        identity.Setup(service => service.CheckPasswordAsync(user.Id, "Password1")).ReturnsAsync(true);
-        identity.Setup(service => service.IsActiveAsync(user.Id)).ReturnsAsync(true);
+        accountService.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
+        credentialService.Setup(service => service.CheckPasswordAsync(user.Id, "Password1")).ReturnsAsync(true);
+        accountService.Setup(service => service.IsActiveAsync(user.Id)).ReturnsAsync(true);
         refreshTokens.Setup(repository => repository.AddAsync(It.IsAny<RefreshToken>(), It.IsAny<CancellationToken>()))
             .Callback((RefreshToken token, CancellationToken _) => created = token);
 
@@ -169,9 +170,9 @@ public class LoginCommandHandlerTests : IDisposable
     public async Task Login_WithValidCredentials_RecordsLoginSuccess()
     {
         var user = TestData.User();
-        identity.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
-        identity.Setup(service => service.CheckPasswordAsync(user.Id, "Password1")).ReturnsAsync(true);
-        identity.Setup(service => service.IsActiveAsync(user.Id)).ReturnsAsync(true);
+        accountService.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
+        credentialService.Setup(service => service.CheckPasswordAsync(user.Id, "Password1")).ReturnsAsync(true);
+        accountService.Setup(service => service.IsActiveAsync(user.Id)).ReturnsAsync(true);
 
         await CreateHandler().HandleAsync(new LoginCommand(user.Email, "Password1", UserAgent, IpAddress), CancellationToken.None);
 
@@ -192,8 +193,8 @@ public class LoginCommandHandlerTests : IDisposable
     {
         var user = TestData.User();
         AuditEntry? recorded = null;
-        identity.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
-        identity.Setup(service => service.CheckPasswordAsync(user.Id, "Wrong-Secret-9")).ReturnsAsync(false);
+        accountService.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
+        credentialService.Setup(service => service.CheckPasswordAsync(user.Id, "Wrong-Secret-9")).ReturnsAsync(false);
         audit.Setup(service => service.RecordAsync(It.IsAny<AuditEntry>(), It.IsAny<CancellationToken>()))
             .Callback((AuditEntry entry, CancellationToken _) => recorded = entry);
 
@@ -210,7 +211,7 @@ public class LoginCommandHandlerTests : IDisposable
     [Fact]
     public async Task Login_WithUnknownEmail_RecordsLoginFailedWithoutActorId()
     {
-        identity.Setup(service => service.FindByEmailAsync("ghost@identityhub.dev")).ReturnsAsync((UserDto?)null);
+        accountService.Setup(service => service.FindByEmailAsync("ghost@identityhub.dev")).ReturnsAsync((UserDto?)null);
 
         await CreateHandler().HandleAsync(
             new LoginCommand("ghost@identityhub.dev", "Password1", UserAgent, IpAddress), CancellationToken.None);
@@ -230,9 +231,9 @@ public class LoginCommandHandlerTests : IDisposable
     public async Task Login_WhenAuditServiceThrows_StillSucceeds()
     {
         var user = TestData.User();
-        identity.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
-        identity.Setup(service => service.CheckPasswordAsync(user.Id, "Password1")).ReturnsAsync(true);
-        identity.Setup(service => service.IsActiveAsync(user.Id)).ReturnsAsync(true);
+        accountService.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
+        credentialService.Setup(service => service.CheckPasswordAsync(user.Id, "Password1")).ReturnsAsync(true);
+        accountService.Setup(service => service.IsActiveAsync(user.Id)).ReturnsAsync(true);
         audit.Setup(service => service.RecordAsync(It.IsAny<AuditEntry>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("Audit storage unavailable."));
 
@@ -254,7 +255,7 @@ public class LoginCommandHandlerTests : IDisposable
     public async Task Login_RecordsExactlyOneMeasurementWithTheFinalResult(string scenario)
     {
         var user = TestData.User() with { TwoFactorEnabled = scenario == "two_factor_required" };
-        identity.Setup(service => service.FindByEmailAsync(user.Email))
+        accountService.Setup(service => service.FindByEmailAsync(user.Email))
             .ReturnsAsync(scenario == "unknown_email" ? null : user);
         if (scenario == "locked")
         {
@@ -262,9 +263,9 @@ public class LoginCommandHandlerTests : IDisposable
                 .ReturnsAsync(TimeSpan.FromMinutes(1));
         }
 
-        identity.Setup(service => service.CheckPasswordAsync(user.Id, "Password1"))
+        credentialService.Setup(service => service.CheckPasswordAsync(user.Id, "Password1"))
             .ReturnsAsync(scenario != "invalid_credentials");
-        identity.Setup(service => service.IsActiveAsync(user.Id)).ReturnsAsync(scenario != "inactive");
+        accountService.Setup(service => service.IsActiveAsync(user.Id)).ReturnsAsync(scenario != "inactive");
         registration.SetupGet(policy => policy.RequireEmailConfirmation).Returns(scenario == "email_not_confirmed");
 
         await CreateHandler().HandleAsync(
@@ -275,7 +276,7 @@ public class LoginCommandHandlerTests : IDisposable
         var duration = telemetry.Single(MetricNames.LoginDuration);
         Assert.Equal(expected, duration.Tag(MetricNames.ResultTag));
         Assert.True(duration.Value >= 0);
-        identity.Verify(
+        credentialService.Verify(
             service => service.VerifyDecoyPassword(It.IsAny<string>()),
             scenario is "unknown_email" ? Times.Once() : Times.Never());
     }
@@ -293,7 +294,8 @@ public class LoginCommandHandlerTests : IDisposable
         Assert.Equal(ErrorKind.TooManyRequests, result.Kind);
         Assert.Equal(ErrorCodes.LoginTemporarilyBlocked, result.Code);
         Assert.Equal(TimeSpan.FromSeconds(42), result.RetryAfter);
-        Assert.Empty(identity.Invocations);
+        Assert.Empty(accountService.Invocations);
+        Assert.Empty(credentialService.Invocations);
         Assert.Empty(audit.Invocations);
         throttle.Verify(
             service => service.RecordFailureAsync(It.IsAny<LoginThrottleSubject>(), It.IsAny<CancellationToken>()),
@@ -321,9 +323,9 @@ public class LoginCommandHandlerTests : IDisposable
     public async Task Login_Success_ClearsTheIdentifierForThatOrigin()
     {
         var user = TestData.User();
-        identity.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
-        identity.Setup(service => service.CheckPasswordAsync(user.Id, "Password1")).ReturnsAsync(true);
-        identity.Setup(service => service.IsActiveAsync(user.Id)).ReturnsAsync(true);
+        accountService.Setup(service => service.FindByEmailAsync(user.Email)).ReturnsAsync(user);
+        credentialService.Setup(service => service.CheckPasswordAsync(user.Id, "Password1")).ReturnsAsync(true);
+        accountService.Setup(service => service.IsActiveAsync(user.Id)).ReturnsAsync(true);
 
         await CreateHandler().HandleAsync(
             new LoginCommand(user.Email, "Password1", UserAgent, IpAddress), CancellationToken.None);

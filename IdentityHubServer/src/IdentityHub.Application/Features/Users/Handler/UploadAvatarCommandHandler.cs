@@ -3,14 +3,16 @@ using IdentityHub.Application.Common;
 using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Features.Users.Commands;
 using IdentityHub.Domain.Enums;
+using Microsoft.Extensions.Logging;
 
 namespace IdentityHub.Application.Features.Users.Handler;
 
 public class UploadAvatarCommandHandler(
-    IIdentityService identity,
+    IProfileService profileService,
     IFileStorage storage,
     IAuditService audit,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    ILogger<UploadAvatarCommandHandler> logger)
     : ICommandHandler<UploadAvatarCommand, UserDto>
 {
     public async Task<Result<UserDto>> HandleAsync(UploadAvatarCommand command, CancellationToken cancellationToken)
@@ -49,7 +51,7 @@ public class UploadAvatarCommandHandler(
             return Result<UserDto>.Failure(ErrorKind.Validation, "The image is not valid.", validation.ErrorCode);
         }
 
-        var previous = await identity.GetAvatarAsync(command.UserId);
+        var previous = await profileService.GetAvatarAsync(command.UserId);
         var fileName = $"{Guid.NewGuid():N}{validation.Extension}";
 
         try
@@ -63,7 +65,7 @@ public class UploadAvatarCommandHandler(
             return Result<UserDto>.Failure(ErrorKind.Unavailable, "The image could not be saved.");
         }
 
-        var updated = await identity.SetAvatarAsync(command.UserId, fileName, timeProvider.GetUtcNow().UtcDateTime);
+        var updated = await profileService.SetAvatarAsync(command.UserId, fileName, timeProvider.GetUtcNow().UtcDateTime);
 
         if (!updated.IsSuccess)
         {
@@ -108,8 +110,12 @@ public class UploadAvatarCommandHandler(
         {
             await storage.DeleteAsync(fileName, cancellationToken);
         }
-        catch (Exception)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
+            logger.LogWarning(
+                "AVATAR_FILE_DELETE_FAILED operation={Operation} exception={ExceptionType}",
+                "avatar.upload",
+                exception.GetType().Name);
         }
     }
 }

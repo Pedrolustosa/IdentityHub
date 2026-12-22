@@ -9,7 +9,7 @@ using IdentityHub.Domain.Enums;
 namespace IdentityHub.Application.Features.Role.Handler;
 
 public class SetRolePermissionsCommandHandler(
-    IIdentityService identity,
+    IRoleService roleService,
     IPermissionService permissions,
     IPrivilegePolicy privilege,
     ITokenVersionService versions,
@@ -20,7 +20,7 @@ public class SetRolePermissionsCommandHandler(
 {
     public async Task<Result<RoleDto>> HandleAsync(SetRolePermissionsCommand command, CancellationToken cancellationToken)
     {
-        var role = await identity.FindRoleByIdAsync(command.RoleId, cancellationToken);
+        var role = await roleService.FindRoleByIdAsync(command.RoleId, cancellationToken);
 
         if (role is null)
         {
@@ -136,7 +136,7 @@ public class SetRolePermissionsCommandHandler(
 
         var ordered = Permissions.All.Where(requested.Contains).ToList();
 
-        await identity.SetRolePermissionsAsync(role.Id, ordered, cancellationToken);
+        await roleService.SetRolePermissionsAsync(role.Id, ordered, cancellationToken);
 
         return Result<RoleDto>.Success(role with { Permissions = ordered });
     }

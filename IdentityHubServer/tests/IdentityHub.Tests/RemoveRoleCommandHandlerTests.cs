@@ -10,7 +10,7 @@ namespace IdentityHub.Tests;
 
 public class RemoveRoleCommandHandlerTests
 {
-    private readonly Mock<IIdentityService> identity = new();
+    private readonly Mock<IAccountService> accountService = new();
     private readonly Mock<IPrivilegePolicy> privilege = new();
     private readonly Mock<IAuditService> audit = new();
 
@@ -27,7 +27,7 @@ public class RemoveRoleCommandHandlerTests
     }
 
     private RemoveRoleCommandHandler CreateHandler() => new(
-        identity.Object, Mock.Of<IPermissionService>(), privilege.Object, new SessionFakes(), new SessionFakes(),
+        accountService.Object, Mock.Of<IPermissionService>(), privilege.Object, new SessionFakes(), new SessionFakes(),
         new FakeAuditedTransaction(audit.Object), new AuditFailureRecorder(audit.Object));
 
     private static RemoveRoleCommand Command(
@@ -42,37 +42,37 @@ public class RemoveRoleCommandHandlerTests
 
         Assert.Equal(ErrorKind.Conflict, result.Kind);
         Assert.Equal(ErrorCodes.SelfRoleRemoval, result.Code);
-        identity.Verify(service => service.RemoveFromRoleAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        accountService.Verify(service => service.RemoveFromRoleAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
     }
 
     [Fact]
     public async Task RemoveAdminRole_FromLastActiveAdmin_ReturnsLastAdmin()
     {
-        identity.Setup(service => service.FindByIdAsync("admin-2"))
+        accountService.Setup(service => service.FindByIdAsync("admin-2"))
             .ReturnsAsync(new UserDto("admin-2", "Other Admin", "other@identityhub.dev", null, ["Admin"]));
-        identity.Setup(service => service.CountActiveAdminsAsync("admin-2")).ReturnsAsync(0);
+        accountService.Setup(service => service.CountActiveAdminsAsync("admin-2")).ReturnsAsync(0);
 
         var result = await CreateHandler().HandleAsync(
             Command("admin-2", "Admin", "admin-1", true), CancellationToken.None);
 
         Assert.Equal(ErrorKind.Conflict, result.Kind);
         Assert.Equal(ErrorCodes.LastAdmin, result.Code);
-        identity.Verify(service => service.RemoveFromRoleAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        accountService.Verify(service => service.RemoveFromRoleAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
     }
 
     [Fact]
     public async Task RemoveAdminRole_WhenOtherAdminsExist_RemovesRole()
     {
-        identity.Setup(service => service.FindByIdAsync("admin-2"))
+        accountService.Setup(service => service.FindByIdAsync("admin-2"))
             .ReturnsAsync(new UserDto("admin-2", "Other Admin", "other@identityhub.dev", null, ["Admin"]));
-        identity.Setup(service => service.CountActiveAdminsAsync("admin-2")).ReturnsAsync(1);
-        identity.Setup(service => service.RemoveFromRoleAsync("admin-2", "Admin")).ReturnsAsync(Result.Success());
+        accountService.Setup(service => service.CountActiveAdminsAsync("admin-2")).ReturnsAsync(1);
+        accountService.Setup(service => service.RemoveFromRoleAsync("admin-2", "Admin")).ReturnsAsync(Result.Success());
 
         var result = await CreateHandler().HandleAsync(
             Command("admin-2", "Admin", "admin-1", true), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
-        identity.Verify(service => service.RemoveFromRoleAsync("admin-2", "Admin"), Times.Once);
+        accountService.Verify(service => service.RemoveFromRoleAsync("admin-2", "Admin"), Times.Once);
     }
 
     [Fact]
@@ -83,13 +83,13 @@ public class RemoveRoleCommandHandlerTests
 
         Assert.Equal(ErrorKind.Conflict, result.Kind);
         Assert.Equal(ErrorCodes.AdminRoleRestricted, result.Code);
-        identity.Verify(service => service.RemoveFromRoleAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        accountService.Verify(service => service.RemoveFromRoleAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
     }
 
     [Fact]
     public async Task RemoveUnknownRole_ReturnsNotFound()
     {
-        identity.Setup(service => service.RemoveFromRoleAsync("user-1", "Ghost"))
+        accountService.Setup(service => service.RemoveFromRoleAsync("user-1", "Ghost"))
             .ReturnsAsync(Result.Failure(ErrorKind.NotFound, "Role not found."));
 
         var result = await CreateHandler().HandleAsync(

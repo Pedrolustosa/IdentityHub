@@ -5,7 +5,7 @@ using IdentityHub.Domain.Constants;
 
 namespace IdentityHub.Application.Features.Assistant.Tools;
 
-public class GetUserTool(IIdentityService identity) : IAssistantTool
+public class GetUserTool(IAccountService accountService) : IAssistantTool
 {
     public string Permission => Permissions.UsersRead;
 
@@ -19,14 +19,14 @@ public class GetUserTool(IIdentityService identity) : IAssistantTool
         var arguments = new ToolArguments(input, "email");
         var email = arguments.GetRequiredString("email", 256);
 
-        var user = await identity.FindByEmailAsync(email);
+        var user = await accountService.FindByEmailAsync(email);
 
         if (user is null)
         {
             return ToolJson.Ok(new { found = false });
         }
 
-        var isActive = await identity.IsActiveAsync(user.Id);
+        var isActive = await accountService.IsActiveAsync(user.Id);
 
         return ToolJson.Ok(new
         {

@@ -25,7 +25,7 @@ public class SessionsController(
         var result = await listSessions.HandleAsync(
             new ListSessionsQuery(User.GetUserId(), User.GetSessionId()), cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 
     [HttpDelete("others")]
@@ -37,7 +37,7 @@ public class SessionsController(
         var result = await revokeOtherSessions.HandleAsync(
             new RevokeOtherSessionsCommand(User.GetUserId(), User.GetSessionId(), this.GetUserAgent(), this.GetIpAddress()), cancellationToken);
 
-        return result.IsSuccess ? NoContent() : this.ToProblem(result);
+        return this.ToNoContent(result);
     }
 
     [HttpDelete("{sessionId:guid}")]
@@ -50,6 +50,6 @@ public class SessionsController(
         var result = await revokeSession.HandleAsync(
             new RevokeSessionCommand(User.GetUserId(), sessionId, this.GetUserAgent(), this.GetIpAddress()), cancellationToken);
 
-        return result.IsSuccess ? NoContent() : this.ToProblem(result);
+        return this.ToNoContent(result);
     }
 }

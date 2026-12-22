@@ -7,19 +7,19 @@ using IdentityHub.Domain.Enums;
 
 namespace IdentityHub.Application.Features.Auth.Handler;
 
-public class ForgotPasswordCommandHandler(IIdentityService identity, IEmailDispatcher emails, IAuditService audit)
+public class ForgotPasswordCommandHandler(IAccountService accountService, ICredentialService credentialService, IEmailDispatcher emails, IAuditService audit)
     : ICommandHandler<ForgotPasswordCommand, MessageResponse>
 {
     private const string GenericMessage = "If the email is registered, a password reset link has been sent.";
 
     public async Task<Result<MessageResponse>> HandleAsync(ForgotPasswordCommand command, CancellationToken cancellationToken)
     {
-        var user = await identity.FindByEmailAsync(command.Email);
+        var user = await accountService.FindByEmailAsync(command.Email);
         var sent = false;
 
         if (user is not null)
         {
-            var token = await identity.GeneratePasswordResetTokenAsync(user.Id);
+            var token = await credentialService.GeneratePasswordResetTokenAsync(user.Id);
 
             if (token is not null)
             {

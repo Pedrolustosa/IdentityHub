@@ -63,7 +63,7 @@ public class OidcIdpSessionTests
         else if (eventKind == "role")
         {
             using var scope = factory.Services.CreateScope();
-            var identity = scope.ServiceProvider.GetRequiredService<IIdentityService>();
+            var identity = scope.ServiceProvider.GetRequiredService<IAccountService>();
             var versions = scope.ServiceProvider.GetRequiredService<ITokenVersionService>();
             var sessions = scope.ServiceProvider.GetRequiredService<ISessionInvalidator>();
             await identity.AddToRoleAsync(userId, Roles.Admin);
@@ -73,7 +73,7 @@ public class OidcIdpSessionTests
         else
         {
             using var scope = factory.Services.CreateScope();
-            var identity = scope.ServiceProvider.GetRequiredService<IIdentityService>();
+            var identity = scope.ServiceProvider.GetRequiredService<IAccountService>();
             var versions = scope.ServiceProvider.GetRequiredService<ITokenVersionService>();
             var sessions = scope.ServiceProvider.GetRequiredService<ISessionInvalidator>();
             var oidc = scope.ServiceProvider.GetRequiredService<IOidcSessionRevoker>();

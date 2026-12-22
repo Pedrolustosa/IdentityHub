@@ -14,7 +14,7 @@ using Microsoft.Extensions.Options;
 namespace IdentityHub.Application.Features.Auth.Handler;
 
 public class RefreshTokenCommandHandler(
-    IIdentityService identity,
+    IAccountService accountService,
     AuthTokenIssuer tokenIssuer,
     IRefreshTokenRepository refreshTokens,
     IAuditService audit,
@@ -112,10 +112,10 @@ public class RefreshTokenCommandHandler(
         CancellationToken cancellationToken,
         int depth = 0)
     {
-        var user = await identity.FindByIdAsync(stored.UserId);
+        var user = await accountService.FindByIdAsync(stored.UserId);
         var replacedAt = timeProvider.GetUtcNow().UtcDateTime;
 
-        if (user is null || !stored.IsActive(replacedAt) || !await identity.IsActiveAsync(user.Id))
+        if (user is null || !stored.IsActive(replacedAt) || !await accountService.IsActiveAsync(user.Id))
         {
             return Invalid();
         }

@@ -10,7 +10,8 @@ namespace IdentityHub.Application.Features.AccessRequest.Handler;
 
 public class ApproveAccessRequestCommandHandler(
     IAccessRequestRepository requests,
-    IIdentityService identity,
+    IAccountService accountService,
+    IRoleService roleService,
     IPermissionService permissions,
     IPrivilegePolicy privilege,
     ITokenVersionService versions,
@@ -66,7 +67,7 @@ public class ApproveAccessRequestCommandHandler(
             return Result.Success();
         }
 
-        var role = await identity.FindRoleByIdAsync(request.RoleId, cancellationToken);
+        var role = await roleService.FindRoleByIdAsync(request.RoleId, cancellationToken);
 
         if (role is null || !AccessRequestRules.IsRequestable(role))
         {
@@ -103,7 +104,7 @@ public class ApproveAccessRequestCommandHandler(
                 ErrorKind.Validation, $"Hours must be between {Entity.MinHours} and {request.RequestedHours}.");
         }
 
-        var role = await identity.FindRoleByIdAsync(request.RoleId, cancellationToken);
+        var role = await roleService.FindRoleByIdAsync(request.RoleId, cancellationToken);
 
         if (role is null)
         {
@@ -129,7 +130,7 @@ public class ApproveAccessRequestCommandHandler(
                 ErrorCodes.PrivilegeEscalation);
         }
 
-        var decider = await identity.FindByIdAsync(command.ActorUserId);
+        var decider = await accountService.FindByIdAsync(command.ActorUserId);
 
         if (!request.Approve(
                 command.ActorUserId, decider?.Email, AccessRequestRules.NormalizeNote(command.Note), command.Hours, now)

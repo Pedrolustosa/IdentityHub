@@ -32,7 +32,7 @@ public class OidcConsentController(
         var result = await getAuthorizeInfo.HandleAsync(
             new GetAuthorizeInfoQuery(User.GetUserId(), ReadAuthorizeRequest()), cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 
     [HttpPost("consents")]
@@ -46,7 +46,7 @@ public class OidcConsentController(
             new GrantConsentCommand(User.GetUserId(), request.ClientId, request.Scopes, this.GetUserAgent(), this.GetIpAddress()),
             cancellationToken);
 
-        return result.IsSuccess ? NoContent() : this.ToProblem(result);
+        return this.ToNoContent(result);
     }
 
     [HttpPost("consents/deny")]
@@ -61,7 +61,7 @@ public class OidcConsentController(
                 ReadAuthorizeRequest(), User.GetUserId(), this.GetUserAgent(), this.GetIpAddress()),
             cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 
     [HttpGet("my-authorizations")]
@@ -71,7 +71,7 @@ public class OidcConsentController(
     {
         var result = await listMyAuthorizations.HandleAsync(new ListMyAuthorizationsQuery(User.GetUserId()), cancellationToken);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result);
+        return this.ToOk(result);
     }
 
     [HttpDelete("my-authorizations/{id}")]
@@ -84,7 +84,7 @@ public class OidcConsentController(
         var result = await revokeAuthorization.HandleAsync(
             new RevokeAuthorizationCommand(User.GetUserId(), id, this.GetUserAgent(), this.GetIpAddress()), cancellationToken);
 
-        return result.IsSuccess ? NoContent() : this.ToProblem(result);
+        return this.ToNoContent(result);
     }
 
     private AuthorizeRequestDto ReadAuthorizeRequest()

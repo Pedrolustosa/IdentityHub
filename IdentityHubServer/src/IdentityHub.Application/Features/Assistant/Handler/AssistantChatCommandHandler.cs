@@ -6,11 +6,16 @@ using IdentityHub.Application.Features.Assistant.Commands;
 using IdentityHub.Application.Features.Assistant.Tools;
 using IdentityHub.Application.Responses;
 using IdentityHub.Domain.Enums;
+using Microsoft.Extensions.Logging;
 
 namespace IdentityHub.Application.Features.Assistant.Handler;
 
 public class AssistantChatCommandHandler(
-    IAiClient ai, ToolRegistry tools, IPermissionService permissions, IAuditService audit)
+    IAiClient ai,
+    ToolRegistry tools,
+    IPermissionService permissions,
+    IAuditService audit,
+    ILogger<AssistantChatCommandHandler> logger)
     : ICommandHandler<AssistantChatCommand, AssistantChatResponse>
 {
     public async Task<Result<AssistantChatResponse>> HandleAsync(
@@ -95,8 +100,12 @@ public class AssistantChatCommandHandler(
         {
             throw;
         }
-        catch (Exception)
+        catch (Exception exception)
         {
+            logger.LogWarning(
+                "ASSISTANT_CHAT_FAILED operation={Operation} exception={ExceptionType}",
+                "assistant.chat",
+                exception.GetType().Name);
             return null;
         }
     }
