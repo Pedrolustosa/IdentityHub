@@ -20,6 +20,16 @@ public class LoginThrottleOptions
 
     public TimeSpan ResetAfter { get; set; } = TimeSpan.FromHours(1);
 
+    public const int MaxUnknownAccountAuditLimit = 1000;
+
+    public const int MinEntries = 1000;
+
+    public const int MaxEntriesLimit = 10_000_000;
+
+    public int UnknownAccountAuditLimit { get; set; } = 5;
+
+    public int MaxEntries { get; set; } = 20_000;
+
     public IReadOnlyList<TimeSpan> ResolvedLockDurations =>
         LockDurations is { Count: > 0 } configured ? configured : DefaultLockDurations;
 

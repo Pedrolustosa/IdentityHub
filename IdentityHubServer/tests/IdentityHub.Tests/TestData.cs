@@ -20,6 +20,9 @@ internal static class TestData
             .ReturnsAsync((TimeSpan?)null);
         throttle.Setup(service => service.RecordFailureAsync(It.IsAny<LoginThrottleSubject>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new LoginThrottleFailure(false, null));
+        throttle.Setup(service => service.CountAsync(
+                It.IsAny<LoginThrottleSubject>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(1);
         return throttle;
     }
 

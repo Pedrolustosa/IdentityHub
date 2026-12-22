@@ -378,6 +378,7 @@ Instrumentos próprios, no meter `IdentityHub`:
 | `identityhub.auth.login.duration` | Histograma (s) | `result` | Duração do caso de uso de login |
 | `identityhub.auth.refresh` | Contador | `result`: `success`, `expired`, `invalid`, `reused`, `unavailable`, `csrf_rejected` | Uma medição por pedido de renovação. `invalid` inclui token desconhecido, revogado e usuário inativo. `csrf_rejected` conta os pedidos de `refresh-token` e `logout` recusados pelas checagens entre sites. Um pedido sem cookie (`refresh_token_missing`) não é medido |
 | `identityhub.auth.lockouts` | Contador | — | Bloqueios iniciados depois de tentativas erradas (senha ou código), por identificador e conexão. Não identifica a conta nem o IP |
+| `identityhub.auth.unknown_account_audit_suppressed` | Contador | — | Logins falhos com conta inexistente que ficaram fora da auditoria depois do teto por conexão (inclui o que gerou `security.login_flood_detected`). Não identifica o identificador nem o IP |
 | `identityhub.auth.two_factor_failures` | Contador | — | Códigos de dois fatores ou de recuperação errados, no login e nas rotas que pedem o código |
 | `identityhub.auth.password_changes` | Contador | `source`: `change`, `reset` | Trocas e redefinições concluídas |
 | `identityhub.security.refresh_reuse_detected` | Contador | — | Reuso de refresh token fora da tolerância (sessão revogada) |
@@ -441,6 +442,7 @@ Os números são pontos de partida. Calibre cada um com a linha de base real, de
 | `identityhub.email.queue.length` | Acima de 500 por 10 minutos | A fila não está sendo esvaziada; ver o SMTP antes que ela encha |
 | `identityhub.cleanup.runs{result=failure}` | Duas execuções seguidas com falha | Igual a `CLEANUP_FAILED`: disco, banco e logs |
 | `identityhub.auth.logins{result=invalid_credentials}` ou `{result=locked}`, e `identityhub.auth.lockouts` | Mais de 3 vezes a média do mesmo horário na semana anterior, por 15 minutos | Indício de força bruta ou de credential stuffing. Ver os eventos `LoginFailed` e `LoginBlocked` na auditoria e os `429` abaixo (`login_temporarily_blocked` é o bloqueio por identificador e conexão) |
+| `identityhub.auth.unknown_account_audit_suppressed` | Qualquer aumento sustentado por 15 minutos | Enxurrada de logins com contas inexistentes. Ver os eventos `LoginBlocked` com `security.login_flood_detected` (o IP da conexão está no evento) e os `429` do limite por conexão |
 | `identityhub.security.privilege_escalation_blocked` | Qualquer aumento | Ver na auditoria os eventos `PrivilegeEscalationBlocked` e `AdminAccountProtected` e quem os gerou |
 | `identityhub.auth.refresh{result=unavailable}` | Qualquer aumento | A auditoria recusou a revogação de um reuso. Mesma ação de `AUDIT_WRITE_FAILED` |
 | `aspnetcore.rate_limiting.requests` com resultado diferente de `acquired` | Mais de 5% das requisições por 10 minutos | Mesma análise dos [picos de `429`](#alertas): força bruta, cliente em loop ou proxy fora de `KnownProxies` |
@@ -477,6 +479,9 @@ A telemetria **nunca** contém: e-mail, nome, id de usuário ou de sessão, ende
 | `CLEANUP_FAILED` | `identityhub.cleanup.runs{result=failure}` | `TokenCleanupHostedService.RunOnceAsync`, uma vez por execução |
 | `EMAIL_DELIVERY_FAILED` | `identityhub.email.delivery_failures` | `EmailDispatchService`, uma vez por e-mail, depois da última tentativa. Novas tentativas não contam |
 | `EMAIL_QUEUE_FULL` | `identityhub.email.queue_full` | `EmailQueue.Enqueue` |
+| `LOGIN_UNKNOWN_ACCOUNT_AUDIT_SUPPRESSED` | `identityhub.auth.unknown_account_audit_suppressed` | `LoginCommandHandler`. A mensagem sai uma vez por conexão e janela; o contador soma cada evento omitido |
+| `LOGIN_THROTTLE_CAPACITY_REACHED` | — | `LoginThrottleService`, no máximo uma vez por janela por instância |
+| `LOGIN_AUDIT_COUNTER_FAILED` | — | `LoginCommandHandler`, quando o contador por conexão não pôde ser gravado. Só o tipo da exceção |
 
 ## Backup e restore
 
@@ -540,6 +545,24 @@ A tarefa `TokenCleanupHostedService` remove periodicamente o que já não serve 
 | `BatchSize` | `1000` | Tamanho do lote de remoção de refresh tokens |
 
 **Não é removido:** o log de auditoria (imutável) fica fora desta limpeza. IP e user agent dos refresh tokens são dados pessoais retidos só pelo prazo acima; depois da remoção, somem com a linha.
+
+## Tabela de bloqueio de login
+
+`LoginThrottles` guarda os contadores de [bloqueio de login](authentication.md#sign-in-blocking): uma linha por identificador e conexão com falhas recentes, e uma linha por conexão para o teto de auditoria de contas inexistentes. Só há hashes HMAC, nunca o identificador nem o IP.
+
+| Chave (`Auth:LoginThrottle`) | Padrão | Para que serve |
+|---|---|---|
+| `UnknownAccountAuditLimit` | `5` (de 1 a 1000) | Quantas falhas com conta inexistente, por conexão e por `Window`, viram `LoginFailed` na auditoria. A seguinte grava um único `LoginBlocked` com `security.login_flood_detected`; as demais só contam em `identityhub.auth.unknown_account_audit_suppressed` |
+| `MaxEntries` | `20000` (de 1000 a 10000000) | Teto de linhas da tabela. Acima dele, saem primeiro as linhas mais antigas sem bloqueio vigente; uma linha com bloqueio vigente nunca sai |
+
+**Tamanho esperado.** Em uso normal, a tabela tem cerca de uma linha por par identificador e conexão com falha nos últimos 15 minutos, mais uma por conexão com falha. A limpeza oportunista (no máximo 200 linhas por minuto por instância) e a limpeza periódica removem o resto. Medido em 22/12/2026: 600 logins com e-mails aleatórios, cada um de um /64 diferente, criaram 1200 linhas (600 de identificador e 600 de conexão) e somaram cerca de 180 KB ao banco em relação às 600 linhas de antes desta mudança, ou seja, cerca de 0,3 KB por linha. No teto padrão, a tabela fica perto de 6 MB.
+
+**Avisos.**
+
+- `LOGIN_UNKNOWN_ACCOUNT_AUDIT_SUPPRESSED limit=… windowMinutes=…`: uma conexão passou do teto de auditoria. É esperado durante varreduras e ataques de dicionário. Não traz identificador, IP nem chave; o IP está no evento `security.login_flood_detected` da auditoria.
+- `LOGIN_THROTTLE_CAPACITY_REACHED maxEntries=…`: todas as linhas têm bloqueio vigente e novas falhas deixaram de ser contadas até alguma vencer. O limite de requisições por conexão continua valendo. Se aparecer fora de um ataque, suba `MaxEntries`.
+
+**Eventos antigos.** Eventos `LoginFailed`, `PasswordResetRequested` e `PasswordReset` gravados antes desta mudança continuam com o identificador como foi digitado: a cadeia HMAC da auditoria não permite reescrever nem apagar eventos. Em produção, eles ficam na trilha, que não tem limpeza. Em desenvolvimento, para começar sem eles, apague o arquivo SQLite (com `-wal` e `-shm`) e suba a API de novo: o banco é recriado vazio.
 
 ## Limitações conhecidas
 

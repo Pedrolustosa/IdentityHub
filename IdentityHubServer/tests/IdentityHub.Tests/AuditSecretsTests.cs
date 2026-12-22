@@ -5,7 +5,10 @@ using IdentityHub.Application.Features.Auth.Commands;
 using IdentityHub.Application.Features.Auth.Handler;
 using IdentityHub.Application.Features.Users.Commands;
 using IdentityHub.Application.Features.Users.Handler;
+using IdentityHub.Application.Options;
 using IdentityHub.Domain.Enums;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Moq;
 
 namespace IdentityHub.Tests;
@@ -95,7 +98,8 @@ public class AuditSecretsTests
 
         await new LoginCommandHandler(
                 accountService.Object, credentialService.Object, TestData.TokenService().Object, issuer, refreshTokens.Object, audit.Object,
-                Mock.Of<IRegistrationPolicy>(), TestData.LoginThrottle().Object, TestMetrics.None).HandleAsync(
+                Mock.Of<IRegistrationPolicy>(), TestData.LoginThrottle().Object, TestMetrics.None,
+                Options.Create(new LoginThrottleOptions()), NullLogger<LoginCommandHandler>.Instance).HandleAsync(
             new LoginCommand(user.Email, NewPassword, null, null), CancellationToken.None);
 
         AssertNoSecrets();

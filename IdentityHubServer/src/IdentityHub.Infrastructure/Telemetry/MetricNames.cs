@@ -6,6 +6,7 @@ public static class MetricNames
     public const string LoginDuration = "identityhub.auth.login.duration";
     public const string Refresh = "identityhub.auth.refresh";
     public const string Lockouts = "identityhub.auth.lockouts";
+    public const string UnknownAccountAuditSuppressed = "identityhub.auth.unknown_account_audit_suppressed";
     public const string TwoFactorFailures = "identityhub.auth.two_factor_failures";
     public const string PasswordChanges = "identityhub.auth.password_changes";
     public const string RefreshReuseDetected = "identityhub.security.refresh_reuse_detected";

@@ -32,7 +32,7 @@ public class ForgotPasswordCommandHandler(IAccountService accountService, ICrede
             new AuditEntry(
                 AuditAction.PasswordResetRequested,
                 user?.Id,
-                user?.Email ?? command.Email,
+                user?.Email ?? EmailMask.Mask(command.Email),
                 null,
                 null,
                 command.IpAddress,

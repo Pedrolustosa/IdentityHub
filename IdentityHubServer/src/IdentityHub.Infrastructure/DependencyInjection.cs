@@ -84,6 +84,7 @@ public static class DependencyInjection
 
         services.AddSingleton<PasswordDecoy>();
         services.AddSingleton<LoginThrottleKey>();
+        services.AddSingleton<LoginThrottleMaintenance>();
         services.TryAddScoped<IClientOrigin, UnknownClientOrigin>();
         services.AddScoped<ILoginThrottle, LoginThrottleService>();
         services.AddScoped<IdentityService>();

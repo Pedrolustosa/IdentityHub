@@ -13,6 +13,7 @@ public sealed class IdentityHubMetrics : IAuthMetrics, ISecurityMetrics, IOperat
     private readonly Histogram<double> loginDuration;
     private readonly Counter<long> refresh;
     private readonly Counter<long> lockouts;
+    private readonly Counter<long> unknownAccountAuditSuppressed;
     private readonly Counter<long> twoFactorFailures;
     private readonly Counter<long> passwordChanges;
     private readonly Counter<long> refreshReuse;
@@ -36,6 +37,9 @@ public sealed class IdentityHubMetrics : IAuthMetrics, ISecurityMetrics, IOperat
         loginDuration = meter.CreateHistogram<double>(MetricNames.LoginDuration, "s", "Duration of the login use case.");
         refresh = meter.CreateCounter<long>(MetricNames.Refresh, "{refresh}", "Refresh token renewals by result.");
         lockouts = meter.CreateCounter<long>(MetricNames.Lockouts, "{lockout}", "Accounts locked after failed attempts.");
+        unknownAccountAuditSuppressed = meter.CreateCounter<long>(
+            MetricNames.UnknownAccountAuditSuppressed, "{event}",
+            "Failed logins for unknown accounts left out of the audit trail after the per-origin limit.");
         twoFactorFailures = meter.CreateCounter<long>(
             MetricNames.TwoFactorFailures, "{failure}", "Failed two-factor verifications.");
         passwordChanges = meter.CreateCounter<long>(
@@ -76,6 +80,8 @@ public sealed class IdentityHubMetrics : IAuthMetrics, ISecurityMetrics, IOperat
         refresh.Add(1, new KeyValuePair<string, object?>(MetricNames.ResultTag, Value(outcome)));
 
     public void AccountLocked() => lockouts.Add(1);
+
+    public void UnknownAccountAuditSuppressed() => unknownAccountAuditSuppressed.Add(1);
 
     public void TwoFactorFailed() => twoFactorFailures.Add(1);
 

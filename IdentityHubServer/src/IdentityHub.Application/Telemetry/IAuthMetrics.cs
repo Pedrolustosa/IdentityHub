@@ -8,6 +8,8 @@ public interface IAuthMetrics
 
     void AccountLocked();
 
+    void UnknownAccountAuditSuppressed();
+
     void TwoFactorFailed();
 
     void PasswordChanged(PasswordChangeSource source);
