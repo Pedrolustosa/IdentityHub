@@ -60,5 +60,7 @@ public enum AuditAction
     RegistrationAttemptExistingEmail,
     ApiKeysRevoked,
     PublicRoleProtected,
-    AssistantToolDenied
+    AssistantToolDenied,
+    LoginBlocked,
+    TotpKeyUnreadable
 }

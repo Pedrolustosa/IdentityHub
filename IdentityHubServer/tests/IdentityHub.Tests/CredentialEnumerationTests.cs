@@ -82,7 +82,7 @@ public class CredentialEnumerationTests
     }
 
     [Fact]
-    public async Task LockedAccount_AlsoRunsOneHashCheckAndLooksLikeAWrongPassword()
+    public async Task BlockedIdentifiers_RunNoHashCheckAndAnswerTheSameWhetherTheyExistOrNot()
     {
         using var factory = CreateFactory();
         using var client = factory.CreateHttpsClient();
@@ -90,12 +90,16 @@ public class CredentialEnumerationTests
         for (var attempt = 0; attempt < 5; attempt++)
         {
             await LoginAsync(client, TestSecrets.AdminEmail, WrongPassword);
+            await LoginAsync(client, "ghost@identityhub.test", WrongPassword);
         }
 
-        var locked = await LoginAsync(client, TestSecrets.AdminEmail, factory.AdminPassword);
+        var real = await LoginAsync(client, TestSecrets.AdminEmail, factory.AdminPassword);
         var unknown = await LoginAsync(client, "ghost@identityhub.test", WrongPassword);
 
-        Assert.Equal(unknown, locked);
+        Assert.Equal(
+            (HttpStatusCode.TooManyRequests, "login_temporarily_blocked", "Too many failed attempts. Try again later.", 0),
+            real);
+        Assert.Equal(real, unknown);
     }
 
     [Fact]

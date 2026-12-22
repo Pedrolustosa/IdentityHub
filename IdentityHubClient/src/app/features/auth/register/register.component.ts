@@ -13,6 +13,7 @@ import {
   isSystemRole,
 } from '../../../core/models/auth.models';
 import { AuthService } from '../../../core/services/auth.service';
+import { hasErrorCode } from '../../../core/utils/api-error';
 import { LanguageService } from '../../../core/services/language.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { matchFields, strongPassword } from '../../../core/validators/form.validators';
@@ -62,7 +63,9 @@ export class RegisterComponent {
     this.auth
       .registrationOptions()
       .pipe(
-        catchError(() => of<RegistrationOptions>({ roles: [], requireEmailConfirmation: false })),
+        catchError(() =>
+          of<RegistrationOptions>({ roles: [], requireEmailConfirmation: false, open: true }),
+        ),
         takeUntilDestroyed(),
       )
       .subscribe((options) => {
@@ -93,7 +96,13 @@ export class RegisterComponent {
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
         next: (response) => this.onRegistered(response),
-        error: (error) => this.notifications.fromError(error),
+        error: (error) => {
+          this.notifications.fromError(error);
+
+          if (hasErrorCode(error, 'registration_closed')) {
+            void this.router.navigate(['/login'], { replaceUrl: true });
+          }
+        },
       });
   }
 

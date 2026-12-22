@@ -14,8 +14,11 @@ public class RegisterCommandHandlerTests
     private readonly Mock<IAuditService> audit = new();
     private readonly Mock<IRegistrationPolicy> policy = new();
 
-    public RegisterCommandHandlerTests() =>
+    public RegisterCommandHandlerTests()
+    {
         policy.Setup(item => item.SelfAssignableRoles).Returns(["User", "Partner"]);
+        policy.Setup(item => item.PublicEnabled).Returns(true);
+    }
 
     private readonly Mock<IEmailDispatcher> emails = new();
 
@@ -40,6 +43,26 @@ public class RegisterCommandHandlerTests
         Assert.Equal(user, result.Value!.User);
         identity.Verify(service => service.CreateUserAsync(
             "Test User", "test@identityhub.dev", "+5581999999999", "Password1", roleName), Times.Once);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Register_WhenPublicRegistrationIsClosed_IsForbiddenBeforeAnyLookupOrAudit(bool requireConfirmation)
+    {
+        policy.Setup(item => item.PublicEnabled).Returns(false);
+        policy.Setup(item => item.RequireEmailConfirmation).Returns(requireConfirmation);
+
+        var result = await CreateHandler().HandleAsync(
+            new RegisterCommand("Test User", "test@identityhub.dev", null, "Password1", "User", null, null),
+            CancellationToken.None);
+
+        Assert.Equal(ErrorKind.Forbidden, result.Kind);
+        Assert.Equal(ErrorCodes.RegistrationClosed, result.Code);
+        Assert.Equal(RegisterCommandHandler.ClosedMessage, result.Error);
+        identity.VerifyNoOtherCalls();
+        audit.VerifyNoOtherCalls();
+        emails.VerifyNoOtherCalls();
     }
 
     [Theory]

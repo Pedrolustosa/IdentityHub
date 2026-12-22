@@ -29,7 +29,11 @@ describe('RegisterComponent', () => {
   function setup(roles: string[] = ['User'], requireEmailConfirmation = false) {
     const context = setupComponentTest();
     const fixture = render(RegisterComponent);
-    respond(fixture, 'GET', '/api/auth/registration-options', { roles, requireEmailConfirmation });
+    respond(fixture, 'GET', '/api/auth/registration-options', {
+      roles,
+      requireEmailConfirmation,
+      open: true,
+    });
     return { ...context, fixture };
   }
 
@@ -37,6 +41,17 @@ describe('RegisterComponent', () => {
     const select = get<HTMLSelectElement>(fixture, '[formControlName="role"]');
     return [...select.options].map((option) => option.value);
   }
+
+  it('submit_WhenRegistrationClosed_ShowsTheMessageAndGoesToLogin', () => {
+    const { fixture, toastr, navigation } = setup();
+    fill(fixture, FORM);
+    submit(fixture);
+
+    failWith(expectRequest('POST', '/api/auth/register'), 403, { code: 'registration_closed' });
+
+    expect(toastr.error.mock.calls[0][0]).toBe('Cadastro fechado');
+    expect(navigation.navigate).toHaveBeenCalledExactlyOnceWith(['/login'], { replaceUrl: true });
+  });
 
   it('submit_WithEmptyForm_ShowsTheErrorsAndDoesNotCallTheApi', () => {
     const { fixture } = setup();

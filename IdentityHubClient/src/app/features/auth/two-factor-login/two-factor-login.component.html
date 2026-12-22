@@ -28,6 +28,16 @@
       </p>
     </div>
 
+    @if (block.minutes(); as minutes) {
+      <div
+        role="alert"
+        data-testid="login-blocked"
+        class="mb-5 rounded-lg bg-amber-50 dark:bg-amber-950/40 px-4 py-3 text-sm text-amber-800 dark:text-amber-200"
+      >
+        {{ 'errors.loginTemporarilyBlocked' | translate: { minutes } }}
+      </div>
+    }
+
     <form [formGroup]="form" (ngSubmit)="submit()" class="space-y-5" novalidate>
       @if (useRecoveryCode()) {
         <div>
@@ -81,7 +91,7 @@
 
       <button
         type="submit"
-        [disabled]="loading()"
+        [disabled]="loading() || block.minutes() !== null"
         class="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
       >
         {{ (loading() ? 'auth.twoFactor.submitting' : 'auth.twoFactor.submit') | translate }}

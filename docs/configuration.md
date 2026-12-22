@@ -80,7 +80,8 @@ In production, use the `Audit__IntegrityKey` environment variable. In Developmen
 |---|---|---|
 | `Jwt` | Signing key and its identifier (`KeyId`, up to 32 letters, digits, `-` or `_`), keys that only validate (`PreviousKeys`, each with `KeyId` and `Key`), issuer, audience and token lifetimes | [Generating the JWT key](#generating-the-jwt-key) |
 | `SeedAdmin` | First Admin account | [Admin first access](#admin-first-access) |
-| `Registration` | Roles a person can choose when registering (`SelfAssignableRoles`) and whether new accounts must confirm their email (`RequireEmailConfirmation`, default `false`) | [Authentication](authentication.md#authentication-and-password-reset), [Email confirmation](authentication.md#email-confirmation) |
+| `Registration` | Whether anyone can register (`PublicEnabled`; when unset, `true` in Development and `false` elsewhere), roles a person can choose when registering (`SelfAssignableRoles`) and whether new accounts must confirm their email (`RequireEmailConfirmation`, default `false`) | [Public registration](authentication.md#public-registration), [Email confirmation](authentication.md#email-confirmation) |
+| `Auth:LoginThrottle` | Sign-in blocking per identifier and connection (`MaxFailures`, `Window`, `LockDurations`, `ResetAfter`) | [Sign-in blocking](authentication.md#sign-in-blocking) |
 | `RateLimiting` | Limits per policy and the IPv6 prefix used to count (`Ipv6PrefixLength`) | [Request limits](#request-limits) |
 | `App` | Client app URL used in password reset and confirmation links (`ClientBaseUrl`) | [Production](deployment.md#production) |
 | `Email` | Delivery of password reset and confirmation emails (`Log` or `Smtp`) and the SMTP channel security (`Smtp:SecurityMode`) | [Email delivery](authentication.md#email-delivery), [SMTP security](deployment.md#smtp-security) |

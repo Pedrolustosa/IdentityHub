@@ -13,9 +13,15 @@ public class RegisterCommandHandler(
     : ICommandHandler<RegisterCommand, RegistrationOutcome>
 {
     public const string PendingMessage = "If the email can be used, instructions have been sent to it.";
+    public const string ClosedMessage = "Public registration is closed. Ask an administrator for an account.";
 
     public async Task<Result<RegistrationOutcome>> HandleAsync(RegisterCommand command, CancellationToken cancellationToken)
     {
+        if (!policy.PublicEnabled)
+        {
+            return Result<RegistrationOutcome>.Failure(ErrorKind.Forbidden, ClosedMessage, ErrorCodes.RegistrationClosed);
+        }
+
         var role = RoleRules.FindPublicRole(policy, command.Role);
 
         if (role is null)

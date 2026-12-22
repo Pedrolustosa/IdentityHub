@@ -41,6 +41,7 @@ describe.each(['pt', 'en'] as const)('getErrorMessage in %s', (language) => {
     ['privilege_escalation', errors['privilegeEscalation']],
     ['admin_account_restricted', errors['adminAccountRestricted']],
     ['self_deactivation', codes['self_deactivation']],
+    ['registration_closed', errors['registrationClosed']],
   ])('knownCode %s_IsTranslated', (code, expected) => {
     expect(message(httpError(403, { code }))).toBe(expected);
   });
@@ -67,6 +68,16 @@ describe.each(['pt', 'en'] as const)('getErrorMessage in %s', (language) => {
   ])('tooManyRequests_WithRetryAfter %s_ShowsTheSeconds', (header, seconds) => {
     expect(message(httpError(429, null, header))).toBe(
       errors['rateLimited'].replace('{{seconds}}', seconds),
+    );
+  });
+
+  it.each([
+    ['90', '2'],
+    ['30', '1'],
+    [undefined, '1'],
+  ])('loginBlocked_WithRetryAfter %s_ShowsTheMinutes %s', (header, minutes) => {
+    expect(message(httpError(429, { code: 'login_temporarily_blocked' }, header))).toBe(
+      errors['loginTemporarilyBlocked'].replace('{{minutes}}', minutes),
     );
   });
 

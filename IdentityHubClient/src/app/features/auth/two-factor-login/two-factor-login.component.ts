@@ -1,5 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  OnInit,
+  inject,
+  signal,
+} from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -8,6 +15,7 @@ import { PermissionNames } from '../../../core/models/role.models';
 import { AuthService } from '../../../core/services/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { PermissionService } from '../../../core/services/permission.service';
+import { LoginBlock } from '../../../core/utils/login-block';
 import { LanguageSwitcherComponent } from '../../../shared/language-switcher/language-switcher.component';
 import { ThemeToggleComponent } from '../../../shared/theme-toggle/theme-toggle.component';
 
@@ -43,6 +51,8 @@ export class TwoFactorLoginComponent implements OnInit {
     recoveryCode: ['', [Validators.required, Validators.pattern(RECOVERY_CODE_PATTERN)]],
   });
 
+  protected readonly block = new LoginBlock(this.form, inject(DestroyRef));
+
   ngOnInit(): void {
     if (!this.auth.hasPendingChallenge()) {
       void this.router.navigate(['/login'], { replaceUrl: true });
@@ -67,6 +77,10 @@ export class TwoFactorLoginComponent implements OnInit {
   }
 
   protected submit(): void {
+    if (this.block.minutes() !== null) {
+      return;
+    }
+
     const control = this.useRecoveryCode()
       ? this.form.controls.recoveryCode
       : this.form.controls.code;
@@ -97,7 +111,10 @@ export class TwoFactorLoginComponent implements OnInit {
           }
 
           control.setValue('');
-          this.notifications.fromError(error);
+
+          if (!this.block.handle(error)) {
+            this.notifications.fromError(error);
+          }
         },
       });
   }

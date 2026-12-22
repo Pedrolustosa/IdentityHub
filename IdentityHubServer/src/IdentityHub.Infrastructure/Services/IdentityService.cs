@@ -22,6 +22,8 @@ public class IdentityService(
     IOptions<TwoFactorSettings> twoFactorOptions,
     IOptions<AccessRequestSettings> accessRequestOptions,
     PasswordDecoy decoy,
+    ILoginThrottle throttle,
+    TotpKeyCipher totpKeys,
     IAuthMetrics metrics) : IIdentityService
 {
     private const int RecoveryCodeCount = 8;
@@ -308,15 +310,16 @@ public class IdentityService(
         Func<Task<bool>> verify,
         CancellationToken cancellationToken)
     {
-        if (await IsLockedOutAsync(userId))
+        var subject = LoginThrottleSubject.ForUser(userId);
+
+        if (await throttle.GetBlockAsync(subject, cancellationToken) is { } remaining)
         {
-            return Result.Failure(ErrorKind.Unauthorized, "Invalid email or password.", ErrorCodes.LockedOut);
+            return Result.Throttled(
+                remaining, "Too many failed attempts. Try again later.", ErrorCodes.LoginTemporarilyBlocked);
         }
 
         if (!await verify())
         {
-            await RecordAccessFailedAsync(userId);
-
             if (failureAction == AuditAction.TwoFactorVerificationFailed)
             {
                 metrics.TwoFactorFailed();
@@ -326,18 +329,18 @@ public class IdentityService(
                 new AuditEntry(failureAction, userId, null, null, null, ipAddress, userAgent, route, false),
                 cancellationToken);
 
-            if (await IsLockedOutAsync(userId))
+            if ((await throttle.RecordFailureAsync(subject, cancellationToken)).BlockedNow)
             {
                 await audit.TryRecordAsync(
                     new AuditEntry(
-                        AuditAction.AccountLocked, userId, null, null, null, ipAddress, userAgent, route, false),
+                        AuditAction.LoginBlocked, userId, null, null, null, ipAddress, userAgent, route, false),
                     cancellationToken);
             }
 
             return Result.Failure(ErrorKind.Validation, failureMessage, failureCode);
         }
 
-        await ResetAccessFailedCountAsync(userId);
+        await throttle.RecordSuccessAsync(subject, cancellationToken);
 
         return Result.Success();
     }
@@ -700,9 +703,28 @@ public class IdentityService(
     {
         var user = await userManager.FindByIdAsync(userId);
 
-        return user is not null
-            && await userManager.VerifyTwoFactorTokenAsync(
-                user, userManager.Options.Tokens.AuthenticatorTokenProvider, code.Trim());
+        if (user is null)
+        {
+            return false;
+        }
+
+        if (await userManager.VerifyTwoFactorTokenAsync(
+            user, userManager.Options.Tokens.AuthenticatorTokenProvider, code.Trim()))
+        {
+            return true;
+        }
+
+        var stored = await userManager.GetAuthenticationTokenAsync(
+            user, ProtectedUserStore.InternalLoginProvider, ProtectedUserStore.AuthenticatorKeyName);
+
+        if (!totpKeys.TryReveal(stored, out _))
+        {
+            await audit.TryRecordAsync(
+                new AuditEntry(AuditAction.TotpKeyUnreadable, userId, null, null, null, null, null, null, false),
+                CancellationToken.None);
+        }
+
+        return false;
     }
 
     public async Task<IReadOnlyList<string>?> EnableTwoFactorAsync(string userId)
@@ -764,39 +786,6 @@ public class IdentityService(
         return user is not null && user.LockoutEnd != DeactivatedUntil && await userManager.IsLockedOutAsync(user);
     }
 
-    public async Task RecordAccessFailedAsync(string userId)
-    {
-        var user = await userManager.FindByIdAsync(userId);
-
-        if (user is not null && IsActive(user))
-        {
-            var wasLockedOut = await userManager.IsLockedOutAsync(user);
-
-            await userManager.AccessFailedAsync(user);
-
-            if (!wasLockedOut && await userManager.IsLockedOutAsync(user))
-            {
-                metrics.AccountLocked();
-            }
-        }
-    }
-
-    public async Task ResetAccessFailedCountAsync(string userId)
-    {
-        var user = await userManager.FindByIdAsync(userId);
-
-        if (user is null)
-        {
-            return;
-        }
-
-        await userManager.ResetAccessFailedCountAsync(user);
-
-        if (user.LockoutEnd is not null && user.LockoutEnd != DeactivatedUntil)
-        {
-            await userManager.SetLockoutEndDateAsync(user, null);
-        }
-    }
 
     private async Task<IReadOnlyList<string>?> GenerateCodesAsync(ApplicationUser user)
     {

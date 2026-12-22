@@ -40,8 +40,7 @@ public class EnableTwoFactorCommandHandler(
 
         if (!verified.IsSuccess)
         {
-            var invalid = Result<RecoveryCodesResponse>.Failure(
-                verified.Kind!.Value, verified.Error!, verified.Code);
+            var invalid = Result<RecoveryCodesResponse>.FailureFrom(verified);
 
             await failures.RecordAsync(invalid, entry, cancellationToken);
 

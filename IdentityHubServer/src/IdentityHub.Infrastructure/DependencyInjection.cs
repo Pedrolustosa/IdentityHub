@@ -55,17 +55,20 @@ public static class DependencyInjection
                 options.Password.RequireUppercase = true;
                 options.Password.RequireNonAlphanumeric = false;
                 options.Lockout.AllowedForNewUsers = true;
-                options.Lockout.MaxFailedAccessAttempts = 5;
-                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
             })
             .AddRoles<ApplicationRole>()
             .AddEntityFrameworkStores<AppDbContext>()
             .AddDefaultTokenProviders();
 
+        services.AddSingleton<TotpKeyCipher>();
+        services.Replace(ServiceDescriptor.Scoped<IUserStore<ApplicationUser>, ProtectedUserStore>());
+        services.AddScoped<TotpKeyProtection>();
+
         services.Configure<DataProtectionTokenProviderOptions>(options => options.TokenLifespan = TimeSpan.FromHours(1));
 
         services.Configure<JwtSettings>(configuration.GetSection("Jwt"));
         services.Configure<AuthOptions>(configuration.GetSection(AuthOptions.SectionName));
+        services.Configure<LoginThrottleOptions>(configuration.GetSection(LoginThrottleOptions.SectionName));
         services.Configure<CleanupSettings>(configuration.GetSection("Cleanup"));
         services.Configure<SeedAdminSettings>(configuration.GetSection("SeedAdmin"));
         services.Configure<SessionValidationSettings>(configuration.GetSection("SessionValidation"));
@@ -80,6 +83,9 @@ public static class DependencyInjection
         services.Configure<AccessRequestSettings>(configuration.GetSection("AccessRequests"));
 
         services.AddSingleton<PasswordDecoy>();
+        services.AddSingleton<LoginThrottleKey>();
+        services.TryAddScoped<IClientOrigin, UnknownClientOrigin>();
+        services.AddScoped<ILoginThrottle, LoginThrottleService>();
         services.AddScoped<IIdentityService, IdentityService>();
         services.AddSingleton<IRegistrationPolicy, RegistrationPolicy>();
         services.AddScoped<ITokenService, TokenService>();

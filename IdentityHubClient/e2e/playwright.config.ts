@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
-import { API_ORIGIN, CLIENT_ORIGIN } from './support/env.mjs';
+import { API_ORIGIN, CLIENT_ORIGIN, CLOSED_API_ORIGIN } from './support/env.mjs';
 
 const ci = !!process.env['CI'];
 
@@ -38,6 +38,14 @@ export default defineConfig({
     {
       command: 'node support/start-api.mjs',
       url: `${API_ORIGIN}/health/ready`,
+      reuseExistingServer: !ci,
+      timeout: 180_000,
+      stdout: 'pipe',
+      stderr: 'pipe',
+    },
+    {
+      command: 'node support/start-api.mjs --registration-closed',
+      url: `${CLOSED_API_ORIGIN}/health/ready`,
       reuseExistingServer: !ci,
       timeout: 180_000,
       stdout: 'pipe',

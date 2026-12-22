@@ -352,16 +352,22 @@ public class EmailConfirmationTests
     }
 
     [Theory]
-    [InlineData("Production", false, true)]
-    [InlineData("Production", true, false)]
-    [InlineData("Development", false, false)]
-    public void EnumerationWarning_AppearsOutsideDevelopmentWhenTheOptionIsOff(
-        string environment, bool requireConfirmation, bool expected)
+    [InlineData("Production", "true", false, true)]
+    [InlineData("Production", "true", true, false)]
+    [InlineData("Production", "false", false, false)]
+    [InlineData("Production", null, false, false)]
+    [InlineData("Development", "true", false, false)]
+    public void EnumerationWarning_AppearsOutsideDevelopmentWhenRegistrationIsOpenWithoutConfirmation(
+        string environment, string? publicEnabled, bool requireConfirmation, bool expected)
     {
         var logs = new CapturingLoggerProvider();
         using var factory = new ApiTestFactory(
             environment,
-            new() { ["Registration:RequireEmailConfirmation"] = requireConfirmation.ToString() },
+            new()
+            {
+                ["Registration:RequireEmailConfirmation"] = requireConfirmation.ToString(),
+                ["Registration:PublicEnabled"] = publicEnabled
+            },
             services => services.AddSingleton<ILoggerProvider>(logs));
         using var client = factory.CreateHttpsClient();
 

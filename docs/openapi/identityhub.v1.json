@@ -411,7 +411,9 @@
           "RegistrationAttemptExistingEmail",
           "ApiKeysRevoked",
           "PublicRoleProtected",
-          "AssistantToolDenied"
+          "AssistantToolDenied",
+          "LoginBlocked",
+          "TotpKeyUnreadable"
         ],
         "type": "string"
       },
@@ -1666,6 +1668,9 @@
       "RegistrationOptionsResponse": {
         "additionalProperties": false,
         "properties": {
+          "open": {
+            "type": "boolean"
+          },
           "requireEmailConfirmation": {
             "type": "boolean"
           },

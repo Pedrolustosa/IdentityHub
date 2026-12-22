@@ -11,5 +11,6 @@ public class GetRegistrationOptionsQueryHandler(IRegistrationPolicy policy)
     public Task<Result<RegistrationOptionsResponse>> HandleAsync(
         GetRegistrationOptionsQuery query, CancellationToken cancellationToken) =>
         Task.FromResult(Result<RegistrationOptionsResponse>.Success(
-            new RegistrationOptionsResponse(policy.SelfAssignableRoles, policy.RequireEmailConfirmation)));
+            new RegistrationOptionsResponse(
+                policy.SelfAssignableRoles, policy.RequireEmailConfirmation, policy.PublicEnabled)));
 }

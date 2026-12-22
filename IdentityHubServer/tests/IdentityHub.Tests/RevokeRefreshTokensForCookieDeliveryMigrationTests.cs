@@ -139,6 +139,6 @@ public sealed class RevokeRefreshTokensForCookieDeliveryMigrationTests : IDispos
         Assert.DoesNotContain("UPDATE", down, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("CREATE TABLE", down, StringComparison.OrdinalIgnoreCase);
         Assert.Empty(context.Database.GetPendingMigrations().Except(context.Database.GetMigrations()));
-        Assert.Equal(Target, context.Database.GetMigrations().Last());
+        Assert.Contains(Target, context.Database.GetMigrations());
     }
 }

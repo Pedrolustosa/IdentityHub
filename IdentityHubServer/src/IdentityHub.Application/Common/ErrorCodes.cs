@@ -60,6 +60,8 @@ public static class ErrorCodes
     public const string RefreshTokenReused = "refresh_token_reused";
     public const string RefreshTokenMissing = "refresh_token_missing";
     public const string CsrfRejected = "csrf_rejected";
+    public const string LoginTemporarilyBlocked = "login_temporarily_blocked";
+    public const string RegistrationClosed = "registration_closed";
     public const string InvalidRole = "invalid_role";
     public const string InvalidCredentials = "invalid_credentials";
     public const string EmailNotConfirmed = "email_not_confirmed";

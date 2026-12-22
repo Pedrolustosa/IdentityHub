@@ -34,6 +34,8 @@ export const TEST_TRANSLATIONS: Record<AppLanguage, TranslationObject> = {
       privilegeEscalation: 'Escalada de privilégio bloqueada',
       adminAccountRestricted: 'Conta Admin restrita',
       invalidRole: 'Este perfil não existe.',
+      loginTemporarilyBlocked: 'Bloqueado por {{minutes}} min',
+      registrationClosed: 'Cadastro fechado',
       codes: { self_deactivation: 'Não é possível desativar a própria conta' },
     },
     holders: {
@@ -79,6 +81,8 @@ export const TEST_TRANSLATIONS: Record<AppLanguage, TranslationObject> = {
       privilegeEscalation: 'Privilege escalation blocked',
       adminAccountRestricted: 'Admin account restricted',
       invalidRole: 'This role does not exist.',
+      loginTemporarilyBlocked: 'Blocked for {{minutes}} min',
+      registrationClosed: 'Registration closed',
       codes: { self_deactivation: 'You cannot deactivate your own account' },
     },
     holders: {

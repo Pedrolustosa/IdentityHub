@@ -44,6 +44,9 @@ public class TokenCleanupHostedService(
             }
             while (batch >= settings.BatchSize);
 
+            var throttlesRemoved = await scope.ServiceProvider.GetRequiredService<ILoginThrottle>()
+                .DeleteStaleAsync(cancellationToken);
+
             try
             {
                 var pruner = scope.ServiceProvider.GetRequiredService<IOidcTokenPruner>();
@@ -59,8 +62,9 @@ public class TokenCleanupHostedService(
             stopwatch.Stop();
             state.RecordSuccess(now.UtcDateTime);
             logger.LogInformation(
-                "CLEANUP_COMPLETED refreshTokens={RefreshTokens} oidcTokens={OidcTokens} oidcAuthorizations={OidcAuthorizations} durationMs={DurationMs}",
+                "CLEANUP_COMPLETED refreshTokens={RefreshTokens} loginThrottles={LoginThrottles} oidcTokens={OidcTokens} oidcAuthorizations={OidcAuthorizations} durationMs={DurationMs}",
                 refreshRemoved,
+                throttlesRemoved,
                 oidcTokens,
                 oidcAuthorizations,
                 stopwatch.ElapsedMilliseconds);

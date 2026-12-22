@@ -290,6 +290,13 @@ Any environment other than `Development` follows these rules, besides the ones f
 | `Audit:IntegrityKey` | Required, with the same strength rules as `Jwt:Key` ([how to set it](configuration.md#audit-integrity-key)) |
 | `DataProtection:ProtectionMode` | Must not be `None` unless `DataProtection:AllowUnprotectedKeys` is `true` (accepted risk; logs `DATA_PROTECTION_KEYS_UNPROTECTED`) |
 
+Rules for every environment that also matter here:
+
+| Key | Rule |
+|---|---|
+| `Registration:PublicEnabled` | Optional. When unset, `false` outside Development: registration answers `403` `registration_closed`. Setting it to `true` without `Registration:RequireEmailConfirmation = true` logs `REGISTRATION_ENUMERATION_OPEN` on startup ([Public registration](authentication.md#public-registration)) |
+| `Auth:LoginThrottle` | Optional. `MaxFailures`, `Window` and `ResetAfter` must be positive and `LockDurations` positive and strictly increasing, or the API does not start ([Sign-in blocking](authentication.md#sign-in-blocking)) |
+
 A local host is `localhost`, any `*.localhost` or `*.local` name, `127.0.0.0/8`, `::1`, `0.0.0.0` and `[::]`. The same definition is used for `AllowedHosts`, `Cors:Origins`, `Oidc:Issuer`, `App:ClientBaseUrl` and `Oidc:LoginUiUrl`. When several rules are broken, the API reports all of them at once, naming only the keys, never their values.
 
 ### SMTP security
@@ -330,7 +337,7 @@ dotnet dev-certs https -ep dataprotection.pfx -p "<password>" --trust
 
 Set `ProtectionMode` to `Certificate`, point `CertificatePath` at the PFX, and store `CertificatePassword` with user-secrets or an environment variable. To rotate: generate a new PFX, update the settings, restart; keep the old certificate until every key wrapped with it has expired. A future option is storing keys in the database (extra package; not in this release).
 
-Include `keys/dataprotection` in backups together with OIDC `keys/` and secrets. Without those files after a restore, reset links and IdP cookies stop working. On Linux/macOS the directory is created with mode `0700` and key files with `0600` when the platform allows it.
+Include `keys/dataprotection` in backups together with OIDC `keys/` and secrets. **Back up the database and the Data Protection key ring at the same time, and restore them together.** Besides reset links and IdP cookies, the key ring now decrypts the authenticator (TOTP) keys and holds `login-throttle.key`: a database restored without its key ring makes every app code fail (`TotpKeyUnreadable` in the audit log; users fall back to recovery codes), and a new `login-throttle.key` only resets the sign-in blocks. On the first start of this version, plain-text authenticator keys are encrypted once and the API logs `TOTP_KEYS_PROTECTED count=N failed=M`; a database backup taken before that start still holds them in plain text. On Linux/macOS the directory is created with mode `0700` and key files with `0600` when the platform allows it.
 
 The startup check does not cover these two, whose defaults point to `localhost`. Set them to the public URL of the client app:
 
@@ -477,6 +484,7 @@ Exemplos do motivo de o backup antes do deploy ser obrigatório:
 
 - `HashRefreshTokens` revoga todos os refresh tokens e incrementa o `TokenVersion` de todos os usuários: **todos precisam entrar de novo** ([detalhes](#hashrefreshtokens-migration)). Backups feitos antes dela ainda guardam refresh tokens em texto puro.
 - `RevokeRefreshTokensForCookieDelivery` faz o mesmo na troca do refresh token para o cookie `HttpOnly`: **este deploy desconecta todo mundo** ([detalhes](#revokerefreshtokensforcookiedelivery-migration)). O `Down()` é vazio; voltar exige o backup.
+- `AddLoginThrottles` só cria a tabela `LoginThrottles` e seus índices; o `Down()` apenas a remove. Na primeira subida desta versão, as chaves TOTP em texto puro são cifradas com o Data Protection (`TOTP_KEYS_PROTECTED`). Voltar o binário depois disso deixa a versão anterior sem conseguir ler essas chaves: os códigos do app falham e só os códigos de recuperação funcionam. Para voltar, restaure **juntos** o backup do banco e o das chaves do Data Protection feitos antes do deploy.
 - `AddAuditIntegrity` cria gatilhos que bloqueiam alteração e exclusão na auditoria. Voltar o binário sem restaurar o banco deixa uma versão antiga diante de um esquema que ela não conhece.
 
 Migrations que removem dados (por exemplo, limpeza de registros órfãos) seguem a mesma regra: sem o backup anterior, o que foi removido não volta.

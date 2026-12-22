@@ -47,6 +47,16 @@
       </div>
     }
 
+    @if (block.minutes(); as minutes) {
+      <div
+        role="alert"
+        data-testid="login-blocked"
+        class="mb-5 rounded-lg bg-amber-50 dark:bg-amber-950/40 px-4 py-3 text-sm text-amber-800 dark:text-amber-200"
+      >
+        {{ 'errors.loginTemporarilyBlocked' | translate: { minutes } }}
+      </div>
+    }
+
     <form [formGroup]="form" (ngSubmit)="submit()" class="space-y-5" novalidate>
       <div>
         <label
@@ -97,20 +107,25 @@
 
       <button
         type="submit"
-        [disabled]="loading()"
+        [disabled]="loading() || block.minutes() !== null"
         class="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
       >
         {{ (loading() ? 'auth.login.submitting' : 'auth.login.submit') | translate }}
       </button>
     </form>
 
-    <p class="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
-      {{ 'auth.login.noAccount' | translate }}
-      <a
-        routerLink="/register"
-        class="font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300"
-        >{{ 'auth.login.createAccount' | translate }}</a
+    @if (registrationOpen()) {
+      <p
+        data-testid="register-link"
+        class="mt-6 text-center text-sm text-slate-500 dark:text-slate-400"
       >
-    </p>
+        {{ 'auth.login.noAccount' | translate }}
+        <a
+          routerLink="/register"
+          class="font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300"
+          >{{ 'auth.login.createAccount' | translate }}</a
+        >
+      </p>
+    }
   </div>
 </div>

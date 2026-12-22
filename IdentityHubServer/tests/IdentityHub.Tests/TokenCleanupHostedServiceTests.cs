@@ -19,12 +19,14 @@ public class TokenCleanupHostedServiceTests : IDisposable
     private readonly TokenCleanupState state = new();
     private readonly Mock<IRefreshTokenRepository> refreshTokens = new();
     private readonly Mock<IOidcTokenPruner> pruner = new();
+    private readonly Mock<ILoginThrottle> throttles = TestData.LoginThrottle();
 
     private TokenCleanupHostedService CreateService(CleanupSettings settings, ILoggerFactory loggerFactory)
     {
         var services = new ServiceCollection();
         services.AddSingleton(refreshTokens.Object);
         services.AddSingleton(pruner.Object);
+        services.AddSingleton(throttles.Object);
         var provider = services.BuildServiceProvider();
 
         return new TokenCleanupHostedService(

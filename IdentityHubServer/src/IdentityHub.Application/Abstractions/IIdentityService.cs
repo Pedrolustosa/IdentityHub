@@ -51,6 +51,4 @@ public interface IIdentityService
     Task<IReadOnlyList<string>?> GenerateRecoveryCodesAsync(string userId);
     Task<bool> RedeemRecoveryCodeAsync(string userId, string code);
     Task<bool> IsLockedOutAsync(string userId);
-    Task RecordAccessFailedAsync(string userId);
-    Task ResetAccessFailedCountAsync(string userId);
 }

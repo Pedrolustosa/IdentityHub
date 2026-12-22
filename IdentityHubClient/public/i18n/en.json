@@ -512,7 +512,9 @@
       "RegistrationAttemptExistingEmail": "Registration attempt with an existing email",
       "ApiKeysRevoked": "API keys revoked",
       "PublicRoleProtected": "Change to a public role blocked",
-      "AssistantToolDenied": "Assistant tool denied"
+      "AssistantToolDenied": "Assistant tool denied",
+      "LoginBlocked": "Sign-in temporarily blocked",
+      "TotpKeyUnreadable": "Authenticator key unreadable"
     },
     "reasons": {
       "invalid_credentials": "Invalid credentials",
@@ -615,6 +617,8 @@
     "privilegeEscalation": "You can only grant or manage access you hold permanently.",
     "adminAccountRestricted": "Only administrators can change administrator accounts.",
     "invalidRole": "This role does not exist.",
+    "loginTemporarilyBlocked": "Too many failed attempts from this connection. Try again in {{minutes}} min.",
+    "registrationClosed": "Public registration is closed. Ask an administrator to create your account.",
     "codes": {
       "self_deactivation": "You cannot deactivate your own account.",
       "self_role_removal": "You cannot remove your own Admin role.",
