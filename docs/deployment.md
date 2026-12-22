@@ -14,6 +14,7 @@ HTTPS, production rules, reverse proxies, probes and how releases are cut and in
 - [Cabeçalhos de segurança do cliente](#cabeçalhos-de-segurança-do-cliente)
 - [Production](#production)
   - [Trusted proxies](#trusted-proxies)
+  - [Server header](#server-header)
   - [Health checks](#health-checks)
 - [Releases e implantação](#releases-e-implantação)
 
@@ -359,6 +360,18 @@ Deploying the build that moves the refresh token into the cookie **signs everyon
 ### Trusted proxies
 
 Forwarded headers are used only if `ForwardedHeaders:KnownProxies` or `ForwardedHeaders:KnownNetworks` is set, and only from those addresses. Otherwise they are ignored and the API logs a warning on startup. Behind a proxy that is not listed, every request appears to come from the proxy's own IP, so all users share the same per-IP limits. A proxy on the same machine must be listed too (`127.0.0.1` or `::1`).
+
+### Server header
+
+The API does not send the `Server` header: Kestrel runs with `AddServerHeader = false`. Kestrel and ASP.NET Core do not send `X-Powered-By`, `X-AspNet-Version` or `X-AspNetMvc-Version` either. The E2E suite checks all four against the real API (`api-security-headers.spec.ts`).
+
+A reverse proxy or IIS in front of the API answers the client and can add its own `Server` or `X-Powered-By`; the API cannot remove them. Remove them there:
+
+- **nginx**: `server_tokens off;` hides only the version and keeps `Server: nginx`. Removing the header needs the `headers-more` module (`more_clear_headers Server;`).
+- **Caddy**: `header -Server` in the site block.
+- **IIS**: in the API's `web.config`, `<requestFiltering removeServerHeader="true" />` under `<system.webServer><security>` (IIS 10 or later) and `<remove name="X-Powered-By" />` under `<httpProtocol><customHeaders>`.
+
+Check the answer the client gets, from outside the server: `curl -sI https://<api>/health/live` should list neither header.
 
 ### Health checks
 

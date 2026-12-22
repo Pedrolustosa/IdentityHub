@@ -26,7 +26,7 @@ Como rodar e manter as verificações que o CI exige: formatação, lint, cobert
 | Cliente | `npm run test:coverage` | Um teste falha |
 | Cliente | `check-package.mjs --client` sobre o build de produção | Falta `index.html` ou `config.json`, `apiUrl` está preenchido ou há endereço local com porta |
 | Ambos | `check-coverage.mjs` | A cobertura de linhas ou de ramos fica abaixo do piso |
-| Scripts | `node --test` nos `*.test.mjs` de `.github/scripts` | Um teste dos scripts do pipeline falha |
+| Scripts | `node --test` nos `*.test.mjs` de `.github/scripts` e de `IdentityHubClient/e2e/support` | Um teste dos scripts do pipeline ou do apoio ao E2E falha |
 | E2E | `npm run e2e` (job `e2e`, depois de `backend` e `frontend`) | Um cenário Playwright falha, há violação de CSP ou erro inesperado no console |
 
 O workflow de release roda tudo isso e, sobre os dois pacotes, `check-package.mjs --api --client` (ver [Releases e implantação](deployment.md#releases-e-implantação)).
@@ -55,7 +55,7 @@ npm run test:coverage
 node ../.github/scripts/check-coverage.mjs --floors ../.github/coverage-floors.json --client coverage/IdentityHubClient/coverage-summary.json
 npm run build
 node ../.github/scripts/check-package.mjs --client dist/IdentityHubClient/browser
-node --test "../.github/scripts/*.test.mjs"
+node --test "../.github/scripts/*.test.mjs" "e2e/support/*.test.mjs"
 ```
 
 O CI usa o SDK `10.0.x`. Um SDK mais novo pode emitir avisos diferentes; na dúvida, confira com um SDK 10 antes do push (ver [Requirements](deployment.md#requirements)).
@@ -66,6 +66,7 @@ O CI usa o SDK `10.0.x`. Um SDK mais novo pode emitir avisos diferentes; na dúv
 - **Cliente**: Vitest com `@vitest/coverage-v8`. Ficam fora da medição os `*.spec.ts`, `src/main.ts`, `src/testing/**` (helpers e dados de teste) e os `*.config.ts`.
 - Os pisos ficam em [`.github/coverage-floors.json`](../.github/coverage-floors.json), em porcentagem de linhas e de ramos, separados para servidor e cliente. O script soma os totais dos relatórios e falha mostrando o valor medido e o piso.
 - **O piso só sobe.** Quando a cobertura medida passar o piso com folga, suba o piso no mesmo pull request. Nunca baixe um piso para fazer o CI passar: escreva os testes que faltam.
+- **Pisos atuais**: servidor com 82% de linhas e 80% de ramos, cliente com 78% e 76%. Na medição de 22/12/2026, que motivou a última subida, o servidor tinha 83,92% e 84,46% e o cliente 79,36% e 77,83%: cada piso fica pelo menos 1 ponto abaixo do medido, para que uma variação pequena não derrube o CI.
 
 ## Contrato OpenAPI
 
@@ -136,6 +137,35 @@ npm run e2e
 
 Todo teste falha se o navegador relatar uma violação de CSP. Também falha num erro de console ou de página que o próprio teste não tenha declarado como esperado, com o motivo.
 
+### Diagnóstico da API de teste
+
+Quando a API de teste não sobe ou termina, `start-api.mjs` escreve uma linha no `stderr`, que o Playwright mostra com o prefixo `[WebServer]`:
+
+```text
+E2E API diagnostic: phase=run result=failed exit=1 signal=none elapsed=3.9s deadline=170.0s
+```
+
+| Campo | Significado |
+|---|---|
+| prefixo | `E2E API` (instância aberta) ou `E2E API (registration closed)` |
+| `phase` | `spawn`: o processo `dotnet` nem iniciou; `health`: iniciou, mas `/health/ready` ainda não tinha respondido; `run`: já estava saudável e terminou durante os testes; `shutdown`: encerramento pedido por `SIGINT`, `SIGTERM` ou `SIGHUP` |
+| `result` | `failed` (o script sai com código diferente de zero) ou `stopped` (encerramento esperado, sai com 0 e escreve no `stdout`) |
+| `exit` | Código de saída do processo da API, ou `none`. No Windows, `3762504530` (`0xE0434352`) é exceção .NET não tratada, por exemplo porta já em uso |
+| `signal` | Sinal que terminou o processo, ou `none` |
+| `elapsed` | Tempo desde o início do script |
+| `deadline` | Prazo para `/health/ready` responder (170 s, abaixo dos 180 s do `webServer` do Playwright, para que a causa apareça antes do erro genérico) |
+
+Como ler:
+
+- `phase=spawn`: o .NET 10 SDK não está no `PATH`; a linha anterior traz o código do erro do sistema (`ENOENT`, por exemplo).
+- `phase=health` com `exit` preenchido: a API terminou ao subir. Erros de configuração aparecem acima, só pelo nome da chave. Porta ocupada também cai aqui.
+- `phase=health` com `exit=none` e `elapsed` igual a `deadline`: a API não respondeu no prazo e o script a encerrou.
+- `phase=run`: a API caiu no meio da suíte. Os testes seguintes falham; a causa é esta linha.
+
+A linha não traz variáveis de ambiente, argumentos, caminhos, chaves, tokens nem a saída da API, e o formatador (`e2e/support/api-diagnostic.mjs`, testado com `node --test`) descarta valores que não sejam um código de saída ou um nome de sinal. A saída da própria API continua aparecendo como antes, com nível `Warning`.
+
+Fora do Windows, o `playwright.config.ts` pede o encerramento das duas APIs com `SIGTERM` (`gracefulShutdown`), e o script responde com a linha `phase=shutdown result=stopped`. No Windows o Playwright não faz encerramento gracioso: ele mata o processo com `taskkill /F`, e essa linha não aparece. Numa execução normal não aparece nenhuma linha `failed`.
+
 ### Cenários
 
 | Arquivo | O que protege | Achado |
@@ -156,7 +186,7 @@ Todo teste falha se o navegador relatar uma violação de CSP. Também falha num
 | `two-factor.spec.ts` | Ativação do 2FA pela chave manual, códigos de recuperação exibidos uma vez, login exige o código e rejeita o errado | — |
 | `login-throttle.spec.ts` | Cinco senhas erradas para o Admin, vindas de uma conexão, bloqueiam só essa conexão: o aviso mostra os minutos, os campos ficam desabilitados e a API responde `429 login_temporarily_blocked` com `Retry-After`; o Admin entra normalmente por outro prefixo. A conexão é simulada com `X-Forwarded-For`, aceito do loopback em Development, com um prefixo IPv6 aleatório por execução | INF-02 |
 | `registration-closed.spec.ts` | Na instância fechada, o login esconde o link de cadastro, `/register` volta ao login com a mensagem e `register` responde o mesmo `403 registration_closed` para e-mail novo e existente; na instância aberta, o link e a tela continuam | SEC-08 |
-| `api-security-headers.spec.ts` | Cabeçalhos de segurança da API e `ProblemDetails` com `code` e `correlationId` | — |
+| `api-security-headers.spec.ts` | Cabeçalhos de segurança da API; nenhuma resposta (200, 401 e 404) traz `Server`, `X-Powered-By`, `X-AspNet-Version` ou `X-AspNetMvc-Version`; `ProblemDetails` com `code` e `correlationId` | SEC-16 |
 | `jit-access.spec.ts` | Acesso temporário aprovado passa a valer (após novo login); negado não concede nada | SEC-01 |
 | `support-contracts.spec.ts` | Vetores RFC 4226/6238 do helper TOTP e a CSP de `deployment.md` igual à servida nos testes | — |
 
@@ -192,4 +222,17 @@ Traces e relatórios podem conter o cabeçalho `Authorization`, o cookie de reno
 
 - **Regras de lint**: todas as regras ativas (`recommended` do TypeScript, `tsRecommended`, `templateRecommended`, `templateAccessibility`, `prefer-on-push-component-change-detection` e `prefer-standalone`) estão sem violações. Nenhuma regra foi desligada, não há `eslint-disable` e o build do servidor não tem `NoWarn`.
 - **`FrameworkReference` no Application**: o projeto `IdentityHub.Application` referencia `Microsoft.AspNetCore.App` inteiro. Não há nenhum `using Microsoft.AspNetCore.*` nele; o que a referência entrega são dez `using` de `Microsoft.Extensions.*` (`Logging` em 7 arquivos, `DependencyInjection`, `Options` e `Caching.Memory` em 1 cada). Tirar a referência exigiria quatro pacotes NuGet novos (`Microsoft.Extensions.DependencyInjection.Abstractions`, `Logging.Abstractions`, `Options` e `Caching.Abstractions`), e a regra do projeto é não acrescentar pacote por arrumação. A referência fica até haver outro motivo para mexer nas dependências do Application.
-- **Angular 22.3.4**: os pacotes `@angular/*` do framework ficaram em 22.3.3, porque o npm não resolve a atualização do grupo de *peer dependencies* sem `--force`. Tente de novo quando sair a próxima versão de patch.
+- **xUnit 2 legado**: os testes do servidor usam `xunit` 2.9.3, a última versão da linha 2, que o projeto xUnit trata como legado. A migração para `xunit.v3` é uma troca de major com pacote novo e fica fora das atualizações de minor e patch. Ela exige: trocar `xunit` por `xunit.v3` em `Directory.Packages.props` e no `.csproj`; transformar o projeto de testes num executável (`OutputType` `Exe`); confirmar que `xunit.runner.visualstudio` 4.x e `Microsoft.NET.Test.Sdk` rodam o v3 (o SDK 18 é outra major, também adiada); adaptar o único `IAsyncLifetime` (passa a usar `ValueTask`) e a única fixture de classe; regenerar os lockfiles; e conferir que o coletor *Code Coverage* e o `coverage.runsettings` continuam medindo o mesmo, antes de comparar com os pisos.
+- **Majors adiadas**: `Microsoft.AspNetCore.*`, `Microsoft.EntityFrameworkCore.*` (10.0.16 → 11.0.1, junto com a troca de .NET 10 para 11), `Microsoft.NET.Test.Sdk` (17.14.2 → 18.13.0) e `typescript` (6.0.3 → 7.1.2, que o Angular 22 não aceita) ficam na major atual. Não há vulnerabilidade conhecida nelas (`dotnet list package --vulnerable --include-transitive` e `npm audit` limpos em 22/12/2026).
+- **Dependências indiretas atrás**: algumas dependências indiretas têm patch ou minor mais novo (`Polly.*` 8.4.2, `Microsoft.CodeAnalysis.*` 5.0.0, alguns `Microsoft.Extensions.*` em 10.0.15, `Microsoft.IdentityModel.Protocols.OpenIdConnect` 8.19.2, que vem do `JwtBearer`, entre outras). Elas seguem a versão que o pacote direto pede; fixar cada uma exigiria uma entrada nova em `Directory.Packages.props` sem motivo de segurança, então ficam como estão.
+
+### Estado após a terceira auditoria
+
+Resolvido nesta rodada: revogação de sessões e chaves de API na troca e na redefinição de senha, na desativação e na revogação total; escalada de privilégio bloqueada pela posse permanente; perfis públicos restritos ao Admin; ferramentas do assistente condicionadas a permissão; bloqueio de login por identificador e conexão; chave TOTP cifrada; cadastro público fechado por padrão fora de Development; refresh token só em cookie `HttpOnly` e access token só em memória; exceções engolidas agora registradas; `IIdentityService` dividida; cabeçalho `Server` removido; diagnóstico da API do E2E; pisos de cobertura mais altos.
+
+Riscos que ficam, e por quê:
+
+- **XSS ainda age dentro da aba**: o cookie `HttpOnly` impede que um script injetado leia o refresh token, mas não impede que ele use o access token da memória, ou peça uma renovação pelo próprio cliente, enquanto a aba estiver aberta. A proteção contra isso continua sendo a CSP e o cliente não usar `innerHTML` nem `bypassSecurityTrust*`.
+- **Códigos de recuperação do 2FA sem hash**: o ASP.NET Core Identity os guarda assim. Proteja o arquivo do banco e os backups.
+- **Logs com o objeto da exceção**: `ApiKeyAuthenticationHandler` (último uso da chave) e `AccessExpirationService` ainda passam a exceção ao logger. Fora do escopo desta rodada; o ajuste segue o padrão `operation` + `ExceptionType` já usado nos outros pontos.
+- **Lacunas do E2E**: as listadas em [Lacunas conhecidas](#lacunas-conhecidas).

@@ -133,8 +133,8 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Test pipeline scripts
-        run: node --test "../.github/scripts/*.test.mjs"
+      - name: Test pipeline and E2E support scripts
+        run: node --test "../.github/scripts/*.test.mjs" "e2e/support/*.test.mjs"
 
       - name: Check production build contents
         run: node ../.github/scripts/check-package.mjs --client dist/IdentityHubClient/browser

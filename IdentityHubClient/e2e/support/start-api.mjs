@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, relative } from 'node:path';
+import { failureExitCode, formatDiagnostic } from './api-diagnostic.mjs';
 import {
   API_DATA_DIR,
   API_DLL,
@@ -49,6 +50,8 @@ const RATE_LIMIT_POLICIES = [
   'ResendConfirmation',
 ];
 const GENEROUS_PERMIT_LIMIT = '1000';
+const HEALTH_DEADLINE_MS = 170_000;
+const HEALTH_POLL_MS = 500;
 const PLACEHOLDERS = ['changeme', 'change-me', 'secret', 'example', 'your-', 'default', 'password'];
 const REPEATED = /(.)\1{4,}|(.{2,})\2{2,}/s;
 
@@ -166,20 +169,34 @@ function main() {
   console.log(
     `${INSTANCE.label} starting on ${API_HOST}:${INSTANCE.port} (${args[0] === 'run' ? 'dotnet run' : 'Release build'}).`,
   );
+
+  const startedAt = Date.now();
+  let phase = 'spawn';
+  let stopSignal = null;
+  let finished = false;
+
+  const report = (result, code, signal) => {
+    const line = formatDiagnostic({
+      label: INSTANCE.label,
+      phase,
+      result,
+      code,
+      signal,
+      elapsedMs: Date.now() - startedAt,
+      deadlineMs: HEALTH_DEADLINE_MS,
+    });
+    if (result === 'failed') {
+      console.error(line);
+    } else {
+      console.log(line);
+    }
+  };
+
   const child = spawn(command, args, {
     cwd,
     env: apiEnvironment(admin, newKey(), newKey()),
     stdio: ['ignore', 'inherit', 'inherit'],
   });
-
-  let ready = false;
-  const poll = setInterval(async () => {
-    if (!ready && (await isReady())) {
-      ready = true;
-      clearInterval(poll);
-      console.log(`${INSTANCE.label} ready.`);
-    }
-  }, 500);
 
   const stop = (signal) => {
     if (child.exitCode === null && child.signalCode === null) {
@@ -187,28 +204,79 @@ function main() {
     }
   };
 
+  let poll;
+  let deadline;
+  const stopWaiting = () => {
+    clearInterval(poll);
+    clearTimeout(deadline);
+  };
+
+  const fail = (code, signal) => {
+    if (finished) {
+      return;
+    }
+    finished = true;
+    stopWaiting();
+    report('failed', code, signal);
+    stop('SIGTERM');
+    process.exit(failureExitCode(code));
+  };
+
+  child.on('spawn', () => {
+    if (phase === 'spawn') {
+      phase = 'health';
+    }
+  });
+
+  poll = setInterval(async () => {
+    if (phase === 'health' && (await isReady()) && phase === 'health') {
+      phase = 'run';
+      stopWaiting();
+      console.log(`${INSTANCE.label} ready.`);
+    }
+  }, HEALTH_POLL_MS);
+
+  deadline = setTimeout(() => {
+    if (phase === 'spawn' || phase === 'health') {
+      console.error(`${INSTANCE.label} did not answer /health/ready in time.`);
+      fail(null, null);
+    }
+  }, HEALTH_DEADLINE_MS);
+
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
-    process.on(signal, () => stop(signal));
+    process.on(signal, () => {
+      stopSignal ??= signal;
+      phase = 'shutdown';
+      stopWaiting();
+      stop(signal);
+    });
   }
   process.on('exit', () => stop('SIGTERM'));
 
   child.on('error', (error) => {
-    clearInterval(poll);
     console.error(
       `E2E API could not start: ${error.code ?? error.name}. Is the .NET 10 SDK installed?`,
     );
-    process.exit(1);
+    fail(null, null);
   });
 
   child.on('exit', (code, signal) => {
-    clearInterval(poll);
-    if (!ready) {
+    if (finished) {
+      return;
+    }
+    if (phase === 'shutdown') {
+      finished = true;
+      stopWaiting();
+      report('stopped', code, signal ?? stopSignal);
+      process.exit(0);
+    }
+    if (phase !== 'run') {
       console.error(
-        `E2E API exited (${signal ?? `code ${code}`}) before /health/ready answered. ` +
+        `${INSTANCE.label} exited before /health/ready answered. ` +
           'Configuration problems, if any, are listed above by key name.',
       );
     }
-    process.exit(code ?? 1);
+    fail(code, signal);
   });
 }
 
