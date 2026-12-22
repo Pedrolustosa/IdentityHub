@@ -6,7 +6,7 @@ namespace IdentityHub.Application.Features.ApiKey;
 public static class ApiKeyMapping
 {
     public const int MaxActiveKeys = 10;
-    public const int MaxExpiresInDays = 365;
+    public const int MaxExpiresInDays = ApiKeyEntity.MaxLifetimeDays;
 
     public static ApiKeyDto ToDto(this ApiKeyEntity apiKey, DateTime now) =>
         new(

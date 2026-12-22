@@ -5,7 +5,7 @@ using IdentityHub.Domain.Enums;
 using IdentityHub.Infrastructure.Services;
 using IdentityHub.Infrastructure.Settings;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Moq;
 using static IdentityHub.Tests.AccessRequestTestContext;
@@ -15,13 +15,15 @@ namespace IdentityHub.Tests;
 
 public sealed class AccessExpirationServiceTests
 {
-    private static AccessExpirationService CreateService(AccessRequestTestContext test) =>
+    private readonly CapturingLoggerProvider logs = new();
+
+    private AccessExpirationService CreateService(AccessRequestTestContext test) =>
         new(
             test.Root.GetRequiredService<IServiceScopeFactory>(),
             Options.Create(new AccessRequestSettings { PendingExpirationHours = PendingHours }),
             test.Clock,
             test.Telemetry.Metrics,
-            NullLogger<AccessExpirationService>.Instance);
+            new LoggerFactory([logs]).CreateLogger<AccessExpirationService>());
 
     [Fact]
     public async Task Sweep_ExpiresEndedGrantsAndStalePendingRequests_InvalidatesAndAudits()
@@ -112,5 +114,37 @@ public sealed class AccessExpirationServiceTests
                 It.Is<AuditEntry>(entry => entry.Action == AuditAction.AccessExpired && entry.TargetUserId == WeakReviewer),
                 It.IsAny<CancellationToken>()),
             Times.Once);
+        var entry = StableLog.Single(
+            logs, LogLevel.Error, "ACCESS_EXPIRATION_ITEM_FAILED", nameof(InvalidOperationException), "boom");
+        Assert.DoesNotContain(failing.Id.ToString(), entry.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(Requester, entry.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task SweepLoopFailure_IsLoggedAndTheServiceKeepsRunning()
+    {
+        var requests = new Mock<IAccessRequestRepository>();
+        requests.Setup(repository => repository.ListExpirableAsync(
+                It.IsAny<DateTime>(), It.IsAny<DateTime>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("sweep secret"));
+
+        using var test = new AccessRequestTestContext(configure: services => services.AddScoped(_ => requests.Object));
+        using var service = CreateService(test);
+
+        await service.StartAsync(CancellationToken.None);
+
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+
+        while (!logs.Logs.Any(log => log.Message.StartsWith("ACCESS_EXPIRATION_SWEEP_FAILED", StringComparison.Ordinal))
+            && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(20);
+        }
+
+        Assert.False(service.ExecuteTask!.IsCompleted);
+        await service.StopAsync(CancellationToken.None);
+
+        StableLog.Single(
+            logs, LogLevel.Error, "ACCESS_EXPIRATION_SWEEP_FAILED", nameof(InvalidOperationException), "sweep secret");
     }
 }

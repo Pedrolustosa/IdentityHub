@@ -1,5 +1,6 @@
 using IdentityHub.Application.Abstractions;
 using IdentityHub.Application.Dtos;
+using IdentityHub.Domain.Entities;
 using IdentityHub.Domain.Enums;
 using IdentityHub.Infrastructure.Identity;
 using IdentityHub.Infrastructure.Services;
@@ -66,8 +67,7 @@ public class DashboardReader(
 
     public async Task<int?> CountActiveApiKeysAsync(DateTime now, CancellationToken cancellationToken)
     {
-        return await context.ApiKeys
-            .CountAsync(key => key.RevokedAt == null && (key.ExpiresAt == null || key.ExpiresAt > now), cancellationToken);
+        return await context.ApiKeys.CountAsync(ApiKey.ActiveAt(now), cancellationToken);
     }
 
     public async Task<IReadOnlyList<DailyActivityDto>?> GetDailyActivityAsync(

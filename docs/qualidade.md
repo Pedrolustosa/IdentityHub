@@ -150,7 +150,7 @@ E2E API diagnostic: phase=run result=failed exit=1 signal=none elapsed=3.9s dead
 | prefixo | `E2E API` (instância aberta) ou `E2E API (registration closed)` |
 | `phase` | `spawn`: o processo `dotnet` nem iniciou; `health`: iniciou, mas `/health/ready` ainda não tinha respondido; `run`: já estava saudável e terminou durante os testes; `shutdown`: encerramento pedido por `SIGINT`, `SIGTERM` ou `SIGHUP` |
 | `result` | `failed` (o script sai com código diferente de zero) ou `stopped` (encerramento esperado, sai com 0 e escreve no `stdout`) |
-| `exit` | Código de saída do processo da API, ou `none`. No Windows, `3762504530` (`0xE0434352`) é exceção .NET não tratada, por exemplo porta já em uso |
+| `exit` | Código de saída do processo da API, ou `none`. Acima de 255, a forma hexadecimal vem junto: `exit=3762504530 (0xE0434352)`, que no Windows é exceção .NET não tratada, por exemplo porta já em uso |
 | `signal` | Sinal que terminou o processo, ou `none` |
 | `elapsed` | Tempo desde o início do script |
 | `deadline` | Prazo para `/health/ready` responder (170 s, abaixo dos 180 s do `webServer` do Playwright, para que a causa apareça antes do erro genérico) |
@@ -236,11 +236,13 @@ Riscos que ficam, e por quê:
 
 - **XSS ainda age dentro da aba**: o cookie `HttpOnly` impede que um script injetado leia o refresh token, mas não impede que ele use o access token da memória, ou peça uma renovação pelo próprio cliente, enquanto a aba estiver aberta. A proteção contra isso continua sendo a CSP e o cliente não usar `innerHTML` nem `bypassSecurityTrust*`.
 - **Códigos de recuperação do 2FA sem hash**: o ASP.NET Core Identity os guarda assim. Proteja o arquivo do banco e os backups.
-- **Logs com o objeto da exceção**: `ApiKeyAuthenticationHandler` (último uso da chave) e `AccessExpirationService` ainda passam a exceção ao logger. Fora do escopo desta rodada; o ajuste segue o padrão `operation` + `ExceptionType` já usado nos outros pontos.
+- **Logs com o objeto da exceção**: `ApiKeyAuthenticationHandler` (último uso da chave) e `AccessExpirationService` ainda passam a exceção ao logger. Resolvido depois, na quarta auditoria (BE-07).
 - **Lacunas do E2E**: as listadas em [Lacunas conhecidas](#lacunas-conhecidas).
 
 ### Estado após a quarta auditoria
 
+- **BE-07 (resolvido):** nenhuma chamada de log em `src/` recebe o objeto da exceção; os pontos restantes (`ApiKeyAuthenticationHandler` e os dois de `AccessExpirationService`) registram mensagem estável e tipo da exceção. Os `catch` que ignoravam a falha do `chmod` do anel de chaves e a chave de bloqueio ilegível agora avisam (`KEYRING_PERMISSIONS_NOT_APPLIED`, `LOGIN_THROTTLE_KEY_REGENERATED`). O teste `LogHygieneTests` lê os `.cs` de `src/` e falha se uma chamada de log receber a exceção; a lista de exceções dele está vazia. Ver [Alertas](operacao.md#alertas).
+- **ARQ-03 (resolvido):** `ApiKey` tem estado protegido como `AccessRequest` e `RefreshToken`: setters privados, criação por `ApiKey.Create` (as mesmas regras do handler), `Revoke` devolvendo `bool` e escopo imutável. A regra de "chave ativa" existe num só lugar (`ApiKey.ActiveAt`), usada pela entidade, pelas revogações em lote e pela contagem do painel.
 - **SEC-17 (resolvido):** login falho com conta inexistente grava o identificador mascarado, e só as primeiras `UnknownAccountAuditLimit` falhas por conexão e janela viram evento. O mesmo mascaramento vale para `forgot-password` e `reset-password` com e-mail inexistente. Ver [What a failed sign-in records](authentication.md#what-a-failed-sign-in-records).
 - **QLD-04 (resolvido):** toda resposta de erro traz `code` e `correlationId`. `Result.Failure` exige o código, os 63 pontos que não tinham código ganharam um do catálogo `ErrorCodes`, e as respostas sem corpo (`401`, `403`, `404`, `405`, `413`, `415`, `500`) viram `ProblemDetails` com o código do status. O `401` tem o mesmo corpo para qualquer causa (`authentication_required`). Ver [Erros da API](erros.md).
 - **OPS-05 (resolvido):** `LoginThrottles` tem teto (`MaxEntries`), limpeza oportunista em lote e remoção das linhas antigas sem bloqueio vigente. Ver [Tabela de bloqueio de login](operacao.md#tabela-de-bloqueio-de-login).
@@ -252,4 +254,6 @@ O que continua:
 - **Uma diferença de tempo depois do teto**: passada a cota de uma conexão, um login com conta inexistente deixa de gravar um evento de auditoria que um login com conta existente ainda grava. Os dois caminhos fazem a mesma consulta ao contador, mas não a mesma escrita na auditoria. A diferença é de uma inserção no SQLite, pequena perto do hash da senha, e só aparece para quem já passou do teto naquela conexão.
 - **Erros fora do contrato `ProblemDetails`**: os endpoints do protocolo OIDC (`/connect/*`) respondem no formato OAuth 2.0 do OpenIddict, e `/health/*` no formato do health check. Os dois seguem as próprias especificações e ficam fora de [Erros da API](erros.md).
 - **`500` sem teste por HTTP**: o código `internal_error` é verificado na tabela de status, mas nenhum teste provoca uma exceção real numa rota.
+- **Entidades com setters públicos**: `AuditLog` (16 propriedades) e `LoginThrottle` (7) no Domain, e os tipos do ASP.NET Core Identity em Infrastructure (`ApplicationUser`, `ApplicationRole`, `RolePermission`). `AuditLog` é gravado uma vez pela cadeia de integridade e `LoginThrottle` só pelo serviço de bloqueio, mas nenhum dos dois protege o próprio estado.
+- **Log fora do formato estável no cliente de IA**: `AnthropicAiClient` já registra só o tipo da exceção, mas com texto livre (`AI provider request failed`), não com uma mensagem estável em caixa alta. O assistente ficou fora desta rodada.
 - **`forgot-password` sem teto por conexão**: o identificador é mascarado, mas cada pedido com e-mail inexistente ainda grava um evento; o limite é o de requisições por conexão.
