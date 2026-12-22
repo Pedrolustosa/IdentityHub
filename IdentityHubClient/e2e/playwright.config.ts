@@ -38,6 +38,7 @@ export default defineConfig({
     {
       command: 'node support/start-api.mjs',
       url: `${API_ORIGIN}/health/ready`,
+      gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
       reuseExistingServer: !ci,
       timeout: 180_000,
       stdout: 'pipe',
@@ -46,6 +47,7 @@ export default defineConfig({
     {
       command: 'node support/start-api.mjs --registration-closed',
       url: `${CLOSED_API_ORIGIN}/health/ready`,
+      gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
       reuseExistingServer: !ci,
       timeout: 180_000,
       stdout: 'pipe',

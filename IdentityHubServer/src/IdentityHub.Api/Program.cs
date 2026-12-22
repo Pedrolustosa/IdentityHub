@@ -17,6 +17,8 @@ using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
+
 builder.AddStructuredLogging();
 
 builder.Services.AddApplication();

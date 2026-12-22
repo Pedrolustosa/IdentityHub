@@ -260,7 +260,7 @@ curl -X POST -H "Authorization: Bearer <token>" -H "Content-Type: application/js
   -d '{"keepCurrentSession": true}' <api>/api/admin/security/revoke-all-sessions
 ```
 
-Com `keepCurrentSession` em `true`, só a sua sessão da API continua. A operação também incrementa o `TokenVersion` de todos, encerra o cookie do provedor OIDC (`IdentityHub.Idp`) na próxima validação e revoga tokens e autorizações OpenIddict já emitidos aos aplicativos. Access tokens JWT dos aplicativos continuam válidos até expirarem (padrão `Oidc:AccessTokenLifetimeMinutes` = 15), a menos que o aplicativo use introspecção. Chaves de API não são afetadas.
+Com `keepCurrentSession` em `true`, só a sua sessão da API continua. A operação também incrementa o `TokenVersion` de todos, encerra o cookie do provedor OIDC (`IdentityHub.Idp`) na próxima validação e revoga tokens e autorizações OpenIddict já emitidos aos aplicativos. Access tokens JWT dos aplicativos continuam válidos até expirarem (padrão `Oidc:AccessTokenLifetimeMinutes` = 15), a menos que o aplicativo use introspecção. As chaves de API de **todos** os usuários são revogadas na mesma transação, com um único evento `ApiKeysRevoked` (motivo `all_sessions_revoked`): depois disso, toda integração precisa de uma chave nova ([detalhes](authentication.md#session-revocation)).
 
 ### Sessão do provedor OIDC e tokens dos aplicativos
 

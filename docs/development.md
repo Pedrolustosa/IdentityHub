@@ -56,12 +56,13 @@ To run a single file, add `--include`, for example `npm test -- --watch=false --
 
 ## Continuous integration
 
-Two GitHub Actions workflows run on every push and pull request to `master`, and can be started by hand from the **Actions** tab. Neither needs a repository secret.
+Two GitHub Actions workflows run on every push and pull request to `master`, and can be started by hand from the **Actions** tab. Neither needs a repository secret. A third, `release.yml`, runs on `vX.Y.Z` tags ([Releases e implantação](deployment.md#releases-e-implantação), in Portuguese).
 
 | Workflow | Job | What it does |
 |---|---|---|
 | `ci.yml` | `backend` | Restores in locked mode, checks formatting, builds in Release with warnings as errors, runs the tests (including the OpenAPI snapshot) with coverage, checks the coverage floors, and fails on packages with High or Critical vulnerabilities |
-| `ci.yml` | `frontend` | Installs with `npm ci`, runs ESLint and the Prettier check, runs the tests with coverage, builds, rejects local API addresses in the build, checks the coverage floors, and fails on High or Critical vulnerabilities in production dependencies (informative only for development ones) |
+| `ci.yml` | `frontend` | Installs with `npm ci`, runs ESLint and the Prettier check, runs the tests with coverage, builds, tests the pipeline and E2E support scripts with `node --test`, rejects local API addresses in the build, checks the coverage floors, and fails on High or Critical vulnerabilities in production dependencies (informative only for development ones) |
+| `ci.yml` | `e2e` | After `backend` and `frontend`: builds the API in Release and the client, and runs the Playwright suite in Chromium against both ([Testes E2E](qualidade.md#testes-e2e), in Portuguese) |
 | `security.yml` | `codeql` | Static analysis of the C# and TypeScript code. Also runs every Monday |
 | `security.yml` | `dependency-review` | On pull requests, refuses new dependencies with High or Critical vulnerabilities |
 | `security.yml` | `secret-scan` | Looks for secrets in the pushed or proposed commits with Gitleaks |
@@ -99,6 +100,8 @@ npm run lint
 npm run format:check
 npm run test:coverage
 npm run build
+node --test "../.github/scripts/*.test.mjs" "e2e/support/*.test.mjs"
+node ../.github/scripts/check-package.mjs --client dist/IdentityHubClient/browser
 node ../.github/scripts/check-coverage.mjs --floors ../.github/coverage-floors.json --client coverage/IdentityHubClient/coverage-summary.json
 npm audit --omit=dev --audit-level=high
 npm audit --audit-level=high
@@ -113,7 +116,7 @@ Coverage floors, the OpenAPI snapshot, lockfiles and pinned Actions are explaine
 - `MicrosoftPackagesVersion` sets the version of the whole Microsoft family (`Microsoft.AspNetCore.*`, `Microsoft.EntityFrameworkCore.*`, `Microsoft.Extensions.*`). Always update the family together by changing this property, never a single package.
 - Transitive pinning is on, so a `PackageVersion` entry also applies to indirect dependencies. `Microsoft.Bcl.Cryptography` is there for that reason: the version that comes with the token libraries has a known vulnerability.
 - Keep `System.IdentityModel.Tokens.Jwt` on the same version as the `Microsoft.IdentityModel.*` packages brought by OpenIddict.
-- Keep the `OpenTelemetry.*` packages (Api project only) on 1.20.x and update them together. From 1.21.0 on, `OpenTelemetry.Api` requires `System.Diagnostics.DiagnosticSource` 11.0.0, which takes that package off the 10.0 family. After an update, check `packages.lock.json` and confirm that nothing resolves to 11.x.
+- The `OpenTelemetry.*` packages (Api project only) are on 1.22.x; update them together. Since 1.21.0, `OpenTelemetry.Api` requires `System.Diagnostics.DiagnosticSource` 11.0.0, so that one package resolves outside the 10.0 family (11.0.x in `packages.lock.json`). After an update, check the lockfiles and confirm that no other package moved to 11.x.
 - Restores are locked: each project has a versioned `packages.lock.json`, and CI runs `dotnet restore --locked-mode`, which fails if a lockfile is out of date. After changing a version, run `dotnet restore` and commit the updated lockfiles.
 - The build treats warnings as errors (`Directory.Build.props`), except package vulnerability warnings (`NU1901`–`NU1904`), which the Dependency Review and Dependabot handle.
 
@@ -125,7 +128,7 @@ Coverage floors, the OpenAPI snapshot, lockfiles and pinned Actions are explaine
 
 These cannot be set from files in the repository. Turn them on in **Settings**:
 
-- **Branch protection for `master`**: require a pull request before merging and the status checks `backend` and `frontend`.
+- **Branch protection for `master`**: require a pull request before merging and the status checks `backend`, `frontend` and `e2e`.
 - **Dependency graph**, required by the `dependency-review` job, which fails while it is off.
 - **Dependabot alerts** and **Dependabot security updates**, which also depend on the graph.
 - **Secret scanning** with **push protection**.
