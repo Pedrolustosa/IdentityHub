@@ -114,6 +114,7 @@ public class DashboardReader(
         var rows = await context.AuditLogs
             .Where(log => log.Action != AuditAction.TokenRefreshed && log.Action != AuditAction.TokenRejected)
             .OrderByDescending(log => log.OccurredAt)
+            .ThenByDescending(log => log.Sequence)
             .Take(take)
             .Select(log => new { log.OccurredAt, log.Action, log.ActorEmail, log.Succeeded })
             .ToListAsync(cancellationToken);

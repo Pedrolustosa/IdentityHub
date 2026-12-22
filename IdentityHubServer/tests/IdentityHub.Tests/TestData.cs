@@ -35,14 +35,12 @@ internal static class TestData
             {
                 const string plaintext = "new-refresh-token";
                 return new IssuedRefreshToken(
-                    new RefreshToken
-                    {
-                        Id = Guid.NewGuid(),
-                        UserId = userId,
-                        TokenHash = RefreshTokenHasher.Hash(plaintext),
-                        CreatedAt = DateTime.UtcNow,
-                        ExpiresAt = DateTime.UtcNow.AddDays(7)
-                    },
+                    TestEntities.RefreshToken(
+                        id: Guid.NewGuid(),
+                        userId: userId,
+                        tokenHash: RefreshTokenHasher.Hash(plaintext),
+                        createdAt: DateTime.UtcNow,
+                        expiresAt: DateTime.UtcNow.AddDays(7)),
                     plaintext);
             });
 

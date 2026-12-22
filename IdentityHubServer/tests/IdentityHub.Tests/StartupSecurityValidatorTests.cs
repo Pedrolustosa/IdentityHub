@@ -200,6 +200,9 @@ public class StartupSecurityValidatorTests
     [InlineData("Audit:VerifyIntervalMinutes", "-1")]
     [InlineData("Audit:VerifyIntervalMinutes", "daily")]
     [InlineData("Audit:ChainLockTimeoutSeconds", "0")]
+    [InlineData("Audit:SearchDefaultWindowDays", "0")]
+    [InlineData("Audit:SearchDefaultWindowDays", "366")]
+    [InlineData("Audit:SearchDefaultWindowDays", "month")]
     [InlineData("SessionValidation:CacheSeconds", "-1")]
     [InlineData("SessionValidation:CacheSeconds", "61")]
     [InlineData("SessionValidation:CacheSeconds", "soon")]
@@ -213,6 +216,17 @@ public class StartupSecurityValidatorTests
 
         Assert.StartsWith(key, problem);
         Assert.True(value.Length < 3 || !problem.Contains(value));
+    }
+
+    [Theory]
+    [InlineData("1")]
+    [InlineData("365")]
+    public void AuditSearchWindow_AtTheLimits_IsAccepted(string value)
+    {
+        var settings = Valid();
+        settings["Audit:SearchDefaultWindowDays"] = value;
+
+        Assert.Empty(StartupSecurityValidator.Validate(Context(settings)));
     }
 
     [Theory]

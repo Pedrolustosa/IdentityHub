@@ -101,18 +101,8 @@ public class CreateAccessRequestCommandHandler(
                 ErrorKind.Conflict, "You have too many pending requests.", ErrorCodes.TooManyPending), null);
         }
 
-        var request = new Entity
-        {
-            Id = Guid.NewGuid(),
-            RequesterId = user.Id,
-            RequesterEmail = user.Email,
-            RoleId = role.Id,
-            RoleName = role.Name,
-            RequestedHours = command.Hours,
-            Reason = reason,
-            Status = AccessRequestStatus.Pending,
-            CreatedAt = now
-        };
+        var request = Entity.Create(
+            Guid.NewGuid(), user.Id, user.Email, role.Id, role.Name, command.Hours, reason, now);
 
         await requests.AddAsync(request, cancellationToken);
         await requests.TrySaveChangesAsync(cancellationToken);

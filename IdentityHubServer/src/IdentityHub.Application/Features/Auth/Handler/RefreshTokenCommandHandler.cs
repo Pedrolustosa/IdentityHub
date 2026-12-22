@@ -113,8 +113,9 @@ public class RefreshTokenCommandHandler(
         int depth = 0)
     {
         var user = await identity.FindByIdAsync(stored.UserId);
+        var replacedAt = timeProvider.GetUtcNow().UtcDateTime;
 
-        if (user is null || !await identity.IsActiveAsync(user.Id))
+        if (user is null || !stored.IsActive(replacedAt) || !await identity.IsActiveAsync(user.Id))
         {
             return Invalid();
         }
@@ -127,7 +128,10 @@ public class RefreshTokenCommandHandler(
             string.IsNullOrWhiteSpace(command.IpAddress) ? stored.IpAddress : command.IpAddress,
             cancellationToken);
 
-        stored.MarkReplaced(issued.RefreshToken.Id, timeProvider.GetUtcNow().UtcDateTime);
+        if (!stored.MarkReplaced(issued.RefreshToken.Id, replacedAt))
+        {
+            return Invalid();
+        }
 
         if (!await refreshTokens.TrySaveChangesAsync(cancellationToken))
         {

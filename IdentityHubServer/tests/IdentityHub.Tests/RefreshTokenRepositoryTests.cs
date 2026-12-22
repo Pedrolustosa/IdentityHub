@@ -1,4 +1,5 @@
 using IdentityHub.Domain.Entities;
+using IdentityHub.Infrastructure.Identity;
 using IdentityHub.Infrastructure.Persistence;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -27,17 +28,20 @@ public sealed class RefreshTokenRepositoryTests : IDisposable
 
     private RefreshToken Add(string userId, Guid sessionId, DateTime? revokedAt = null, int expiresInDays = 7)
     {
-        var token = new RefreshToken
+        if (context.Users.Local.All(user => user.Id != userId) && !context.Users.Any(user => user.Id == userId))
         {
-            Id = Guid.NewGuid(),
-            UserId = userId,
-            SessionId = sessionId,
-            TokenHash = IdentityHub.Domain.Security.RefreshTokenHasher.Hash(Guid.NewGuid().ToString()),
-            CreatedAt = DateTime.UtcNow.AddDays(-1),
-            LastUsedAt = DateTime.UtcNow,
-            ExpiresAt = DateTime.UtcNow.AddDays(expiresInDays),
-            RevokedAt = revokedAt
-        };
+            context.Users.Add(new ApplicationUser { Id = userId, UserName = userId, FullName = userId });
+        }
+
+        var token = TestEntities.RefreshToken(
+            id: Guid.NewGuid(),
+            userId: userId,
+            sessionId: sessionId,
+            tokenHash: IdentityHub.Domain.Security.RefreshTokenHasher.Hash(Guid.NewGuid().ToString()),
+            createdAt: DateTime.UtcNow.AddDays(-1),
+            lastUsedAt: DateTime.UtcNow,
+            expiresAt: DateTime.UtcNow.AddDays(expiresInDays),
+            revokedAt: revokedAt);
 
         context.RefreshTokens.Add(token);
         return token;
@@ -128,9 +132,9 @@ public sealed class RefreshTokenRepositoryTests : IDisposable
     {
         var sessionId = Guid.NewGuid();
         var older = Add("user-1", sessionId);
-        older.CreatedAt = DateTime.UtcNow.AddHours(-2);
+        older.Set(item => item.CreatedAt, DateTime.UtcNow.AddHours(-2));
         var newer = Add("user-1", sessionId);
-        newer.CreatedAt = DateTime.UtcNow.AddHours(-1);
+        newer.Set(item => item.CreatedAt, DateTime.UtcNow.AddHours(-1));
         Add("user-1", sessionId, revokedAt: DateTime.UtcNow);
         await context.SaveChangesAsync();
 
@@ -144,15 +148,15 @@ public sealed class RefreshTokenRepositoryTests : IDisposable
     {
         var now = DateTime.UtcNow;
         var active = Add("user-1", Guid.NewGuid());
-        active.IpAddress = "203.0.113.1";
-        active.UserAgent = "active-agent";
+        active.Set(item => item.IpAddress, "203.0.113.1");
+        active.Set(item => item.UserAgent, "active-agent");
         var recentRevoked = Add("user-1", Guid.NewGuid(), revokedAt: now.AddDays(-2));
-        recentRevoked.IpAddress = "203.0.113.2";
+        recentRevoked.Set(item => item.IpAddress, "203.0.113.2");
         var oldRevoked = Add("user-1", Guid.NewGuid(), revokedAt: now.AddDays(-40));
-        oldRevoked.IpAddress = "203.0.113.3";
-        oldRevoked.UserAgent = "old-agent";
+        oldRevoked.Set(item => item.IpAddress, "203.0.113.3");
+        oldRevoked.Set(item => item.UserAgent, "old-agent");
         var oldExpired = Add("user-1", Guid.NewGuid(), expiresInDays: -40);
-        oldExpired.IpAddress = "203.0.113.4";
+        oldExpired.Set(item => item.IpAddress, "203.0.113.4");
         await context.SaveChangesAsync();
 
         var first = await repository.DeleteStaleAsync(now.AddDays(-30), 1, CancellationToken.None);

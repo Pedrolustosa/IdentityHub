@@ -87,7 +87,7 @@ In production, use the `Audit__IntegrityKey` environment variable. In Developmen
 | `Email` | Delivery of password reset and confirmation emails (`Log` or `Smtp`) and the SMTP channel security (`Smtp:SecurityMode`) | [Email delivery](authentication.md#email-delivery), [SMTP security](deployment.md#smtp-security) |
 | `SessionValidation` | Check of the session on each request (`Enabled`, `CacheSeconds`) | [Session revocation](authentication.md#session-revocation) |
 | `TwoFactor` | Issuer name shown in authenticator apps | [Two-factor authentication](authentication.md#two-factor-authentication) |
-| `Audit` | Integrity key and its identifier (`IntegrityKeyId`), old keys (`PreviousIntegrityKeys`), interval between checks (`VerifyIntervalMinutes`) and maximum wait to write an entry (`ChainLockTimeoutSeconds`) | [Integrity](administration.md#integrity) |
+| `Audit` | Integrity key and its identifier (`IntegrityKeyId`), old keys (`PreviousIntegrityKeys`), interval between checks (`VerifyIntervalMinutes`) and maximum wait to write an entry (`ChainLockTimeoutSeconds`), and the days a text search without a start date covers (`SearchDefaultWindowDays`, 30 by default, 1 to 365) | [Integrity](administration.md#integrity) |
 | `AccessRequests` | Temporary access limits | [Temporary access](access-control.md#temporary-access-just-in-time) |
 | `Ai` | AI assistant provider, model and limits | [AI assistant](administration.md#ai-assistant) |
 | `Oidc` | OpenID Connect issuer, keys and token lifetimes | [OIDC configuration](openid-connect.md#provider-configuration) |

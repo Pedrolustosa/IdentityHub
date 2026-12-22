@@ -13,18 +13,16 @@ public class ListSessionsQueryHandlerTests
 
     private ListSessionsQueryHandler CreateHandler() => new(refreshTokens.Object, parser.Object);
 
-    private static RefreshToken Token(Guid sessionId, DateTime lastUsedAt) => new()
-    {
-        Id = Guid.NewGuid(),
-        UserId = "user-1",
-        SessionId = sessionId,
-        TokenHash = IdentityHub.Domain.Security.RefreshTokenHasher.Hash(Guid.NewGuid().ToString()),
-        UserAgent = "agent",
-        IpAddress = "203.0.113.10",
-        CreatedAt = DateTime.UtcNow.AddDays(-1),
-        LastUsedAt = lastUsedAt,
-        ExpiresAt = DateTime.UtcNow.AddDays(6)
-    };
+    private static RefreshToken Token(Guid sessionId, DateTime lastUsedAt) => TestEntities.RefreshToken(
+        id: Guid.NewGuid(),
+        userId: "user-1",
+        sessionId: sessionId,
+        tokenHash: IdentityHub.Domain.Security.RefreshTokenHasher.Hash(Guid.NewGuid().ToString()),
+        userAgent: "agent",
+        ipAddress: "203.0.113.10",
+        createdAt: DateTime.UtcNow.AddDays(-1),
+        lastUsedAt: lastUsedAt,
+        expiresAt: DateTime.UtcNow.AddDays(6));
 
     [Fact]
     public async Task List_MarksCurrentSession_AndOrdersCurrentFirstThenByLastUsedDescending()

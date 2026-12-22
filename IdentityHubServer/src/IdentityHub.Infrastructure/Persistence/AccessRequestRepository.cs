@@ -50,10 +50,10 @@ public class AccessRequestRepository(AppDbContext context) : IAccessRequestRepos
         var totalCount = await query.CountAsync(cancellationToken);
 
         var ordered = status == AccessRequestStatus.Pending.ToString()
-            ? query.OrderBy(item => item.CreatedAt)
+            ? query.OrderBy(item => item.CreatedAt).ThenBy(item => item.Id)
             : status == ActiveFilter
-                ? query.OrderBy(item => item.GrantExpiresAt)
-                : query.OrderByDescending(item => item.CreatedAt);
+                ? query.OrderBy(item => item.GrantExpiresAt).ThenBy(item => item.Id)
+                : query.OrderByDescending(item => item.CreatedAt).ThenByDescending(item => item.Id);
 
         var items = await ordered
             .Skip((page - 1) * pageSize)
@@ -100,6 +100,7 @@ public class AccessRequestRepository(AppDbContext context) : IAccessRequestRepos
                 (item.Status == AccessRequestStatus.Pending && item.CreatedAt <= pendingCutoff)
                 || (item.Status == AccessRequestStatus.Approved && item.GrantExpiresAt != null && item.GrantExpiresAt <= now))
             .OrderBy(item => item.CreatedAt)
+            .ThenBy(item => item.Id)
             .Take(take)
             .ToListAsync(cancellationToken);
     }

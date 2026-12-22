@@ -153,14 +153,12 @@ public sealed class TokenVersionTests : IDisposable
     {
         var userId = await CreateUserAsync();
         var sessionId = Guid.NewGuid();
-        RefreshToken Token(string value) => new()
-        {
-            Id = Guid.NewGuid(),
-            UserId = userId,
-            SessionId = sessionId,
-            TokenHash = IdentityHub.Domain.Security.RefreshTokenHasher.Hash(value),
-            ExpiresAt = DateTime.UtcNow.AddDays(1)
-        };
+        RefreshToken Token(string value) => TestEntities.RefreshToken(
+            id: Guid.NewGuid(),
+            userId: userId,
+            sessionId: sessionId,
+            tokenHash: IdentityHub.Domain.Security.RefreshTokenHasher.Hash(value),
+            expiresAt: DateTime.UtcNow.AddDays(1));
 
         await host.QueryAsync(context =>
         {

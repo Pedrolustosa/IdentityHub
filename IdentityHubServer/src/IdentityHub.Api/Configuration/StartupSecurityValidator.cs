@@ -24,6 +24,7 @@ public static partial class StartupSecurityValidator
     private const int MaxAccessTokenMinutes = 1440;
     private const int MaxVerifyIntervalMinutes = 43200;
     private const int MaxChainLockTimeoutSeconds = 300;
+    private const int MaxSearchDefaultWindowDays = 365;
     private const int MaxSessionCacheSeconds = 60;
     private const int MaxKeyRetentionDays = 3650;
     private const int KeyRetentionMarginDays = 1;
@@ -411,6 +412,7 @@ public static partial class StartupSecurityValidator
 
         ValidateRange(configuration, "Audit:VerifyIntervalMinutes", 0, MaxVerifyIntervalMinutes, problems);
         ValidateRange(configuration, "Audit:ChainLockTimeoutSeconds", 1, MaxChainLockTimeoutSeconds, problems);
+        ValidateRange(configuration, "Audit:SearchDefaultWindowDays", 1, MaxSearchDefaultWindowDays, problems);
     }
 
     private static void ValidateSessionValidation(StartupSecurityContext context, List<string> problems)

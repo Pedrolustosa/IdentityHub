@@ -24,11 +24,12 @@ public class AuthTokenIssuer(ITokenService tokenService, IRefreshTokenRepository
         var issued = tokenService.CreateRefreshToken(user.Id);
         var now = timeProvider.GetUtcNow().UtcDateTime;
 
-        issued.Entity.SessionId = sessionId;
-        issued.Entity.CreatedAt = sessionCreatedAt;
-        issued.Entity.LastUsedAt = now;
-        issued.Entity.UserAgent = Truncate(userAgent, UserAgentMaxLength);
-        issued.Entity.IpAddress = Truncate(ipAddress, IpAddressMaxLength);
+        issued.Entity.AttachSession(
+            sessionId,
+            sessionCreatedAt,
+            now,
+            Truncate(userAgent, UserAgentMaxLength),
+            Truncate(ipAddress, IpAddressMaxLength));
 
         await refreshTokens.AddAsync(issued.Entity, cancellationToken);
         return new IssuedAuthSession(

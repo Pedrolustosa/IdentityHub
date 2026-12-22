@@ -136,6 +136,7 @@ public class AccessSnapshotReader(
         var ids = await query
             .OrderBy(user => user.FullName)
             .ThenBy(user => user.Email)
+            .ThenBy(user => user.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .Select(user => user.Id)

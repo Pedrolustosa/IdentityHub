@@ -109,6 +109,14 @@ public partial class HashRefreshTokens : Migration
             nullable: false,
             defaultValue: "");
 
+        migrationBuilder.Sql(
+            """
+            UPDATE RefreshTokens
+            SET Token = 'revoked:' || lower(hex(randomblob(32))),
+                ReplacedByToken = NULL,
+                RevokedAt = COALESCE(RevokedAt, CURRENT_TIMESTAMP);
+            """);
+
         migrationBuilder.CreateIndex(
             name: "IX_RefreshTokens_Token",
             table: "RefreshTokens",

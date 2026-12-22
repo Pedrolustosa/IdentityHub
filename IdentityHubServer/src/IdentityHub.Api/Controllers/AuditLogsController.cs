@@ -7,9 +7,11 @@ using IdentityHub.Application.Features.Audit.Query;
 using IdentityHub.Application.Requests;
 using IdentityHub.Application.Responses;
 using IdentityHub.Domain.Constants;
+using IdentityHub.Infrastructure.Settings;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
 
 namespace IdentityHub.Api.Controllers;
 
@@ -20,16 +22,21 @@ public class AuditLogsController(
     IQueryHandler<ListAuditLogsQuery, PagedResponse<AuditLogDto>> listAuditLogs,
     IQueryHandler<ListAuditActionsQuery, IReadOnlyList<string>> listAuditActions,
     IQueryHandler<GetAuditStatusQuery, AuditStatusResponse> getAuditStatus,
-    ICommandHandler<VerifyAuditCommand, AuditVerificationResponse> verifyAudit) : ControllerBase
+    ICommandHandler<VerifyAuditCommand, AuditVerificationResponse> verifyAudit,
+    IOptions<AuditSettings> settings) : ControllerBase
 {
     [HttpGet]
     [HasPermission(Permissions.AuditRead)]
     [EndpointSummary("List audit log entries")]
+    [EndpointDescription(
+        "A search without from only looks at the Audit:SearchDefaultWindowDays days (30 by default) "
+        + "before to, or before now when to is absent. Send from to search older entries.")]
     [ProducesResponseType<PagedResponse<AuditLogDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> List([FromQuery] ListAuditLogsRequest request, CancellationToken cancellationToken)
     {
         var query = new ListAuditLogsQuery(
-            request.Search, request.Action, request.Succeeded, request.From, request.To, request.Page, request.PageSize);
+            request.Search, request.Action, request.Succeeded, request.From, request.To, request.Page, request.PageSize,
+            settings.Value.SearchDefaultWindowDays);
 
         var result = await listAuditLogs.HandleAsync(query, cancellationToken);
 

@@ -91,6 +91,38 @@ O roteiro completo, com a verificação dos pacotes, está em [Releases e implan
 
 Para saber se houve migration, veja o bloco **Mudanças de contrato e de dados** das notas do release, que lista as migrations novas desde a versão anterior.
 
+### Reverter uma migration
+
+A recomendação continua sendo **restaurar o backup** feito antes do deploy. Reverter com `dotnet ef database update <migration anterior>` só serve para investigação numa cópia do banco, e o que cada `Down()` faz é este:
+
+| Migration | O que a reversão faz |
+|---|---|
+| `HashRefreshTokens` | Volta as colunas `Token` e `ReplacedByToken` e o índice único de `Token`. Um hash não volta a ser o token, então cada linha recebe um valor aleatório que não serve como token, perde o sucessor e é **revogada** se ainda estava ativa: todas as sessões terminam e todos entram de novo. Funciona com o banco vazio ou com dados |
+| `RevokeRefreshTokensForCookieDelivery` | Nada. Os tokens revogados não voltam a valer |
+| `AddLoginThrottles` | Remove a tabela `LoginThrottles` e seus índices; os bloqueios em andamento somem |
+| `RemoveOrphanedUserRecords` | Nada. Os registros apagados não voltam |
+| `AddUserForeignKeys` | Remove as chaves estrangeiras e o índice `IX_AccessRequests_DeciderId`; as tabelas são recriadas com os mesmos dados |
+| `AddPaginationIndexes` | Remove os índices `IX_AspNetUsers_FullName`, `IX_AccessRequests_CreatedAt` e `IX_AccessRequests_Status_CreatedAt`; nenhum dado muda |
+
+### Chaves estrangeiras para usuários
+
+As migrations `RemoveOrphanedUserRecords` e `AddUserForeignKeys` ligam `RefreshTokens`, `ApiKeys` e `AccessRequests` à tabela `AspNetUsers`.
+
+> [!WARNING]
+> **A primeira apaga dados.** Ela remove os refresh tokens, as chaves de API e as solicitações de acesso cujo usuário não existe mais, e limpa o `DeciderId` das solicitações cujo aprovador não existe mais (o `DeciderEmail` mascarado fica). Faça o [backup](#backup-e-restore) antes do deploy.
+
+Antes de aplicar, conte os órfãos numa cópia do banco:
+
+```sql
+SELECT 'RefreshTokens', COUNT(*) FROM RefreshTokens WHERE UserId NOT IN (SELECT Id FROM AspNetUsers)
+UNION ALL SELECT 'ApiKeys', COUNT(*) FROM ApiKeys WHERE UserId NOT IN (SELECT Id FROM AspNetUsers)
+UNION ALL SELECT 'AccessRequests', COUNT(*) FROM AccessRequests WHERE RequesterId NOT IN (SELECT Id FROM AspNetUsers)
+UNION ALL SELECT 'AccessRequests (aprovador)', COUNT(*) FROM AccessRequests
+  WHERE DeciderId IS NOT NULL AND DeciderId NOT IN (SELECT Id FROM AspNetUsers);
+```
+
+Se houver solicitações órfãs que precisem ser guardadas, exporte-as antes. A segunda migration recria as três tabelas com `PRAGMA foreign_keys`, que o SQLite não aceita dentro de uma transação, e o EF avisa disso ao aplicá-la: se o processo cair no meio, restaure o backup em vez de tentar de novo. Depois da segunda migration, excluir um usuário remove os refresh tokens e as chaves de API dele, e é recusado enquanto houver solicitações de acesso em que ele pediu ou decidiu. A aplicação não exclui usuários: só os desativa.
+
 ## Rotação planejada
 
 ### Chave JWT

@@ -131,9 +131,9 @@ public class ApproveAccessRequestCommandHandler(
 
         var decider = await identity.FindByIdAsync(command.ActorUserId);
 
-        request.Approve(command.ActorUserId, decider?.Email, AccessRequestRules.NormalizeNote(command.Note), command.Hours, now);
-
-        if (!await requests.TrySaveChangesAsync(cancellationToken))
+        if (!request.Approve(
+                command.ActorUserId, decider?.Email, AccessRequestRules.NormalizeNote(command.Note), command.Hours, now)
+            || !await requests.TrySaveChangesAsync(cancellationToken))
         {
             return AccessRequestRules.NotPending();
         }

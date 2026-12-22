@@ -57,9 +57,8 @@ public class RevokeAccessGrantCommandHandler(
                 ErrorKind.Conflict, "The access grant is not active.", ErrorCodes.RequestNotPending);
         }
 
-        request.Revoke(AccessRequestRules.NormalizeNote(command.Note), now);
-
-        if (!await requests.TrySaveChangesAsync(cancellationToken))
+        if (!request.Revoke(AccessRequestRules.NormalizeNote(command.Note), now)
+            || !await requests.TrySaveChangesAsync(cancellationToken))
         {
             return Result<AccessRequestDto>.Failure(
                 ErrorKind.Conflict, "The access grant is not active.", ErrorCodes.RequestNotPending);
