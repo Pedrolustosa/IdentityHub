@@ -1,278 +1,231 @@
 # IdentityHub
 
-**A self-hosted identity and access management platform.** Sign-in with 2FA, granular permissions, temporary access with approval, API keys, a full audit log and an OpenID Connect provider, with an admin interface in Portuguese and English.
+**Plataforma de gerenciamento de identidade e acesso (IAM) auto-hospedada**: login com 2FA, permissões granulares, acesso temporário com aprovação, chaves de API, trilha de auditoria verificável e provedor OpenID Connect, com interface em português e inglês.
 
-[![CI](https://img.shields.io/github/actions/workflow/status/Pedrolustosa/IdentityHub/ci.yml?branch=master&style=for-the-badge&logo=githubactions&logoColor=white&label=CI)](https://github.com/Pedrolustosa/IdentityHub/actions/workflows/ci.yml) [![Stars](https://img.shields.io/github/stars/Pedrolustosa/IdentityHub?style=for-the-badge&logo=github&logoColor=white&label=Stars&color=F5B301)](https://github.com/Pedrolustosa/IdentityHub/stargazers) [![LinkedIn](https://img.shields.io/badge/LinkedIn-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/pedrolustosadev/) [![Buy Me a Coffee](https://img.shields.io/badge/Buy_Me_a_Coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/pedrolustosa) [![License: MIT](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
+[Read in English](README.en.md)
 
-![Admin dashboard](docs/images/dashboard.png)
+[![CI](https://img.shields.io/github/actions/workflow/status/Pedrolustosa/IdentityHub/ci.yml?branch=master&style=for-the-badge&logo=githubactions&logoColor=white&label=CI)](https://github.com/Pedrolustosa/IdentityHub/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
 
-## Contents
+![.NET](https://img.shields.io/badge/.NET_10-512BD4?style=for-the-badge&logo=dotnet&logoColor=white) ![C#](https://img.shields.io/badge/C%23-239120?style=for-the-badge&logo=csharp&logoColor=white) ![ASP.NET Core](https://img.shields.io/badge/ASP.NET_Core-512BD4?style=for-the-badge&logo=dotnet&logoColor=white) ![Entity Framework Core](https://img.shields.io/badge/EF_Core-512BD4?style=for-the-badge&logo=dotnet&logoColor=white) ![SQLite](https://img.shields.io/badge/SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white) ![OpenIddict](https://img.shields.io/badge/OpenIddict-F7931E?style=for-the-badge&logo=openid&logoColor=white) ![JWT](https://img.shields.io/badge/JWT-000000?style=for-the-badge&logo=jsonwebtokens&logoColor=white) ![Swagger](https://img.shields.io/badge/Swagger-85EA2D?style=for-the-badge&logo=swagger&logoColor=black) ![xUnit](https://img.shields.io/badge/xUnit-5E1F87?style=for-the-badge&logo=dotnet&logoColor=white) ![OpenTelemetry](https://img.shields.io/badge/OpenTelemetry-000000?style=for-the-badge&logo=opentelemetry&logoColor=white)
 
-- [Features](#features)
-- [Screenshots](#screenshots)
-- [Quick start](#quick-start)
-- [Architecture](#architecture)
-- [Security](#security)
-- [Operations](#operations)
-- [Quality and API contract](#quality-and-api-contract)
-- [Frontend tests](#frontend-tests)
-- [Documentation](#documentation)
-- [Author and support](#author-and-support)
-- [License](#license)
+![Angular](https://img.shields.io/badge/Angular_22-DD0031?style=for-the-badge&logo=angular&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white) ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white) ![PWA](https://img.shields.io/badge/PWA-5A0FC8?style=for-the-badge&logo=pwa&logoColor=white) ![Vitest](https://img.shields.io/badge/Vitest-6E9F18?style=for-the-badge&logo=vitest&logoColor=white) ![Playwright](https://img.shields.io/badge/Playwright-2EAD33?style=for-the-badge&logo=playwright&logoColor=white) ![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088FF?style=for-the-badge&logo=githubactions&logoColor=white)
 
-## Features
+## Capturas de tela
 
-**Sign-in and account**
-
-- **Authentication**: JWT access tokens, rotating refresh tokens, password reset by email, optional email confirmation, public registration closed by default outside Development, and sign-in blocking per identifier and connection that never locks the account itself. [Details](docs/authentication.md#authentication-and-password-reset)
-- **Token storage**: the web client keeps the access token only in the tab's memory and the refresh token only in an `HttpOnly`, `SameSite=Strict` cookie, with cross-site checks on renewal and sign-out. [Details](docs/authentication.md#armazenamento-de-tokens-no-cliente)
-- **Two-factor authentication**: any TOTP authenticator app, with QR code setup and single-use recovery codes; the authenticator keys are encrypted at rest. [Details](docs/authentication.md#two-factor-authentication)
-- **Admin account tools**: Admins create accounts with a temporary password that must be changed at first sign-in, even with public registration closed, and reset another user's 2FA, which ends their sessions and API keys. [Details](docs/administration.md#creating-accounts-with-registration-closed)
-- **Sessions**: see every signed-in device and end any session remotely, with immediate effect. [Details](docs/authentication.md#sessions)
-- **API keys**: personal keys for scripts, read-only or full access, stored only as hashes. [Details](docs/authentication.md#api-keys)
-
-**Access control**
-
-- **Users, roles and permissions**: custom roles built from `resource.action` permissions, with rules that protect the last Admin. [Details](docs/access-control.md#roles-and-permissions)
-- **Temporary access**: users request a role for a few hours, a reviewer approves it, and it ends by itself. [Details](docs/access-control.md#temporary-access-just-in-time)
-- **Access simulator**: explains why someone has a permission and shows the effect of a change before you make it. [Details](docs/access-control.md#access-simulator)
-- **OpenID Connect provider**: "Sign in with IdentityHub" for other apps, using Authorization Code with PKCE. [Details](docs/openid-connect.md)
-
-**Administration**
-
-- **Audit log**: who did what, to whom, when and from where, including failed attempts. Critical operations only complete if they are recorded, and a hash chain reveals changed records. [Details](docs/administration.md#audit-log)
-- **Dashboard**: users, logins, 2FA adoption, sessions and API keys at a glance. [Details](docs/administration.md#admin-dashboard)
-- **Operations**: key rotation without signing anyone out, health checks, correlated logs, verified backups and system-wide session revocation. [Runbook (in Portuguese)](docs/operacao.md)
-- **AI assistant** (optional): answers admin questions in natural language through read-only tools. [Details](docs/administration.md#ai-assistant)
-
-**Interface**
-
-- Portuguese and English, light and dark themes, and an installable app (PWA) that opens offline. [Details](docs/client-app.md)
-
-## Screenshots
-
-| Access simulator | Roles and permissions |
+| Painel do Admin | Usuários |
 |---|---|
-| ![Access simulator showing the effect of a change](docs/images/access-simulator-what-if.png) | ![Roles and permissions](docs/images/roles.png) |
+| ![Painel do Admin com métricas de usuários, 2FA, sessões e acessos](docs/imagens/painel-admin.png) | ![Lista de usuários com perfis, 2FA e ações](docs/imagens/usuarios.png) |
 
-| Audit log | Dark theme |
+| Perfis e permissões | Simulador de acesso |
 |---|---|
-| ![Audit log](docs/images/audit.png) | ![Dashboard in dark theme](docs/images/dashboard-dark.png) |
+| ![Perfis e o catálogo de permissões](docs/imagens/perfis-permissoes.png) | ![Simulador mostrando as permissões efetivas e a origem de cada uma](docs/imagens/simulador-acesso.png) |
+
+| Aprovação de acesso temporário | Auditoria |
+|---|---|
+| ![Solicitações de acesso temporário pendentes](docs/imagens/acesso-temporario.png) | ![Trilha de auditoria com integridade verificada](docs/imagens/auditoria.png) |
 
 <details>
-<summary><strong>More screenshots</strong></summary>
+<summary><strong>Tela de login</strong></summary>
 
-| Users | Active sessions |
-|---|---|
-| ![Users](docs/images/users.png) | ![Active sessions](docs/images/sessions.png) |
-
-| Effective access of a user | API keys |
-|---|---|
-| ![Effective access of a user](docs/images/access-simulator.png) | ![API keys](docs/images/api-keys.png) |
-
-| OIDC apps | OIDC consent |
-|---|---|
-| ![OIDC apps](docs/images/oidc-clients.png) | ![OIDC consent](docs/images/oidc-consent.png) |
-
-| Profile | Two-factor setup |
-|---|---|
-| ![Profile](docs/images/profile.png) | ![Two-factor setup](docs/images/two-factor-setup.png) |
-
-| Login | Login with 2FA |
-|---|---|
-| ![Login](docs/images/login.png) | ![Login with 2FA](docs/images/two-factor-login.png) |
+![Tela de login](docs/imagens/login.png)
 
 </details>
 
-All screenshots use fictional demo data.
+Todas as capturas usam dados fictícios.
 
-## Quick start
+## Diferenciais
 
-You need the [.NET 10 SDK](https://dotnet.microsoft.com/download) and [Node.js](https://nodejs.org/) 22.22.3+, 24.15+ or 26+, with npm.
+- **Provedor OpenID Connect.** Outros aplicativos oferecem "Entrar com IdentityHub" sem guardar senhas, pelo fluxo Authorization Code com PKCE obrigatório. [Detalhes](docs/openid-connect.md)
+- **Acesso temporário com aprovação.** Em vez de ganhar uma permissão "para sempre, por garantia", a pessoa pede um perfil por algumas horas, outra pessoa aprova e o acesso acaba sozinho. [Detalhes](docs/access-control.md#temporary-access-just-in-time)
+- **Simulador de acesso.** Responde por que alguém tem uma permissão, quem tem uma permissão e o que uma mudança faria, antes de fazer a mudança. [Detalhes](docs/access-control.md#access-simulator)
+- **Permissões granulares sem escalada de privilégio.** Os perfis são montados com permissões `recurso.acao`. Quem não é Admin só concede, atribui ou altera o que já tem de forma permanente, e o perfil Admin só é atribuído por um Admin. [Detalhes](docs/access-control.md#roles-and-permissions)
+- **Sessões que caem na hora.** O access token fica só na memória da aba. O refresh token é rotativo e fica num cookie `HttpOnly`; reapresentar um token já trocado, fora de uma janela curta de tolerância, encerra a sessão. Trocar a senha, desativar a conta ou zerar o 2FA encerra todas as sessões e chaves de API do usuário. [Detalhes](docs/authentication.md#session-revocation)
+- **Dois fatores com recuperação administrativa.** O 2FA é TOTP, com códigos de recuperação de uso único, e a chave do autenticador fica cifrada no banco. Um Admin pode redefinir o 2FA de outra pessoa confirmando a própria senha, e a ação fica auditada. [Detalhes](docs/authentication.md#two-factor-authentication)
+- **Contas criadas pelo Admin com o cadastro fechado.** O cadastro público é fechado por padrão fora de Development. O Admin cria a conta com uma senha temporária, que a pessoa troca no primeiro login. [Detalhes](docs/administration.md#creating-accounts-with-registration-closed)
+- **Auditoria que revela adulteração.** Uma operação crítica só se conclui se o evento for gravado na mesma transação, e cada evento é encadeado ao anterior por HMAC. [Detalhes](docs/administration.md#integrity)
+- **Bloqueio contra força bruta sem trancar o dono.** As tentativas são contadas por identificador e por origem (prefixo `/64` no IPv6), então um atacante não consegue bloquear a conta de quem entra de outro lugar. [Detalhes](docs/authentication.md#sign-in-blocking)
 
-**1. Clone the repository**
+Há também chaves de API com escopo de leitura ou acesso total, um assistente de IA opcional que só lê dados e cujas ferramentas exigem permissão, e um app instalável (PWA) em português e inglês.
 
-```bash
-git clone https://github.com/Pedrolustosa/IdentityHub.git
-cd IdentityHub/IdentityHubServer
+## Arquitetura
+
+```mermaid
+flowchart LR
+    Browser["Cliente Angular"] -->|"access token (memória)"| Api
+    Browser -->|"cookie HttpOnly: renovação"| Api
+    Scripts["Scripts"] -->|"chave de API"| Api
+    Apps["Outros apps"] -->|"OpenID Connect + PKCE"| Api
+
+    subgraph Server["IdentityHubServer"]
+        Api["IdentityHub.Api"] --> Application["IdentityHub.Application"]
+        Api --> Infrastructure["IdentityHub.Infrastructure"]
+        Infrastructure --> Application
+        Application --> Domain["IdentityHub.Domain"]
+    end
+
+    Infrastructure --> Db[("SQLite")]
+    Infrastructure --> Smtp["Servidor SMTP"]
+    Infrastructure -.->|opcional| Ai["Provedor de IA"]
 ```
 
-**2. Set the secrets**
+- **Clean Architecture:** as dependências apontam para dentro, e `Infrastructure` implementa as interfaces declaradas em `Application`.
+- **CQRS próprio:** cada caso de uso é um comando ou uma consulta com o seu handler (`ICommandHandler` / `IQueryHandler`), agrupados por funcionalidade, sem biblioteca de mediação.
+- **Erros como valor:** os handlers devolvem `Result` com um `ErrorKind`, e a API traduz isso em `ProblemDetails` com o status e um `code` estável, que o cliente usa para mostrar a mensagem no idioma certo ([catálogo de erros](docs/erros.md)).
+- **Cliente por funcionalidade:** componentes standalone com signals, uma pasta por funcionalidade em `src/app/features` e serviços e guardas em `src/app/core`.
 
-The repository ships without any password or key, and the API does not start until you provide them. Generate a JWT key:
+## Segurança em resumo
+
+- **Nenhum segredo no repositório:** a API não sobe com valor ausente, fraco ou já publicado, e diz qual chave está errada sem mostrar o valor.
+- **Credenciais guardadas como hash:** senhas (ASP.NET Core Identity), chaves de API e refresh tokens (SHA-256) e segredos de clientes OIDC (OpenIddict).
+- **Revogação imediata:** o access token é conferido a cada requisição, então trocar a senha, desativar a conta ou zerar o 2FA vale na hora.
+- **Sem descoberta de contas:** o login responde igual para e-mail inexistente e senha errada, e os e-mails inexistentes aparecem mascarados na auditoria.
+- **Erros previsíveis:** toda resposta de erro traz `code` e `correlationId`, e nenhuma traz mensagem de exceção.
+- **Produção estrita:** fora de Development, a API recusa CORS curinga, URLs locais, limite de requisições desligado e SMTP sem TLS.
+
+Os riscos que as auditorias deixaram registrados são estes:
+- um script injetado (XSS) ainda pode usar a sessão enquanto a aba estiver aberta;
+- os códigos de recuperação do 2FA ficam no banco sem hash, como o ASP.NET Core Identity os guarda;
+- um atacante com muitos prefixos IPv6 só é contido pelo limite de requisições por conexão.
+
+Detalhes em [Autenticação](docs/authentication.md) e [Controle de acesso](docs/access-control.md).
+
+## Como rodar
+
+**Pré-requisitos:** [.NET SDK 10](https://dotnet.microsoft.com/download) e [Node.js](https://nodejs.org/) 22.22.3+, 24.15+ ou 26+ (a faixa aceita pelo Angular 22), com npm. O banco é SQLite e é criado na primeira execução.
+
+### IdentityHubServer
 
 ```bash
-openssl rand -base64 48
-```
-
-On Windows, run it in Git Bash or see the [PowerShell command](docs/configuration.md#generating-the-jwt-key). Then save the key and choose the first Admin's credentials:
-
-```bash
-dotnet user-secrets set "Jwt:Key" "<generated key>" --project src/IdentityHub.Api
-dotnet user-secrets set "SeedAdmin:Email" "<email>" --project src/IdentityHub.Api
-dotnet user-secrets set "SeedAdmin:Password" "<strong password>" --project src/IdentityHub.Api
-```
-
-The password needs at least 8 characters, with an uppercase letter, a lowercase letter and a digit.
-
-**3. Run the API**
-
-```bash
+cd IdentityHubServer
+dotnet restore
+dotnet user-secrets set "Jwt:Key" "<chave gerada>" --project src/IdentityHub.Api
+dotnet user-secrets set "SeedAdmin:Email" "<seu e-mail>" --project src/IdentityHub.Api
+dotnet user-secrets set "SeedAdmin:Password" "<senha forte>" --project src/IdentityHub.Api
 dotnet dev-certs https --trust
 dotnet run --project src/IdentityHub.Api --launch-profile https
 ```
 
-The first run creates the SQLite database, the system roles and the Admin.
+- **Chave JWT:** gere com `openssl rand -base64 48`, no Git Bash; o [comando em PowerShell](docs/configuration.md#generating-the-jwt-key) também serve.
+- **Endereços:** a API responde em `https://localhost:5001` (e `http://localhost:5000`, que redireciona), e a referência da API fica em `https://localhost:5001/swagger`, só em Development.
+- **Se a API não subir:** ela lista no console todas as configurações que faltam ou estão inseguras.
 
-**4. Run the client**, in another terminal, from the repository root
+### IdentityHubClient
 
 ```bash
 cd IdentityHubClient
-npm install
+npm ci
 npm start
 ```
 
-**5. Sign in** at `http://localhost:4200` with the Admin credentials. You are asked to [choose a new password](docs/configuration.md#admin-first-access) before anything else.
+O cliente abre em `http://localhost:4200` e chama a API em `https://localhost:5001` (definido em `src/config/development/config.json`).
 
-| Address | What it is |
-|---|---|
-| `http://localhost:4200` | Client app |
-| `https://localhost:5001` | API |
-| `https://localhost:5001/swagger` | API reference (Development only) |
+### Primeiro acesso
 
-> [!TIP]
-> If the API stops on startup, read the error: it lists every missing or unsafe setting by name. See [Configuration](docs/configuration.md).
+Na primeira execução, a API cria os perfis de sistema e o Admin com o `SeedAdmin:Email` e o `SeedAdmin:Password` que você definiu nos user-secrets. Não existe senha padrão. A senha precisa ter 8 caracteres ou mais, com letra maiúscula, letra minúscula e dígito. No primeiro login o sistema exige trocar a senha antes de qualquer outra ação, e isso não pode ser desligado fora de Development. [Detalhes](docs/configuration.md#admin-first-access)
 
-## Architecture
+### Testes
 
-```mermaid
-flowchart LR
-    Browser["Angular client"] -->|JWT| Api
-    Scripts["Scripts"] -->|API key| Api
-    Apps["Other apps"] -->|OpenID Connect| Api
+```bash
+# IdentityHubServer
+dotnet test
 
-    subgraph Server["IdentityHubServer"]
-        Api["Api"] --> Application["Application"]
-        Api --> Infrastructure["Infrastructure"]
-        Infrastructure --> Application
-        Application --> Domain["Domain"]
-    end
+# IdentityHubClient
+npm test -- --watch=false
+npm run lint
 
-    Infrastructure --> Db[("SQLite")]
-    Infrastructure --> Smtp["SMTP server"]
-    Infrastructure -.->|optional| Ai["AI provider"]
+# E2E (IdentityHubClient): sobe a API em Release e o build de produção, com banco descartável
+npx playwright install chromium
+dotnet build ../IdentityHubServer/src/IdentityHub.Api -c Release
+npm run build
+npm run e2e
 ```
 
-The server follows **Clean Architecture**: dependencies point inward, and `Infrastructure` implements the interfaces declared in `Application`. Each use case is a command or query with its own handler (`ICommandHandler` / `IQueryHandler`), grouped by feature.
+## Configuração principal
+
+| Chave | Development | Fora de Development | Efeito |
+|---|---|---|---|
+| `Registration:PublicEnabled` | `true` quando não definida | `false` quando não definida | Abre ou fecha o cadastro público. Fechado, `register` responde `403 registration_closed` e as contas são criadas pelo Admin |
+| `Registration:RequireEmailConfirmation` | `false` | `false` | Exige confirmar o e-mail antes do primeiro login. Recomendado quando o cadastro está aberto |
+| `Ai:Provider` | `Disabled` | `Disabled` | Liga o assistente (`Anthropic`, com `Ai:ApiKey`). Desligado, a rota responde `503 ai_disabled` |
+| `Auth:LoginThrottle:MaxEntries` | `20000` | `20000` | Teto de linhas da tabela de bloqueio de login. Uma linha com bloqueio vigente nunca é removida |
+| `ForwardedHeaders:KnownProxies` | vazio (aceita o loopback) | vazio: cabeçalhos ignorados, com aviso na subida | Proxies cujo `X-Forwarded-For` é aceito. Sem isso, todos os usuários dividem o limite do IP do proxy |
+| `Email:Provider` | `Log` | `Smtp`, obrigatório com `Host`, `Port` e `FromAddress` | Envio de redefinição de senha, confirmação e aviso de 2FA redefinido |
+| `SeedAdmin:RequirePasswordChange` | `true` | `true`, e não pode ser `false` | Obriga o primeiro Admin a trocar a senha |
+
+Todas as chaves e regras estão em [Configuração](docs/configuration.md) e [Implantação](docs/deployment.md).
+
+## Colocando em produção
+
+- **Uma única instância:** a ordem da trilha de auditoria e a revogação imediata de sessões dependem do estado do processo. [Implantação](docs/deployment.md#data-protection-keys)
+- **Proxy reverso confiável:** liste-o em `ForwardedHeaders:KnownProxies` e faça-o enviar `X-Forwarded-For`, porque o bloqueio de login e os limites dependem do IP real. [Proxies confiáveis](docs/deployment.md#trusted-proxies)
+- **Backup do banco junto com o anel de chaves do Data Protection:** as chaves TOTP são cifradas com ele, e restaurar um sem o outro faz os códigos dos autenticadores falharem. [O que salvar](docs/operacao.md#o-que-salvar)
+- **Cadastro público:** fica fechado por padrão fora de Development; se for aberto, ligue a confirmação de e-mail. [Cadastro público](docs/authentication.md#public-registration)
+- **Pelo menos dois Admins com autenticador próprio:** o último Admin que perder o autenticador só volta pelo procedimento manual no banco. [Recuperação do Admin](docs/administration.md#when-an-admin-loses-the-authenticator)
+- **SMTP com TLS:** fora de Development é obrigatório e leva a redefinição de senha e o aviso de 2FA redefinido. [Segurança do SMTP](docs/deployment.md#smtp-security)
+- **Assistente de IA desligado (`Ai:Provider = Disabled`, o padrão)** até o provedor real ser testado no seu ambiente. [Assistente](docs/administration.md#ai-assistant)
+
+O roteiro de implantação, rollback, rotação de chaves e incidentes está em [Operação](docs/operacao.md). O workflow de release, disparado por uma tag `vX.Y.Z`, roda o CI, gera os pacotes da API e do cliente com `SHA256SUMS` e atestado de proveniência, e abre um rascunho de release para revisão ([Releases e implantação](docs/deployment.md#releases-e-implantação)).
+
+## Qualidade e engenharia
+
+Todo pull request para `master` passa pelo CI:
+- servidor:
+  - restore travado por `packages.lock.json`;
+  - `dotnet format`;
+  - build Release com avisos tratados como erro;
+  - testes com cobertura e piso;
+  - verificação de pacotes vulneráveis;
+- cliente:
+  - ESLint e Prettier;
+  - testes Vitest com cobertura e piso;
+  - build de produção e conferência do conteúdo do pacote;
+  - `npm audit`;
+- E2E com Playwright no Chromium, contra a API real em Release.
+
+O workflow de segurança roda CodeQL, revisão de dependências e varredura de segredos (gitleaks). Toda GitHub Action é fixada por SHA. O contrato da API fica versionado em [`docs/openapi/identityhub.v1.json`](docs/openapi/identityhub.v1.json): um teste falha se o contrato mudar sem esse arquivo ser atualizado.
+
+Medido em 22/12/2026 nesta versão:
+- servidor: 1377 testes, com cobertura de 84,65% das linhas e 85,32% dos ramos (pisos de 82% e 80%);
+- cliente: 696 testes, com 80,28% das linhas e 78,63% dos ramos (pisos de 78% e 76%);
+- E2E: 62 cenários.
+
+O projeto passou por quatro rodadas de auditoria técnica e uma verificação final, com sondas contra uma instância local e mutações propositais para provar que os testes pegam a regressão. A última rodada fechou sem nenhum achado crítico, alto, médio ou baixo aberto, só três observações informativas. Isso quer dizer que não há defeito conhecido dessas gravidades, não que não exista risco (ver [Segurança em resumo](#segurança-em-resumo)). Como rodar cada verificação está em [Qualidade](docs/qualidade.md).
+
+## Documentação
+
+| Guia | Conteúdo |
+|---|---|
+| [Configuração](docs/configuration.md) | Configurações, segredos, primeiro Admin, limites de requisição |
+| [Implantação](docs/deployment.md) | HTTPS, regras de produção, proxy reverso, cookie, Data Protection, releases |
+| [Operação](docs/operacao.md) | Deploy, rollback, rotação de chaves, incidentes, monitoramento, backup e restore |
+| [Autenticação](docs/authentication.md) | Login, bloqueio, redefinição de senha, 2FA, sessões, armazenamento de tokens, chaves de API |
+| [Controle de acesso](docs/access-control.md) | Usuários, perfis, permissões, regras contra escalada, simulador, acesso temporário |
+| [Administração](docs/administration.md) | Auditoria, criação de contas, redefinição de 2FA, painel, assistente de IA |
+| [OpenID Connect](docs/openid-connect.md) | Registro de aplicativos, endpoints, escopos, teste com curl |
+| [Aplicativo cliente](docs/client-app.md) | Foto de perfil, PWA, notificações, tema, idiomas |
+| [Desenvolvimento](docs/development.md) | Testes, CI, dependências, configurações do GitHub |
+| [Erros da API](docs/erros.md) | Formato do erro e cada `code`, com status e texto da tela |
+| [Qualidade](docs/qualidade.md) | Lint, formatação, pisos de cobertura, contrato OpenAPI, E2E |
+| [Contrato OpenAPI](docs/openapi/identityhub.v1.json) | Documento OpenAPI versionado da API |
+
+Os guias de operação, qualidade e erros estão em português; os demais estão em inglês.
+
+## Estrutura do repositório
 
 ```text
 IdentityHub/
-├── IdentityHubServer/                   ASP.NET Core API
-│   ├── src/
-│   │   ├── IdentityHub.Api/             Controllers, authentication, authorization, startup checks
-│   │   ├── IdentityHub.Application/     Use cases, DTOs, abstractions
-│   │   ├── IdentityHub.Domain/          Entities, enums, roles and permissions
-│   │   └── IdentityHub.Infrastructure/  EF Core, Identity, OpenIddict, email, storage, AI client
-│   └── tests/IdentityHub.Tests/         xUnit tests
-├── IdentityHubClient/                   Angular app
-│   └── src/app/
-│       ├── core/                        Services, guards, interceptors, models, validators
-│       ├── features/                    One folder per feature
-│       ├── layout/                      Main layout, navbar, sidebar
-│       └── shared/                      Reusable components
-└── docs/                                Documentation and images
+├── IdentityHubServer/            API ASP.NET Core (.NET 10)
+│   ├── src/                      Api, Application, Domain, Infrastructure
+│   └── tests/                    Testes xUnit (unidade, integração e contrato)
+├── IdentityHubClient/            Aplicativo Angular 22
+│   ├── src/                      Código do app (core, features, layout, shared)
+│   └── e2e/                      Testes end-to-end com Playwright
+├── docs/                         Guias, contrato OpenAPI e imagens
+└── .github/                      Workflows de CI, segurança e release
 ```
 
-### Built with
+## Autor
 
-**Server**
+Feito por **Pedro Henrique Lustosa e Silva**: [portfólio](https://pedrolustosa.vercel.app/) e [GitHub](https://github.com/Pedrolustosa).
 
-![C#](https://img.shields.io/badge/C%23-239120?style=for-the-badge&logo=c-sharp&logoColor=white) ![.NET](https://img.shields.io/badge/.NET_10-512BD4?style=for-the-badge&logo=dotnet&logoColor=white) ![ASP.NET Core](https://img.shields.io/badge/ASP.NET_Core-512BD4?style=for-the-badge&logo=dotnet&logoColor=white) ![EF Core](https://img.shields.io/badge/EF_Core-512BD4?style=for-the-badge&logo=dotnet&logoColor=white) ![SQLite](https://img.shields.io/badge/SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white) ![JWT](https://img.shields.io/badge/JWT-000000?style=for-the-badge&logo=jsonwebtokens&logoColor=white) ![OpenIddict](https://img.shields.io/badge/OpenIddict-F7931E?style=for-the-badge&logo=openid&logoColor=white) ![Swagger](https://img.shields.io/badge/Swagger-85EA2D?style=for-the-badge&logo=swagger&logoColor=black) ![xUnit](https://img.shields.io/badge/xUnit-5E1F87?style=for-the-badge&logo=dotnet&logoColor=white)
-
-**Client**
-
-![Angular](https://img.shields.io/badge/Angular_22-DD0031?style=for-the-badge&logo=angular&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-007ACC?style=for-the-badge&logo=typescript&logoColor=white) ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white) ![Sass](https://img.shields.io/badge/Sass-CC6699?style=for-the-badge&logo=sass&logoColor=white) ![ngx-toastr](https://img.shields.io/badge/ngx--toastr-4F46E5?style=for-the-badge&logo=angular&logoColor=white)
-
-## Security
-
-- **No secrets in the repository.** The API refuses to start with missing, weak or previously published values, and the first Admin must change their password at first sign-in.
-- **Credentials are stored as hashes.** Passwords are hashed by ASP.NET Core Identity. API keys and refresh tokens are stored as SHA-256 hashes, and OIDC client secrets are hashed by OpenIddict; their plaintext values are shown or returned only once at issuance. The authenticator (TOTP) keys are encrypted with Data Protection, so back up and restore the database together with the key ring ([details](docs/authentication.md#authenticator-keys-at-rest)). The 2FA recovery codes are kept by ASP.NET Core Identity in the database without hashing, so protect the database file and its backups.
-- **Refresh-token reuse detection.** Presenting an already-rotated refresh token outside a short grace window (`Auth:RefreshTokenReuseGraceSeconds`, default 10) ends that session, audits the event and returns `401` with `refresh_token_reused`. Within the window, concurrent tabs get a fresh rotation instead of a revoke.
-- **Periodic token cleanup.** Expired and revoked refresh tokens, plus OpenIddict tokens and authorizations past retention, are removed by `Cleanup` (default every 24 hours). Audit entries are never deleted by this job.
-- **Nothing sensitive in the audit log or in production logs.** Passwords, tokens, codes and keys are left out. In Development only, the password reset link is written to the console; the email confirmation link never is.
-- **Tamper-evident audit log.** Critical operations and their audit entry are saved in the same transaction, and each entry is linked to the previous one by an HMAC. [See how it works](docs/administration.md#integrity)
-- **Immediate session revocation.** Access tokens are checked on every request. Changing or resetting the password and deactivating a user revoke every refresh token, provider session and API key of that user, and the emergency revoke-all does the same for every user. Changing their roles makes their access tokens outdated, so the next renewal carries the new roles. Ending a session revokes only that session. [See what each action covers](docs/authentication.md#session-revocation)
-- **No account discovery at sign-in.** Unknown emails and wrong passwords get the same answer in the same time, and a blocked identifier gets the same `429` whether it exists or not. Outside Development public registration is closed by default (`Registration:PublicEnabled`); when it is opened, email confirmation (`Registration:RequireEmailConfirmation`) closes the same gap at registration. [See the details](docs/authentication.md#account-enumeration)
-- **Emails off the request path.** Reset and confirmation emails go through an in-memory queue with retries, and SMTP always uses TLS outside Development (`Email:Smtp:SecurityMode`, default `StartTls`; `UseSsl` was removed). [SMTP security](docs/deployment.md#smtp-security)
-- **Request limits** on every route, stricter on sign-in and other sensitive ones. IPv6 clients are counted by `/64` prefix (`RateLimiting:Ipv6PrefixLength`). [See the limits](docs/configuration.md#request-limits)
-- **Strict production checks.** Outside Development the API refuses to start with rate limiting off, non-https or local public URLs, or wildcard and local `AllowedHosts`. [See the rules](docs/deployment.md#production)
-- **Automated checks** on every pull request: build with warnings as errors, formatting, lint, tests with coverage floors, the OpenAPI contract, CodeQL, vulnerable dependencies and secret scanning. [See the pipelines](docs/development.md#continuous-integration)
-
-> [!WARNING]
-> Early versions of this repository had a JWT key and an Admin password in `appsettings.json`. They remain in the Git history and are **compromised**. If you ever used them, [replace them](docs/configuration.md#configuration-and-secrets).
-
-Before going to production, read [Deployment](docs/deployment.md).
-
-## Operations
-
-- **Health checks**: `/health/live` and `/health/ready` for probes, with details for Admins at `/api/admin/health`.
-- **Key rotation**: JWT and audit keys accept previous keys during a rotation. OIDC keys are rotated from the admin interface, without a restart.
-- **Logs**: JSON outside Development, with a correlation id that users see as a support code when the server fails.
-- **Backups**: online SQLite backups on a schedule, checked before they are kept. Off by default.
-- **Token cleanup**: `Cleanup` removes expired/revoked refresh tokens and prunes OpenIddict tokens/authorizations on a schedule; retention defaults are 30 days (refresh) and 14 days (OIDC). Audit is never cleaned by this job.
-
-The [operations runbook](docs/operacao.md) (in Portuguese) has the steps for deploy, rollback, rotation, incidents, monitoring and restore.
-
-Versions are cut from `vX.Y.Z` tags: the release workflow runs CI, builds and checks the API and client packages, adds `SHA256SUMS` and a provenance attestation, and opens a draft release for review. [Releases e implantação](docs/deployment.md#releases-e-implantação) (in Portuguese) has the release steps, the version policy, the deploy checklist and the rollback.
-
-Metrics and traces can be pushed to an OpenTelemetry collector over OTLP. Telemetry is off by default; [Observabilidade](docs/operacao.md#observabilidade) (in Portuguese) lists the settings, metrics, spans and suggested alerts.
-
-## Quality and API contract
-
-- Every pull request must pass the server build with warnings as errors, `dotnet format`, ESLint and Prettier on the client, and both test suites.
-- Line and branch coverage of the server and the client cannot drop below the floors in [`.github/coverage-floors.json`](.github/coverage-floors.json). Floors only go up.
-- The OpenAPI document is versioned in [`docs/openapi/identityhub.v1.json`](docs/openapi/identityhub.v1.json). A test fails when the API contract changes without updating it, so every contract change shows up in the pull request diff.
-- NuGet restores are locked by `packages.lock.json`, and every GitHub Action is pinned by commit SHA.
-- A Playwright end-to-end suite runs the production client build against the real API in Chromium on every pull request: `npm run e2e` in `IdentityHubClient`.
-- How to run each check, regenerate the snapshot and update locks: [Quality](docs/qualidade.md) (in Portuguese).
-
-## Frontend tests
-
-The client has Vitest unit and component tests. They need no browser and no running API. In `IdentityHubClient`:
-
-```bash
-npm ci                       # first time only
-npm test                     # runs again on every change
-npm test -- --watch=false    # runs once
-npm run test:coverage        # runs once with coverage, as in CI
-```
-
-Each `*.spec.ts` sits next to the file it tests, shared helpers live in `src/testing`, and names follow `action_Condition_ExpectedResult`. Every frontend bug fix must include a test. [See the conventions](docs/development.md#frontend-tests)
-
-## Documentation
-
-| Guide | What it covers |
-|---|---|
-| [Configuration](docs/configuration.md) | Settings, secrets, first Admin, request limits |
-| [Deployment](docs/deployment.md) | HTTPS, production rules, reverse proxies, releases and deploy checklist |
-| [Operations](docs/operacao.md) (in Portuguese) | Deploy, rollback, key rotation, incidents, monitoring, backup and restore |
-| [Authentication](docs/authentication.md) | Sign-in, password reset, 2FA, sessions, API keys |
-| [Access control](docs/access-control.md) | Users, roles, permissions, access simulator, temporary access |
-| [Administration](docs/administration.md) | Audit log, dashboard, AI assistant |
-| [OpenID Connect](docs/openid-connect.md) | Registering apps, endpoints, scopes, test with curl |
-| [Client app](docs/client-app.md) | Profile picture, PWA, notifications, theme, languages |
-| [Development](docs/development.md) | Tests, CI, dependencies, GitHub settings |
-| [API errors](docs/erros.md) (in Portuguese) | Error format, every `code` with its status and screen text, stability rules |
-| [Quality](docs/qualidade.md) (in Portuguese) | Lint, formatting, coverage floors, OpenAPI snapshot, locked restore, pinned Actions |
-
-## Author and support
-
-Built by **Pedro Lustosa**. If IdentityHub is useful to you, you can support it in these ways:
-
-- ⭐ **[Star the repository](https://github.com/Pedrolustosa/IdentityHub)**: it is free and helps other people find the project.
-- Follow me on [LinkedIn](https://www.linkedin.com/in/pedrolustosadev/) for updates on this and other projects.
-- Support the development on [Buy Me a Coffee](https://buymeacoffee.com/pedrolustosa).
-
-## License
-
-Licensed under the [MIT License](LICENSE).
+Distribuído sob a [licença MIT](LICENSE).
