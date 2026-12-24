@@ -5,6 +5,7 @@
 HTTPS, production rules, reverse proxies, probes and how releases are cut and installed. For the steps of a deploy, a rollback or an incident, see the [operations runbook](operacao.md) (in Portuguese).
 
 - [Requirements](#requirements)
+- [Docker](#docker)
 - [HTTPS](#https)
   - [In development](#in-development)
   - [In production](#in-production)
@@ -23,6 +24,68 @@ HTTPS, production rules, reverse proxies, probes and how releases are cut and in
 - **.NET 10 SDK**, the latest `10.0.x` patch. CI installs `10.0.x` too. The repository has no `global.json`, by choice, so a machine with a newer SDK also builds it; to reproduce CI exactly, use a `10.0.x` SDK. The API runs on the ASP.NET Core 10 runtime.
 - **Node.js** 22.22.3+, 24.15+ or 26+ with npm, only to build the client.
 - **Locked restores.** NuGet packages are restored from the versioned `packages.lock.json` of each project, and the client from `package-lock.json` with `npm ci`. Build from a clean checkout with `dotnet restore --locked-mode` and `npm ci`, so the published artifacts use exactly the versions that passed CI.
+
+## Docker
+
+`compose.yaml` runs the whole project on your machine, with only Docker and Compose installed. It is for **local use**: the API runs as `Development`, over plain HTTP, behind an nginx that serves the client and proxies the API. Only nginx is published, on `127.0.0.1`.
+
+### Variables
+
+| Variable | Required | Value |
+|---|---|---|
+| `IDENTITYHUB_JWT_KEY` | Yes | JWT signing key, for example from `openssl rand -base64 48` ([rules](configuration.md#generating-the-jwt-key)) |
+| `IDENTITYHUB_ADMIN_EMAIL` | Yes | Email of the first Admin |
+| `IDENTITYHUB_ADMIN_PASSWORD` | Yes | Its initial password: 8 or more characters, with an uppercase letter, a lowercase letter and a digit |
+| `IDENTITYHUB_PORT` | No | Port on `127.0.0.1`. Default `8080` |
+
+Export them in the shell, or put them in a `.env` file next to `compose.yaml` (ignored by Git; never commit it). Every `docker compose` command needs the required ones, including `logs` and `down`, so the file is the practical choice. Keep the same JWT key between starts. The Admin variables are used only while the database has no Admin.
+
+### Start, stop and logs
+
+```bash
+docker compose up --build -d
+docker compose ps
+docker compose logs -f api
+docker compose down
+```
+
+Open `http://localhost:8080`, or the port you chose. Use `localhost`, not `127.0.0.1`: the API accepts only that host name. The first sign-in requires a password change. Swagger is at `http://localhost:8080/swagger/index.html`.
+
+No email is sent (`Email__Provider=Log`). Password reset links appear in `docker compose logs api`.
+
+### Data
+
+| Volume | Mounted at | Holds |
+|---|---|---|
+| `db` | `/data/db` | SQLite database |
+| `keys` | `/data/keys` | OIDC signing and encryption keys, and the Data Protection key ring |
+| `uploads` | `/data/uploads` | Avatars |
+
+`docker compose down` keeps the volumes. **`docker compose down -v` deletes them, and all data with them.**
+
+The database and the keys are backed up and restored **together** ([why](#data-protection-keys)). With the API stopped, save all three volumes to one archive outside the repository:
+
+```bash
+docker compose stop api
+docker compose run --rm --no-deps -T --entrypoint tar api -C /data -cf - . > ../identityhub-data.tar
+docker compose start api
+```
+
+To restore, start from empty volumes. The first command **deletes the current data**:
+
+```bash
+docker compose down -v
+docker compose run --rm --no-deps -T --entrypoint tar api -C /data -xf - < ../identityhub-data.tar
+docker compose up -d
+```
+
+The archive holds private keys and personal data: protect it.
+
+### Limits
+
+- **OpenID Connect does not work.** The provider rejects plain HTTP, so applications cannot sign in through this stack.
+- **Not for production.** There is no TLS, the data protection keys are stored unencrypted and no backup is scheduled. For a real installation, follow [Production](#production).
+- **One API container.** Do not scale it ([why](administration.md#retention-and-limitations)).
 
 ## HTTPS
 
@@ -506,5 +569,5 @@ Migrations que removem dados (por exemplo, limpeza de registros órfãos) seguem
 
 - **O deploy no servidor.** O destino de hospedagem não está definido, e o SQLite roda em instância única, com o banco no disco da API. Não há janela de troca sem parada nem réplica para alternar.
 - **A publicação do release.** Ele nasce em rascunho e depende de revisão humana.
-- **Registros de pacote.** Nada é publicado em NuGet, npm ou registry de contêineres, e não há imagem Docker.
+- **Registros de pacote.** Nada é publicado em NuGet, npm ou registry de contêineres. Os Dockerfiles e o `compose.yaml` do repositório são só para [uso local](#docker).
 - **Migrations fora da subida.** Não há script nem bundle de migration: o EF Core não gera script idempotente para SQLite, e a API aplica as migrations sozinha ao iniciar.

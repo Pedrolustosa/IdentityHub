@@ -91,6 +91,12 @@ Details in [Authentication](docs/authentication.md) and [Access control](docs/ac
 
 ## Running it
 
+### Docker
+
+To try the project on your machine with only Docker: set `IDENTITYHUB_JWT_KEY`, `IDENTITYHUB_ADMIN_EMAIL` and `IDENTITYHUB_ADMIN_PASSWORD`, run `docker compose up --build` and open `http://localhost:8080`. It is for local use only, and OpenID Connect does not work over HTTP. [Variables, data and limits](docs/deployment.md#docker).
+
+### Without Docker
+
 **Prerequisites:** [.NET SDK 10](https://dotnet.microsoft.com/download) and [Node.js](https://nodejs.org/) 22.22.3+, 24.15+ or 26+ (the range Angular 22 accepts), with npm. The database is SQLite and is created on the first run.
 
 ### IdentityHubServer
