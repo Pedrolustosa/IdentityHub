@@ -1,0 +1,14 @@
+**/bin
+**/obj
+tests
+
+# Local data and secrets must never enter the image.
+**/*.db*
+**/*.pem
+**/*.pfx
+**/.env*
+**/secrets.json
+**/appsettings.*.local.json
+src/IdentityHub.Api/keys
+src/IdentityHub.Api/uploads
+src/IdentityHub.Api/backups

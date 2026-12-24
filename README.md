@@ -91,6 +91,12 @@ Detalhes em [Autenticação](docs/authentication.md) e [Controle de acesso](docs
 
 ## Como rodar
 
+### Docker
+
+Para testar o projeto na sua máquina só com Docker: defina `IDENTITYHUB_JWT_KEY`, `IDENTITYHUB_ADMIN_EMAIL` e `IDENTITYHUB_ADMIN_PASSWORD`, rode `docker compose up --build` e abra `http://localhost:8080`. É só para uso local, e o OpenID Connect não funciona por HTTP. [Variáveis, dados e limites](docs/deployment.md#docker) (em inglês).
+
+### Sem Docker
+
 **Pré-requisitos:** [.NET SDK 10](https://dotnet.microsoft.com/download) e [Node.js](https://nodejs.org/) 22.22.3+, 24.15+ ou 26+ (a faixa aceita pelo Angular 22), com npm. O banco é SQLite e é criado na primeira execução.
 
 ### IdentityHubServer

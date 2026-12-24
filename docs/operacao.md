@@ -465,7 +465,7 @@ Os instrumentos próprios existem mesmo com `Telemetry:Enabled = false`. Para v�
 dotnet-counters monitor --name IdentityHub.Api --counters IdentityHub
 ```
 
-Para testar o envio, suba um coletor local e use `Telemetry:Otlp:Endpoint = http://localhost:4318`. O coletor e os painéis ficam com quem opera: o projeto não traz Docker, compose nem painéis.
+Para testar o envio, suba um coletor local e use `Telemetry:Otlp:Endpoint = http://localhost:4318`. O coletor e os painéis ficam com quem opera: o projeto não traz coletor nem painéis, e o [`compose.yaml`](deployment.md#docker) sobe só a API e o cliente, para uso local.
 
 ### Privacidade
 
