@@ -69,7 +69,7 @@ Two GitHub Actions workflows run on every push and pull request to `master`, and
 | `security.yml` | `dependency-review` | On pull requests, refuses new dependencies with High or Critical vulnerabilities |
 | `security.yml` | `secret-scan` | Looks for secrets in the pushed or proposed commits with Gitleaks |
 
-`.gitleaks.toml` skips only the two old commits that introduced the [compromised JWT key and Admin password](configuration.md#configuration-and-secrets), identified by hash.
+`.gitleaks.toml` skips only the two old commits that introduced the [compromised JWT key and Admin password](configuration.md#configuration-and-secrets), identified by hash. `.gitleaksignore` lists the known false positives by fingerprint, each with a comment saying what it is; it is a separate file because the Gitleaks version used in CI ignores the newer `[[allowlists]]` blocks.
 
 Artifacts, kept for 7 days:
 

@@ -1,4 +1,5 @@
 using IdentityHub.Application.Abstractions;
+using IdentityHub.Application.Common;
 using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Responses;
 using IdentityHub.Domain.Entities;
@@ -89,7 +90,7 @@ public class AccessRequestRepository(AppDbContext context) : IAccessRequestRepos
                 : query.OrderByDescending(item => item.CreatedAt).ThenByDescending(item => item.Id);
 
         var items = await ordered
-            .Skip((page - 1) * pageSize)
+            .Skip(Paging.Offset(page, pageSize))
             .Take(pageSize)
             .ToListAsync(cancellationToken);
 

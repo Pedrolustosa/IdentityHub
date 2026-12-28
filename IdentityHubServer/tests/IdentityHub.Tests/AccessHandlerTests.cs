@@ -177,6 +177,7 @@ public class AccessHandlerTests
     [InlineData("unknown.permission", 1, 20)]
     [InlineData(Permissions.UsersRead, 1, 101)]
     [InlineData(Permissions.UsersRead, 0, 20)]
+    [InlineData(Permissions.UsersRead, Paging.MaxPage + 1, 20)]
     public async Task Holders_RejectsUnknownPermissionsAndInvalidPages(string permission, int page, int pageSize)
     {
         var handler = new ListPermissionHoldersQueryHandler(reader.Object);

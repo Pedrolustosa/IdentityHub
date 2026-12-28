@@ -16,7 +16,7 @@ public class ListAccessRequestsQueryHandler(
     public async Task<Result<PagedResponse<AccessRequestDto>>> HandleAsync(
         ListAccessRequestsQuery query, CancellationToken cancellationToken)
     {
-        if (query.Page < 1 || query.PageSize is < 1 or > MaxPageSize)
+        if (query.Page is < 1 or > Paging.MaxPage || query.PageSize is < 1 or > MaxPageSize)
         {
             return Result<PagedResponse<AccessRequestDto>>.Failure(ErrorKind.Validation, "Invalid page.", ErrorCodes.InvalidPage);
         }

@@ -104,7 +104,7 @@ Investigate who had write access to the database file and restore a [backup](ope
 
 Permission `audit.read`:
 
-- `GET /api/audit-logs`: paged list, newest first (entries with the same time follow `sequence`, highest first). Query parameters: `search` (actor or target email, up to 256 characters), `action`, `succeeded`, `from`, `to`, `page`, `pageSize` (1–100).
+- `GET /api/audit-logs`: paged list, newest first (entries with the same time follow `sequence`, highest first). Query parameters: `search` (actor or target email, up to 256 characters), `action`, `succeeded`, `from`, `to`, `page` (1–100000), `pageSize` (1–100).
   - A `search` without `from` only covers the `Audit:SearchDefaultWindowDays` days (30 by default, 1 to 365) before `to`, or before now when `to` is absent. Send `from` to search older entries. Without `search` there is no default window. The audit screen shows this under the search field.
 - `GET /api/audit-logs/actions`: the available action names.
 - `GET /api/audit-logs/status`: write failures since startup and the result of the last integrity check.

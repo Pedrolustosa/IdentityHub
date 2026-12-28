@@ -26,7 +26,7 @@ public class ListPermissionHoldersQueryHandler(IAccessSnapshotReader reader)
                 ErrorKind.Validation, "Unknown permission.", ErrorCodes.UnknownPermission);
         }
 
-        if (query.Page < 1 || query.PageSize is < 1 or > MaxPageSize)
+        if (query.Page is < 1 or > Paging.MaxPage || query.PageSize is < 1 or > MaxPageSize)
         {
             return Result<PagedResponse<PermissionHolderDto>>.Failure(ErrorKind.Validation, "Invalid page.", ErrorCodes.InvalidPage);
         }
@@ -53,7 +53,7 @@ public class ListPermissionHoldersQueryHandler(IAccessSnapshotReader reader)
         var totalCount = holders.Count;
         var totalPages = (int)Math.Ceiling(totalCount / (double)query.PageSize);
         var items = holders
-            .Skip((query.Page - 1) * query.PageSize)
+            .Skip(Paging.Offset(query.Page, query.PageSize))
             .Take(query.PageSize)
             .ToList();
 

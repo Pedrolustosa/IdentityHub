@@ -221,7 +221,7 @@
                   </p>
                   @if (log.sequence !== null && log.hash) {
                     <p
-                      class="mt-0.5 whitespace-nowrap font-mono text-xs text-slate-400 dark:text-slate-500"
+                      class="mt-0.5 whitespace-nowrap font-mono text-xs text-slate-500 dark:text-slate-400"
                     >
                       <span class="sr-only">{{ 'audit.integrity.sequence' | translate }}</span>
                       <span>#{{ log.sequence }}</span>
@@ -264,32 +264,32 @@
             <dl
               class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-slate-600 dark:text-slate-400"
             >
-              <dt class="text-slate-400 dark:text-slate-500">
+              <dt class="text-slate-500 dark:text-slate-400">
                 {{ 'audit.columns.actor' | translate }}
               </dt>
               <dd class="break-all text-slate-900 dark:text-slate-100">
                 {{ log.actorEmail || '—' }}
               </dd>
-              <dt class="text-slate-400 dark:text-slate-500">
+              <dt class="text-slate-500 dark:text-slate-400">
                 {{ 'audit.columns.target' | translate }}
               </dt>
               <dd class="break-all">{{ log.targetEmail || '—' }}</dd>
-              <dt class="text-slate-400 dark:text-slate-500">
+              <dt class="text-slate-500 dark:text-slate-400">
                 {{ 'audit.columns.ip' | translate }}
               </dt>
               <dd class="font-mono text-xs" [title]="log.userAgent || ''">
                 {{ log.ipAddress || '—' }}
               </dd>
-              <dt class="text-slate-400 dark:text-slate-500">
+              <dt class="text-slate-500 dark:text-slate-400">
                 {{ 'audit.columns.details' | translate }}
               </dt>
               <dd class="break-words">{{ reason ? (reason | translate) : log.details || '—' }}</dd>
               @if (log.sequence !== null && log.hash) {
-                <dt class="text-slate-400 dark:text-slate-500">
+                <dt class="text-slate-500 dark:text-slate-400">
                   {{ 'audit.integrity.sequence' | translate }}
                 </dt>
                 <dd class="font-mono text-xs">{{ log.sequence }}</dd>
-                <dt class="text-slate-400 dark:text-slate-500">
+                <dt class="text-slate-500 dark:text-slate-400">
                   {{ 'audit.integrity.hash' | translate }}
                 </dt>
                 <dd class="font-mono text-xs">{{ shortHash(log.hash) }}</dd>
