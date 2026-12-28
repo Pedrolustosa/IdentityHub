@@ -342,6 +342,7 @@
     "currentPasswordRequired": "Informe a senha atual para definir uma nova."
   },
   "users": {
+    "table": "Tabela de usuários",
     "title": "Usuários",
     "subtitle": "Gerencie contas, status e perfis de acesso.",
     "you": "você",
@@ -471,6 +472,7 @@
     }
   },
   "audit": {
+    "table": "Tabela de eventos de auditoria",
     "title": "Auditoria",
     "subtitle": "Histórico de ações sensíveis de identidade e acesso.",
     "filters": {
@@ -607,6 +609,7 @@
     }
   },
   "assistant": {
+    "conversation": "Conversa com o assistente",
     "title": "Assistente",
     "subtitle": "Pergunte sobre usuários e auditoria em linguagem natural. As respostas usam apenas consultas de leitura.",
     "newConversation": "Nova conversa",
@@ -774,6 +777,7 @@
       "revokeMessage": "A chave \"{{name}}\" deixará de funcionar imediatamente. Essa ação não pode ser desfeita."
     },
     "usage": {
+      "example": "Exemplo de requisição",
       "title": "Como usar",
       "description": "Envie a chave no cabeçalho X-Api-Key de cada requisição:",
       "readOnly": "Chaves somente leitura aceitam apenas GET, HEAD e OPTIONS.",
@@ -1032,6 +1036,7 @@
       "denied_account_deactivated": "Negado: a conta está desativada."
     },
     "holders": {
+      "table": "Tabela de quem tem a permissão",
       "title": "Quem tem esta permissão",
       "subtitle": "Usuários que têm uma permissão por perfis permanentes ou concessões temporárias, e a origem de cada acesso.",
       "permission": "Permissão",
@@ -1058,6 +1063,7 @@
       "DeactivateUser": "Desativar usuário"
     },
     "whatIf": {
+      "table": "Tabela de usuários afetados",
       "banner": "Simulação: nada foi alterado",
       "title": "Cenário",
       "subtitle": "Adicione até {{max}} mudanças. Elas são avaliadas na ordem.",
@@ -1262,6 +1268,7 @@
     "correlationId": "Código de suporte: {{id}}"
   },
   "oidcKeys": {
+    "table": "Tabela de chaves de assinatura",
     "title": "Chaves de assinatura",
     "subtitle": "Chaves que assinam e cifram os tokens emitidos para os aplicativos OIDC.",
     "rotate": "Rotacionar chaves",

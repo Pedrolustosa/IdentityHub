@@ -5,6 +5,7 @@ import {
   clickButton,
   expectNoRequest,
   expectRequest,
+  expectScrollRegion,
   failWith,
   query,
   render,
@@ -50,6 +51,12 @@ describe('OidcKeysPanelComponent', () => {
     expect(textOf(fixture)).toContain('fake-key-1');
     expect(textOf(fixture)).toContain('oidcKeys.status.Active');
     expect(buttons(fixture, 'oidcKeys.rotate')).toHaveLength(0);
+  });
+
+  it('table_CanBeScrolledWithTheKeyboard', () => {
+    const { fixture } = setup(['oidc.clients.read']);
+
+    expectScrollRegion(fixture, 'oidcKeys.table');
   });
 
   it('rotate_HappensOnlyAfterConfirmationAndUpdatesTheTable', () => {

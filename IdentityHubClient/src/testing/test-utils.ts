@@ -131,6 +131,13 @@ export function get<T extends HTMLElement>(
   return element;
 }
 
+export function expectScrollRegion(fixture: ComponentFixture<unknown>, label: string): void {
+  const region = get(fixture, `[role="region"][aria-label="${label}"]`);
+  expect(region.getAttribute('tabindex')).toBe('0');
+  expect(region.className).toMatch(/overflow-[xy]-auto/);
+  expect(region.className).toContain('focus-visible:outline-2');
+}
+
 export function textOf(fixture: ComponentFixture<unknown>): string {
   return (fixture.nativeElement as HTMLElement).textContent ?? '';
 }

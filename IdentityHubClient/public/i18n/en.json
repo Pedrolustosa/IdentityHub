@@ -342,6 +342,7 @@
     "currentPasswordRequired": "Enter your current password to set a new one."
   },
   "users": {
+    "table": "Users table",
     "title": "Users",
     "subtitle": "Manage accounts, status and access roles.",
     "you": "you",
@@ -471,6 +472,7 @@
     }
   },
   "audit": {
+    "table": "Audit events table",
     "title": "Audit log",
     "subtitle": "History of sensitive identity and access actions.",
     "filters": {
@@ -607,6 +609,7 @@
     }
   },
   "assistant": {
+    "conversation": "Conversation with the assistant",
     "title": "Assistant",
     "subtitle": "Ask about users and audit in natural language. Answers use read-only queries only.",
     "newConversation": "New conversation",
@@ -774,6 +777,7 @@
       "revokeMessage": "The key \"{{name}}\" will stop working immediately. This can't be undone."
     },
     "usage": {
+      "example": "Request example",
       "title": "How to use",
       "description": "Send the key in the X-Api-Key header of each request:",
       "readOnly": "Read-only keys accept only GET, HEAD and OPTIONS.",
@@ -1032,6 +1036,7 @@
       "denied_account_deactivated": "Denied: the account is deactivated."
     },
     "holders": {
+      "table": "Table of who has the permission",
       "title": "Who has this permission",
       "subtitle": "Users who hold a permission through permanent roles or temporary grants, and where each access comes from.",
       "permission": "Permission",
@@ -1058,6 +1063,7 @@
       "DeactivateUser": "Deactivate user"
     },
     "whatIf": {
+      "table": "Affected users table",
       "banner": "Simulation: nothing was changed",
       "title": "Scenario",
       "subtitle": "Add up to {{max}} changes. They are evaluated in order.",
@@ -1262,6 +1268,7 @@
     "correlationId": "Support code: {{id}}"
   },
   "oidcKeys": {
+    "table": "Signing keys table",
     "title": "Signing keys",
     "subtitle": "Keys that sign and encrypt the tokens issued to OIDC apps.",
     "rotate": "Rotate keys",

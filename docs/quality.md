@@ -1,0 +1,267 @@
+# Quality
+
+[← Back to the README](../README.md)
+
+How to run and maintain the checks CI requires: formatting, lint, coverage, API contract, locked restore and pinned Actions.
+
+- [What CI checks](#what-ci-checks)
+- [Running locally](#running-locally)
+- [Coverage and floors](#coverage-and-floors)
+- [OpenAPI contract](#openapi-contract)
+- [Lockfiles](#lockfiles)
+- [Actions pinned by SHA](#actions-pinned-by-sha)
+- [E2E tests](#e2e-tests)
+- [Known debt](#known-debt)
+
+## What CI checks
+
+| Part | Check | Fails when |
+|---|---|---|
+| Server | `dotnet restore --locked-mode` | A `packages.lock.json` is out of date |
+| Server | `dotnet format --verify-no-changes` | A file does not follow the format |
+| Server | `dotnet build -c Release` | There is any compiler warning (`TreatWarningsAsErrors`) |
+| Server | `dotnet test` with coverage | A test fails, including the OpenAPI snapshot |
+| Client | `npm run lint` | There is any ESLint error or warning |
+| Client | `npm run format:check` | A file does not follow the Prettier format |
+| Client | `npm run test:coverage` | A test fails |
+| Client | `check-package.mjs --client` on the production build | `index.html` or `config.json` is missing, `apiUrl` is filled in or there is a local address with a port |
+| Both | `check-coverage.mjs` | Line or branch coverage is below the floor |
+| Scripts | `node --test` on the `*.test.mjs` files of `.github/scripts` and `IdentityHubClient/e2e/support` | A test of the pipeline scripts or of the E2E support code fails |
+| Documentation | `check-docs.mjs`, `nginx -t` and `caddy validate` (`docs` job) | A local link or anchor in the Markdown files does not exist, the CSP of an example differs from the documented one, or a file in `docs/examples` is invalid |
+| Docker | `docker compose build` and `up --wait` (`docker` job, CI only) | An image does not build, the stack does not become healthy, registration comes up open, a forged `X-Forwarded-For` escapes the blocking or an nginx error has the wrong format |
+| E2E | `npm run e2e` (`e2e` job, after `backend` and `frontend`) | A Playwright scenario fails, or there is a CSP violation or an unexpected console error |
+
+The release workflow runs all of this except the `docker` and `docs` jobs (the release publishes neither images nor the documentation), and also runs `check-package.mjs --api --client` on both packages (see [Releases and deployment](deployment.md#releases-and-deployment)).
+
+Package vulnerability warnings (`NU1901` to `NU1904`) do not fail the build: Dependency Review and Dependabot handle them.
+
+## Running locally
+
+Server, in `IdentityHubServer`:
+
+```bash
+dotnet restore --locked-mode
+dotnet format --verify-no-changes --no-restore   # without --verify-no-changes, it fixes the files
+dotnet build -c Release --no-restore
+dotnet test -c Release --no-build --collect "Code Coverage" --settings coverage.runsettings --results-directory ./coverage
+node ../.github/scripts/check-coverage.mjs --floors ../.github/coverage-floors.json --server coverage
+```
+
+Client, in `IdentityHubClient`:
+
+```bash
+npm ci
+npm run lint
+npm run format:check     # npm run format fixes the files
+npm run test:coverage
+node ../.github/scripts/check-coverage.mjs --floors ../.github/coverage-floors.json --client coverage/IdentityHubClient/coverage-summary.json
+npm run build
+node ../.github/scripts/check-package.mjs --client dist/IdentityHubClient/browser
+node --test "../.github/scripts/*.test.mjs" "e2e/support/*.test.mjs"
+```
+
+CI uses the `10.0.x` SDK. A newer SDK can raise different warnings; when in doubt, check with a 10 SDK before pushing (see [Requirements](deployment.md#requirements)).
+
+## Coverage and floors
+
+- **Server**: Microsoft's *Code Coverage* collector, which already comes with `Microsoft.NET.Test.Sdk`, with Cobertura output. `coverage.runsettings` measures only the application's `IdentityHub.*` assemblies and excludes `Migrations/` and `*.Designer.cs`.
+- **Client**: Vitest with `@vitest/coverage-v8`. The measurement leaves out `*.spec.ts`, `src/main.ts`, `src/testing/**` (test helpers and data) and `*.config.ts`.
+- The floors are in [`.github/coverage-floors.json`](../.github/coverage-floors.json), as a percentage of lines and branches, separate for the server and the client. The script adds up the totals of the reports and, when it fails, shows the measured value and the floor.
+- **The floor only goes up.** When the measured coverage is comfortably above the floor, raise the floor in the same pull request. Never lower a floor to make CI pass: write the missing tests.
+- **Current floors**: server with 82% of lines and 80% of branches, client with 78% and 76%. In the measurement of 2026-12-22, which led to the last raise, the server had 83.92% and 84.46% and the client 79.36% and 77.83%: each floor is at least 1 point below the measured value, so that a small variation does not fail CI.
+
+## OpenAPI contract
+
+The document generated by the API is versioned in [`docs/openapi/identityhub.v1.json`](openapi/identityhub.v1.json), with sorted keys and no date or build version. The test `OpenApiContractTests.Snapshot_MatchesTheGeneratedDocument` compares the generated document with that file.
+
+When a change alters the contract on purpose (route, status, DTO, `summary`, authorization, limit), regenerate the file and review the diff:
+
+```bash
+cd IdentityHubServer
+UPDATE_OPENAPI_SNAPSHOT=1 dotnet test --filter FullyQualifiedName~OpenApiContractTests.Snapshot_MatchesTheGeneratedDocument
+```
+
+In PowerShell: `$env:UPDATE_OPENAPI_SNAPSHOT = "1"` before the same `dotnet test`, and `Remove-Item Env:UPDATE_OPENAPI_SNAPSHOT` afterwards.
+
+The other contract tests require, on every operation: a unique `summary` and `operationId` (`Controller_Action`), a success response with a schema when there is a body, `401` and `403` when there is authorization, `429` when there is a limit policy, and errors as `ProblemDetails` with `code` and `correlationId`. That every error really has a `code` is guaranteed in three layers, described in [API errors](errors.md#how-the-guarantee-works): the compiler (`Result.Failure` requires the code), the default code by status for responses without a body, and the contract tests (`ErrorContractTests`, `error-codes.spec.ts` and the E2E `error-contract.spec.ts`). The list of anonymous routes is written in the test: a new anonymous route makes the test fail until someone confirms it there.
+
+How to document a new action:
+
+- `[EndpointSummary("...")]`, in English, like the rest of the documentation;
+- `[ProducesResponseType<T>(...)]` for the real success response;
+- `[ProducesResponseType<ProblemDetails>(...)]` for its specific errors (`404`, `409`, `503` and so on).
+
+The general `400`, `401`, `403` and `429` are added by `StandardResponsesOperationFilter`, and the padlock by `SecurityRequirementsOperationFilter`.
+
+In the client, `src/app/core/models/openapi-contract.spec.ts` reads the snapshot and checks that each property declared in the interfaces of `src/app/core/models/` exists in the matching schema: the same name, or the name with the `Dto` or `Response` suffix when only one of them exists. Interfaces without a schema, such as filters and screen-only types, are in an explicit list in the spec itself.
+
+## Lockfiles
+
+- **Server**: after changing a version in `Directory.Packages.props`, run `dotnet restore` in `IdentityHubServer` and commit the changed `packages.lock.json` files. If the restore does not rewrite a lockfile, use `dotnet restore --force-evaluate`.
+- **Client**: use `npm install <package>@<version>` and commit `package-lock.json`. In CI, and to reproduce a build, always use `npm ci`.
+- There is no `global.json`, by choice of the project. Reproducibility comes from the lockfiles and the locked restore.
+
+## Actions pinned by SHA
+
+Every Action in the workflows is referenced by its commit SHA, with the version in a comment:
+
+```yaml
+- uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+```
+
+Dependabot (`github-actions`, weekly) updates the SHA and the comment together. To update by hand, resolve the tag's SHA from the source, without copying it from third parties:
+
+```bash
+git ls-remote https://github.com/actions/checkout refs/tags/v7.0.1 'refs/tags/v7.0.1^{}'
+```
+
+If the tag is annotated, use the SHA of the `^{}` line, which is the commit's.
+
+## E2E tests
+
+The Playwright suite in `IdentityHubClient/e2e` exercises the whole system:
+
+- real Chromium;
+- the production build served with the CSP documented in [deployment.md](deployment.md);
+- the API built in Release;
+- a new SQLite database on each run.
+
+Commands, in `IdentityHubClient`:
+
+```bash
+npx playwright install chromium          # once
+dotnet build ../IdentityHubServer/src/IdentityHub.Api -c Release
+npm run build
+npm run e2e
+```
+
+`e2e/support/start-api.mjs` starts the API on `127.0.0.1:5099`, with an explicit `Registration:PublicEnabled = true`, and keeps the database, keys and data in `e2e/.tmp/`. With `--registration-closed` it starts a second instance on `127.0.0.1:5098`, with registration closed and its data in `e2e/.tmp/api-closed/`, used only by `registration-closed.spec.ts`. It generates the keys and the seeded Admin's password on each run and does not print them. `e2e/support/static-server.mjs` serves `dist/` on `127.0.0.1:4300`. Both stop at the end of the run.
+
+Every test fails if the browser reports a CSP violation. It also fails on a console or page error that the test itself has not declared as expected, with the reason.
+
+### Test API diagnostics
+
+When the test API does not start or stops, `start-api.mjs` writes one line to `stderr`, which Playwright shows with the `[WebServer]` prefix:
+
+```text
+E2E API diagnostic: phase=run result=failed exit=1 signal=none elapsed=3.9s deadline=170.0s
+```
+
+| Field | Meaning |
+|---|---|
+| prefix | `E2E API` (open instance) or `E2E API (registration closed)` |
+| `phase` | `spawn`: the `dotnet` process did not even start; `health`: it started, but `/health/ready` had not answered yet; `run`: it was already healthy and stopped during the tests; `shutdown`: stop requested by `SIGINT`, `SIGTERM` or `SIGHUP` |
+| `result` | `failed` (the script exits with a non-zero code) or `stopped` (expected stop, exits with 0 and writes to `stdout`) |
+| `exit` | Exit code of the API process, or `none`. Above 255, the hexadecimal form comes with it: `exit=3762504530 (0xE0434352)`, which on Windows is an unhandled .NET exception, for example a port already in use |
+| `signal` | Signal that ended the process, or `none` |
+| `elapsed` | Time since the script started |
+| `deadline` | Time limit for `/health/ready` to answer (170 s, below the 180 s of Playwright's `webServer`, so that the cause appears before the generic error) |
+
+How to read it:
+
+- `phase=spawn`: the .NET 10 SDK is not in the `PATH`; the previous line has the operating system's error code (`ENOENT`, for example).
+- `phase=health` with a value in `exit`: the API stopped while starting. Configuration errors appear above, by key name only. A port in use also ends up here.
+- `phase=health` with `exit=none` and `elapsed` equal to `deadline`: the API did not answer in time and the script stopped it.
+- `phase=run`: the API went down in the middle of the suite. The following tests fail; this line is the cause.
+
+The line has no environment variables, arguments, paths, keys, tokens or API output, and the formatter (`e2e/support/api-diagnostic.mjs`, tested with `node --test`) discards values that are not an exit code or a signal name. The API's own output still appears as before, at the `Warning` level.
+
+Outside Windows, `playwright.config.ts` asks both APIs to stop with `SIGTERM` (`gracefulShutdown`), and the script answers with the line `phase=shutdown result=stopped`. On Windows, Playwright does not stop processes gracefully: it kills the process with `taskkill /F`, and that line does not appear. In a normal run no `failed` line appears.
+
+### Scenarios
+
+| File | What it protects | Finding |
+|---|---|---|
+| `boot-config.spec.ts` | `config.json` read at run time, without cache, and used as the API URL; static message when it fails | CFG-01 |
+| `auth-login-logout.spec.ts` | Sign-in, generic wrong password message, sign-out, protected route and saved language | — |
+| `register-profile-password.spec.ts` | Registration, profile without a password field, password change only through `change-password`: the old password stops working and the other session is ended | SEC-03 |
+| `session-refresh-resilience.spec.ts` | A successful refresh replaces the cookie; a network failure, 429 and 503 keep the session and the cookie; reusing the refresh token ends the session as compromised | FE-01, SEC-05 |
+| `session-multitab-lock.spec.ts` | Two tabs with a simultaneous 401 do a single refresh, continue with the same cookie and do not trigger reuse detection | FE-01, SEC-05 |
+| `token-storage.spec.ts` | No JWT in `localStorage`, `sessionStorage`, IndexedDB, `document.cookie`, `window.name` or the URL; only the `identityhub.session` flag and the language are saved; sign-in does not return `refreshToken`; the cookie is `HttpOnly`, `SameSite=Strict`, `Path=/api/auth`, without `Domain` and long-lived | — |
+| `session-restore.spec.ts` | F5 and a second tab restore the session from the cookie; without a cookie, it goes to sign-in without an error message and with `returnUrl`; with 503, it shows the session unavailable screen and keeps the cookie, and the try again button restores the session | — |
+| `cookie-reuse-detection.spec.ts` | Presenting an already replaced cookie again, after the grace period, answers `refresh_token_reused`, ends the session in the browser, deletes the cookie and records one `RefreshTokenReuseDetected` | SEC-05 |
+| `csrf.spec.ts` | `refresh-token` and `logout` without the client header, with a wrong value, from an unknown origin or with `Sec-Fetch-Site: cross-site` get `403 csrf_rejected` without replacing the cookie; a page on another site cannot call the refresh | — |
+| `logout-multitab.spec.ts` | Signing out in one tab signs out the other, deletes the cookie and the session flag; signing out with the API down also ends the local session | — |
+| `admin-users-sessions.spec.ts` | Deactivation by the Admin ends the user's active session, blocks sign-in and is audited | SEC-03 |
+| `privilege-escalation.spec.ts` | A limited manager cannot grant a permission they do not have, assign a stronger role or change an Admin; cannot change the public `User` role (notice on screen and `public_role_restricted`); cannot deactivate a user with more permissions; an approver who has the permission only temporarily cannot approve; the refusals are audited | SEC-01, SEC-11, SEC-12, SEC-13 |
+| `admin-creates-user.spec.ts` | On the instance with registration closed, the Admin creates an account on screen; a repeated email shows `user_already_exists`; the user signs in with the temporary password, lands on `change-password` with the required change notice and, after changing it, signs in normally; the audit log has neither the temporary password nor the full email, and public registration still answers `403` | INF-04 |
+| `admin-create-privilege.spec.ts` | A manager with `users.manage` sees the Admin role and the stronger role disabled when creating an account; through the API they get `403 admin_role_restricted` and `403 privilege_escalation`, and no account is created | INF-04, SEC-01 |
+| `admin-reset-two-factor.spec.ts` | The Admin resets a user's 2FA on screen: the user's open session is ended, their API key answers `401`, the next sign-in does not ask for a code and the audit log has the counts without the Admin's password; five wrong Admin passwords change nothing and the sixth shows the block with the field disabled | INF-04 |
+| `api-key-revocation.spec.ts` | Password change (with a notice on screen) and deactivation revoke the user's API keys (401), without affecting another user's; the `ApiKeysRevoked` event has the reason and the count | SEC-14 |
+| `two-factor.spec.ts` | Enabling 2FA with the manual key, recovery codes shown once, sign-in requires the code and refuses a wrong one | — |
+| `login-throttle.spec.ts` | Five wrong passwords for the Admin, coming from one connection, block only that connection: the notice shows the minutes, the fields are disabled and the API answers `429 login_temporarily_blocked` with `Retry-After`; the Admin signs in normally from another prefix. The connection is simulated with `X-Forwarded-For`, accepted from loopback in Development, with a random IPv6 prefix per run | INF-02 |
+| `login-unknown-identifier-audit.spec.ts` | Failed sign-ins with an unknown email (on screen and through the API), with text without `@` and with text that is not an email, coming from a random IPv6 prefix: the audit log (API and screen) shows only the masked identifier (`t***@domain`), the typed text never appears, from the ceiling on (`UnknownAccountAuditLimit = 5`) the extra events do not appear and there is exactly one `LoginBlocked` with `security.login_flood_detected` for the connection. With masking turned off, the test fails | SEC-17 |
+| `registration-closed.spec.ts` | On the closed instance, sign-in hides the registration link, `/register` goes back to sign-in with the message and `register` answers the same `403 registration_closed` for a new and an existing email; on the open instance, the link and the screen are still there | SEC-08 |
+| `api-security-headers.spec.ts` | Security headers of the API; no response (200, 401 and 404) has `Server`, `X-Powered-By`, `X-AspNet-Version` or `X-AspNetMvc-Version`; `ProblemDetails` with `code` and `correlationId` | SEC-16 |
+| `error-contract.spec.ts` | `401` without a token, with an invalid token and with an invalid API key have the same `ProblemDetails` with `authentication_required` and `correlationId`, with the `WWW-Authenticate` of the scheme used (`Bearer` or `ApiKey`); an unknown route answers `404 not_found`; a repeated registration answers `409 registration_conflict`. Without `UseStatusCodePages`, the test fails | QLD-04 |
+| `jit-access.spec.ts` | Approved temporary access takes effect (after a new sign-in); denied access grants nothing | SEC-01 |
+| `support-contracts.spec.ts` | RFC 4226/6238 vectors of the TOTP helper, and the CSP in `deployment.md` equal to the one served in the tests | — |
+
+### Debugging
+
+- `npx playwright test --config e2e/playwright.config.ts --ui` opens the interactive mode.
+- `npm run e2e -- --trace on` records the trace of every test. `npx playwright show-trace <file>` opens a trace.
+- The HTML report is in `e2e/playwright-report` (`npx playwright show-report e2e/playwright-report`).
+- To run one file: `npm run e2e -- two-factor`.
+
+Traces and reports can contain the `Authorization` header, the refresh cookie and test tokens. CI publishes them only when the job fails, and keeps them for 7 days. The tokens are valid only for that run's disposable database.
+
+### Rules
+
+- **Defect found**: the test gets `test.fixme` and a short reason that describes the defect. The fix goes in its own PR, which removes the `fixme`.
+- **No extra attempts**: `retries` is 1 in CI and 0 locally. Do not raise it to hide instability, and do not use `continue-on-error`. A flaky test is fixed or marked `fixme` with a reason.
+- **No fixed waits**: no `waitForTimeout`. Wait for an element, a URL or a request. The only exception is `cookie-reuse-detection.spec.ts`, which waits for the 10 seconds of `Auth:RefreshTokenReuseGraceSeconds` to pass: there is no event to observe, and reducing the grace period in E2E would change how the other tabs behave.
+- **Cookie values**: the tests compare only a truncated SHA-256 fingerprint of the refresh cookie (`refreshCookieFingerprint`), never the value, so that it does not appear in failure messages or in the report.
+- **Interface texts**: the tests use `t()`, which reads `public/i18n/pt.json`. Do not repeat texts in the test.
+- **Selectors**: accessible role and label. `data-testid` only where there is neither a role nor a label: the manual 2FA key (`two-factor-shared-key`), the API key notices (`change-password-api-keys-notice`, `revoke-all-api-keys-warning`), the public role notice (`public-role-notice`), the session unavailable screen (`session-unavailable`), the sign-in and 2FA block notice (`login-blocked`) and the paragraph with the registration link (`register-link`).
+
+### Known gaps
+
+- Password recovery by email.
+- Complete OIDC flow (authorization, consent and code exchange).
+- Automated accessibility checks.
+- Browsers other than Chromium.
+- Load and performance.
+
+## Known debt
+
+- **Text search without an index**: the user, access request and audit searches use `lower(column) LIKE '%term%'` (EF's `Contains`, case-insensitive). A B-tree index does not help with this pattern, so the search reads the whole table within the other filters. FTS5 was left out to keep the case-insensitive "contains" meaning. What limits the cost: the term has a maximum length (100 characters for users and requests, 256 for the audit log, with the usual validation 400), the audit search without `from` covers only the last `Audit:SearchDefaultWindowDays` days and uses the `OccurredAt` index, and paging uses indexes for sorting (`IX_AspNetUsers_FullName`, `IX_AccessRequests_CreatedAt`, `IX_AccessRequests_Status_CreatedAt`, `IX_AuditLogs_OccurredAt`). Every paged list breaks ties by `Id` (by `Sequence` in the audit log), so entries with the same sort value are neither repeated nor lost between pages.
+
+- **Lint rules**: every active rule (TypeScript `recommended`, `tsRecommended`, `templateRecommended`, `templateAccessibility`, `prefer-on-push-component-change-detection` and `prefer-standalone`) has no violations. No rule was turned off, there is no `eslint-disable`, and the server build has no `NoWarn`.
+- **`FrameworkReference` in Application**: the `IdentityHub.Application` project references the whole `Microsoft.AspNetCore.App`. It has no `using Microsoft.AspNetCore.*`; what the reference provides is ten `using` directives of `Microsoft.Extensions.*` (`Logging` in 7 files, `DependencyInjection`, `Options` and `Caching.Memory` in 1 each). Removing the reference would need four new NuGet packages (`Microsoft.Extensions.DependencyInjection.Abstractions`, `Logging.Abstractions`, `Options` and `Caching.Abstractions`), and the project's rule is not to add packages for tidiness. The reference stays until there is another reason to touch Application's dependencies.
+- **Legacy xUnit 2**: the server tests use `xunit` 2.9.3, the last version of the 2 line, which the xUnit project treats as legacy. Moving to `xunit.v3` is a major change with a new package and stays out of the minor and patch updates. It requires: replacing `xunit` with `xunit.v3` in `Directory.Packages.props` and in the `.csproj`; turning the test project into an executable (`OutputType` `Exe`); confirming that `xunit.runner.visualstudio` 4.x and `Microsoft.NET.Test.Sdk` run v3 (SDK 18 is another major, also postponed); adapting the only `IAsyncLifetime` (it starts using `ValueTask`) and the only class fixture; regenerating the lockfiles; and checking that the *Code Coverage* collector and `coverage.runsettings` still measure the same thing, before comparing with the floors.
+- **Postponed majors**: `Microsoft.AspNetCore.*`, `Microsoft.EntityFrameworkCore.*` (10.0.16 → 11.0.1, together with the move from .NET 10 to 11), `Microsoft.NET.Test.Sdk` (17.14.2 → 18.13.0) and `typescript` (6.0.3 → 7.1.2, which Angular 22 does not accept) stay on the current major. They have no known vulnerability (`dotnet list package --vulnerable --include-transitive` and `npm audit` clean on 2026-12-22).
+- **Transitive dependencies behind**: some transitive dependencies have a newer patch or minor (`Polly.*` 8.4.2, `Microsoft.CodeAnalysis.*` 5.0.0, some `Microsoft.Extensions.*` at 10.0.15, `Microsoft.IdentityModel.Protocols.OpenIdConnect` 8.19.2, which comes from `JwtBearer`, among others). They follow the version the direct package asks for; pinning each one would need a new entry in `Directory.Packages.props` without a security reason, so they stay as they are.
+
+### State after the third audit
+
+Resolved in this round: sessions and API keys revoked on password change and reset, on deactivation and on full revocation; privilege escalation blocked by permanent ownership; public roles restricted to the Admin; assistant tools conditioned on permission; sign-in blocking per identifier and connection; encrypted TOTP key; public registration closed by default outside Development; refresh token only in an `HttpOnly` cookie and access token only in memory; swallowed exceptions now logged; `IIdentityService` split; `Server` header removed; E2E API diagnostics; higher coverage floors.
+
+Risks that remain, and why:
+
+- **XSS can still act inside the tab**: the `HttpOnly` cookie stops an injected script from reading the refresh token, but not from using the access token in memory, or asking for a refresh through the client itself, while the tab is open. The protection against this is still the CSP and the client not using `innerHTML` or `bypassSecurityTrust*`.
+- **2FA recovery codes without a hash**: ASP.NET Core Identity stores them this way. Protect the database file and the backups.
+- **Logs with the exception object**: `ApiKeyAuthenticationHandler` (last use of the key) and `AccessExpirationService` still pass the exception to the logger. Resolved later, in the fourth audit (BE-07).
+- **E2E gaps**: the ones listed in [Known gaps](#known-gaps).
+
+### State after the fourth audit
+
+- **BE-07 (resolved):** no log call in `src/` receives the exception object; the remaining places (`ApiKeyAuthenticationHandler` and the two in `AccessExpirationService`) log a stable message and the exception type. The `catch` blocks that ignored a failed `chmod` of the key ring and an unreadable blocking key now warn (`KEYRING_PERMISSIONS_NOT_APPLIED`, `LOGIN_THROTTLE_KEY_REGENERATED`). The `LogHygieneTests` test reads the `.cs` files of `src/` and fails if a log call receives the exception; its list of exceptions is empty. See [Alerts](operations.md#alerts).
+- **ARQ-03 (resolved):** `ApiKey` has protected state like `AccessRequest` and `RefreshToken`: private setters, creation through `ApiKey.Create` (the same rules as the handler), `Revoke` returning `bool` and an immutable scope. The "active key" rule exists in one place only (`ApiKey.ActiveAt`), used by the entity, by the bulk revocations and by the dashboard count.
+- **SEC-17 (resolved):** a failed sign-in with an unknown account records the masked identifier, and only the first `UnknownAccountAuditLimit` failures per connection and window become an event. The same masking applies to `forgot-password` and `reset-password` with an unknown email. See [What a failed sign-in records](authentication.md#what-a-failed-sign-in-records).
+- **QLD-04 (resolved):** every error response has a `code` and a `correlationId`. `Result.Failure` requires the code, the 63 places that had none got one from the `ErrorCodes` catalog, and the responses without a body (`401`, `403`, `404`, `405`, `413`, `415`, `500`) become a `ProblemDetails` with the code of the status. The `401` has the same body for any cause (`authentication_required`). See [API errors](errors.md).
+- **INF-04 (resolved):** the Admin creates accounts with public registration closed (`POST /api/users`), with a temporary password validated by the policy and a required change on the first sign-in, and resets another user's 2FA (`DELETE /api/users/{id}/two-factor`) by confirming their own password. The reset removes the key and the recovery codes, ends the sessions, revokes the API keys and invalidates the access tokens, in an audited transaction. Both actions use `users.manage` and the same privilege rules. See [Creating accounts with registration closed](administration.md#creating-accounts-with-registration-closed) and [Resetting another user's 2FA](administration.md#resetting-another-users-2fa).
+- **OPS-05 (resolved):** `LoginThrottles` has a ceiling (`MaxEntries`), opportunistic batch cleanup and removal of old rows without an active block. See [Sign-in blocking table](operations.md#sign-in-blocking-table).
+
+What remains:
+
+- **Old events with the raw identifier**: the HMAC chain does not allow rewriting them.
+- **Attacker with many prefixes**: each new connection gets its own audit ceiling and uses blocking rows (two per connection in the worst case) up to `MaxEntries`; what holds it back is the request limit per connection.
+- **A time difference past the ceiling**: once a connection's quota is used up, a sign-in with an unknown account no longer writes an audit event that a sign-in with an existing account still writes. Both paths make the same query to the counter, but not the same audit write. The difference is one SQLite insert, small next to the password hash, and it only shows to someone who is already past the ceiling on that connection.
+- **Errors outside the `ProblemDetails` contract**: the OIDC protocol endpoints (`/connect/*`) answer in OpenIddict's OAuth 2.0 format, and `/health/*` in the health check format. Both follow their own specifications and stay out of [API errors](errors.md).
+- **`500` without an HTTP test**: the `internal_error` code is checked in the status table, but no test causes a real exception on a route.
+- **Entities with public setters**: `AuditLog` (16 properties) and `LoginThrottle` (7) in Domain, and the ASP.NET Core Identity types in Infrastructure (`ApplicationUser`, `ApplicationRole`, `RolePermission`). `AuditLog` is written once by the integrity chain and `LoginThrottle` only by the blocking service, but neither protects its own state.
+- **Log outside the stable format in the AI client**: `AnthropicAiClient` already logs only the exception type, but with free text (`AI provider request failed`), not with a stable uppercase message. The assistant was left out of this round.
+- **Temporary password delivered outside the system**: the Admin creates the password and passes it to the user through another channel; the system sends no invitation.
+- **Last Admin without an authenticator**: with no other Admin to reset the 2FA, recovery is the manual database procedure in [When an Admin loses the authenticator](administration.md#when-an-admin-loses-the-authenticator).
+- **`forgot-password` without a ceiling per connection**: the identifier is masked, but each request with an unknown email still records an event; the limit is the number of requests per connection.

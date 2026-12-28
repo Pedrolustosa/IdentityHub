@@ -233,6 +233,7 @@ public class StartupSecurityValidatorTests
     [InlineData("Audit:SearchDefaultWindowDays", "0")]
     [InlineData("Audit:SearchDefaultWindowDays", "366")]
     [InlineData("Audit:SearchDefaultWindowDays", "month")]
+    [InlineData("Audit:Chain:SealExistingOnStartup", "maybe")]
     [InlineData("SessionValidation:CacheSeconds", "-1")]
     [InlineData("SessionValidation:CacheSeconds", "61")]
     [InlineData("SessionValidation:CacheSeconds", "soon")]

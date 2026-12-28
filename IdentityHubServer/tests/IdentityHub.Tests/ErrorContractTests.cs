@@ -70,7 +70,7 @@ public partial class ErrorContractTests
     [Fact]
     public void Documentation_ListsExactlyTheCatalog()
     {
-        var document = File.ReadAllText(Path.Combine(RepositoryRoot(), "docs", "erros.md"));
+        var document = File.ReadAllText(Path.Combine(RepositoryRoot(), "docs", "errors.md"));
         var documented = DocumentedCode().Matches(document).Select(match => match.Groups[1].Value).ToList();
 
         Assert.Equal(documented.Count, documented.Distinct(StringComparer.Ordinal).Count());

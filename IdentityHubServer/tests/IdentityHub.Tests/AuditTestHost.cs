@@ -23,6 +23,7 @@ namespace IdentityHub.Tests;
 
 internal sealed class AuditTestHost : IDisposable
 {
+    public const string SealExistingOnStartup = "Audit:Chain:SealExistingOnStartup";
     public const string BlockInserts =
         "CREATE TRIGGER TR_Test_BlockAudit BEFORE INSERT ON AuditLogs BEGIN SELECT RAISE(ABORT, 'disk failure'); END;";
     private readonly string root = Path.Combine(Path.GetTempPath(), $"identityhub-audit-{Guid.NewGuid():N}");
@@ -103,6 +104,8 @@ internal sealed class AuditTestHost : IDisposable
 
     public Task<AuditVerificationResponse> VerifyAsync() =>
         ScopedAsync(services => services.GetRequiredService<IAuditIntegrityVerifier>().VerifyAsync(CancellationToken.None));
+
+    public Task StartApiAsync() => DatabaseInitializer.InitializeAsync(Services);
 
     public Task<int> BackfillAsync() =>
         ScopedAsync(services => services.GetRequiredService<AuditChainBackfill>().RunAsync(CancellationToken.None));

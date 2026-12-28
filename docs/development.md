@@ -56,13 +56,13 @@ To run a single file, add `--include`, for example `npm test -- --watch=false --
 
 ## Continuous integration
 
-Two GitHub Actions workflows run on every push and pull request to `master`, and can be started by hand from the **Actions** tab. Neither needs a repository secret. A third, `release.yml`, runs on `vX.Y.Z` tags ([Releases e implantação](deployment.md#releases-e-implantação), in Portuguese).
+Two GitHub Actions workflows run on every push and pull request to `master`, and can be started by hand from the **Actions** tab. Neither needs a repository secret. A third, `release.yml`, runs on `vX.Y.Z` tags ([Releases and deployment](deployment.md#releases-and-deployment)).
 
 | Workflow | Job | What it does |
 |---|---|---|
 | `ci.yml` | `backend` | Restores in locked mode, checks formatting, builds in Release with warnings as errors, runs the tests (including the OpenAPI snapshot) with coverage, checks the coverage floors, and fails on packages with High or Critical vulnerabilities |
 | `ci.yml` | `frontend` | Installs with `npm ci`, runs ESLint and the Prettier check, runs the tests with coverage, builds, tests the pipeline and E2E support scripts with `node --test`, rejects local API addresses in the build, checks the coverage floors, and fails on High or Critical vulnerabilities in production dependencies (informative only for development ones) |
-| `ci.yml` | `e2e` | After `backend` and `frontend`: builds the API in Release and the client, and runs the Playwright suite in Chromium against both ([Testes E2E](qualidade.md#testes-e2e), in Portuguese) |
+| `ci.yml` | `e2e` | After `backend` and `frontend`: builds the API in Release and the client, and runs the Playwright suite in Chromium against both ([E2E tests](quality.md#e2e-tests)) |
 | `ci.yml` | `docker` | Builds both images, starts `compose.yaml` with throwaway settings generated in the job, and checks the client, the health route, closed registration, that a forged `X-Forwarded-For` does not escape sign-in blocking, and the JSON errors of nginx. Skipped when the release runs this workflow |
 | `ci.yml` | `docs` | Checks the local links and anchors of every Markdown file, that the [server examples](deployment.md#server-examples) send the documented CSP, and the examples themselves with `nginx -t`, `caddy validate` and an XML parser. Skipped when the release runs this workflow |
 | `security.yml` | `codeql` | Static analysis of the C# and TypeScript code. Also runs every Monday |
@@ -110,7 +110,7 @@ npm audit --omit=dev --audit-level=high
 npm audit --audit-level=high
 ```
 
-Coverage floors, the OpenAPI snapshot, lockfiles and pinned Actions are explained in [Quality](qualidade.md) (in Portuguese).
+Coverage floors, the OpenAPI snapshot, lockfiles and pinned Actions are explained in [Quality](quality.md).
 
 ## Dependency management
 

@@ -11,6 +11,8 @@ public static class StartupWarnings
     public const string TelemetryInsecureEndpoint = "TELEMETRY_INSECURE_ENDPOINT";
     public const string PublicRoleHasPermissions = "PUBLIC_ROLE_HAS_PERMISSIONS";
     public const string RefreshCookieCrossSite = "REFRESH_COOKIE_CROSS_SITE";
+    public const string AuditChainSealEnabled =
+        "AUDIT_CHAIN_SEAL_ENABLED turn off Audit:Chain:SealExistingOnStartup after the first start";
 
     public static async Task<IReadOnlyList<(string Role, int Permissions)>> CollectPublicRolesAsync(IServiceProvider services)
     {
@@ -51,6 +53,11 @@ public static class StartupWarnings
         if (StartupSecurityValidator.AllowsCrossSiteRefreshCookie(configuration))
         {
             warnings.Add(RefreshCookieCrossSite);
+        }
+
+        if (configuration.GetValue(StartupSecurityValidator.SealExistingOnStartupKey, false))
+        {
+            warnings.Add(AuditChainSealEnabled);
         }
 
         if (!string.Equals(configuration["Email:Provider"], "Smtp", StringComparison.OrdinalIgnoreCase))

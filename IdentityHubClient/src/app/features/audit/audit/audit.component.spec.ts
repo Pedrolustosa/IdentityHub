@@ -2,6 +2,7 @@ import { AuditLog } from '../../../core/models/audit.models';
 import { useTestEnvironment } from '../../../../testing/test-base';
 import {
   clickButton,
+  expectScrollRegion,
   render,
   respond,
   setupComponentTest,
@@ -72,6 +73,10 @@ describe('AuditComponent', () => {
     expect(element.querySelector('#audit-search')?.getAttribute('aria-describedby')).toBe(
       'audit-search-hint',
     );
+  });
+
+  it('table_CanBeScrolledWithTheKeyboard', () => {
+    expectScrollRegion(setup([log()]), 'audit.table');
   });
 
   it('details_OfAnUnsealedRecord_OmitTheHash', () => {

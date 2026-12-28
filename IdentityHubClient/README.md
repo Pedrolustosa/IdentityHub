@@ -26,7 +26,7 @@ Run them in `IdentityHubClient`:
 | `npm run build`             | Production build in `dist/`                                           |
 | `npm run e2e`               | Playwright end-to-end tests against the production build and the API  |
 
-CI runs `npm ci`, `lint`, `format:check`, `test:coverage` and `build`, then checks the coverage floors, then runs the end-to-end tests. See [Quality](../docs/qualidade.md) (in Portuguese).
+CI runs `npm ci`, `lint`, `format:check`, `test:coverage` and `build`, then checks the coverage floors, then runs the end-to-end tests. See [Quality](../docs/quality.md).
 
 ## End-to-end tests
 
@@ -44,7 +44,7 @@ npm run e2e
 - the API from the Release build, on `127.0.0.1:5099`, with a fresh SQLite database, keys and seeded Admin under `e2e/.tmp/`;
 - the production build in `dist/`, on `127.0.0.1:4300`, with the documented Content Security Policy and a `config.json` that points at that API.
 
-It does not touch the development database or `dist/`. Rebuild the client after changing it: the suite serves `dist/` as it is. Scenarios, debugging and rules: [Testes E2E](../docs/qualidade.md#testes-e2e) (in Portuguese).
+It does not touch the development database or `dist/`. Rebuild the client after changing it: the suite serves `dist/` as it is. Scenarios, debugging and rules: [E2E tests](../docs/quality.md#e2e-tests).
 
 ## Runtime configuration
 

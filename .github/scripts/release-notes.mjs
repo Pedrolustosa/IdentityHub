@@ -72,38 +72,38 @@ function list(items) {
 }
 
 export function renderBlock(changes) {
-  const lines = ["## Mudanças de contrato e de dados", ""];
+  const lines = ["## Contract and data changes", ""];
   if (!changes.previous) {
     lines.push(
-      "Primeira versão: não há tag anterior para comparar. Siga o roteiro completo de implantação.",
+      "First version: there is no previous tag to compare with. Follow the full deployment steps.",
     );
     return `${lines.join("\n")}\n`;
   }
-  lines.push(`Comparado com \`${changes.previous}\`.`, "");
+  lines.push(`Compared with \`${changes.previous}\`.`, "");
   lines.push(
     changes.openApiChanged
-      ? `- **Contrato da API:** o snapshot \`${OPENAPI_SNAPSHOT}\` mudou. Revise os clientes antes de implantar.`
-      : "- **Contrato da API:** sem mudança no snapshot do OpenAPI.",
+      ? `- **API contract:** the snapshot \`${OPENAPI_SNAPSHOT}\` changed. Review the clients before deploying.`
+      : "- **API contract:** no change in the OpenAPI snapshot.",
   );
   if (changes.migrations.length > 0) {
     lines.push(
-      `- **Migrations novas (${changes.migrations.length}):** aplicadas na subida. Faça o backup do banco antes.`,
+      `- **New migrations (${changes.migrations.length}):** applied at startup. Back up the database first.`,
       list(changes.migrations),
     );
   } else {
-    lines.push("- **Migrations:** nenhuma nova.");
+    lines.push("- **Migrations:** none added.");
   }
   if (changes.added.length > 0) {
     lines.push(
-      `- **Chaves novas em \`appsettings.json\` (${changes.added.length}):** confira o valor no ambiente.`,
+      `- **New keys in \`appsettings.json\` (${changes.added.length}):** check the value in the environment.`,
       list(changes.added),
     );
   } else {
-    lines.push("- **Chaves novas em `appsettings.json`:** nenhuma.");
+    lines.push("- **New keys in `appsettings.json`:** none.");
   }
   if (changes.removed.length > 0) {
     lines.push(
-      `- **Chaves removidas de \`appsettings.json\` (${changes.removed.length}):**`,
+      `- **Keys removed from \`appsettings.json\` (${changes.removed.length}):**`,
       list(changes.removed),
     );
   }

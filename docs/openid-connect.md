@@ -119,7 +119,7 @@ The `Oidc` section of `appsettings.json`:
 | `IdpSessionHours` | `8` | How long the provider session lasts |
 
 - If there are no keys, the API creates RSA 3072 keys on startup and reuses them on later runs, so issued tokens stay valid across restarts. If `keys.json` or a listed file is missing, the API does not start. The `keys/` folder is ignored by Git.
-- On Linux and macOS the key files are created with mode `0600`. On Windows, [restrict the folder with `icacls`](operacao.md#ambientes-e-configuração).
+- On Linux and macOS the key files are created with mode `0600`. On Windows, [restrict the folder with `icacls`](operations.md#environments-and-configuration).
 - After signing in, the client app opens a provider session in the `IdentityHub.Idp` cookie (HttpOnly; user id, sign-in time, token version `tv` and session id `sid`). On every use it is validated against the account status, the current `TokenVersion` and the IdentityHub session that opened it, so [ending that session ends the cookie](authentication.md#provider-session-and-relying-party-tokens). Neither API keys nor the 2FA challenge token can open it. The cookie needs the API and the client app on the same site with `SameSite=Lax`; on different sites, use `SameSite=None`, which requires HTTPS. Cookies issued before the `tv` and `sid` claims were added are rejected once after deploy.
 - A user who still has to change their password cannot sign in to other apps: `/connect/authorize` returns `access_denied` (`interaction_required` with `prompt=none`).
 - The provider requires HTTPS in every environment, and the `IdentityHub.Idp` cookie is always `Secure`.
@@ -133,4 +133,4 @@ The **OIDC apps** page lists the keys and, with the `oidc.clients.manage` permis
 - `GET /api/oidc/keys` (`oidc.clients.read`): id, type, dates and status of each key. Never the key itself.
 - `POST /api/oidc/keys/rotate` (`oidc.clients.manage`): creates new signing and encryption keys. Limited to 1 request per minute per user and recorded as `OidcKeysRotated`.
 
-If a key leaks, rotating is not enough: follow [the incident steps](operacao.md#chaves-oidc-vazadas) (in Portuguese).
+If a key leaks, rotating is not enough: follow [the incident steps](operations.md#leaked-oidc-keys).
