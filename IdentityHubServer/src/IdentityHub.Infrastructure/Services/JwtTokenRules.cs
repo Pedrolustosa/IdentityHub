@@ -34,9 +34,10 @@ public static class JwtTokenRules
             ValidateIssuerSigningKey = true,
             ValidIssuer = settings.Issuer,
             ValidAudience = settings.Audience,
+            ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
             TryAllIssuerSigningKeys = false,
             IssuerSigningKeyResolver = (_, _, keyId, _) =>
-                string.IsNullOrEmpty(keyId) ? keys : keys.Where(key => key.KeyId == keyId),
+                string.IsNullOrEmpty(keyId) ? [] : keys.Where(key => key.KeyId == keyId),
             NameClaimType = "name",
             RoleClaimType = "role",
             ClockSkew = TimeSpan.Zero

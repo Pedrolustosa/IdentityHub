@@ -35,6 +35,25 @@ export function totp(secret: Buffer, timeMs = Date.now(), digits = 6, stepSecond
   return hotp(secret, Math.floor(timeMs / 1000 / stepSeconds), digits);
 }
 
-export function secondsLeftInStep(timeMs = Date.now(), stepSeconds = 30): number {
-  return stepSeconds - ((timeMs / 1000) % stepSeconds);
+const STEP_MS = 30_000;
+const TOLERANCE_STEPS = 1;
+const lastSteps = new Map<string, number>();
+
+export async function unusedCode(secret: Buffer): Promise<string> {
+  const id = secret.toString('hex');
+  const step = Math.max(Math.floor(Date.now() / STEP_MS), (lastSteps.get(id) ?? 0) + 1);
+  lastSteps.set(id, step);
+  const wait = (step - TOLERANCE_STEPS) * STEP_MS - Date.now();
+  if (wait > 0) {
+    await new Promise((resolve) => setTimeout(resolve, wait + 100));
+  }
+  return hotp(secret, step);
+}
+
+export function wrongCode(secret: Buffer): string {
+  const step = Math.floor(Date.now() / STEP_MS);
+  const near = [-2, -1, 0, 1, 2, 3].map((offset) => hotp(secret, step + offset));
+  return ['000000', '111111', '222222', '333333', '444444', '555555', '666666'].find(
+    (code) => !near.includes(code),
+  )!;
 }

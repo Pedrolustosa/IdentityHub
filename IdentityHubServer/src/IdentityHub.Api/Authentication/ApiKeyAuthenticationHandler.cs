@@ -4,6 +4,7 @@ using IdentityHub.Api.Extensions;
 using IdentityHub.Application.Abstractions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
+using Microsoft.Net.Http.Headers;
 
 namespace IdentityHub.Api.Authentication;
 
@@ -77,5 +78,13 @@ public class ApiKeyAuthenticationHandler(
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, Scheme.Name, "name", "role"));
 
         return AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name));
+    }
+
+    protected override Task HandleChallengeAsync(AuthenticationProperties properties)
+    {
+        Response.StatusCode = StatusCodes.Status401Unauthorized;
+        Response.Headers.Append(HeaderNames.WWWAuthenticate, ApiKeyAuthenticationDefaults.Scheme);
+
+        return Task.CompletedTask;
     }
 }

@@ -132,7 +132,7 @@ public sealed class ApiKeyRevocationTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, enabled.StatusCode);
 
         using var regenerated = await ApiTestFactory.SendAsync(
-            client, HttpMethod.Post, "/api/two-factor/recovery-codes", new { code = AuditEndpointTests.Totp(sharedKey) },
+            client, HttpMethod.Post, "/api/two-factor/recovery-codes", new { code = AuditEndpointTests.Totp(sharedKey, 1) },
             token);
         Assert.Equal(HttpStatusCode.OK, regenerated.StatusCode);
         var code = (await ApiTestFactory.ReadAsync(regenerated)).GetProperty("recoveryCodes")

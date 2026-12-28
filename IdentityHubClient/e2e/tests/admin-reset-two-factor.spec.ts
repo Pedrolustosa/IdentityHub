@@ -3,15 +3,7 @@ import { bearer, newPassword, type Api, type TestUser } from '../support/api';
 import { t } from '../support/i18n';
 import { apiPath, expect, loginViaUi, signInPage, test } from '../support/fixtures';
 import { runInfo } from '../support/run';
-import { base32Decode, secondsLeftInStep, totp } from '../support/totp';
-
-async function currentCode(secret: Buffer): Promise<string> {
-  const left = secondsLeftInStep();
-  if (left < 2) {
-    await new Promise((resolve) => setTimeout(resolve, left * 1000 + 100));
-  }
-  return totp(secret);
-}
+import { base32Decode, unusedCode } from '../support/totp';
 
 async function enableTwoFactor(
   http: APIRequestContext,
@@ -30,7 +22,7 @@ async function enableTwoFactor(
   const secret = base32Decode(((await setup.json()) as { sharedKey: string }).sharedKey);
   const enabled = await http.post(apiPath('/api/two-factor/enable'), {
     headers: bearer(token),
-    data: { code: await currentCode(secret) },
+    data: { code: await unusedCode(secret) },
   });
   expect(enabled.status()).toBe(200);
 
@@ -71,7 +63,7 @@ test('the Admin resets the 2FA of a user who lost the authenticator', async ({
   await expect(userPage).toHaveURL(/\/login\/two-factor/);
   await userPage
     .getByRole('textbox', { name: t('auth.twoFactor.code') })
-    .fill(await currentCode(secret));
+    .fill(await unusedCode(secret));
   await userPage.getByRole('button', { name: t('auth.twoFactor.submit') }).click();
   await expect(userPage).toHaveURL(/\/profile$/);
   const keyBefore = await page.request.get(apiPath('/api/users/me'), {

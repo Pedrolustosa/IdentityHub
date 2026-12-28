@@ -107,6 +107,25 @@ public class TwoFactorLoginCommandHandlerTests : IDisposable
         Assert.Equal(ErrorCodes.InvalidChallenge, result.Code);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ChallengeOfAnOlderTokenVersion_AnswersLikeAnInvalidOne(bool active)
+    {
+        accountService.Setup(service => service.FindByIdAsync(user.Id))
+            .ReturnsAsync(user with { TokenVersion = user.TokenVersion + 1 });
+        accountService.Setup(service => service.IsActiveAsync(user.Id)).ReturnsAsync(active);
+
+        var invalid = await CreateHandler().HandleAsync(Command(challenge: "tampered-token"), CancellationToken.None);
+        var outdated = await CreateHandler().HandleAsync(Command(), CancellationToken.None);
+
+        Assert.Equal(ErrorCodes.InvalidChallenge, outdated.Code);
+        Assert.Equal((invalid.Kind, invalid.Code, invalid.Error), (outdated.Kind, outdated.Code, outdated.Error));
+        Assert.Empty(recorded);
+        twoFactorService.Verify(
+            service => service.VerifyAuthenticatorCodeAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+    }
+
     [Fact]
     public async Task RecoveryCode_WorksOnlyOnce()
     {

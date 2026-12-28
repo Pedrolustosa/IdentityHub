@@ -88,7 +88,10 @@ public sealed class AuditEndpointTests : IDisposable
         return await query(scope.ServiceProvider.GetRequiredService<AppDbContext>());
     }
 
-    internal static string Totp(string sharedKey)
+    internal static string Totp(string sharedKey, int stepOffset = 0) =>
+        Totp(sharedKey, DateTimeOffset.UtcNow.AddSeconds(30 * stepOffset));
+
+    internal static string Totp(string sharedKey, DateTimeOffset moment)
     {
         const string alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
         var bits = string.Concat(
@@ -97,7 +100,7 @@ public sealed class AuditEndpointTests : IDisposable
             .Select(index => Convert.ToByte(bits.Substring(index * 8, 8), 2))
             .ToArray();
         var counter = new byte[8];
-        BinaryPrimitives.WriteInt64BigEndian(counter, DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 30);
+        BinaryPrimitives.WriteInt64BigEndian(counter, moment.ToUnixTimeSeconds() / 30);
         var hash = HMACSHA1.HashData(key, counter);
         var value = BinaryPrimitives.ReadInt32BigEndian(hash.AsSpan(hash[^1] & 0xf)) & 0x7fffffff;
 
@@ -323,7 +326,7 @@ public sealed class AuditEndpointTests : IDisposable
 
         var sharedKey = (await SendAsync(HttpMethod.Post, "/api/two-factor/setup", user)).GetProperty("sharedKey").GetString()!;
         var first = await SendAsync(HttpMethod.Post, "/api/two-factor/enable", user, new { code = Totp(sharedKey) });
-        var second = await SendAsync(HttpMethod.Post, "/api/two-factor/recovery-codes", user, new { code = Totp(sharedKey) });
+        var second = await SendAsync(HttpMethod.Post, "/api/two-factor/recovery-codes", user, new { code = Totp(sharedKey, 1) });
         user = await RenewAsync(user);
         secrets.AddRange([sharedKey, .. Codes(first), .. Codes(second)]);
 

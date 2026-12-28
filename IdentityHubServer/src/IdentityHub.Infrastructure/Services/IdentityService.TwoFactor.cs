@@ -2,6 +2,8 @@ using IdentityHub.Application.Common;
 using IdentityHub.Application.Dtos;
 using IdentityHub.Domain.Enums;
 using IdentityHub.Infrastructure.Identity;
+using IdentityHub.Infrastructure.Security;
+using Microsoft.EntityFrameworkCore;
 
 namespace IdentityHub.Infrastructure.Services;
 
@@ -64,6 +66,7 @@ public partial class IdentityService
         }
 
         await userManager.ResetAuthenticatorKeyAsync(user);
+        await ClearTwoFactorLastStepAsync(userId);
         var key = await userManager.GetAuthenticatorKeyAsync(user);
 
         if (string.IsNullOrEmpty(key))
@@ -87,23 +90,19 @@ public partial class IdentityService
             return false;
         }
 
-        if (await userManager.VerifyTwoFactorTokenAsync(
-            user, userManager.Options.Tokens.AuthenticatorTokenProvider, code.Trim()))
-        {
-            return true;
-        }
-
         var stored = await userManager.GetAuthenticationTokenAsync(
             user, ProtectedUserStore.InternalLoginProvider, ProtectedUserStore.AuthenticatorKeyName);
 
-        if (!totpKeys.TryReveal(stored, out _))
+        if (!totpKeys.TryReveal(stored, out var key))
         {
             await audit.TryRecordAsync(
                 new AuditEntry(AuditAction.TotpKeyUnreadable, userId, null, null, null, null, null, null, false),
                 CancellationToken.None);
+            return false;
         }
 
-        return false;
+        return TotpValidator.FindStep(key, code.Trim(), timeProvider.GetUtcNow()) is { } step
+            && await TryConsumeStepAsync(userId, step);
     }
 
     public async Task<IReadOnlyList<string>?> EnableTwoFactorAsync(string userId)
@@ -137,6 +136,7 @@ public partial class IdentityService
         }
 
         await userManager.ResetAuthenticatorKeyAsync(user);
+        await ClearTwoFactorLastStepAsync(userId);
         return true;
     }
 
@@ -158,6 +158,20 @@ public partial class IdentityService
         var redeemed = await userManager.RedeemTwoFactorRecoveryCodeAsync(user, code.Trim());
         return redeemed.Succeeded;
     }
+
+    private async Task<bool> TryConsumeStepAsync(string userId, long step)
+    {
+        var consumed = await context.Users
+            .Where(user => user.Id == userId && (user.TwoFactorLastStep == null || user.TwoFactorLastStep < step))
+            .ExecuteUpdateAsync(setters => setters.SetProperty(user => user.TwoFactorLastStep, step));
+
+        return consumed == 1;
+    }
+
+    private Task ClearTwoFactorLastStepAsync(string userId) =>
+        context.Users
+            .Where(user => user.Id == userId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(user => user.TwoFactorLastStep, (long?)null));
 
     private async Task<IReadOnlyList<string>?> GenerateCodesAsync(ApplicationUser user)
     {

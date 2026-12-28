@@ -400,7 +400,8 @@ public sealed class SessionRevocationTests : IDisposable
         var legacy = new JwtSecurityTokenHandler().WriteToken(new JwtSecurityToken(
             jwt.Issuer, jwt.Audience, claims, expires: DateTime.UtcNow.AddMinutes(5),
             signingCredentials: new SigningCredentials(
-                new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Key)), SecurityAlgorithms.HmacSha256)));
+                new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Key)) { KeyId = jwt.KeyId },
+                SecurityAlgorithms.HmacSha256)));
 
         await RejectedAsync(legacy, "token_outdated");
         await AcceptedAsync(await RenewAsync(tokens));

@@ -47,8 +47,9 @@ internal static class TestData
                     plaintext);
             });
 
-        tokens.Setup(service => service.CreateChallengeToken(It.IsAny<string>())).Returns(ChallengeToken);
-        tokens.Setup(service => service.ValidateChallengeToken(ChallengeToken)).Returns("user-1");
+        tokens.Setup(service => service.CreateChallengeToken(It.IsAny<string>(), It.IsAny<int>())).Returns(ChallengeToken);
+        tokens.Setup(service => service.ValidateChallengeToken(ChallengeToken))
+            .Returns(new ChallengeTokenPayload("user-1", User().TokenVersion));
 
         return tokens;
     }

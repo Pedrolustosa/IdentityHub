@@ -1,6 +1,7 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
+using IdentityHub.Application.Abstractions;
 using IdentityHub.Infrastructure.Services;
 using IdentityHub.Infrastructure.Settings;
 using Microsoft.Extensions.Options;
@@ -28,7 +29,7 @@ public class TokenServiceTests
     private static string CreateToken(IEnumerable<Claim> claims, DateTime notBefore, DateTime expires, string key)
     {
         var credentials = new SigningCredentials(
-            new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key)), SecurityAlgorithms.HmacSha256);
+            new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key)) { KeyId = Settings.KeyId }, SecurityAlgorithms.HmacSha256);
 
         return new JwtSecurityTokenHandler().WriteToken(new JwtSecurityToken(
             Settings.Issuer, Settings.Audience, claims, notBefore, expires, credentials));
@@ -37,17 +38,18 @@ public class TokenServiceTests
     [Fact]
     public void ChallengeToken_ValidatesAsChallenge()
     {
-        var token = service.CreateChallengeToken("user-1");
+        var token = service.CreateChallengeToken("user-1", 3);
 
-        Assert.Equal("user-1", service.ValidateChallengeToken(token));
+        Assert.Equal(new ChallengeTokenPayload("user-1", 3), service.ValidateChallengeToken(token));
     }
 
     [Fact]
     public void ChallengeToken_HasNoRolesAndExpiresInFiveMinutes()
     {
-        var token = new JwtSecurityTokenHandler().ReadJwtToken(service.CreateChallengeToken("user-1"));
+        var token = new JwtSecurityTokenHandler().ReadJwtToken(service.CreateChallengeToken("user-1", 3));
 
-        Assert.DoesNotContain(token.Claims, claim => claim.Type is "role" or "email" or "sid" or "tv");
+        Assert.DoesNotContain(token.Claims, claim => claim.Type is "role" or "email" or "sid");
+        Assert.Equal("3", token.Claims.Single(claim => claim.Type == "tv").Value);
         Assert.Equal("two_factor", token.Claims.Single(claim => claim.Type == "purpose").Value);
         Assert.InRange(token.ValidTo - DateTime.UtcNow, TimeSpan.FromMinutes(4), TimeSpan.FromMinutes(5));
     }
@@ -55,7 +57,7 @@ public class TokenServiceTests
     [Fact]
     public void ChallengeToken_IsNotAcceptedAsAccessToken()
     {
-        var principal = Validate(service.CreateChallengeToken("user-1"));
+        var principal = Validate(service.CreateChallengeToken("user-1", 3));
 
         Assert.False(JwtTokenRules.IsAccessToken(principal));
     }
@@ -83,7 +85,7 @@ public class TokenServiceTests
     [Fact]
     public void TamperedChallenge_IsRejected()
     {
-        var token = service.CreateChallengeToken("user-1");
+        var token = service.CreateChallengeToken("user-1", 3);
         var tampered = token[..^4] + (token.EndsWith("AAAA") ? "BBBB" : "AAAA");
 
         Assert.Null(service.ValidateChallengeToken(tampered));
@@ -91,10 +93,57 @@ public class TokenServiceTests
     }
 
     [Fact]
+    public void ChallengeWithATamperedTokenVersion_IsRejected()
+    {
+        var token = service.CreateChallengeToken("user-1", 3);
+
+        Assert.NotNull(service.ValidateChallengeToken(TestTokens.WithPayload(token, _ => { })));
+        Assert.Null(service.ValidateChallengeToken(TestTokens.WithPayload(token, payload => payload["tv"] = 4)));
+        Assert.Null(service.ValidateChallengeToken(TestTokens.WithPayload(token, payload => payload.Remove("tv"))));
+    }
+
+    [Theory]
+    [InlineData("3", true)]
+    [InlineData(null, false)]
+    [InlineData("", false)]
+    [InlineData("-3", false)]
+    [InlineData("3.0", false)]
+    [InlineData("abc", false)]
+    [InlineData("99999999999", false)]
+    public void SignedChallenge_NeedsAValidTokenVersion(string? tokenVersion, bool valid)
+    {
+        List<Claim> claims = [new Claim("sub", "user-1"), new Claim("purpose", "two_factor")];
+
+        if (tokenVersion is not null)
+        {
+            claims.Add(new Claim("tv", tokenVersion));
+        }
+
+        var token = CreateToken(claims, DateTime.UtcNow, DateTime.UtcNow.AddMinutes(5), Settings.Key);
+
+        Assert.Equal(valid ? new ChallengeTokenPayload("user-1", 3) : null, service.ValidateChallengeToken(token));
+    }
+
+    [Theory]
+    [InlineData(SecurityAlgorithms.HmacSha256, "k1", true)]
+    [InlineData(SecurityAlgorithms.HmacSha256, null, false)]
+    [InlineData(SecurityAlgorithms.HmacSha256, "k9", false)]
+    [InlineData(SecurityAlgorithms.HmacSha512, "k1", false)]
+    [InlineData(SecurityAlgorithms.None, "k1", false)]
+    public void Challenge_FollowsTheSameAlgorithmAndKeyIdRules(string algorithm, string? keyId, bool valid)
+    {
+        var settings = Rotated("k1", TestSecrets.NewJwtKey() + TestSecrets.NewJwtKey());
+        var signer = new TokenService(Options.Create(settings));
+        var token = TestTokens.Forge(signer.CreateChallengeToken("user-1", 3), algorithm, keyId, settings.Key);
+
+        Assert.Equal(valid, signer.ValidateChallengeToken(token) is not null);
+    }
+
+    [Fact]
     public void ChallengeSignedWithAnotherKey_IsRejected()
     {
         var token = CreateToken(
-            [new Claim("sub", "user-1"), new Claim("purpose", "two_factor")],
+            [new Claim("sub", "user-1"), new Claim("purpose", "two_factor"), new Claim("tv", "3")],
             DateTime.UtcNow, DateTime.UtcNow.AddMinutes(5), "Another-Key-0123456789-0123456789-0123456789");
 
         Assert.Null(service.ValidateChallengeToken(token));
@@ -138,7 +187,7 @@ public class TokenServiceTests
 
         foreach (var token in new[]
                  {
-                     rotated.CreateAccessToken(TestData.User(), Guid.NewGuid()).Token, rotated.CreateChallengeToken("user-1")
+                     rotated.CreateAccessToken(TestData.User(), Guid.NewGuid()).Token, rotated.CreateChallengeToken("user-1", 3)
                  })
         {
             Assert.Equal("k2", new JwtSecurityTokenHandler().ReadJwtToken(token).Header.Kid);
@@ -152,10 +201,10 @@ public class TokenServiceTests
         var during = Rotated("k2", newKey, ("k1", Settings.Key));
         var after = Rotated("k2", newKey);
         var access = service.CreateAccessToken(TestData.User(), Guid.NewGuid()).Token;
-        var challenge = service.CreateChallengeToken("user-1");
+        var challenge = service.CreateChallengeToken("user-1", 3);
 
         Assert.True(IsValid(access, during));
-        Assert.Equal("user-1", new TokenService(Options.Create(during)).ValidateChallengeToken(challenge));
+        Assert.Equal(new ChallengeTokenPayload("user-1", 3), new TokenService(Options.Create(during)).ValidateChallengeToken(challenge));
         Assert.False(IsValid(access, after));
         Assert.Null(new TokenService(Options.Create(after)).ValidateChallengeToken(challenge));
     }
@@ -173,13 +222,15 @@ public class TokenServiceTests
     }
 
     [Fact]
-    public void TokenWithoutKeyId_IsCheckedAgainstTheActiveAndThePreviousKeys()
+    public void TokenWithoutKeyId_IsRejectedEvenWithAValidKey()
     {
         var newKey = TestSecrets.NewJwtKey();
         var settings = Rotated("k2", newKey, ("k1", Settings.Key));
 
-        Assert.True(IsValid(SignedWith(newKey, null), settings));
-        Assert.True(IsValid(SignedWith(Settings.Key, null), settings));
+        Assert.True(IsValid(SignedWith(newKey, "k2"), settings));
+        Assert.True(IsValid(SignedWith(Settings.Key, "k1"), settings));
+        Assert.False(IsValid(SignedWith(newKey, null), settings));
+        Assert.False(IsValid(SignedWith(Settings.Key, null), settings));
         Assert.False(IsValid(SignedWith(TestSecrets.NewJwtKey(), null), settings));
     }
 
@@ -187,7 +238,7 @@ public class TokenServiceTests
     public void ExpiredChallenge_IsRejected()
     {
         var token = CreateToken(
-            [new Claim("sub", "user-1"), new Claim("purpose", "two_factor")],
+            [new Claim("sub", "user-1"), new Claim("purpose", "two_factor"), new Claim("tv", "3")],
             DateTime.UtcNow.AddMinutes(-10), DateTime.UtcNow.AddMinutes(-5), Settings.Key);
 
         Assert.Null(service.ValidateChallengeToken(token));

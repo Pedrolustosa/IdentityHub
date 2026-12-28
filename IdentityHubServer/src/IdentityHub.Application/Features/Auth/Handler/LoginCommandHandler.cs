@@ -81,7 +81,9 @@ public class LoginCommandHandler(
 
         if (user.TwoFactorEnabled)
         {
-            return (Result<LoginResult>.Success(LoginResult.TwoFactorRequired(tokens.CreateChallengeToken(user.Id))),
+            var challenge = tokens.CreateChallengeToken(user.Id, user.TokenVersion);
+
+            return (Result<LoginResult>.Success(LoginResult.TwoFactorRequired(challenge)),
                 LoginOutcome.TwoFactorRequired);
         }
 

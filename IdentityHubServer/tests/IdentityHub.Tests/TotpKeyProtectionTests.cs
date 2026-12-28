@@ -89,9 +89,15 @@ public sealed class TotpKeyProtectionTests : IDisposable
             .SingleAsync());
 
     private Task<int> StoreRawKeyAsync(string userId, string value) =>
-        WithContextAsync(context => context.UserTokens
-            .Where(token => token.UserId == userId && token.Name == ProtectedUserStore.AuthenticatorKeyName)
-            .ExecuteUpdateAsync(setters => setters.SetProperty(token => token.Value, value)));
+        WithContextAsync(async context =>
+        {
+            await context.Users.Where(user => user.Id == userId)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(user => user.TwoFactorLastStep, (long?)null));
+
+            return await context.UserTokens
+                .Where(token => token.UserId == userId && token.Name == ProtectedUserStore.AuthenticatorKeyName)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(token => token.Value, value));
+        });
 
     private static string Compact(string sharedKey) => sharedKey.Replace(" ", "").ToUpperInvariant();
 
@@ -138,7 +144,7 @@ public sealed class TotpKeyProtectionTests : IDisposable
         var challenge = await ChallengeAsync();
         var signedIn = await PostAsync(
             "/api/auth/login/two-factor", null,
-            new { challengeToken = challenge, code = AuditEndpointTests.Totp(sharedKey) }, HttpStatusCode.OK);
+            new { challengeToken = challenge, code = AuditEndpointTests.Totp(sharedKey, 1) }, HttpStatusCode.OK);
 
         Assert.False(string.IsNullOrEmpty(signedIn.GetProperty("accessToken").GetString()));
         AssertNoSecretInLogs(Compact(sharedKey));
@@ -175,7 +181,7 @@ public sealed class TotpKeyProtectionTests : IDisposable
         var challenge = await ChallengeAsync();
         await PostAsync(
             "/api/auth/login/two-factor", null,
-            new { challengeToken = challenge, code = AuditEndpointTests.Totp(LegacyKey) }, HttpStatusCode.OK);
+            new { challengeToken = challenge, code = AuditEndpointTests.Totp(LegacyKey, 1) }, HttpStatusCode.OK);
         AssertNoSecretInLogs(LegacyKey);
     }
 

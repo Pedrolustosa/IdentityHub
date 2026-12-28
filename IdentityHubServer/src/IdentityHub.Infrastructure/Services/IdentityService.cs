@@ -21,7 +21,8 @@ public partial class IdentityService(
     PasswordDecoy decoy,
     ILoginThrottle throttle,
     TotpKeyCipher totpKeys,
-    IAuthMetrics metrics)
+    IAuthMetrics metrics,
+    TimeProvider timeProvider)
     : IAccountService, IRoleService, IProfileService, ICredentialService, ITwoFactorService, IUserProvisioningService
 {
     internal static readonly DateTimeOffset DeactivatedUntil = DateTimeOffset.MaxValue;
