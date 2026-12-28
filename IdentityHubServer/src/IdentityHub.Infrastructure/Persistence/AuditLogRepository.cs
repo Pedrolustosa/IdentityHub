@@ -1,4 +1,5 @@
 using IdentityHub.Application.Abstractions;
+using IdentityHub.Application.Common;
 using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Responses;
 using IdentityHub.Domain.Enums;
@@ -60,7 +61,7 @@ public class AuditLogRepository(AppDbContext context) : IAuditLogRepository
         var logs = await query
             .OrderByDescending(log => log.OccurredAt)
             .ThenByDescending(log => log.Sequence)
-            .Skip((page - 1) * pageSize)
+            .Skip(Paging.Offset(page, pageSize))
             .Take(pageSize)
             .ToListAsync(cancellationToken);
 

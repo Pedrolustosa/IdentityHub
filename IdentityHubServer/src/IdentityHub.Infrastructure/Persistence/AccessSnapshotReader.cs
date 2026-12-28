@@ -1,4 +1,5 @@
 using IdentityHub.Application.Abstractions;
+using IdentityHub.Application.Common;
 using IdentityHub.Application.Common.Access;
 using IdentityHub.Application.Responses;
 using IdentityHub.Domain.Enums;
@@ -137,7 +138,7 @@ public class AccessSnapshotReader(
             .OrderBy(user => user.FullName)
             .ThenBy(user => user.Email)
             .ThenBy(user => user.Id)
-            .Skip((page - 1) * pageSize)
+            .Skip(Paging.Offset(page, pageSize))
             .Take(pageSize)
             .Select(user => user.Id)
             .ToListAsync(cancellationToken);

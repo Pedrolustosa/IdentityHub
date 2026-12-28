@@ -1,0 +1,10 @@
+# RFC 6238 test vector for the authenticator code, public by design.
+f3e26a8a332b599c736eac36208222bdcb3dda41:IdentityHubServer/tests/IdentityHub.Tests/TotpValidatorTests.cs:generic-api-key:11
+# Diagnostic line expected by a test, not a token.
+4448b7dd731d8f135436ec176d68182132a6e4d1:IdentityHubClient/e2e/support/api-diagnostic.test.mjs:generic-api-key:33
+# Invalid email confirmation token, made up for a test.
+f565a5b417b28d617513f33ff5a61b358611d4a2:IdentityHubServer/tests/IdentityHub.Tests/EmailConfirmationTests.cs:generic-api-key:276
+# Placeholder in a curl example of the README.
+13e493df8626533e2c828cfb91e3aa5c07a9da7a:README.md:curl-auth-header:421
+# Placeholder in a curl example of the README.
+9e9416d6fe9457c47501393d38611b8b3d6af846:README.md:curl-auth-header:258

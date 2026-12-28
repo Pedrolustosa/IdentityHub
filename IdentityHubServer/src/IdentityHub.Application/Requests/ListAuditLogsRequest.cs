@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using IdentityHub.Application.Common;
 using IdentityHub.Domain.Enums;
 
 namespace IdentityHub.Application.Requests;
@@ -9,7 +10,7 @@ public record ListAuditLogsRequest(
     bool? Succeeded = null,
     DateTime? From = null,
     DateTime? To = null,
-    [Range(1, int.MaxValue)] int Page = 1,
+    [Range(1, Paging.MaxPage)] int Page = 1,
     [Range(1, 100)] int PageSize = 20) : IValidatableObject
 {
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)

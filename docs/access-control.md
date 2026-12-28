@@ -32,7 +32,7 @@ Every change, including blocked attempts, is recorded in the [audit log](adminis
 
 | Endpoint | Purpose |
 |---|---|
-| `GET /api/users` | Paged list. Query parameters: `search`, `role` (any existing role name, case-insensitive; unknown names return `400` with `invalid_role`), `isActive`, `page`, `pageSize` (1–50) |
+| `GET /api/users` | Paged list. Query parameters: `search`, `role` (any existing role name, case-insensitive; unknown names return `400` with `invalid_role`), `isActive`, `page` (1–100000), `pageSize` (1–50) |
 | `POST /api/users` | Creates an account with a temporary password (`fullName`, `email`, `phoneNumber`, `password`, `roles`); answers `201` with the list item |
 | `DELETE /api/users/{id}/two-factor` | Resets the 2FA of another user (`{ "password": "<your password>" }`); answers `204` |
 | `PATCH /api/users/{id}/status` | Activates or deactivates a user (`{ "isActive": false }`) |

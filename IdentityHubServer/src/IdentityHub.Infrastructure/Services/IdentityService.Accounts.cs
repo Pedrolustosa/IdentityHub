@@ -49,7 +49,7 @@ public partial class IdentityService
         var users = await query
             .OrderBy(user => user.FullName)
             .ThenBy(user => user.Id)
-            .Skip((page - 1) * pageSize)
+            .Skip(Paging.Offset(page, pageSize))
             .Take(pageSize)
             .ToListAsync(cancellationToken);
 

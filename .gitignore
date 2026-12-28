@@ -66,6 +66,7 @@ appsettings.*.local.json
 secrets.json
 *.pfx
 *.p12
+*.pem
 
 # Logs and temp files
 *.log
