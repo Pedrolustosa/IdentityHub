@@ -708,6 +708,8 @@
       "role_not_requestable": "Esta role não pode ser solicitada temporariamente.",
       "password_unchanged": "A nova senha deve ser diferente da atual.",
       "concurrent_update": "A conta foi alterada por outra operação. Tente de novo.",
+      "request_too_large": "O envio é grande demais. Reduza o tamanho e tente de novo.",
+      "upstream_unavailable": "O serviço está indisponível no momento. Tente de novo em instantes.",
       "invalid_confirmation_token": "Este link de confirmação é inválido ou expirou."
     },
     "emailNotConfirmed": "Confirme o seu e-mail antes de entrar. Procure o link que enviamos para a sua caixa de entrada.",

@@ -47,6 +47,16 @@ describe.each(['pt', 'en'] as const)('getErrorMessage in %s', (language) => {
   });
 
   it.each([
+    [413, 'request_too_large'],
+    [502, 'upstream_unavailable'],
+    [503, 'upstream_unavailable'],
+    [504, 'upstream_unavailable'],
+  ])('proxyStatus %i_WithCode %s_ShowsItsOwnText', (status, code) => {
+    expect(codes[code]).toBeTruthy();
+    expect(message(httpError(status, { code }))).toBe(codes[code]);
+  });
+
+  it.each([
     [401, 'authentication_required', 'unauthorized'],
     [401, 'invalid_credentials', 'unauthorized'],
     [401, 'invalid_refresh_token', 'unauthorized'],

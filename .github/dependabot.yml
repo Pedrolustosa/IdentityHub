@@ -43,6 +43,28 @@ updates:
       - dependency-name: typescript
         update-types: [version-update:semver-major, version-update:semver-minor]
 
+  - package-ecosystem: docker
+    directory: /IdentityHubServer
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore(deps)
+    ignore:
+      - dependency-name: 'dotnet/*'
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: docker
+    directory: /IdentityHubClient
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore(deps)
+    ignore:
+      - dependency-name: 'node'
+        update-types: [version-update:semver-major]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

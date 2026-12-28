@@ -37,6 +37,7 @@ HTTPS, production rules, reverse proxies, probes and how releases are cut and in
 | `IDENTITYHUB_ADMIN_EMAIL` | Yes | Email of the first Admin |
 | `IDENTITYHUB_ADMIN_PASSWORD` | Yes | Its initial password: 8 or more characters, with an uppercase letter, a lowercase letter and a digit |
 | `IDENTITYHUB_PORT` | No | Port on `127.0.0.1`. Default `8080` |
+| `IDENTITYHUB_PUBLIC_REGISTRATION` | No | `true` lets anyone who opens the page create an account. Default `false` |
 
 Export them in the shell, or put them in a `.env` file next to `compose.yaml` (ignored by Git; never commit it). Every `docker compose` command needs the required ones, including `logs` and `down`, so the file is the practical choice. Keep the same JWT key between starts. The Admin variables are used only while the database has no Admin.
 
@@ -86,6 +87,9 @@ The archive holds private keys and personal data: protect it.
 - **OpenID Connect does not work.** The provider rejects plain HTTP, so applications cannot sign in through this stack.
 - **Not for production.** There is no TLS, the data protection keys are stored unencrypted and no backup is scheduled. For a real installation, follow [Production](#production).
 - **One API container.** Do not scale it ([why](administration.md#retention-and-limitations)).
+- **Public registration is closed.** The Admin creates the accounts; set `IDENTITYHUB_PUBLIC_REGISTRATION=true` to open it. The API still runs as `Development`, so Swagger is published and password reset links are written to the log.
+- **Fixed network.** The API trusts `X-Forwarded-For` only from nginx, at `10.213.47.10`. If `10.213.47.0/24` is already in use on your machine, change the subnet, the range and both addresses in `compose.yaml`. If the project's network already exists from an earlier version, run `docker compose down` (without `-v`) once before starting.
+- **Restart loop.** If the API container keeps restarting, for example because a migration fails, read `docker compose logs api` and stop it with `docker compose stop api`.
 
 ## HTTPS
 

@@ -192,7 +192,7 @@ The security workflow runs CodeQL, dependency review and secret scanning (gitlea
 
 Measured on 2026-12-22 on this version:
 - server: 1496 tests, with 84.97% line and 86.10% branch coverage (floors of 82% and 80%);
-- client: 696 tests, with 80.28% line and 78.63% branch coverage (floors of 78% and 76%);
+- client: 708 tests, with 80.28% line and 78.63% branch coverage (floors of 78% and 76%);
 - E2E: 62 scenarios.
 
 The project went through four rounds of technical audit and a final verification, with probes against a local instance and deliberate mutations to prove the tests catch the regression. The last round closed with no critical, high, medium or low finding open, only three informational notes. That means there is no known defect of those severities, not that there is no risk (see [Security at a glance](#security-at-a-glance)). How to run each check is in [Quality](docs/qualidade.md).

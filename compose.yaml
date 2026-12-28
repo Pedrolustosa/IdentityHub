@@ -15,10 +15,10 @@ services:
       Cors__Origins__0: http://localhost:${IDENTITYHUB_PORT:-8080}
       App__ClientBaseUrl: http://localhost:${IDENTITYHUB_PORT:-8080}
       Oidc__LoginUiUrl: http://localhost:${IDENTITYHUB_PORT:-8080}
-      # Trusts nginx. Safe because the API port is not published.
-      ForwardedHeaders__KnownNetworks__0: 10.0.0.0/8
-      ForwardedHeaders__KnownNetworks__1: 172.16.0.0/12
-      ForwardedHeaders__KnownNetworks__2: 192.168.0.0/16
+      # Development opens public registration unless told otherwise.
+      Registration__PublicEnabled: ${IDENTITYHUB_PUBLIC_REGISTRATION:-false}
+      # Trusts only nginx, at the fixed address of the client service.
+      ForwardedHeaders__KnownProxies__0: 10.213.47.10
     volumes:
       - db:/data/db
       - keys:/data/keys
@@ -49,6 +49,17 @@ services:
       interval: 10s
       timeout: 5s
       retries: 3
+    networks:
+      default:
+        ipv4_address: 10.213.47.10
+
+networks:
+  default:
+    ipam:
+      config:
+        # Other containers get addresses from ip_range, never the one the API trusts.
+        - subnet: 10.213.47.0/24
+          ip_range: 10.213.47.128/25
 
 volumes:
   db:
