@@ -89,6 +89,8 @@ Investigate who had write access to the database file and restore a [backup](ope
 ### Retention and limitations
 
 - **Every entry is kept.** There is no endpoint to edit, delete or purge the audit log. Any future purge must be an explicit administrative procedure that records its cut-off point.
+- **Personal data has no retention period.** Entries keep the email, IP address and user agent of the people involved, indefinitely.
+- **Accounts cannot be deleted or exported.** An Admin can only deactivate an account, which keeps all of its data. Today, a request to erase or export someone's data means working by hand in the database. Changing or removing audit entries also makes the integrity check fail, and existing backups still hold the data. Before opening registration to the public, define and test how you will anonymize an account.
 - **One API instance.** Entries are ordered by a lock inside the process. Running several instances needs a lock in the database first; until then, a unique index only prevents two entries from sharing a sequence number.
 - **The same rule covers access requests.** Checking the open requests and the pending limit and creating the new one happen under a lock per requester, also inside the process. With several instances, a unique index still allows only one open request per person and role, but `MaxPendingPerUser` could be exceeded.
 - **Entries from versions before the chain** are sealed on the first start after the upgrade, only when no entry in the table has a hash yet. Changes are detected only from that moment on.

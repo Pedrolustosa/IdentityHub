@@ -311,3 +311,48 @@ jobs:
       - name: Remove the stack
         if: always()
         run: docker compose down -v
+
+  docs:
+    if: github.workflow == 'CI'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ^24.15.0
+
+      - name: Check links, anchors and the CSP of the examples
+        run: node .github/scripts/check-docs.mjs
+
+      - name: Check the nginx example
+        run: |
+          certificates="$RUNNER_TEMP/certificates"
+          mkdir -p "$certificates"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=app.example.test \
+            -keyout "$certificates/app.key" -out "$certificates/app.crt"
+          docker run --rm \
+            -v "$PWD/docs/examples/nginx.conf:/etc/nginx/conf.d/default.conf:ro" \
+            -v "$certificates:/etc/ssl/identityhub:ro" \
+            nginx:stable-alpine nginx -t
+
+      - name: Check the Caddy example
+        run: >-
+          docker run --rm -v "$PWD/docs/examples/Caddyfile:/etc/caddy/Caddyfile:ro"
+          caddy:2 caddy validate --config /etc/caddy/Caddyfile
+
+      - name: Check the IIS example
+        run: |
+          python3 - <<'PYTHON'
+          import xml.etree.ElementTree as ET
+
+          root = ET.parse("docs/examples/web.config").getroot()
+          assert root.tag == "configuration"
+          assert len(root.findall("location")) == len(root.findall(".//location")) == 2
+          PYTHON

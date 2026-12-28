@@ -64,7 +64,10 @@ No email is sent (`Email__Provider=Log`). Password reset links appear in `docker
 
 `docker compose down` keeps the volumes. **`docker compose down -v` deletes them, and all data with them.**
 
-The database and the keys are backed up and restored **together** ([why](#data-protection-keys)). With the API stopped, save all three volumes to one archive outside the repository:
+The database and the keys are backed up and restored **together** ([why](#data-protection-keys)). With the API stopped, save all three volumes to one archive outside the repository.
+
+> [!WARNING]
+> **Run these commands in bash** (Linux, macOS, WSL or Git Bash), not in Windows PowerShell 5.1 or `cmd`. PowerShell 5.1 re-encodes what goes through `>` and corrupts the archive without an error. In Git Bash, run `export MSYS_NO_PATHCONV=1` first, or it turns `/data` into a Windows path.
 
 ```bash
 docker compose stop api
@@ -72,7 +75,15 @@ docker compose run --rm --no-deps -T --entrypoint tar api -C /data -cf - . > ../
 docker compose start api
 ```
 
-To restore, start from empty volumes. The first command **deletes the current data**:
+**Check the archive** right after the backup, and again before a restore:
+
+```bash
+tar -tf ../identityhub-data.tar | head
+```
+
+It must list folders such as `./db/`, `./keys/` and `./uploads/`. If it prints an error or nothing, the archive is useless: make the backup again and do not go on.
+
+To restore, start from empty volumes. The first command **deletes the current data**, so run it only after the check above:
 
 ```bash
 docker compose down -v
@@ -215,7 +226,7 @@ default-src 'self';
 script-src 'self';
 style-src 'self' 'unsafe-inline';
 connect-src 'self' <API_ORIGIN>;
-img-src 'self' data: <API_ORIGIN>;
+img-src 'self' data: blob: <API_ORIGIN>;
 font-src 'self';
 frame-ancestors 'none';
 base-uri 'self';
@@ -223,113 +234,25 @@ object-src 'none';
 form-action 'self'
 ```
 
-`style-src 'unsafe-inline'` is required because Angular injects component styles at runtime. The production build sets `optimization.styles.inlineCritical` to `false` so the critical-CSS inliner does not add an inline event handler on `<link>`; `ngCspNonce` was not adopted because static hosting would need a dynamic nonce per response. Validate this policy in a real browser before production; it was not browser-validated in the automation environment that applied this change.
+`style-src 'unsafe-inline'` is required because Angular injects component styles at runtime. The production build sets `optimization.styles.inlineCritical` to `false` so the critical-CSS inliner does not add an inline event handler on `<link>`; `ngCspNonce` was not adopted because static hosting would need a dynamic nonce per response. `img-src` needs `blob:` because the client downloads avatars with the access token and shows them from memory. The E2E suite serves the production build with this policy in Chromium; still check it in a real browser on your own server before production.
 
-### nginx
+### Server examples
 
-```nginx
-server {
-  listen 443 ssl;
-  server_name app.example.test;
-  root /var/www/identityhub-client;
-  # add_header Strict-Transport-Security "max-age=15552000" always;
-  add_header X-Content-Type-Options nosniff always;
-  add_header Referrer-Policy no-referrer always;
-  add_header Permissions-Policy "accelerometer=(),camera=(),geolocation=(),microphone=(),payment=(),usb=()" always;
-  add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.example.test; img-src 'self' data: https://api.example.test; font-src 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'" always;
+Ready-to-adapt files for a client on `https://app.example.test` and an API on another origin, `https://api.example.test`. Replace the host names, the paths and, on nginx, the certificate. If `apiUrl` is empty, remove the API origin from the CSP and add the [proxy rules](#same-origin-with-reverse-proxy).
 
-  location = /config.json {
-    add_header Cache-Control "no-store" always;
-    try_files $uri =404;
-  }
+| Server | File | Checked by CI |
+|---|---|---|
+| nginx | [`examples/nginx.conf`](examples/nginx.conf) | Accepted by `nginx -t` |
+| Caddy | [`examples/Caddyfile`](examples/Caddyfile) | Accepted by `caddy validate` |
+| IIS | [`examples/web.config`](examples/web.config) | Only that it is valid XML. **Not tested on a real IIS server** |
 
-  location = /index.html {
-    add_header Cache-Control "no-store" always;
-    try_files $uri =404;
-  }
+CI also checks that the three send the same CSP as the [baseline](#csp-baseline). All of them follow the same rules:
 
-  location / {
-    try_files $uri $uri/ /index.html;
-  }
+- Every response carries the security headers, including `config.json` and the Angular routes, which are answered with `index.html`.
+- `Cache-Control` is `no-store` for `config.json` and `index.html`, one year and `immutable` for the hashed files (`main-`, `chunk-` and `styles-`), and `no-cache` for the rest.
+- `Strict-Transport-Security` is left out on purpose: browsers remember it, so add it only once HTTPS works on that host.
 
-  location ~* \.[0-9a-f]{8,}\.(js|css|woff2?)$ {
-    expires 1y;
-    add_header Cache-Control "public, immutable";
-  }
-}
-```
-
-### Caddy
-
-```caddy
-app.example.test {
-  root * /var/www/identityhub-client
-  encode gzip
-  header {
-    X-Content-Type-Options nosniff
-    Referrer-Policy no-referrer
-    Permissions-Policy "accelerometer=(),camera=(),geolocation=(),microphone=(),payment=(),usb=()"
-    Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.example.test; img-src 'self' data: https://api.example.test; font-src 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'"
-  }
-  @noStore path /config.json /index.html
-  header @noStore Cache-Control "no-store"
-  @hashed path_regexp hashed \.[0-9a-f]{8,}\.(js|css|woff2?)$
-  header @hashed Cache-Control "public, max-age=31536000, immutable"
-  try_files {path} /index.html
-  file_server
-}
-```
-
-### IIS (`web.config`)
-
-```xml
-<?xml version="1.0" encoding="utf-8"?>
-<configuration>
-  <system.webServer>
-    <httpProtocol>
-      <customHeaders>
-        <add name="X-Content-Type-Options" value="nosniff" />
-        <add name="Referrer-Policy" value="no-referrer" />
-        <add name="Permissions-Policy" value="accelerometer=(),camera=(),geolocation=(),microphone=(),payment=(),usb=()" />
-        <add name="Content-Security-Policy" value="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.example.test; img-src 'self' data: https://api.example.test; font-src 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'" />
-      </customHeaders>
-    </httpProtocol>
-    <rewrite>
-      <rules>
-        <rule name="SpaFallback" stopProcessing="true">
-          <match url=".*" />
-          <conditions logicalGrouping="MatchAll">
-            <add input="{REQUEST_FILENAME}" matchType="IsFile" negate="true" />
-            <add input="{REQUEST_FILENAME}" matchType="IsDirectory" negate="true" />
-          </conditions>
-          <action type="Rewrite" url="/index.html" />
-        </rule>
-      </rules>
-    </rewrite>
-    <staticContent>
-      <clientCache cacheControlMode="UseMaxAge" cacheControlMaxAge="365.00:00:00" />
-    </staticContent>
-    <location path="config.json">
-      <system.webServer>
-        <httpProtocol>
-          <customHeaders>
-            <add name="Cache-Control" value="no-store" />
-          </customHeaders>
-        </httpProtocol>
-      </system.webServer>
-    </location>
-    <location path="index.html">
-      <system.webServer>
-        <httpProtocol>
-          <customHeaders>
-            <add name="Cache-Control" value="no-store" />
-          </customHeaders>
-        </httpProtocol>
-      </system.webServer>
-    </location>
-  </system.webServer>
-</configuration>
-```
+On nginx, keep every `add_header` in the single `location /`: a `location` with its own `add_header` drops the ones it would inherit. The nginx file goes inside the `http` block, for example in `/etc/nginx/conf.d/`. The IIS file needs the [URL Rewrite](https://www.iis.net/downloads/microsoft/url-rewrite) module.
 
 ### How to validate
 
@@ -407,7 +330,7 @@ Set `ProtectionMode` to `Certificate`, point `CertificatePath` at the PFX, and s
 
 Include `keys/dataprotection` in backups together with OIDC `keys/` and secrets. **Back up the database and the Data Protection key ring at the same time, and restore them together.** Besides reset links and IdP cookies, the key ring now decrypts the authenticator (TOTP) keys and holds `login-throttle.key`: a database restored without its key ring makes every app code fail (`TotpKeyUnreadable` in the audit log; users fall back to recovery codes), and a new `login-throttle.key` only resets the sign-in blocks. On the first start of this version, plain-text authenticator keys are encrypted once and the API logs `TOTP_KEYS_PROTECTED count=N failed=M`; a database backup taken before that start still holds them in plain text. On Linux/macOS the directory is created with mode `0700` and key files with `0600` when the platform allows it.
 
-The startup check does not cover these two, whose defaults point to `localhost`. Set them to the public URL of the client app:
+Set these two to the public URL of the client app. Outside Development the API does not start unless each one is an absolute `https` URL on a host that is not local, so the defaults, which point to `http://localhost:4200`, are refused. In Development they are not checked. The API does not test that the address is right: with a wrong public URL it starts, and the links and redirects go to the wrong place.
 
 - `App:ClientBaseUrl`, used in password reset links.
 - `Oidc:LoginUiUrl`, where the OpenID Connect sign-in and consent screens live.

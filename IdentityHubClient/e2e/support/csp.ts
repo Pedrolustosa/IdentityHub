@@ -5,7 +5,7 @@ export const DOCUMENTED_CSP_DIRECTIVES = [
   "script-src 'self';",
   "style-src 'self' 'unsafe-inline';",
   `connect-src 'self' ${API_ORIGIN_TOKEN};`,
-  `img-src 'self' data: ${API_ORIGIN_TOKEN};`,
+  `img-src 'self' data: blob: ${API_ORIGIN_TOKEN};`,
   "font-src 'self';",
   "frame-ancestors 'none';",
   "base-uri 'self';",

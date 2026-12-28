@@ -27,10 +27,11 @@ Como rodar e manter as verificações que o CI exige: formatação, lint, cobert
 | Cliente | `check-package.mjs --client` sobre o build de produção | Falta `index.html` ou `config.json`, `apiUrl` está preenchido ou há endereço local com porta |
 | Ambos | `check-coverage.mjs` | A cobertura de linhas ou de ramos fica abaixo do piso |
 | Scripts | `node --test` nos `*.test.mjs` de `.github/scripts` e de `IdentityHubClient/e2e/support` | Um teste dos scripts do pipeline ou do apoio ao E2E falha |
+| Documentação | `check-docs.mjs`, `nginx -t` e `caddy validate` (job `docs`) | Um link ou âncora local dos Markdown não existe, a CSP de um exemplo difere da documentada, ou um arquivo de `docs/examples` é inválido |
 | Docker | `docker compose build` e `up --wait` (job `docker`, só no CI) | Uma imagem não constrói, a stack não fica saudável, o cadastro vem aberto, um `X-Forwarded-For` falso escapa do bloqueio ou um erro do nginx sai fora do formato |
 | E2E | `npm run e2e` (job `e2e`, depois de `backend` e `frontend`) | Um cenário Playwright falha, há violação de CSP ou erro inesperado no console |
 
-O workflow de release roda tudo isso, menos o job `docker` (o release não publica imagens), e, sobre os dois pacotes, `check-package.mjs --api --client` (ver [Releases e implantação](deployment.md#releases-e-implantação)).
+O workflow de release roda tudo isso, menos os jobs `docker` e `docs` (o release não publica imagens nem a documentação), e, sobre os dois pacotes, `check-package.mjs --api --client` (ver [Releases e implantação](deployment.md#releases-e-implantação)).
 
 Os avisos de vulnerabilidade de pacote (`NU1901` a `NU1904`) não derrubam o build: quem trata deles é o Dependency Review e o Dependabot.
 
