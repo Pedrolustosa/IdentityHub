@@ -85,7 +85,8 @@ flowchart LR
 These are the risks the audits left on record:
 - an injected script (XSS) can still use the session while the tab is open;
 - 2FA recovery codes are stored in the database without a hash, as ASP.NET Core Identity stores them;
-- an attacker with many IPv6 prefixes is held back only by the per-connection request limit.
+- an attacker with many IPv6 prefixes is held back only by the per-connection request limit;
+- accounts cannot be deleted or exported, only deactivated, and the audit log keeps emails, IP addresses and user agents with no retention period. A request to erase or export data means working by hand in the database: define how to anonymize an account before opening registration to the public ([Retention and limitations](docs/administration.md#retention-and-limitations)).
 
 Details in [Authentication](docs/authentication.md) and [Access control](docs/access-control.md).
 

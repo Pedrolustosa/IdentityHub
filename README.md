@@ -85,7 +85,8 @@ flowchart LR
 Os riscos que as auditorias deixaram registrados são estes:
 - um script injetado (XSS) ainda pode usar a sessão enquanto a aba estiver aberta;
 - os códigos de recuperação do 2FA ficam no banco sem hash, como o ASP.NET Core Identity os guarda;
-- um atacante com muitos prefixos IPv6 só é contido pelo limite de requisições por conexão.
+- um atacante com muitos prefixos IPv6 só é contido pelo limite de requisições por conexão;
+- não há exclusão nem exportação de conta, só desativação, e a auditoria guarda e-mail, IP e agente do navegador sem prazo. Um pedido de eliminação ou de exportação de dados exige intervenção manual no banco: defina como anonimizar uma conta antes de abrir o cadastro ao público ([Retenção e limites](docs/administration.md#retention-and-limitations), em inglês).
 
 Detalhes em [Autenticação](docs/authentication.md) e [Controle de acesso](docs/access-control.md).
 

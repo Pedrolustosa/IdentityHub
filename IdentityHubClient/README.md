@@ -7,7 +7,7 @@ Angular 22 single-page app for IdentityHub: sign-in, profile, sessions, two-fact
 ## Requirements
 
 - [Node.js](https://nodejs.org/) 22.22.3+, 24.15+ or 26+ (the range Angular 22 supports), with npm.
-- The IdentityHub API running locally for `npm start` (see the [Quick start](../README.md#quick-start)). Unit tests and builds do not need it.
+- The IdentityHub API running locally for `npm start` (see the [Running it](../README.en.md#running-it) section of `README.en.md`). Unit tests and builds do not need it.
 - For the end-to-end tests only: the [.NET 10 SDK](https://dotnet.microsoft.com/download) and Chromium for Playwright (`npx playwright install chromium`, once).
 
 ## Commands

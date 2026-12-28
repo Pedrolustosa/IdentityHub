@@ -64,6 +64,7 @@ Two GitHub Actions workflows run on every push and pull request to `master`, and
 | `ci.yml` | `frontend` | Installs with `npm ci`, runs ESLint and the Prettier check, runs the tests with coverage, builds, tests the pipeline and E2E support scripts with `node --test`, rejects local API addresses in the build, checks the coverage floors, and fails on High or Critical vulnerabilities in production dependencies (informative only for development ones) |
 | `ci.yml` | `e2e` | After `backend` and `frontend`: builds the API in Release and the client, and runs the Playwright suite in Chromium against both ([Testes E2E](qualidade.md#testes-e2e), in Portuguese) |
 | `ci.yml` | `docker` | Builds both images, starts `compose.yaml` with throwaway settings generated in the job, and checks the client, the health route, closed registration, that a forged `X-Forwarded-For` does not escape sign-in blocking, and the JSON errors of nginx. Skipped when the release runs this workflow |
+| `ci.yml` | `docs` | Checks the local links and anchors of every Markdown file, that the [server examples](deployment.md#server-examples) send the documented CSP, and the examples themselves with `nginx -t`, `caddy validate` and an XML parser. Skipped when the release runs this workflow |
 | `security.yml` | `codeql` | Static analysis of the C# and TypeScript code. Also runs every Monday |
 | `security.yml` | `dependency-review` | On pull requests, refuses new dependencies with High or Critical vulnerabilities |
 | `security.yml` | `secret-scan` | Looks for secrets in the pushed or proposed commits with Gitleaks |
@@ -101,6 +102,7 @@ npm run lint
 npm run format:check
 npm run test:coverage
 npm run build
+node ../.github/scripts/check-docs.mjs
 node --test "../.github/scripts/*.test.mjs" "e2e/support/*.test.mjs"
 node ../.github/scripts/check-package.mjs --client dist/IdentityHubClient/browser
 node ../.github/scripts/check-coverage.mjs --floors ../.github/coverage-floors.json --client coverage/IdentityHubClient/coverage-summary.json
@@ -129,7 +131,7 @@ Coverage floors, the OpenAPI snapshot, lockfiles and pinned Actions are explaine
 
 These cannot be set from files in the repository. Turn them on in **Settings**:
 
-- **Branch protection for `master`**: require a pull request before merging and the status checks `backend`, `frontend`, `e2e` and `docker`.
+- **Branch protection for `master`**: require a pull request before merging and the status checks `backend`, `frontend`, `e2e`, `docker` and `docs`.
 - **Dependency graph**, required by the `dependency-review` job, which fails while it is off.
 - **Dependabot alerts** and **Dependabot security updates**, which also depend on the graph.
 - **Secret scanning** with **push protection**.
