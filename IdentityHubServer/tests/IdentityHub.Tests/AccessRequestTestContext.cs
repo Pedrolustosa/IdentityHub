@@ -127,6 +127,8 @@ public sealed class AccessRequestTestContext : IDisposable
         Services.GetRequiredService<AppDbContext>().Users
             .Where(user => user.Id == userId).Select(user => user.TokenVersion).SingleAsync();
 
+    public AccessRequestLock RequesterLock { get; } = new();
+
     public List<string> SessionEvents { get; } = [];
 
     private SessionFakes? sessions;
@@ -151,7 +153,16 @@ public sealed class AccessRequestTestContext : IDisposable
     }
 
     public CreateAccessRequestCommandHandler CreateHandler(IServiceProvider? services = null) =>
-        new(RepositoryOf(services), AccountsOf(services), RolesOf(services), Audit.Object, Telemetry.Metrics, Clock);
+        new(
+            RepositoryOf(services),
+            RequesterLock,
+            AccountsOf(services),
+            RolesOf(services),
+            PermissionsOf(services),
+            Sessions,
+            Audit.Object,
+            Telemetry.Metrics,
+            Clock);
 
     public CancelAccessRequestCommandHandler CancelHandler(IServiceProvider? services = null) =>
         new(RepositoryOf(services), Audit.Object, Telemetry.Metrics, Clock);

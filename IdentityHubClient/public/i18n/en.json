@@ -707,6 +707,7 @@
       "insufficient_privileges": "You need every permission of this role to approve it.",
       "role_not_requestable": "This role cannot be requested temporarily.",
       "password_unchanged": "The new password must be different from the current one.",
+      "concurrent_update": "The account was changed by another operation. Please try again.",
       "invalid_confirmation_token": "This confirmation link is invalid or has expired."
     },
     "emailNotConfirmed": "Confirm your email before signing in. Look for the link we sent to your inbox.",

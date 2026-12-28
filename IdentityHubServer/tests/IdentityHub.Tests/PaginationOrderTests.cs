@@ -79,7 +79,7 @@ public sealed class PaginationOrderTests : IDisposable
         foreach (var value in Shuffled)
         {
             var request = AccessRequest.Create(
-                IdFor(value), "requester", "requester@example.test", "role", "Role", 4, "A reason long enough.", Moment);
+                IdFor(value), "requester", "requester@example.test", $"role-{value}", "Role", 4, "A reason long enough.", Moment);
             if (status == "Active")
             {
                 Assert.True(request.Approve("decider", null, null, 4, Moment));

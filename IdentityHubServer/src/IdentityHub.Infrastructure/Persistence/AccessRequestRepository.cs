@@ -1,4 +1,5 @@
 using IdentityHub.Application.Abstractions;
+using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Responses;
 using IdentityHub.Domain.Entities;
 using IdentityHub.Domain.Enums;
@@ -11,9 +12,41 @@ public class AccessRequestRepository(AppDbContext context) : IAccessRequestRepos
     public const string ActiveFilter = "Active";
     public const string HistoryFilter = "History";
 
-    public async Task AddAsync(AccessRequest request, CancellationToken cancellationToken)
+    public async Task<AccessRequestOpening> TryOpenAsync(
+        AccessRequest request, DateTime now, DateTime pendingCutoff, CancellationToken cancellationToken)
     {
-        await context.AccessRequests.AddAsync(request, cancellationToken);
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+
+        var overdue = await Expirable(now, pendingCutoff)
+            .Where(item => item.RequesterId == request.RequesterId && item.RoleId == request.RoleId)
+            .ToListAsync(cancellationToken);
+
+        var expired = new List<AccessRequest>(overdue.Count);
+
+        foreach (var item in overdue)
+        {
+            if (await ExpireAsync(item, now, cancellationToken))
+            {
+                expired.Add(item);
+            }
+        }
+
+        context.AccessRequests.Add(request);
+
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (UniqueViolation.Matches(exception))
+        {
+            context.Entry(request).State = EntityState.Detached;
+
+            return new AccessRequestOpening(false, []);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return new AccessRequestOpening(true, expired);
     }
 
     public Task<AccessRequest?> GetAsync(Guid id, CancellationToken cancellationToken)
@@ -94,38 +127,20 @@ public class AccessRequestRepository(AppDbContext context) : IAccessRequestRepos
     public async Task<IReadOnlyList<AccessRequest>> ListExpirableAsync(
         DateTime now, DateTime pendingCutoff, int take, CancellationToken cancellationToken)
     {
-        return await context.AccessRequests
-            .AsNoTracking()
-            .Where(item =>
-                (item.Status == AccessRequestStatus.Pending && item.CreatedAt <= pendingCutoff)
-                || (item.Status == AccessRequestStatus.Approved && item.GrantExpiresAt != null && item.GrantExpiresAt <= now))
+        return await Expirable(now, pendingCutoff)
             .OrderBy(item => item.CreatedAt)
             .ThenBy(item => item.Id)
             .Take(take)
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<bool> TryExpireAsync(AccessRequest request, DateTime endedAt, CancellationToken cancellationToken)
+    public async Task<bool> TryExpireAsync(AccessRequest request, DateTime now, CancellationToken cancellationToken)
     {
-        var expected = request.Status;
-
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
 
-        var updated = await context.AccessRequests
-            .Where(item => item.Id == request.Id && item.Status == expected)
-            .ExecuteUpdateAsync(setters => setters
-                .SetProperty(item => item.Status, AccessRequestStatus.Expired)
-                .SetProperty(item => item.EndedAt, endedAt),
-                cancellationToken);
-
-        if (updated != 1)
+        if (!await ExpireAsync(request, now, cancellationToken))
         {
             return false;
-        }
-
-        if (expected == AccessRequestStatus.Approved)
-        {
-            await TokenVersionService.IncrementAsync(context, user => user.Id == request.RequesterId, cancellationToken);
         }
 
         await transaction.CommitAsync(cancellationToken);
@@ -149,6 +164,40 @@ public class AccessRequestRepository(AppDbContext context) : IAccessRequestRepos
 
             return false;
         }
+    }
+
+    private async Task<bool> ExpireAsync(AccessRequest request, DateTime now, CancellationToken cancellationToken)
+    {
+        var expected = request.Status;
+        var endedAt = expected == AccessRequestStatus.Approved ? request.GrantExpiresAt!.Value : now;
+
+        var updated = await context.AccessRequests
+            .Where(item => item.Id == request.Id && item.Status == expected)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(item => item.Status, AccessRequestStatus.Expired)
+                .SetProperty(item => item.EndedAt, endedAt),
+                cancellationToken);
+
+        if (updated != 1)
+        {
+            return false;
+        }
+
+        if (expected == AccessRequestStatus.Approved)
+        {
+            await TokenVersionService.IncrementAsync(context, user => user.Id == request.RequesterId, cancellationToken);
+        }
+
+        return true;
+    }
+
+    private IQueryable<AccessRequest> Expirable(DateTime now, DateTime pendingCutoff)
+    {
+        return context.AccessRequests
+            .AsNoTracking()
+            .Where(item =>
+                (item.Status == AccessRequestStatus.Pending && item.CreatedAt <= pendingCutoff)
+                || (item.Status == AccessRequestStatus.Approved && item.GrantExpiresAt != null && item.GrantExpiresAt <= now));
     }
 
     private static IQueryable<AccessRequest> Filter(

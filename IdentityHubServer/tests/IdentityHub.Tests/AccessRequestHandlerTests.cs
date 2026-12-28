@@ -229,6 +229,43 @@ public sealed class AccessRequestHandlerTests : IDisposable
         Assert.True(result.IsSuccess);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Create_AfterAnOverdueRequest_ExpiresItAndOpensANewOne(bool granted)
+    {
+        var now = test.Clock.UtcNow;
+        var overdue = granted
+            ? Granted(Requester, SupportRole, "Support", now.AddHours(-3), 2)
+            : Pending(Requester, SupportRole, "Support", now.AddHours(-PendingHours));
+        var otherRole = Pending(Requester, BillingRole, "Billing", now.AddHours(-PendingHours));
+        var otherUser = Pending(WeakReviewer, SupportRole, "Support", now.AddHours(-PendingHours));
+        test.AddRaw(overdue);
+        test.AddRaw(otherRole);
+        test.AddRaw(otherUser);
+
+        var created = await test.RequestAsync(SupportRole);
+
+        var expired = await test.ReloadAsync(overdue.Id);
+        Assert.Equal(AccessRequestStatus.Expired, expired.Status);
+        Assert.Equal(granted ? overdue.GrantExpiresAt : now, expired.EndedAt);
+        Assert.Equal(AccessRequestStatus.Pending, (await test.ReloadAsync(created.Id)).Status);
+        Assert.Equal(AccessRequestStatus.Pending, (await test.ReloadAsync(otherRole.Id)).Status);
+        Assert.Equal(AccessRequestStatus.Pending, (await test.ReloadAsync(otherUser.Id)).Status);
+        Assert.Equal(granted ? 1 : 0, await test.TokenVersionAsync(Requester));
+        Assert.Equal(granted ? [$"invalidate {Requester}"] : [], test.SessionEvents);
+        test.Audit.Verify(
+            audit => audit.RecordAsync(
+                It.Is<AuditEntry>(entry => entry.Action == AuditAction.AccessExpired
+                    && entry.ActorUserId == null
+                    && entry.TargetUserId == Requester
+                    && entry.Details == "Support (2h)"
+                    && entry.Succeeded),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+        Assert.Equal(0, test.RequesterLock.Count);
+    }
+
     [Fact]
     public async Task Approve_Twice_ReturnsRequestNotPending()
     {

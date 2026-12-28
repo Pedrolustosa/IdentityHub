@@ -3,6 +3,8 @@ using IdentityHub.Application.Dtos;
 using IdentityHub.Application.Responses;
 using IdentityHub.Domain.Constants;
 using IdentityHub.Infrastructure.Identity;
+using IdentityHub.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace IdentityHub.Infrastructure.Services;
@@ -142,12 +144,15 @@ public partial class IdentityService
             : Result<UserDto>.Failure(created.Kind!.Value, created.Error!, created.Code!);
     }
 
+    private static Result<ApplicationUser> AlreadyRegistered(NewAccount account) =>
+        Result<ApplicationUser>.Failure(ErrorKind.Conflict, "Email already registered.", account.ConflictCode);
+
     private async Task<Result<ApplicationUser>> CreateAccountAsync(
         NewAccount account, string password, IReadOnlyList<string> roles)
     {
         if (await userManager.FindByEmailAsync(account.Email) is not null)
         {
-            return Result<ApplicationUser>.Failure(ErrorKind.Conflict, "Email already registered.", account.ConflictCode);
+            return AlreadyRegistered(account);
         }
 
         foreach (var role in roles)
@@ -167,14 +172,25 @@ public partial class IdentityService
             MustChangePassword = account.MustChangePassword
         };
 
-        var created = await userManager.CreateAsync(user, password);
+        IdentityResult created;
+
+        try
+        {
+            created = await userManager.CreateAsync(user, password);
+        }
+        catch (DbUpdateException exception) when (UniqueViolation.Matches(exception))
+        {
+            context.Entry(user).State = EntityState.Detached;
+
+            return AlreadyRegistered(account);
+        }
 
         if (!created.Succeeded)
         {
             var code = CodeOf(created, ErrorCodes.AccountUpdateRejected);
 
-            return code == ErrorCodes.RegistrationConflict && account.ConflictCode != ErrorCodes.RegistrationConflict
-                ? Result<ApplicationUser>.Failure(ErrorKind.Conflict, "Email already registered.", account.ConflictCode)
+            return code == ErrorCodes.RegistrationConflict
+                ? AlreadyRegistered(account)
                 : Result<ApplicationUser>.Failure(ErrorKind.Validation, JoinErrors(created), code);
         }
 

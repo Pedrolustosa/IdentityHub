@@ -95,6 +95,10 @@ namespace IdentityHub.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("RoleId");
 
+                    b.HasIndex("RequesterId", "RoleId")
+                        .IsUnique()
+                        .HasFilter("\"Status\" IN ('Pending', 'Approved')");
+
                     b.HasIndex("RequesterId", "Status");
 
                     b.HasIndex("Status", "CreatedAt");

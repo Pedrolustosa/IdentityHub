@@ -90,6 +90,7 @@ Investigate who had write access to the database file and restore a [backup](ope
 
 - **Every entry is kept.** There is no endpoint to edit, delete or purge the audit log. Any future purge must be an explicit administrative procedure that records its cut-off point.
 - **One API instance.** Entries are ordered by a lock inside the process. Running several instances needs a lock in the database first; until then, a unique index only prevents two entries from sharing a sequence number.
+- **The same rule covers access requests.** Checking the open requests and the pending limit and creating the new one happen under a lock per requester, also inside the process. With several instances, a unique index still allows only one open request per person and role, but `MaxPendingPerUser` could be exceeded.
 - **Entries from versions before the chain** are sealed on the first start after the upgrade, only when no entry in the table has a hash yet. Changes are detected only from that moment on.
 - **Rewriting part of the chain without the key** is detected: whoever can write to the database can change or remove entries and their hashes, but the check then fails, also after a restart. There are three exceptions: removing the most recent entries, removing the hash of every entry, and having the key, all described below.
 - **Removing the most recent entries** does not break the chain, because nothing after them points to what is missing. Keep database backups in another system to cover this case.

@@ -104,6 +104,7 @@ A recomendação continua sendo **restaurar o backup** feito antes do deploy. Re
 | `AddUserForeignKeys` | Remove as chaves estrangeiras e o índice `IX_AccessRequests_DeciderId`; as tabelas são recriadas com os mesmos dados |
 | `AddPaginationIndexes` | Remove os índices `IX_AspNetUsers_FullName`, `IX_AccessRequests_CreatedAt` e `IX_AccessRequests_Status_CreatedAt`; nenhum dado muda |
 | `AddTwoFactorLastStep` | Remove a coluna `TwoFactorLastStep` de `AspNetUsers`; perde-se só o registro do último código de 2FA aceito, e nenhuma chave ou código de recuperação muda |
+| `AddOpenAccessRequestUniqueIndex` | Remove o índice `IX_AccessRequests_RequesterId_RoleId`; as solicitações duplicadas que a migration encerrou continuam encerradas |
 
 ### Chaves estrangeiras para usuários
 
