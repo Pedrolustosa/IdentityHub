@@ -315,7 +315,13 @@ A request without a token, with a malformed token, with a bad signature, with an
 
 ### Provider session and relying-party tokens
 
-The `IdentityHub.Idp` cookie stores the user id, sign-in time and the token version claim `tv`. It is validated centrally on every cookie use. Relying-party access tokens are JWTs valid until expiry (`Oidc:AccessTokenLifetimeMinutes`, default 15) unless the app uses introspection. Client logout also calls `DELETE /api/oidc/session` to clear the IdP cookie.
+The `IdentityHub.Idp` cookie stores the user id, the sign-in time, the token version (`tv`) and the id of the IdentityHub session that opened it (`sid`). On every use, one database query, without a cache, checks that the account is active, that `tv` is the current version and that the session is still active. If any of them fails, the cookie is removed and the app gets the same answer as a browser without the cookie: the IdentityHub sign-in page, or `login_required` with `prompt=none`.
+
+The cookie therefore stops working when its session ends: ended in **Sessions** (one session or all the others), signed out, expired, or revoked by the reuse of a refresh token. A password change, a deactivation, a 2FA reset and the global revocation also end it. Ending one session does not affect the cookies of the others.
+
+Ending a session stops the cookie from issuing new codes, but does not revoke the tokens that apps already hold. Relying-party access tokens are JWTs valid until expiry (`Oidc:AccessTokenLifetimeMinutes`, default 15) unless the app uses introspection. Client logout also calls `DELETE /api/oidc/session` to clear the IdP cookie.
+
+Cookies issued before the `sid` claim was added are refused. On the first start after this change, anyone with an open provider session signs in to the apps again.
 
 ## Armazenamento de tokens no cliente
 
