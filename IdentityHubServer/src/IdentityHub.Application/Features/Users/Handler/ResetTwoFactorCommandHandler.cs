@@ -24,8 +24,10 @@ public class ResetTwoFactorCommandHandler(
 
     public async Task<Result<Unit>> HandleAsync(ResetTwoFactorCommand command, CancellationToken cancellationToken)
     {
+        var target = await accountService.FindByIdAsync(command.UserId);
         var entry = new AuditEntry(
-            AuditAction.UserTwoFactorReset, command.CurrentUserId, null, command.UserId, null,
+            AuditAction.UserTwoFactorReset, command.CurrentUserId, null, command.UserId,
+            target is null ? null : EmailMask.Mask(target.Email),
             command.IpAddress, command.UserAgent, null, true);
 
         if (command.UserId == command.CurrentUserId)
@@ -48,14 +50,10 @@ public class ResetTwoFactorCommandHandler(
             return failed;
         }
 
-        var target = await accountService.FindByIdAsync(command.UserId);
-
         if (target is null)
         {
             return Result<Unit>.Failure(ErrorKind.NotFound, "User not found.", ErrorCodes.UserNotFound);
         }
-
-        entry = entry with { TargetEmail = EmailMask.Mask(target.Email) };
 
         var allowed = await privilege.EnsureCanModifyUserAsync(
             command.CurrentUserId,

@@ -445,6 +445,39 @@ public sealed class AdminUserManagementTests : IDisposable
         Assert.Empty(emails);
     }
 
+    [Theory]
+    [InlineData("success", null)]
+    [InlineData("wrong_password", ErrorCodes.InvalidPassword)]
+    [InlineData("own_account", ErrorCodes.CannotResetOwnTwoFactor)]
+    [InlineData("not_enabled", ErrorCodes.TwoFactorNotEnabled)]
+    public async Task ResetTwoFactor_AlwaysAuditsTheMaskedEmailOfTheTarget(string scenario, string? code)
+    {
+        var admin = await AdminTokenAsync();
+        var (userId, email) = scenario == "own_account"
+            ? (await AdminIdAsync(), TestSecrets.AdminEmail)
+            : await CreateMemberAsync();
+
+        if (scenario is "success" or "wrong_password")
+        {
+            await EnableTwoFactorAsync(email);
+        }
+
+        using var response = await ResetAsync(
+            admin, userId, scenario == "wrong_password" ? TestSecrets.NewPassword() : factory.AdminPassword);
+
+        Assert.Equal(code is null, response.IsSuccessStatusCode);
+        var entry = await QueryAsync(context => context.AuditLogs.AsNoTracking()
+            .SingleAsync(log => log.Action == AuditAction.UserTwoFactorReset));
+        Assert.Equal((userId, code is null), (entry.TargetUserId, entry.Succeeded));
+        Assert.Equal(EmailMask.Mask(email), entry.TargetEmail);
+        Assert.NotEqual(email, entry.TargetEmail);
+
+        if (code is not null)
+        {
+            Assert.Equal(code, entry.Details);
+        }
+    }
+
     [Fact]
     public async Task ResetTwoFactor_ByAManagerWhoIsNotAdmin_FollowsThePrivilegeRules()
     {

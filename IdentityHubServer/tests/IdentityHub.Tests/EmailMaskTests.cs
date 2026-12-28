@@ -8,6 +8,7 @@ public class EmailMaskTests
     [InlineData("alice@example.test", "a***@example.test")]
     [InlineData("Alice.Smith+tag@Sub.Example.COM", "A***@Sub.Example.COM")]
     [InlineData("x@a-b.example.test", "x***@a-b.example.test")]
+    [InlineData("Minha@Secreta1.com", "M***@Secreta1.com")]
     [InlineData("o'brien@xn--exmple-cua.test", "o***@xn--exmple-cua.test")]
     public void ValidEmail_KeepsOnlyTheFirstCharacterAndTheDomain(string input, string expected)
     {

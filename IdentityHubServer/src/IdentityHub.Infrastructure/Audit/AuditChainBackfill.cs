@@ -14,6 +14,14 @@ public class AuditChainBackfill(
         using (await chainLock.AcquireAsync(cancellationToken))
         {
             await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+
+            if (await context.AuditLogs.AnyAsync(log => log.Hash != null, cancellationToken))
+            {
+                await WarnAboutUnsealedRowsAsync(cancellationToken);
+
+                return 0;
+            }
+
             var total = 0;
             var last = BatchSize;
 
@@ -42,6 +50,16 @@ public class AuditChainBackfill(
             }
 
             return total;
+        }
+    }
+
+    private async Task WarnAboutUnsealedRowsAsync(CancellationToken cancellationToken)
+    {
+        var unsealed = await context.AuditLogs.CountAsync(log => log.Hash == null, cancellationToken);
+
+        if (unsealed > 0)
+        {
+            logger.LogWarning("AUDIT_CHAIN_UNSEALED_ROWS count={Count}", unsealed);
         }
     }
 }
