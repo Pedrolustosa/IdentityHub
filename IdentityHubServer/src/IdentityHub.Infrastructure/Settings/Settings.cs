@@ -87,6 +87,12 @@ public class AuditSettings
     public int VerifyIntervalMinutes { get; set; } = 1440;
     public int ChainLockTimeoutSeconds { get; set; } = 10;
     public int SearchDefaultWindowDays { get; set; } = 30;
+    public AuditChainSettings Chain { get; set; } = new();
+}
+
+public class AuditChainSettings
+{
+    public bool SealExistingOnStartup { get; set; }
 }
 
 public class AppSettings

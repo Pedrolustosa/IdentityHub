@@ -35,7 +35,12 @@
       </button>
     </div>
   } @else if (data(); as current) {
-    <div class="mt-4 overflow-x-auto">
+    <div
+      tabindex="0"
+      role="region"
+      [attr.aria-label]="'oidcKeys.table' | translate"
+      class="mt-4 overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-500"
+    >
       <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-700 text-sm">
         <thead
           class="text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400"

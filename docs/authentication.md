@@ -134,7 +134,7 @@ Emails are never sent while the request waits. The API puts each message in an i
 
 - A failed send is tried again after 1, 5 and 30 seconds. After the last try the API logs `EMAIL_DELIVERY_FAILED` with the kind of email, the masked recipient (`a***@example.com`) and the exception type only.
 - When the queue is full, the message is dropped and `EMAIL_QUEUE_FULL` is logged. The HTTP answer does not change.
-- On a normal shutdown the API keeps delivering for up to 10 seconds. Messages still queued after that, and every queued message if the process is killed or crashes, are lost: the user has to ask again (forgot password or resend confirmation). See the [alerts](operacao.md#alertas).
+- On a normal shutdown the API keeps delivering for up to 10 seconds. Messages still queued after that, and every queued message if the process is killed or crashes, are lost: the user has to ask again (forgot password or resend confirmation). See the [alerts](operations.md#alerts).
 
 ### Email confirmation
 
@@ -221,7 +221,7 @@ The name shown in the authenticator app comes from `TwoFactor:Issuer` (default `
 
 The authenticator key is encrypted with Data Protection (purpose `IdentityHub.TotpKey.v1`) and stored with the prefix `enc:v1:`. Keys saved in plain text by older versions are still read, and the API encrypts them on its next start, inside one transaction, logging `TOTP_KEYS_PROTECTED count=N failed=M`. Later starts find nothing to do and log nothing. Recovery codes are kept by ASP.NET Core Identity as before.
 
-Codes from the app can only be checked with the same Data Protection key ring. If the key ring is lost or replaced, every app code fails with the usual `invalid_two_factor_code`, and the audit log records `TotpKeyUnreadable` (best effort, no value). The user signs in with a recovery code and turns 2FA off and on again. A user without recovery codes asks an Admin to [reset their 2FA](administration.md#resetting-another-users-2fa). Back up the key ring together with the database (see [O que salvar](operacao.md#o-que-salvar)).
+Codes from the app can only be checked with the same Data Protection key ring. If the key ring is lost or replaced, every app code fails with the usual `invalid_two_factor_code`, and the audit log records `TotpKeyUnreadable` (best effort, no value). The user signs in with a recovery code and turns 2FA off and on again. A user without recovery codes asks an Admin to [reset their 2FA](administration.md#resetting-another-users-2fa). Back up the key ring together with the database (see [What to save](operations.md#what-to-save)).
 
 ## Sessions
 
@@ -311,7 +311,7 @@ A request without a token, with a malformed token, with a bad signature, with an
 }
 ```
 
-`WWW-Authenticate` follows the scheme that was used: `Bearer` without a token, and `Bearer error="invalid_token"` (with `error_description` for a bad signature or an expired token) for a rejected JWT. A request with the `X-Api-Key` header that is refused gets `WWW-Authenticate: ApiKey`, except on the routes that accept only a JWT, which always answer `Bearer`. The `401` answers with their own code (`token_outdated`, `session_revoked`, `invalid_credentials`, `refresh_token_missing`, `refresh_token_reused`) keep it. A signed-in request without the permission gets `403` with `permission_denied`; a read-only API key on a write route gets `403` with `api_key_read_only`. Every code is listed in [API errors](erros.md) (in Portuguese).
+`WWW-Authenticate` follows the scheme that was used: `Bearer` without a token, and `Bearer error="invalid_token"` (with `error_description` for a bad signature or an expired token) for a rejected JWT. A request with the `X-Api-Key` header that is refused gets `WWW-Authenticate: ApiKey`, except on the routes that accept only a JWT, which always answer `Bearer`. The `401` answers with their own code (`token_outdated`, `session_revoked`, `invalid_credentials`, `refresh_token_missing`, `refresh_token_reused`) keep it. A signed-in request without the permission gets `403` with `permission_denied`; a read-only API key on a write route gets `403` with `api_key_read_only`. Every code is listed in [API errors](errors.md).
 
 ### Provider session and relying-party tokens
 
@@ -383,7 +383,7 @@ There is one cookie for the whole browser, so two tabs can no longer hold differ
 
 ### Limits
 
-- **Script running in the page** (XSS, a compromised dependency) can still act as the user while the tab is open: it can read the access token in memory and call `refresh-token`, because the browser attaches the cookie for it. What it cannot do is copy the refresh token and keep using it elsewhere after the tab closes. The [client security headers](deployment.md#cabeçalhos-de-segurança-do-cliente), with a strict CSP, are still mandatory.
+- **Script running in the page** (XSS, a compromised dependency) can still act as the user while the tab is open: it can read the access token in memory and call `refresh-token`, because the browser attaches the cookie for it. What it cannot do is copy the refresh token and keep using it elsewhere after the tab closes. The [client security headers](deployment.md#client-security-headers), with a strict CSP, are still mandatory.
 - **Sign-out without the API.** If the logout request does not arrive, the tab and the other tabs are signed out, but the cookie stays in the browser and the session stays active on the server until it expires or is ended on the **Sessions** page. The next sign-in replaces the cookie.
 - **Different origins.** With `apiUrl` pointing at another origin, only `login`, `login/two-factor`, `refresh-token` and `logout` are sent with credentials. A password change or reset still revokes every session on the server, but the browser ignores the cookie removal in that answer; the stale cookie is refused (`401`) and cleared on the next renewal.
 - **Clearing site data** of the API host signs the user out, like any cookie-based session.

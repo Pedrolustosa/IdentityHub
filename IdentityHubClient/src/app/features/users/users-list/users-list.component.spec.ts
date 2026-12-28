@@ -6,6 +6,7 @@ import {
   clickButton,
   expectNoRequest,
   expectRequest,
+  expectScrollRegion,
   failWith,
   fill,
   get,
@@ -53,6 +54,7 @@ describe('UsersListComponent', () => {
     expect(textOf(fixture)).toContain('bruno@example.test');
     expect(buttons(fixture, 'users.actions.deactivate')).toHaveLength(0);
     expect(buttons(fixture, 'users.actions.manageRoles')).toHaveLength(0);
+    expectScrollRegion(fixture, 'users.table');
   });
 
   it('manager_CannotChangeTheirOwnAccount', () => {

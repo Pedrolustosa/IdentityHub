@@ -14,20 +14,20 @@
 
 | Painel do Admin | Usuários |
 |---|---|
-| ![Painel do Admin com métricas de usuários, 2FA, sessões e acessos](docs/imagens/painel-admin.png) | ![Lista de usuários com perfis, 2FA e ações](docs/imagens/usuarios.png) |
+| ![Painel do Admin com métricas de usuários, 2FA, sessões e acessos](docs/images/admin-dashboard.png) | ![Lista de usuários com perfis, 2FA e ações](docs/images/user-list.png) |
 
 | Perfis e permissões | Simulador de acesso |
 |---|---|
-| ![Perfis e o catálogo de permissões](docs/imagens/perfis-permissoes.png) | ![Simulador mostrando as permissões efetivas e a origem de cada uma](docs/imagens/simulador-acesso.png) |
+| ![Perfis e o catálogo de permissões](docs/images/roles-permissions.png) | ![Simulador mostrando as permissões efetivas e a origem de cada uma](docs/images/effective-access.png) |
 
 | Aprovação de acesso temporário | Auditoria |
 |---|---|
-| ![Solicitações de acesso temporário pendentes](docs/imagens/acesso-temporario.png) | ![Trilha de auditoria com integridade verificada](docs/imagens/auditoria.png) |
+| ![Solicitações de acesso temporário pendentes](docs/images/temporary-access.png) | ![Trilha de auditoria com integridade verificada](docs/images/audit-trail.png) |
 
 <details>
 <summary><strong>Tela de login</strong></summary>
 
-![Tela de login](docs/imagens/login.png)
+![Tela de login](docs/images/sign-in.png)
 
 </details>
 
@@ -70,7 +70,7 @@ flowchart LR
 
 - **Clean Architecture:** as dependências apontam para dentro, e `Infrastructure` implementa as interfaces declaradas em `Application`.
 - **CQRS próprio:** cada caso de uso é um comando ou uma consulta com o seu handler (`ICommandHandler` / `IQueryHandler`), agrupados por funcionalidade, sem biblioteca de mediação.
-- **Erros como valor:** os handlers devolvem `Result` com um `ErrorKind`, e a API traduz isso em `ProblemDetails` com o status e um `code` estável, que o cliente usa para mostrar a mensagem no idioma certo ([catálogo de erros](docs/erros.md)).
+- **Erros como valor:** os handlers devolvem `Result` com um `ErrorKind`, e a API traduz isso em `ProblemDetails` com o status e um `code` estável, que o cliente usa para mostrar a mensagem no idioma certo ([catálogo de erros](docs/errors.md)).
 - **Cliente por funcionalidade:** componentes standalone com signals, uma pasta por funcionalidade em `src/app/features` e serviços e guardas em `src/app/core`.
 
 ## Segurança em resumo
@@ -165,13 +165,13 @@ Todas as chaves e regras estão em [Configuração](docs/configuration.md) e [Im
 
 - **Uma única instância:** a ordem da trilha de auditoria e a revogação imediata de sessões dependem do estado do processo. [Implantação](docs/deployment.md#data-protection-keys)
 - **Proxy reverso confiável:** liste-o em `ForwardedHeaders:KnownProxies` e faça-o enviar `X-Forwarded-For`, porque o bloqueio de login e os limites dependem do IP real. [Proxies confiáveis](docs/deployment.md#trusted-proxies)
-- **Backup do banco junto com o anel de chaves do Data Protection:** as chaves TOTP são cifradas com ele, e restaurar um sem o outro faz os códigos dos autenticadores falharem. [O que salvar](docs/operacao.md#o-que-salvar)
+- **Backup do banco junto com o anel de chaves do Data Protection:** as chaves TOTP são cifradas com ele, e restaurar um sem o outro faz os códigos dos autenticadores falharem. [O que salvar](docs/operations.md#what-to-save)
 - **Cadastro público:** fica fechado por padrão fora de Development; se for aberto, ligue a confirmação de e-mail. [Cadastro público](docs/authentication.md#public-registration)
 - **Pelo menos dois Admins com autenticador próprio:** o último Admin que perder o autenticador só volta pelo procedimento manual no banco. [Recuperação do Admin](docs/administration.md#when-an-admin-loses-the-authenticator)
 - **SMTP com TLS:** fora de Development é obrigatório e leva a redefinição de senha e o aviso de 2FA redefinido. [Segurança do SMTP](docs/deployment.md#smtp-security)
 - **Assistente de IA desligado (`Ai:Provider = Disabled`, o padrão)** até o provedor real ser testado no seu ambiente. [Assistente](docs/administration.md#ai-assistant)
 
-O roteiro de implantação, rollback, rotação de chaves e incidentes está em [Operação](docs/operacao.md). O workflow de release, disparado por uma tag `vX.Y.Z`, roda o CI, gera os pacotes da API e do cliente com `SHA256SUMS` e atestado de proveniência, e abre um rascunho de release para revisão ([Releases e implantação](docs/deployment.md#releases-e-implantação)).
+O roteiro de implantação, rollback, rotação de chaves e incidentes está em [Operação](docs/operations.md). O workflow de release, disparado por uma tag `vX.Y.Z`, roda o CI, gera os pacotes da API e do cliente com `SHA256SUMS` e atestado de proveniência, e abre um rascunho de release para revisão ([Releases e implantação](docs/deployment.md#releases-and-deployment)).
 
 ## Qualidade e engenharia
 
@@ -196,7 +196,7 @@ Medido em 22/12/2026 nesta versão:
 - cliente: 708 testes, com 80,28% das linhas e 78,63% dos ramos (pisos de 78% e 76%);
 - E2E: 62 cenários.
 
-O projeto passou por quatro rodadas de auditoria técnica e uma verificação final, com sondas contra uma instância local e mutações propositais para provar que os testes pegam a regressão. A última rodada fechou sem nenhum achado crítico, alto, médio ou baixo aberto, só três observações informativas. Isso quer dizer que não há defeito conhecido dessas gravidades, não que não exista risco (ver [Segurança em resumo](#segurança-em-resumo)). Como rodar cada verificação está em [Qualidade](docs/qualidade.md).
+O projeto passou por quatro rodadas de auditoria técnica e uma verificação final, com sondas contra uma instância local e mutações propositais para provar que os testes pegam a regressão. A última rodada fechou sem nenhum achado crítico, alto, médio ou baixo aberto, só três observações informativas. Isso quer dizer que não há defeito conhecido dessas gravidades, não que não exista risco (ver [Segurança em resumo](#segurança-em-resumo)). Como rodar cada verificação está em [Qualidade](docs/quality.md).
 
 ## Documentação
 
@@ -204,18 +204,18 @@ O projeto passou por quatro rodadas de auditoria técnica e uma verificação fi
 |---|---|
 | [Configuração](docs/configuration.md) | Configurações, segredos, primeiro Admin, limites de requisição |
 | [Implantação](docs/deployment.md) | HTTPS, regras de produção, proxy reverso, cookie, Data Protection, releases |
-| [Operação](docs/operacao.md) | Deploy, rollback, rotação de chaves, incidentes, monitoramento, backup e restore |
+| [Operação](docs/operations.md) | Deploy, rollback, rotação de chaves, incidentes, monitoramento, backup e restore |
 | [Autenticação](docs/authentication.md) | Login, bloqueio, redefinição de senha, 2FA, sessões, armazenamento de tokens, chaves de API |
 | [Controle de acesso](docs/access-control.md) | Usuários, perfis, permissões, regras contra escalada, simulador, acesso temporário |
 | [Administração](docs/administration.md) | Auditoria, criação de contas, redefinição de 2FA, painel, assistente de IA |
 | [OpenID Connect](docs/openid-connect.md) | Registro de aplicativos, endpoints, escopos, teste com curl |
 | [Aplicativo cliente](docs/client-app.md) | Foto de perfil, PWA, notificações, tema, idiomas |
 | [Desenvolvimento](docs/development.md) | Testes, CI, dependências, configurações do GitHub |
-| [Erros da API](docs/erros.md) | Formato do erro e cada `code`, com status e texto da tela |
-| [Qualidade](docs/qualidade.md) | Lint, formatação, pisos de cobertura, contrato OpenAPI, E2E |
+| [Erros da API](docs/errors.md) | Formato do erro e cada `code`, com status e texto da tela |
+| [Qualidade](docs/quality.md) | Lint, formatação, pisos de cobertura, contrato OpenAPI, E2E |
 | [Contrato OpenAPI](docs/openapi/identityhub.v1.json) | Documento OpenAPI versionado da API |
 
-Os guias de operação, qualidade e erros estão em português; os demais estão em inglês.
+Todos os guias estão em inglês.
 
 ## Estrutura do repositório
 

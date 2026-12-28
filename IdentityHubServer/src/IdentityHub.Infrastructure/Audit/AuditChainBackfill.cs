@@ -1,11 +1,17 @@
 using IdentityHub.Infrastructure.Persistence;
+using IdentityHub.Infrastructure.Settings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace IdentityHub.Infrastructure.Audit;
 
 public class AuditChainBackfill(
-    AppDbContext context, AuditChainLock chainLock, AuditChain chain, ILogger<AuditChainBackfill> logger)
+    AppDbContext context,
+    AuditChainLock chainLock,
+    AuditChain chain,
+    IOptions<AuditSettings> options,
+    ILogger<AuditChainBackfill> logger)
 {
     public const int BatchSize = 500;
 
@@ -15,9 +21,23 @@ public class AuditChainBackfill(
         {
             await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
 
+            var unsealed = await context.AuditLogs.CountAsync(log => log.Hash == null, cancellationToken);
+
+            if (unsealed == 0)
+            {
+                return 0;
+            }
+
             if (await context.AuditLogs.AnyAsync(log => log.Hash != null, cancellationToken))
             {
-                await WarnAboutUnsealedRowsAsync(cancellationToken);
+                logger.LogWarning("AUDIT_CHAIN_UNSEALED_ROWS count={Count}", unsealed);
+
+                return 0;
+            }
+
+            if (!options.Value.Chain.SealExistingOnStartup)
+            {
+                logger.LogWarning("AUDIT_CHAIN_MISSING count={Count}", unsealed);
 
                 return 0;
             }
@@ -44,22 +64,9 @@ public class AuditChainBackfill(
 
             await transaction.CommitAsync(cancellationToken);
 
-            if (total > 0)
-            {
-                logger.LogInformation("AUDIT_CHAIN_BACKFILLED count={Count}", total);
-            }
+            logger.LogWarning("AUDIT_CHAIN_BACKFILLED count={Count}", total);
 
             return total;
-        }
-    }
-
-    private async Task WarnAboutUnsealedRowsAsync(CancellationToken cancellationToken)
-    {
-        var unsealed = await context.AuditLogs.CountAsync(log => log.Hash == null, cancellationToken);
-
-        if (unsealed > 0)
-        {
-            logger.LogWarning("AUDIT_CHAIN_UNSEALED_ROWS count={Count}", unsealed);
         }
     }
 }

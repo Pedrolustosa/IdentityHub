@@ -17,6 +17,7 @@ namespace IdentityHub.Api.Configuration;
 
 public static partial class StartupSecurityValidator
 {
+    public const string SealExistingOnStartupKey = "Audit:Chain:SealExistingOnStartup";
     public const string SmtpSecurityModeKey = "Email:Smtp:SecurityMode";
 
     private const int MinKeyBytes = 32;
@@ -413,6 +414,11 @@ public static partial class StartupSecurityValidator
         ValidateRange(configuration, "Audit:VerifyIntervalMinutes", 0, MaxVerifyIntervalMinutes, problems);
         ValidateRange(configuration, "Audit:ChainLockTimeoutSeconds", 1, MaxChainLockTimeoutSeconds, problems);
         ValidateRange(configuration, "Audit:SearchDefaultWindowDays", 1, MaxSearchDefaultWindowDays, problems);
+
+        if (configuration[SealExistingOnStartupKey] is { } seal && !bool.TryParse(seal, out _))
+        {
+            problems.Add($"{SealExistingOnStartupKey} must be true or false.");
+        }
     }
 
     private static void ValidateSessionValidation(StartupSecurityContext context, List<string> problems)

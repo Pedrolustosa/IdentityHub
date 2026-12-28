@@ -33,7 +33,7 @@ function lookup(dictionary: Dictionary, key: string): string | undefined {
 }
 
 function readCatalog(): DocumentedCode[] {
-  const document = readFileSync(join(process.cwd(), '..', 'docs', 'erros.md'), 'utf8');
+  const document = readFileSync(join(process.cwd(), '..', 'docs', 'errors.md'), 'utf8');
 
   return [
     ...document.matchAll(

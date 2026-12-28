@@ -112,7 +112,13 @@
         {{ 'users.states.empty' | translate }}
       </p>
     } @else {
-      <div class="overflow-x-auto" [class.opacity-60]="loading()">
+      <div
+        tabindex="0"
+        role="region"
+        [attr.aria-label]="'users.table' | translate"
+        class="overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-500"
+        [class.opacity-60]="loading()"
+      >
         <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-700 text-left text-sm">
           <thead
             class="bg-slate-50 dark:bg-slate-800/50 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400"

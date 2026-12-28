@@ -62,7 +62,7 @@ Or with OpenSSL (included in Git Bash):
 openssl rand -base64 48
 ```
 
-Use a different key in each environment. To replace a key without signing anyone out, keep the old one in `Jwt:PreviousKeys` for a while: see [key rotation](operacao.md#chave-jwt) (in Portuguese).
+Use a different key in each environment. To replace a key without signing anyone out, keep the old one in `Jwt:PreviousKeys` for a while: see [key rotation](operations.md#jwt-key).
 
 ### Audit integrity key
 
@@ -72,7 +72,7 @@ Use a different key in each environment. To replace a key without signing anyone
 dotnet user-secrets set "Audit:IntegrityKey" "<key>"
 ```
 
-In production, use the `Audit__IntegrityKey` environment variable. In Development it is optional: when empty, a key is derived from `Jwt:Key`. Store it safely. To change it, give the new key another `Audit:IntegrityKeyId` and keep the old one in `Audit:PreviousIntegrityKeys`, or the entries sealed with it fail the integrity check. See [the steps](operacao.md#chave-de-integridade-da-auditoria) (in Portuguese).
+In production, use the `Audit__IntegrityKey` environment variable. In Development it is optional: when empty, a key is derived from `Jwt:Key`. Store it safely. To change it, give the new key another `Audit:IntegrityKeyId` and keep the old one in `Audit:PreviousIntegrityKeys`, or the entries sealed with it fail the integrity check. See [the steps](operations.md#audit-integrity-key).
 
 ### Settings by section
 
@@ -87,12 +87,12 @@ In production, use the `Audit__IntegrityKey` environment variable. In Developmen
 | `Email` | Delivery of password reset and confirmation emails (`Log` or `Smtp`) and the SMTP channel security (`Smtp:SecurityMode`) | [Email delivery](authentication.md#email-delivery), [SMTP security](deployment.md#smtp-security) |
 | `SessionValidation` | Check of the session on each request (`Enabled`, `CacheSeconds`) | [Session revocation](authentication.md#session-revocation) |
 | `TwoFactor` | Issuer name shown in authenticator apps | [Two-factor authentication](authentication.md#two-factor-authentication) |
-| `Audit` | Integrity key and its identifier (`IntegrityKeyId`), old keys (`PreviousIntegrityKeys`), interval between checks (`VerifyIntervalMinutes`) and maximum wait to write an entry (`ChainLockTimeoutSeconds`), and the days a text search without a start date covers (`SearchDefaultWindowDays`, 30 by default, 1 to 365) | [Integrity](administration.md#integrity) |
+| `Audit` | Integrity key and its identifier (`IntegrityKeyId`), old keys (`PreviousIntegrityKeys`), interval between checks (`VerifyIntervalMinutes`) and maximum wait to write an entry (`ChainLockTimeoutSeconds`), and the days a text search without a start date covers (`SearchDefaultWindowDays`, 30 by default, 1 to 365). `Chain:SealExistingOnStartup` (default `false`) seals the entries of a database from before the chain, only for that upgrade | [Integrity](administration.md#integrity), [Upgrading](administration.md#upgrading-from-a-version-without-the-chain) |
 | `AccessRequests` | Temporary access limits | [Temporary access](access-control.md#temporary-access-just-in-time) |
 | `Ai` | AI assistant provider, model and limits | [AI assistant](administration.md#ai-assistant) |
 | `Oidc` | OpenID Connect issuer, keys and token lifetimes | [OIDC configuration](openid-connect.md#provider-configuration) |
 | `DataProtection` | Persisted ASP.NET Data Protection keys (`KeysPath`, `ApplicationName`, `KeyLifetimeDays`, `ProtectionMode`, certificate or DPAPI) | [Deployment](deployment.md#data-protection-keys) |
-| `Backup` | Automatic database backups (`Enabled`, `Path`, `IntervalHours`, `Retain`) | [Backup and restore](operacao.md#backup-e-restore) (in Portuguese) |
+| `Backup` | Automatic database backups (`Enabled`, `Path`, `IntervalHours`, `Retain`) | [Backup and restore](operations.md#backup-and-restore) |
 | `Storage` | Folder for profile pictures | [Profile picture](client-app.md#profile-picture) |
 | `Cors` | Origins allowed to call the API | [Production](deployment.md#production) |
 | `ForwardedHeaders` | Reverse proxies trusted to report the client IP | [Client IP address](deployment.md#client-ip-address) |

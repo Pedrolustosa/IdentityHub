@@ -18,7 +18,7 @@ namespace IdentityHub.Tests;
 
 public sealed class AuditIntegrityTests : IDisposable
 {
-    private readonly AuditTestHost host = new();
+    private readonly AuditTestHost host = new(new() { [AuditTestHost.SealExistingOnStartup] = "true" });
 
     public void Dispose() => host.Dispose();
 
@@ -230,7 +230,8 @@ public sealed class AuditIntegrityTests : IDisposable
 
         var sealedLogs = await host.LogsAsync();
         Assert.Equal(Enumerable.Range(0, count).Select(index => $"event {index}"), sealedLogs.Select(log => log.Details));
-        Assert.Contains(host.Logs.Logs, log => log.Message == $"AUDIT_CHAIN_BACKFILLED count={count}");
+        var warning = Assert.Single(host.Logs.Logs, log => log.Message.StartsWith("AUDIT_CHAIN"));
+        Assert.Equal((LogLevel.Warning, $"AUDIT_CHAIN_BACKFILLED count={count}"), (warning.Level, warning.Message));
 
         Assert.Equal(0, await host.BackfillAsync());
         Assert.Equal(sealedLogs.Select(log => log.Hash), (await host.LogsAsync()).Select(log => log.Hash));

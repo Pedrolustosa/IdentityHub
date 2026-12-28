@@ -2,7 +2,7 @@
 
 [← Back to the README](../README.md)
 
-HTTPS, production rules, reverse proxies, probes and how releases are cut and installed. For the steps of a deploy, a rollback or an incident, see the [operations runbook](operacao.md) (in Portuguese).
+HTTPS, production rules, reverse proxies, probes and how releases are cut and installed. For the steps of a deploy, a rollback or an incident, see the [operations runbook](operations.md).
 
 - [Requirements](#requirements)
 - [Docker](#docker)
@@ -12,12 +12,12 @@ HTTPS, production rules, reverse proxies, probes and how releases are cut and in
     - [Client IP address](#client-ip-address)
 - [Client runtime configuration](#client-runtime-configuration)
   - [Refresh cookie](#refresh-cookie)
-- [Cabeçalhos de segurança do cliente](#cabeçalhos-de-segurança-do-cliente)
+- [Client security headers](#client-security-headers)
 - [Production](#production)
   - [Trusted proxies](#trusted-proxies)
   - [Server header](#server-header)
   - [Health checks](#health-checks)
-- [Releases e implantação](#releases-e-implantação)
+- [Releases and deployment](#releases-and-deployment)
 
 ## Requirements
 
@@ -204,7 +204,7 @@ Outside Development the API does not start when these rules are broken, and with
 
 The CSP `connect-src` of the client must list the API origin when `apiUrl` is absolute ([baseline](#csp-baseline)); the cookie does not change that.
 
-## Cabeçalhos de segurança do cliente
+## Client security headers
 
 The client is static files. Security headers are set by the host that serves them; they are not put in `<meta>` tags (`frame-ancestors` does not work in `<meta>`, and `connect-src` depends on the deployed `apiUrl`).
 
@@ -279,6 +279,7 @@ Any environment other than `Development` follows these rules, besides the ones f
 | `SeedAdmin:RequirePasswordChange` | Cannot be `false` |
 | `SessionValidation:Enabled` | Cannot be `false` |
 | `Audit:IntegrityKey` | Required, with the same strength rules as `Jwt:Key` ([how to set it](configuration.md#audit-integrity-key)) |
+| `Audit:Chain:SealExistingOnStartup` | Keep it `false`. `true` is only for the first start after [upgrading from a version without the chain](administration.md#upgrading-from-a-version-without-the-chain), and logs the warning `AUDIT_CHAIN_SEAL_ENABLED` |
 | `DataProtection:ProtectionMode` | Must not be `None` unless `DataProtection:AllowUnprotectedKeys` is `true` (accepted risk; logs `DATA_PROTECTION_KEYS_UNPROTECTED`) |
 
 Rules for every environment that also matter here:
@@ -341,11 +342,11 @@ Run a **single instance** of the API: the audit log chain is ordered inside the 
 
 Deploying a build that includes the `HashRefreshTokens` migration **ends every session**: all refresh tokens are revoked and every user's `TokenVersion` is incremented, so access tokens already in circulation stop working immediately. Users must sign in again.
 
-Database backups taken **before** that migration still contain refresh tokens in plaintext. Those values are revoked in the migrated database, but the old backup files remain sensitive: protect or discard them according to your retention policy. See the [operations runbook](operacao.md#deploy).
+Database backups taken **before** that migration still contain refresh tokens in plaintext. Those values are revoked in the migrated database, but the old backup files remain sensitive: protect or discard them according to your retention policy. See the [operations runbook](operations.md#deploy).
 
 ### RevokeRefreshTokensForCookieDelivery migration
 
-Deploying the build that moves the refresh token into the cookie **signs everyone out**. The `RevokeRefreshTokensForCookieDelivery` migration revokes every active refresh token and increments every user's `TokenVersion`, so the tokens that the old client kept in `localStorage` stop working at once. Users sign in again and get the cookie. The old client keys are deleted by the new client on its first start. The migration changes data only; to undo it, restore the backup taken before the deploy ([rollback](operacao.md#rollback)).
+Deploying the build that moves the refresh token into the cookie **signs everyone out**. The `RevokeRefreshTokensForCookieDelivery` migration revokes every active refresh token and increments every user's `TokenVersion`, so the tokens that the old client kept in `localStorage` stop working at once. Users sign in again and get the cookie. The old client keys are deleted by the new client on its first start. The migration changes data only; to undo it, restore the backup taken before the deploy ([rollback](operations.md#rollback)).
 
 ### Trusted proxies
 
@@ -370,133 +371,133 @@ Check the answer the client gets, from outside the server: `curl -sI https://<ap
 | `GET /health/live` | `200` while the process responds |
 | `GET /health/ready` | `200` when `Healthy` or `Degraded`, `503` when `Unhealthy` |
 
-Both are public and return only `{"status": "..."}`. Admins get each check at `GET /api/admin/health`. [What each check covers](operacao.md#probes) (in Portuguese)
+Both are public and return only `{"status": "..."}`. Admins get each check at `GET /api/admin/health`. [What each check covers](operations.md#probes)
 
 - Probes go through the same host and HTTPS rules as any other request. A `Host` that is not in `AllowedHosts` gets `400`.
 - Plain HTTP is redirected to HTTPS, unless a trusted proxy sends `X-Forwarded-Proto: https`.
 
-## Releases e implantação
+## Releases and deployment
 
-Cada versão é uma tag `vMAJOR.MINOR.PATCH` em `master`. A tag dispara o workflow [Release](../.github/workflows/release.yml), que roda o CI inteiro, gera os pacotes, confere o conteúdo, emite o atestado de procedência e abre um release **em rascunho**. Um humano revisa e publica. A implantação no servidor continua manual, pelo roteiro abaixo.
+Each version is a `vMAJOR.MINOR.PATCH` tag on `master`. The tag triggers the [Release](../.github/workflows/release.yml) workflow, which runs the whole CI, builds the packages, checks their content, issues the provenance attestation and opens a **draft** release. A person reviews and publishes it. Deployment to the server is still manual, following the steps below.
 
-### Como lançar uma versão
+### Cutting a version
 
-1. Atualize a `master` local e confirme que o CI do último commit está verde:
+1. Update the local `master` and confirm that CI is green on the last commit:
 
    ```bash
    git switch master
    git pull --ff-only
    ```
 
-2. Crie e envie a tag:
+2. Create and push the tag:
 
    ```bash
    git tag vX.Y.Z
    git push origin vX.Y.Z
    ```
 
-3. Aguarde o workflow **Release** em **Actions**. Ele falha se a tag não for SemVer, se o commit não estiver na `master`, se o CI falhar ou se o pacote tiver algo proibido. Nesses casos não há release.
-4. Em **Releases**, abra o rascunho e revise:
-   - as notas, agrupadas pelos rótulos dos PRs (`breaking-change`, `security`, `feature`, `bug`, `docs`, `dependencies`; PRs com `skip-changelog` ficam de fora);
-   - o bloco **Mudanças de contrato e de dados**: mudança no snapshot do OpenAPI, migrations novas e chaves novas ou removidas em `appsettings.json` desde a tag anterior (só os nomes, nunca valores);
-   - os anexos: `IdentityHub-Api-X.Y.Z.zip`, `IdentityHub-Client-X.Y.Z.zip` e `SHA256SUMS`.
-5. Publique o rascunho.
+3. Wait for the **Release** workflow under **Actions**. It fails if the tag is not SemVer, if the commit is not on `master`, if CI fails or if a package has something forbidden. In those cases there is no release.
+4. Under **Releases**, open the draft and review:
+   - the notes, grouped by the PR labels (`breaking-change`, `security`, `feature`, `bug`, `docs`, `dependencies`; PRs with `skip-changelog` are left out);
+   - the **Contract and data changes** block: changes to the OpenAPI snapshot, new migrations and keys added to or removed from `appsettings.json` since the previous tag (names only, never values);
+   - the attachments: `IdentityHub-Api-X.Y.Z.zip`, `IdentityHub-Client-X.Y.Z.zip` and `SHA256SUMS`.
+5. Publish the draft.
 
-Tags com sufixo (`v1.0.0-rc.1`, `v1.1.0-beta.2`) viram pré-release. Tags com metadados de build (`+...`) são recusadas. Para a primeira versão, recomenda-se uma pré-release `v1.0.0-rc.1` depois da terceira auditoria.
+Tags with a suffix (`v1.0.0-rc.1`, `v1.1.0-beta.2`) become pre-releases. Tags with build metadata (`+...`) are refused. For the first version, a `v1.0.0-rc.1` pre-release after the third audit is recommended.
 
-**Ensaio sem release.** Em **Actions → Release → Run workflow**, rode na `master` com `publish` desmarcado. O workflow roda o CI, gera e confere os pacotes com a versão `0.0.0-dryrun.<número da execução>` e guarda os zips como artefato da execução por 7 dias, sem atestado e sem release. `publish` marcado só é aceito quando o workflow roda sobre uma tag.
+**Rehearsal without a release.** Under **Actions → Release → Run workflow**, run it on `master` with `publish` unchecked. The workflow runs CI, builds and checks the packages with the version `0.0.0-dryrun.<run number>` and keeps the zips as a run artifact for 7 days, without an attestation and without a release. `publish` checked is accepted only when the workflow runs on a tag.
 
-### Política de versão
+### Versioning policy
 
-| Muda | Quando |
+| Changes | When |
 |---|---|
-| MAJOR | Quebra do contrato do OpenAPI (rota, campo ou status removido ou com outro significado), remoção ou renomeação de chave de configuração, migration destrutiva (apaga dados, revoga sessões em massa, exige ação manual) |
-| MINOR | Funcionalidade nova, endpoint novo, chave de configuração nova com padrão seguro, migration que só acrescenta |
-| PATCH | Correção sem mudança de contrato nem de configuração |
+| MAJOR | Break of the OpenAPI contract (route, field or status removed or with another meaning), removal or renaming of a configuration key, destructive migration (deletes data, revokes sessions in bulk, requires manual action) |
+| MINOR | New feature, new endpoint, new configuration key with a safe default, migration that only adds |
+| PATCH | Fix without a change of contract or configuration |
 
-Antes da `1.0.0`, qualquer mudança pode quebrar compatibilidade. As notas do release dizem o que mudou.
+Before `1.0.0`, any change may break compatibility. The release notes say what changed.
 
-### Verificar o que baixou
+### Verifying what you downloaded
 
-Baixe os três anexos para a mesma pasta e confira os hashes:
+Download the three attachments to the same folder and check the hashes:
 
 ```bash
 sha256sum --check SHA256SUMS
 ```
 
-No Windows, compare a saída de `Get-FileHash -Algorithm SHA256 <arquivo>` com a linha do arquivo em `SHA256SUMS`.
+On Windows, compare the output of `Get-FileHash -Algorithm SHA256 <file>` with the file's line in `SHA256SUMS`.
 
-Confira a procedência, isto é, que o zip foi gerado pelo workflow deste repositório a partir do commit da tag:
+Check the provenance, that is, that the zip was built by this repository's workflow from the tag's commit:
 
 ```bash
-gh attestation verify IdentityHub-Api-X.Y.Z.zip --repo <dono>/<repositório>
-gh attestation verify IdentityHub-Client-X.Y.Z.zip --repo <dono>/<repositório>
+gh attestation verify IdentityHub-Api-X.Y.Z.zip --repo <owner>/<repository>
+gh attestation verify IdentityHub-Client-X.Y.Z.zip --repo <owner>/<repository>
 ```
 
-Os pacotes não são assinados com chave própria: o atestado cobre a verificação.
+The packages are not signed with a key of their own: the attestation covers the verification.
 
-### O que há em cada pacote
+### What is in each package
 
-- **API** (`IdentityHub-Api-X.Y.Z.zip`): saída de `dotnet publish` em Release, dependente do framework e portátil. Não há executável nativo: inicie com `dotnet IdentityHub.Api.dll`. Contém as DLLs, os `.pdb` (para stack traces legíveis; não contêm segredos), `appsettings.json` com todos os segredos vazios, `appsettings.Production.json` (só níveis de log), `web.config` para IIS, as bibliotecas nativas do SQLite em `runtimes/` e o arquivo `VERSION`.
-- **Cliente** (`IdentityHub-Client-X.Y.Z.zip`): só a pasta servível do build de produção (`index.html`, bundles, `config.json` com `apiUrl` vazio, service worker, ícones, traduções) e o arquivo `VERSION`.
+- **API** (`IdentityHub-Api-X.Y.Z.zip`): output of `dotnet publish` in Release, framework-dependent and portable. There is no native executable: start it with `dotnet IdentityHub.Api.dll`. It contains the DLLs, the `.pdb` files (for readable stack traces; they contain no secrets), `appsettings.json` with every secret empty, `appsettings.Production.json` (log levels only), `web.config` for IIS, the native SQLite libraries in `runtimes/` and the `VERSION` file.
+- **Client** (`IdentityHub-Client-X.Y.Z.zip`): only the servable folder of the production build (`index.html`, bundles, `config.json` with an empty `apiUrl`, service worker, icons, translations) and the `VERSION` file.
 
-**Os pacotes nunca contêm** (o script [`check-package.mjs`](../.github/scripts/check-package.mjs) recusa o release se encontrar):
+**The packages never contain** (the [`check-package.mjs`](../.github/scripts/check-package.mjs) script refuses the release if it finds them):
 
-- `appsettings.Development.json` ou qualquer `appsettings.*.json` além do de produção;
-- valor em `Jwt:Key`, `Jwt:PreviousKeys`, `Audit:IntegrityKey`, `Audit:PreviousIntegrityKeys`, `SeedAdmin:Password`, `Email:Password`, `DataProtection:CertificatePassword` ou `Ai:ApiKey`;
-- bancos SQLite e seus arquivos auxiliares (`*.db`, `*.sqlite`, `*.sqlite3`, `*-wal`, `*-shm`, `*-journal`);
-- as pastas `keys/` (chaves OIDC e do Data Protection), `uploads/` (avatares), `backups/` e `logs/`;
-- certificados e chaves (`*.pfx`, `*.p12`, `*.pem`, `*.key`), `.env`, `secrets.json`, `launchSettings.json`, `*.log` e `*.bak`;
-- no cliente, endereço local com porta (`localhost:<porta>`, `127.0.0.1:<porta>`) ou `apiUrl` preenchido.
+- `appsettings.Development.json` or any `appsettings.*.json` other than the production one;
+- a value in `Jwt:Key`, `Jwt:PreviousKeys`, `Audit:IntegrityKey`, `Audit:PreviousIntegrityKeys`, `SeedAdmin:Password`, `Email:Password`, `DataProtection:CertificatePassword` or `Ai:ApiKey`;
+- SQLite databases and their auxiliary files (`*.db`, `*.sqlite`, `*.sqlite3`, `*-wal`, `*-shm`, `*-journal`);
+- the `keys/` (OIDC and Data Protection keys), `uploads/` (avatars), `backups/` and `logs/` folders;
+- certificates and keys (`*.pfx`, `*.p12`, `*.pem`, `*.key`), `.env`, `secrets.json`, `launchSettings.json`, `*.log` and `*.bak`;
+- in the client, a local address with a port (`localhost:<port>`, `127.0.0.1:<port>`) or a filled in `apiUrl`.
 
-### Roteiro de implantação
+### Deployment steps
 
-1. **Requisitos.** O servidor tem o runtime do ASP.NET Core 10 ([Requirements](#requirements)). Os dados ficam **fora** da pasta do pacote, com caminhos absolutos: `ConnectionStrings:Default`, as chaves OIDC (`Oidc:KeysPath` ou `Oidc:SigningKeyPath` e `Oidc:EncryptionKeyPath`), `DataProtection:KeysPath`, `Storage:AvatarsPath` e `Backup:Path`. A configuração do ambiente vem de variáveis de ambiente ou do cofre de segredos, não de arquivos editados dentro do pacote.
-2. **Verifique** os zips ([Verificar o que baixou](#verificar-o-que-baixou)) e leia o bloco **Mudanças de contrato e de dados** do release.
-3. **Faça o backup do banco antes de tudo.** Com `Backup:Enabled = true`, gere um e anote o nome do arquivo:
+1. **Requirements.** The server has the ASP.NET Core 10 runtime ([Requirements](#requirements)). The data stays **outside** the package folder, with absolute paths: `ConnectionStrings:Default`, the OIDC keys (`Oidc:KeysPath` or `Oidc:SigningKeyPath` and `Oidc:EncryptionKeyPath`), `DataProtection:KeysPath`, `Storage:AvatarsPath` and `Backup:Path`. The environment's configuration comes from environment variables or the secrets vault, not from files edited inside the package.
+2. **Verify** the zips ([Verifying what you downloaded](#verifying-what-you-downloaded)) and read the release's **Contract and data changes** block.
+3. **Back up the database before anything else.** With `Backup:Enabled = true`, create one and write down the file name:
 
    ```bash
    curl -X POST -H "Authorization: Bearer <token>" <api>/api/admin/backups
    ```
 
-   Sem o backup automático, pare a API (passo 4) e copie o banco e os arquivos `-wal` e `-shm`, se existirem, para outra pasta. Salve também as pastas de chaves, conforme [O que salvar](operacao.md#o-que-salvar).
-4. **Pare a API.** Só pode haver uma instância usando o banco.
-5. **Preserve** a pasta de dados, o banco, as chaves OIDC, as chaves do Data Protection, os avatares e a configuração do ambiente. Não apague nada disso ao trocar o pacote.
-6. **Substitua os arquivos da API.** O mais seguro é extrair o zip numa pasta nova por versão (por exemplo `releases/X.Y.Z`) e apontar o serviço para ela. A pasta da versão anterior fica intacta para a volta.
-7. **Publique o cliente.** Extraia o zip do cliente e reaplique o `config.json` do ambiente (o do pacote tem `apiUrl` vazio, ver [Client runtime configuration](#client-runtime-configuration)). Mantenha `Cache-Control: no-store` em `config.json` e `index.html`.
-8. **Confira as chaves novas** listadas no bloco do release e configure as que precisarem de valor no ambiente.
-9. **Inicie a API** com `dotnet IdentityHub.Api.dll`. As migrations pendentes são aplicadas na subida, pelo `DatabaseInitializer`. A API não inicia se alguma regra de configuração for violada e lista as chaves com problema.
-10. **Confirme a versão** no log de subida `APP_STARTED version=X.Y.Z build=<hash curto> environment=Production`.
-11. **Chame** `GET <api>/health/ready` e espere `200`.
-12. **Faça um login de teste.**
+   Without the automatic backup, stop the API (step 4) and copy the database and the `-wal` and `-shm` files, if they exist, to another folder. Save the key folders too, as described in [What to save](operations.md#what-to-save).
+4. **Stop the API.** Only one instance may use the database.
+5. **Preserve** the data folder, the database, the OIDC keys, the Data Protection keys, the avatars and the environment's configuration. Do not delete any of this when replacing the package.
+6. **Replace the API files.** The safest way is to extract the zip into a new folder per version (for example `releases/X.Y.Z`) and point the service to it. The previous version's folder stays intact for a rollback.
+7. **Publish the client.** Extract the client zip and reapply the environment's `config.json` (the one in the package has an empty `apiUrl`, see [Client runtime configuration](#client-runtime-configuration)). Keep `Cache-Control: no-store` on `config.json` and `index.html`.
+8. **Check the new keys** listed in the release block and configure the ones that need a value in the environment.
+9. **Start the API** with `dotnet IdentityHub.Api.dll`. Pending migrations are applied at startup, by `DatabaseInitializer`. The API does not start if a configuration rule is broken, and it lists the keys with problems.
+10. **Confirm the version** in the startup log `APP_STARTED version=X.Y.Z build=<short hash> environment=Production`.
+11. **Call** `GET <api>/health/ready` and expect `200`.
+12. **Do a test sign-in.**
 
-### Volta (rollback)
+### Rolling back
 
 > [!WARNING]
-> **As migrations só andam para frente.** A versão anterior não conhece o banco migrado, e voltar apenas os binários depois de uma migration nova pode quebrar a aplicação.
+> **Migrations only move forward.** The previous version does not know the migrated database, and going back to the old binaries alone after a new migration can break the application.
 
-1. Pare a API.
-2. Se o release tinha migrations novas (veja o bloco do release), [restaure o backup](operacao.md#restaurar) feito **antes** do deploy. **Tudo o que foi gravado depois desse backup se perde**: contas, sessões, auditoria, solicitações de acesso.
-3. Sem migration nova, mantenha o banco.
-4. Volte para a pasta da versão anterior ou baixe o pacote dela em **Releases**: os releases anteriores continuam disponíveis. Faça o mesmo com o cliente.
-5. Inicie a API, confira a versão no `APP_STARTED`, `/health/ready` e um login.
+1. Stop the API.
+2. If the release had new migrations (see the release block), [restore the backup](operations.md#restore) taken **before** the deploy. **Everything written after that backup is lost**: accounts, sessions, audit entries, access requests.
+3. Without a new migration, keep the database.
+4. Go back to the previous version's folder or download its package from **Releases**: earlier releases stay available. Do the same with the client.
+5. Start the API and check the version in `APP_STARTED`, `/health/ready` and a sign-in.
 
-### Migrations que exigem cuidado
+### Migrations that need care
 
-Exemplos do motivo de o backup antes do deploy ser obrigatório:
+Examples of why the backup before the deploy is mandatory:
 
-- `HashRefreshTokens` revoga todos os refresh tokens e incrementa o `TokenVersion` de todos os usuários: **todos precisam entrar de novo** ([detalhes](#hashrefreshtokens-migration)). Backups feitos antes dela ainda guardam refresh tokens em texto puro.
-- `RevokeRefreshTokensForCookieDelivery` faz o mesmo na troca do refresh token para o cookie `HttpOnly`: **este deploy desconecta todo mundo** ([detalhes](#revokerefreshtokensforcookiedelivery-migration)). O `Down()` é vazio; voltar exige o backup.
-- `AddLoginThrottles` só cria a tabela `LoginThrottles` e seus índices; o `Down()` apenas a remove. Na primeira subida desta versão, as chaves TOTP em texto puro são cifradas com o Data Protection (`TOTP_KEYS_PROTECTED`). Voltar o binário depois disso deixa a versão anterior sem conseguir ler essas chaves: os códigos do app falham e só os códigos de recuperação funcionam. Para voltar, restaure **juntos** o backup do banco e o das chaves do Data Protection feitos antes do deploy.
-- `AddTwoFactorLastStep` só acrescenta a `AspNetUsers` a coluna `TwoFactorLastStep`, nula para todos; quem já usa 2FA continua entrando normalmente. A partir desta versão, cada código do app vale uma única vez e a tolerância de relógio é de 30 segundos para cada lado: confira se o relógio do servidor está sincronizado (NTP). A mesma versão deixa de aceitar access tokens sem o cabeçalho `kid`: os que tiverem sido emitidos por uma versão antiga e ainda estiverem vivos recebem `401` no primeiro deploy, e o cliente os renova pela sessão. Um login com 2FA que estiver entre a senha e o código durante o deploy precisa recomeçar.
-- `AddOpenAccessRequestUniqueIndex` cria um índice único que só aceita uma solicitação de acesso aberta (pendente ou aprovada) por pessoa e perfil. Antes de criá-lo, **encerra as duplicadas que já existirem**: em cada par fica a mais antiga; das outras, a pendente vira `Cancelled`, a aprovada em vigor vira `Revoked` e a aprovada já vencida vira `Expired`. Uma aprovada vencida nunca toma o lugar de uma aberta. Se a mais antiga for uma pendente, o acesso aprovado mais novo é encerrado e precisa ser aprovado de novo. Quem perde uma linha aprovada tem o `TokenVersion` incrementado, e o cliente renova o token sozinho. A migration não grava eventos na auditoria. Num banco sem duplicadas, nenhuma linha muda. Para ver antes quem será afetado, rode numa cópia do banco: `SELECT RequesterEmail, RoleName, COUNT(*) FROM AccessRequests WHERE Status IN ('Pending', 'Approved') GROUP BY RequesterId, RoleId HAVING COUNT(*) > 1;`
-- `AddAuditIntegrity` cria gatilhos que bloqueiam alteração e exclusão na auditoria. Voltar o binário sem restaurar o banco deixa uma versão antiga diante de um esquema que ela não conhece.
+- `HashRefreshTokens` revokes every refresh token and increments every user's `TokenVersion`: **everyone has to sign in again** ([details](#hashrefreshtokens-migration)). Backups taken before it still hold refresh tokens in plaintext.
+- `RevokeRefreshTokensForCookieDelivery` does the same when the refresh token moves to the `HttpOnly` cookie: **this deploy signs everyone out** ([details](#revokerefreshtokensforcookiedelivery-migration)). Its `Down()` is empty; going back requires the backup.
+- `AddLoginThrottles` only creates the `LoginThrottles` table and its indexes; `Down()` just removes it. On the first start of this version, the plaintext TOTP keys are encrypted with Data Protection (`TOTP_KEYS_PROTECTED`). Going back to the old binary after that leaves the previous version unable to read those keys: the app codes fail and only the recovery codes work. To go back, restore **together** the backups of the database and of the Data Protection keys taken before the deploy.
+- `AddTwoFactorLastStep` only adds the `TwoFactorLastStep` column to `AspNetUsers`, null for everyone; those who already use 2FA keep signing in normally. From this version on, each app code works only once and the clock tolerance is 30 seconds on each side: check that the server clock is synchronized (NTP). The same version stops accepting access tokens without the `kid` header: any issued by an old version and still alive get `401` on the first deploy, and the client renews them through the session. A 2FA sign-in that is between the password and the code during the deploy has to start again.
+- `AddOpenAccessRequestUniqueIndex` creates a unique index that accepts only one open access request (pending or approved) per person and role. Before creating it, it **closes the duplicates that already exist**: in each pair the oldest one stays; of the others, a pending one becomes `Cancelled`, an approved one in effect becomes `Revoked` and an approved one already past its end becomes `Expired`. An expired approval never takes the place of an open request. If the oldest one is pending, the newer approved access is ended and has to be approved again. Whoever loses an approved row has their `TokenVersion` incremented, and the client renews the token by itself. The migration writes no audit events. In a database without duplicates, no row changes. To see beforehand who will be affected, run this on a copy of the database: `SELECT RequesterEmail, RoleName, COUNT(*) FROM AccessRequests WHERE Status IN ('Pending', 'Approved') GROUP BY RequesterId, RoleId HAVING COUNT(*) > 1;`
+- `AddAuditIntegrity` creates triggers that block changes and deletions in the audit log. The entries that already existed **are not sealed by themselves**: turn on `Audit:Chain:SealExistingOnStartup` before the first start, check for `verified: true` and turn it off ([step by step](operations.md#upgrading-a-database-from-before-the-chain)). Without this, the API starts, logs `AUDIT_CHAIN_MISSING` and verification fails. Going back to the old binary without restoring the database leaves an old version facing a schema it does not know.
 
-Migrations que removem dados (por exemplo, limpeza de registros órfãos) seguem a mesma regra: sem o backup anterior, o que foi removido não volta.
+Migrations that remove data (for example, cleaning up orphaned records) follow the same rule: without the earlier backup, what was removed does not come back.
 
-### O que não é automatizado
+### What is not automated
 
-- **O deploy no servidor.** O destino de hospedagem não está definido, e o SQLite roda em instância única, com o banco no disco da API. Não há janela de troca sem parada nem réplica para alternar.
-- **A publicação do release.** Ele nasce em rascunho e depende de revisão humana.
-- **Registros de pacote.** Nada é publicado em NuGet, npm ou registry de contêineres. Os Dockerfiles e o `compose.yaml` do repositório são só para [uso local](#docker).
-- **Migrations fora da subida.** Não há script nem bundle de migration: o EF Core não gera script idempotente para SQLite, e a API aplica as migrations sozinha ao iniciar.
+- **The deploy to the server.** The hosting target is not defined, and SQLite runs as a single instance, with the database on the API's disk. There is no zero-downtime switch and no replica to fail over to.
+- **Publishing the release.** It starts as a draft and depends on human review.
+- **Package registries.** Nothing is published to NuGet, npm or a container registry. The repository's Dockerfiles and `compose.yaml` are for [local use](#docker) only.
+- **Migrations outside startup.** There is no migration script or bundle: EF Core does not generate an idempotent script for SQLite, and the API applies the migrations by itself when it starts.

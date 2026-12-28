@@ -5,6 +5,7 @@ import {
   clickButton,
   expectNoRequest,
   expectRequest,
+  expectScrollRegion,
   failWith,
   fill,
   query,
@@ -44,6 +45,12 @@ describe('ApiKeysComponent', () => {
     respond(fixture, 'GET', LIST, keys);
     return { ...context, fixture };
   }
+
+  it('requestExample_CanBeScrolledWithTheKeyboard', () => {
+    const { fixture } = setup();
+
+    expectScrollRegion(fixture, 'apiKeys.usage.example');
+  });
 
   it('create_ShowsTheKeyOnlyOnce', () => {
     const { fixture, toastr } = setup();

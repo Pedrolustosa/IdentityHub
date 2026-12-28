@@ -2,6 +2,7 @@ import { PermissionHolder } from '../../../core/models/access.models';
 import { buildPage } from '../../../../testing/fixtures';
 import { useTestEnvironment } from '../../../../testing/test-base';
 import {
+  expectScrollRegion,
   render,
   respond,
   setupComponentTest,
@@ -53,5 +54,6 @@ describe('HoldersTabComponent', () => {
     expect(text).toContain('Ana');
     expect(text).toContain('Perfil: Auditor');
     expect(text).toMatch(/Temporário até/);
+    expectScrollRegion(fixture, 'access.holders.table');
   });
 });

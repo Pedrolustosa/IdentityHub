@@ -14,20 +14,20 @@
 
 | Admin dashboard | Users |
 |---|---|
-| ![Admin dashboard with user, 2FA, session and access metrics](docs/imagens/painel-admin.png) | ![User list with roles, 2FA and actions](docs/imagens/usuarios.png) |
+| ![Admin dashboard with user, 2FA, session and access metrics](docs/images/admin-dashboard.png) | ![User list with roles, 2FA and actions](docs/images/user-list.png) |
 
 | Roles and permissions | Access simulator |
 |---|---|
-| ![Roles and the permission catalog](docs/imagens/perfis-permissoes.png) | ![Simulator showing effective permissions and where each comes from](docs/imagens/simulador-acesso.png) |
+| ![Roles and the permission catalog](docs/images/roles-permissions.png) | ![Simulator showing effective permissions and where each comes from](docs/images/effective-access.png) |
 
 | Temporary access approval | Audit |
 |---|---|
-| ![Pending temporary access requests](docs/imagens/acesso-temporario.png) | ![Audit trail with verified integrity](docs/imagens/auditoria.png) |
+| ![Pending temporary access requests](docs/images/temporary-access.png) | ![Audit trail with verified integrity](docs/images/audit-trail.png) |
 
 <details>
 <summary><strong>Sign-in screen</strong></summary>
 
-![Sign-in screen](docs/imagens/login.png)
+![Sign-in screen](docs/images/sign-in.png)
 
 </details>
 
@@ -70,7 +70,7 @@ flowchart LR
 
 - **Clean Architecture:** dependencies point inward, and `Infrastructure` implements the interfaces declared in `Application`.
 - **Own CQRS:** each use case is a command or a query with its own handler (`ICommandHandler` / `IQueryHandler`), grouped by feature, with no mediator library.
-- **Errors as values:** handlers return `Result` with an `ErrorKind`, and the API turns it into `ProblemDetails` with the status and a stable `code`, which the client uses to show the message in the right language ([error catalog](docs/erros.md)).
+- **Errors as values:** handlers return `Result` with an `ErrorKind`, and the API turns it into `ProblemDetails` with the status and a stable `code`, which the client uses to show the message in the right language ([error catalog](docs/errors.md)).
 - **Client by feature:** standalone components with signals, one folder per feature in `src/app/features`, and services and guards in `src/app/core`.
 
 ## Security at a glance
@@ -165,13 +165,13 @@ Every key and rule is in [Configuration](docs/configuration.md) and [Deployment]
 
 - **A single instance:** the order of the audit trail and immediate session revocation depend on process state. [Deployment](docs/deployment.md#data-protection-keys)
 - **A trusted reverse proxy:** list it in `ForwardedHeaders:KnownProxies` and make it send `X-Forwarded-For`, because sign-in blocking and the limits depend on the real IP. [Trusted proxies](docs/deployment.md#trusted-proxies)
-- **Back up the database together with the Data Protection key ring:** the TOTP keys are encrypted with it, and restoring one without the other makes authenticator codes fail. [What to save](docs/operacao.md#o-que-salvar)
+- **Back up the database together with the Data Protection key ring:** the TOTP keys are encrypted with it, and restoring one without the other makes authenticator codes fail. [What to save](docs/operations.md#what-to-save)
 - **Public registration:** closed by default outside Development; if you open it, turn on email confirmation. [Public registration](docs/authentication.md#public-registration)
 - **At least two Admins with their own authenticators:** the last Admin who loses the authenticator only gets back in through the manual database procedure. [Admin recovery](docs/administration.md#when-an-admin-loses-the-authenticator)
 - **SMTP with TLS:** required outside Development, and it carries password reset and the 2FA-reset notice. [SMTP security](docs/deployment.md#smtp-security)
 - **AI assistant off (`Ai:Provider = Disabled`, the default)** until the real provider has been tested in your environment. [Assistant](docs/administration.md#ai-assistant)
 
-The deployment, rollback, key rotation and incident runbook is in [Operations](docs/operacao.md). The release workflow, triggered by a `vX.Y.Z` tag, runs CI, builds the API and client packages with `SHA256SUMS` and a provenance attestation, and opens a draft release for review ([Releases and deployment](docs/deployment.md#releases-e-implantação)).
+The deployment, rollback, key rotation and incident runbook is in [Operations](docs/operations.md). The release workflow, triggered by a `vX.Y.Z` tag, runs CI, builds the API and client packages with `SHA256SUMS` and a provenance attestation, and opens a draft release for review ([Releases and deployment](docs/deployment.md#releases-and-deployment)).
 
 ## Quality and engineering
 
@@ -196,7 +196,7 @@ Measured on 2026-12-22 on this version:
 - client: 708 tests, with 80.28% line and 78.63% branch coverage (floors of 78% and 76%);
 - E2E: 62 scenarios.
 
-The project went through four rounds of technical audit and a final verification, with probes against a local instance and deliberate mutations to prove the tests catch the regression. The last round closed with no critical, high, medium or low finding open, only three informational notes. That means there is no known defect of those severities, not that there is no risk (see [Security at a glance](#security-at-a-glance)). How to run each check is in [Quality](docs/qualidade.md).
+The project went through four rounds of technical audit and a final verification, with probes against a local instance and deliberate mutations to prove the tests catch the regression. The last round closed with no critical, high, medium or low finding open, only three informational notes. That means there is no known defect of those severities, not that there is no risk (see [Security at a glance](#security-at-a-glance)). How to run each check is in [Quality](docs/quality.md).
 
 ## Documentation
 
@@ -204,18 +204,18 @@ The project went through four rounds of technical audit and a final verification
 |---|---|
 | [Configuration](docs/configuration.md) | Settings, secrets, first Admin, request limits |
 | [Deployment](docs/deployment.md) | HTTPS, production rules, reverse proxy, cookie, Data Protection, releases |
-| [Operations](docs/operacao.md) | Deploy, rollback, key rotation, incidents, monitoring, backup and restore |
+| [Operations](docs/operations.md) | Deploy, rollback, key rotation, incidents, monitoring, backup and restore |
 | [Authentication](docs/authentication.md) | Sign-in, blocking, password reset, 2FA, sessions, token storage, API keys |
 | [Access control](docs/access-control.md) | Users, roles, permissions, anti-escalation rules, simulator, temporary access |
 | [Administration](docs/administration.md) | Audit, account creation, 2FA reset, dashboard, AI assistant |
 | [OpenID Connect](docs/openid-connect.md) | App registration, endpoints, scopes, testing with curl |
 | [Client app](docs/client-app.md) | Profile photo, PWA, notifications, theme, languages |
 | [Development](docs/development.md) | Tests, CI, dependencies, GitHub settings |
-| [API errors](docs/erros.md) | Error format and each `code`, with status and on-screen text |
-| [Quality](docs/qualidade.md) | Lint, formatting, coverage floors, OpenAPI contract, E2E |
+| [API errors](docs/errors.md) | Error format and each `code`, with status and on-screen text |
+| [Quality](docs/quality.md) | Lint, formatting, coverage floors, OpenAPI contract, E2E |
 | [OpenAPI contract](docs/openapi/identityhub.v1.json) | Versioned OpenAPI document of the API |
 
-The operations, quality and errors guides are in Portuguese; the others are in English.
+All the guides are in English.
 
 ## Repository structure
 

@@ -96,7 +96,7 @@ describe("renderBlock", () => {
   test("says when there is no previous tag", () => {
     assert.match(
       renderBlock({ previous: "" }),
-      /Primeira versão: não há tag anterior/,
+      /First version: there is no previous tag/,
     );
   });
 
@@ -108,10 +108,10 @@ describe("renderBlock", () => {
       added: [],
       removed: [],
     });
-    assert.match(block, /Comparado com `v1\.0\.0`/);
-    assert.match(block, /sem mudança no snapshot/);
-    assert.match(block, /Migrations:\*\* nenhuma nova/);
-    assert.match(block, /appsettings\.json`:\*\* nenhuma/);
+    assert.match(block, /Compared with `v1\.0\.0`/);
+    assert.match(block, /no change in the OpenAPI snapshot/);
+    assert.match(block, /Migrations:\*\* none added/);
+    assert.match(block, /appsettings\.json`:\*\* none/);
   });
 
   test("lists contract, migration and key changes", () => {
@@ -124,14 +124,11 @@ describe("renderBlock", () => {
     });
     assert.match(
       block,
-      /snapshot `docs\/openapi\/identityhub\.v1\.json` mudou/,
+      /snapshot `docs\/openapi\/identityhub\.v1\.json` changed/,
     );
-    assert.match(
-      block,
-      /Migrations novas \(1\)[\s\S]*`20270101000000_AddThing`/,
-    );
-    assert.match(block, /Chaves novas[\s\S]*`Telemetry:Enabled`/);
-    assert.match(block, /Chaves removidas[\s\S]*`Legacy:Flag`/);
+    assert.match(block, /New migrations \(1\)[\s\S]*`20270101000000_AddThing`/);
+    assert.match(block, /New keys[\s\S]*`Telemetry:Enabled`/);
+    assert.match(block, /Keys removed[\s\S]*`Legacy:Flag`/);
   });
 });
 

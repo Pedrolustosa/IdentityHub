@@ -68,13 +68,16 @@ When the chain is broken, the status shows the first affected entry and the reas
 
 ### Monitoring
 
-Create alerts for these log messages. The [operations runbook](operacao.md#monitoramento) (in Portuguese) has the complete list, with backups, keys and health checks:
+Create alerts for these log messages. The [operations runbook](operations.md#monitoring) has the complete list, with backups, keys and health checks:
 
 | Message | Level | Meaning |
 |---|---|---|
 | `AUDIT_WRITE_FAILED event=<event> exception=<type>` | Error | An audit entry could not be written. The event is `unknown` when the entry never got its turn to be written |
 | `AUDIT_INTEGRITY_BROKEN sequence=<n> reason=<reason>` | Error | The chain is broken |
 | `AUDIT_CHAIN_UNSEALED_ROWS count=<n>` | Warning | On startup, the chain already exists and `n` entries have no hash. They are not sealed, and the check reports the chain as broken. See [what to do](#entries-without-a-hash) |
+| `AUDIT_CHAIN_MISSING count=<n>` | Warning | On startup, the table has `n` entries and none has a hash. They are not sealed, and the check reports the chain as broken. See [what to do](#entries-without-a-hash) |
+| `AUDIT_CHAIN_BACKFILLED count=<n>` | Warning | On startup, `n` entries that had no hash were sealed because `Audit:Chain:SealExistingOnStartup` is `true`. Expected only once, when [upgrading a version without the chain](#upgrading-from-a-version-without-the-chain) |
+| `AUDIT_CHAIN_SEAL_ENABLED …` | Warning | On startup, outside Development, `Audit:Chain:SealExistingOnStartup` is on. Turn it off after the first start |
 | `AUDIT_VERIFICATION_FAILED exception=<type>` | Error | The scheduled check could not run |
 | `SESSION_VALIDATION_FAILED exception=<type>` | Error | The state of a [session](authentication.md#session-revocation) could not be read and the request got `503` |
 
@@ -84,7 +87,24 @@ Messages never contain the entry's details or the key. The failure count and the
 
 Every entry is sealed when it is written, so once the chain exists an entry without a hash means that someone changed the database directly. The API still starts, so you can see the alert, but it never seals those entries: it logs `AUDIT_CHAIN_UNSEALED_ROWS` on every start and the check fails with `sequence_gap` or another reason above. For entries that also lost their sequence number, the status shows the position where the remaining chain ends, which can be later than the first changed entry.
 
-Investigate who had write access to the database file and restore a [backup](operacao.md#backup-e-restore) from before the change, following the [incident steps](operacao.md#suspeita-de-adulteração-da-auditoria) (both in Portuguese). There is no command to seal the entries again.
+Investigate who had write access to the database file and restore a [backup](operations.md#backup-and-restore) from before the change, following the [incident steps](operations.md#suspected-audit-tampering). There is no command to seal the entries again.
+
+When **no** entry has a hash, the database either comes from a version without the chain or had every hash removed. The API cannot tell one from the other, so by default it seals nothing: it logs `AUDIT_CHAIN_MISSING` and the check fails with `sequence_gap`. New events are sealed normally, so from the next start on the message is `AUDIT_CHAIN_UNSEALED_ROWS`, and the check keeps failing.
+
+- If you are upgrading from a version without the chain, follow the steps below.
+- In any other situation, treat it as tampering: do not turn the option on, restore the backup and investigate as above.
+
+#### Upgrading from a version without the chain
+
+`Audit:Chain:SealExistingOnStartup` (default `false`) allows the API to seal the existing entries on startup. It acts only when the table has entries and none has a hash; otherwise it does nothing.
+
+1. Back up the database.
+2. Set `Audit:Chain:SealExistingOnStartup` to `true` **before the first start of the new version**.
+3. Start the API and look for `AUDIT_CHAIN_BACKFILLED` with the number of entries you expected.
+4. Run the check and confirm `verified: true`.
+5. Set the option back to `false` and restart.
+
+If the new version already ran without the option, it may have sealed new events, and then the option no longer has any effect. Stop the API, restore the backup from before the upgrade and start again from step 2; what happened after that backup is lost.
 
 ### Retention and limitations
 
@@ -93,11 +113,11 @@ Investigate who had write access to the database file and restore a [backup](ope
 - **Accounts cannot be deleted or exported.** An Admin can only deactivate an account, which keeps all of its data. Today, a request to erase or export someone's data means working by hand in the database. Changing or removing audit entries also makes the integrity check fail, and existing backups still hold the data. Before opening registration to the public, define and test how you will anonymize an account.
 - **One API instance.** Entries are ordered by a lock inside the process. Running several instances needs a lock in the database first; until then, a unique index only prevents two entries from sharing a sequence number.
 - **The same rule covers access requests.** Checking the open requests and the pending limit and creating the new one happen under a lock per requester, also inside the process. With several instances, a unique index still allows only one open request per person and role, but `MaxPendingPerUser` could be exceeded.
-- **Entries from versions before the chain** are sealed on the first start after the upgrade, only when no entry in the table has a hash yet. Changes are detected only from that moment on.
-- **Rewriting part of the chain without the key** is detected: whoever can write to the database can change or remove entries and their hashes, but the check then fails, also after a restart. There are three exceptions: removing the most recent entries, removing the hash of every entry, and having the key, all described below.
+- **Entries from versions before the chain** are sealed only when you [ask for it](#upgrading-from-a-version-without-the-chain), and only when no entry in the table has a hash yet. Changes are detected only from that moment on.
+- **Rewriting part of the chain without the key** is detected: whoever can write to the database can change or remove entries and their hashes, but the check then fails, also after a restart. There are two exceptions, described below: removing the most recent entries and having the key.
 - **Removing the most recent entries** does not break the chain, because nothing after them points to what is missing. Keep database backups in another system to cover this case.
-- **Removing the hash of every entry** makes the table look like one from before the chain, so the next start seals it again, with any change made to it. The signs are `AUDIT_CHAIN_BACKFILLED` in the log of a database that already had a chain, and hashes that differ from those in a backup. Send the logs and the backups to another system.
-- **Changing the key** without keeping the old one in `Audit:PreviousIntegrityKeys` makes the entries sealed with it fail the check ([rotation steps](operacao.md#chave-de-integridade-da-auditoria), in Portuguese). This includes changing `Jwt:Key` in Development when `Audit:IntegrityKey` is empty.
+- **Removing the hash of every entry** makes the table look like one from before the chain. It is detected while `Audit:Chain:SealExistingOnStartup` is off: nothing is sealed and the check fails. With the option on, the next start seals the table again, with any change made to it, so keep it off except for the upgrade. The signs of misuse are `AUDIT_CHAIN_BACKFILLED` in the log of a database that already had a chain, and hashes that differ from those in a backup. Send the logs and the backups to another system.
+- **Changing the key** without keeping the old one in `Audit:PreviousIntegrityKeys` makes the entries sealed with it fail the check ([rotation steps](operations.md#audit-integrity-key)). This includes changing `Jwt:Key` in Development when `Audit:IntegrityKey` is empty.
 - **Someone with the key** and write access to the database can rebuild the chain. Keep the key out of the database and its backups.
 
 ### Endpoints
@@ -154,7 +174,7 @@ A wrong password answers `400 invalid_password` and changes nothing; the attempt
 
 Keep **at least two active Admins** with their own authenticators, so one can reset the other with the steps above. The last-resort procedure below is for the case where no Admin can sign in; it changes the database directly, outside the audit chain.
 
-1. Stop the API and **copy the database file and the Data Protection key ring** before anything else ([O que salvar](operacao.md#o-que-salvar)).
+1. Stop the API and **copy the database file and the Data Protection key ring** before anything else ([What to save](operations.md#what-to-save)).
 2. With the SQLite command line, find the account by its email and turn 2FA off for that account only, deleting its authenticator key and recovery codes. Type the email at the prompt; do not put it, or any secret, in shell history or scripts.
 
    ```sql
