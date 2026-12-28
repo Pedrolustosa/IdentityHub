@@ -123,4 +123,48 @@ public sealed class JwtKeyRotationTests : IDisposable
             log => new[] { oldKey, newKey, integrityKey, oldToken, newToken, password }
                 .Any(secret => $"{log.Message} {log.Exception}".Contains(secret)));
     }
+
+    [Fact]
+    public async Task OnlyHs256WithAKnownKeyIdIsAccepted()
+    {
+        var activeKey = TestSecrets.NewJwtKey() + TestSecrets.NewJwtKey();
+        using var factory = Start("k2", activeKey, keepsOldKey: true);
+        using var client = factory.CreateHttpsClient();
+        var token = await LoginAsync(client);
+
+        string[] accepted =
+        [
+            token,
+            TestTokens.Forge(token, SecurityAlgorithms.HmacSha256, "k2", activeKey),
+            TestTokens.Forge(token, SecurityAlgorithms.HmacSha256, "k1", oldKey)
+        ];
+        string[] rejected =
+        [
+            TestTokens.Forge(token, SecurityAlgorithms.HmacSha512, "k2", activeKey),
+            TestTokens.Forge(token, SecurityAlgorithms.HmacSha384, "k2", activeKey),
+            TestTokens.Forge(token, SecurityAlgorithms.HmacSha256, null, activeKey),
+            TestTokens.Forge(token, SecurityAlgorithms.HmacSha256, string.Empty, activeKey),
+            TestTokens.Forge(token, SecurityAlgorithms.HmacSha256, null, oldKey),
+            TestTokens.Forge(token, SecurityAlgorithms.HmacSha256, "k9", activeKey),
+            TestTokens.Forge(token, SecurityAlgorithms.HmacSha256, "k2", oldKey),
+            TestTokens.Forge(token, SecurityAlgorithms.None, "k2", null),
+            TestTokens.Forge(token, SecurityAlgorithms.None, null, null)
+        ];
+
+        foreach (var item in accepted)
+        {
+            Assert.Equal(HttpStatusCode.OK, (await ProfileAsync(client, item)).Status);
+        }
+
+        var bodies = new List<string>();
+
+        foreach (var item in rejected)
+        {
+            var (status, content) = await ProfileAsync(client, item);
+            Assert.Equal(HttpStatusCode.Unauthorized, status);
+            bodies.Add(WithoutIds(content));
+        }
+
+        Assert.Single(bodies.Distinct());
+    }
 }

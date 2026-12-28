@@ -1,15 +1,7 @@
 import type { Page } from '@playwright/test';
 import { t } from '../support/i18n';
 import { expect, loginViaUi, signInPage, test } from '../support/fixtures';
-import { base32Decode, secondsLeftInStep, totp } from '../support/totp';
-
-async function currentCode(secret: Buffer): Promise<string> {
-  const left = secondsLeftInStep();
-  if (left < 2) {
-    await new Promise((resolve) => setTimeout(resolve, left * 1000 + 100));
-  }
-  return totp(secret);
-}
+import { base32Decode, unusedCode, wrongCode } from '../support/totp';
 
 async function sharedKey(page: Page): Promise<Buffer> {
   const key = page.getByTestId('two-factor-shared-key');
@@ -31,7 +23,7 @@ test('enables two-factor with the manual key and then requires a code to sign in
 
   await page.getByRole('button', { name: t('profile.twoFactor.enable') }).click();
   const secret = await sharedKey(page);
-  await page.getByLabel(t('profile.twoFactor.setup.code')).fill(await currentCode(secret));
+  await page.getByLabel(t('profile.twoFactor.setup.code')).fill(await unusedCode(secret));
   await page.getByRole('button', { name: t('profile.twoFactor.setup.confirm') }).click();
 
   const codes = page.getByRole('dialog', { name: t('profile.twoFactor.codes.title') });
@@ -50,16 +42,14 @@ test('enables two-factor with the manual key and then requires a code to sign in
   await loginViaUi(page, user.email, user.password);
   await expect(page).toHaveURL(/\/login\/two-factor/);
 
-  const valid = await currentCode(secret);
-  const wrong = valid === '000000' ? '111111' : '000000';
-  await page.getByRole('textbox', { name: t('auth.twoFactor.code') }).fill(wrong);
+  await page.getByRole('textbox', { name: t('auth.twoFactor.code') }).fill(wrongCode(secret));
   await page.getByRole('button', { name: t('auth.twoFactor.submit') }).click();
   await expect(page.getByText(t('errors.codes.invalid_two_factor_code'))).toBeVisible();
   await expect(page).toHaveURL(/\/login\/two-factor/);
 
   await page
     .getByRole('textbox', { name: t('auth.twoFactor.code') })
-    .fill(await currentCode(secret));
+    .fill(await unusedCode(secret));
   await page.getByRole('button', { name: t('auth.twoFactor.submit') }).click();
   await expect(page).toHaveURL(/\/profile$/);
 });

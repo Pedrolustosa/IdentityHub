@@ -9,4 +9,5 @@ public class ApplicationUser : IdentityUser
     public DateTime? AvatarUpdatedAt { get; set; }
     public bool MustChangePassword { get; set; }
     public int TokenVersion { get; set; }
+    public long? TwoFactorLastStep { get; set; }
 }

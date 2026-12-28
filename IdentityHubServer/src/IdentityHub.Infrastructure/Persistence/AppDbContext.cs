@@ -33,6 +33,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.Property(user => user.TokenVersion)
                 .HasDefaultValue(0)
                 .Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
+            entity.Property(user => user.TwoFactorLastStep)
+                .Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
         });
 
         builder.Entity<ApplicationRole>(entity =>

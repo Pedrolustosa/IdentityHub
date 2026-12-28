@@ -103,6 +103,7 @@ A recomendação continua sendo **restaurar o backup** feito antes do deploy. Re
 | `RemoveOrphanedUserRecords` | Nada. Os registros apagados não voltam |
 | `AddUserForeignKeys` | Remove as chaves estrangeiras e o índice `IX_AccessRequests_DeciderId`; as tabelas são recriadas com os mesmos dados |
 | `AddPaginationIndexes` | Remove os índices `IX_AspNetUsers_FullName`, `IX_AccessRequests_CreatedAt` e `IX_AccessRequests_Status_CreatedAt`; nenhum dado muda |
+| `AddTwoFactorLastStep` | Remove a coluna `TwoFactorLastStep` de `AspNetUsers`; perde-se só o registro do último código de 2FA aceito, e nenhuma chave ou código de recuperação muda |
 
 ### Chaves estrangeiras para usuários
 
@@ -141,6 +142,8 @@ Ninguém é desconectado: os tokens antigos continuam válidos até expirar.
 
 3. Reinicie a API. Os tokens novos já saem com o `kid` novo.
 4. Depois de `Jwt:AccessTokenMinutes` mais 5 minutos (20 minutos com o valor padrão), remova os itens `Jwt__PreviousKeys__*` e reinicie.
+
+A API só aceita tokens `HS256` cujo `kid` seja o da chave ativa ou o de uma das anteriores. Um token sem `kid`, ou com um `kid` que saiu da configuração, recebe `401`.
 
 Não reutilize um `KeyId`. Em Development, com `Audit:IntegrityKey` vazia, trocar `Jwt:Key` também muda a chave derivada da auditoria, e a verificação dos registros antigos passa a falhar. Configure uma `Audit:IntegrityKey` própria antes da troca.
 

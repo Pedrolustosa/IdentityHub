@@ -48,7 +48,7 @@ test.describe('Error contract', () => {
     expect(problems[2]).toEqual(problems[0]);
     expect(responses[0].headers()['www-authenticate']).toBe('Bearer');
     expect(responses[1].headers()['www-authenticate']).toBe('Bearer error="invalid_token"');
-    expect(responses[2].headers()).not.toHaveProperty('www-authenticate');
+    expect(responses[2].headers()['www-authenticate']).toBe('ApiKey');
   });
 
   test('404 of an unknown route has a code', async ({ request }) => {

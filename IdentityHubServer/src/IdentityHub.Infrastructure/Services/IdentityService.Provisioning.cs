@@ -49,6 +49,8 @@ public partial class IdentityService
             }
         }
 
+        await ClearTwoFactorLastStepAsync(userId);
+
         return Result.Success();
     }
 }

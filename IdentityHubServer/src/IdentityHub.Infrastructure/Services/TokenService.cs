@@ -28,10 +28,7 @@ public class TokenService(IOptions<JwtSettings> options) : ITokenService
             new("email", user.Email),
             new("name", user.FullName),
             new("sid", sessionId.ToString()),
-            new(
-                JwtTokenRules.TokenVersionClaim,
-                user.TokenVersion.ToString(CultureInfo.InvariantCulture),
-                ClaimValueTypes.Integer32),
+            TokenVersionClaim(user.TokenVersion),
             new("jti", Guid.NewGuid().ToString())
         };
 
@@ -52,12 +49,13 @@ public class TokenService(IOptions<JwtSettings> options) : ITokenService
         return new AccessTokenResult(new JwtSecurityTokenHandler().WriteToken(token), expiresAt);
     }
 
-    public string CreateChallengeToken(string userId)
+    public string CreateChallengeToken(string userId, int tokenVersion)
     {
         var claims = new List<Claim>
         {
             new("sub", userId),
             new(JwtTokenRules.PurposeClaim, JwtTokenRules.TwoFactorPurpose),
+            TokenVersionClaim(tokenVersion),
             new("jti", Guid.NewGuid().ToString())
         };
 
@@ -71,7 +69,7 @@ public class TokenService(IOptions<JwtSettings> options) : ITokenService
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 
-    public string? ValidateChallengeToken(string token)
+    public ChallengeTokenPayload? ValidateChallengeToken(string token)
     {
         if (string.IsNullOrWhiteSpace(token))
         {
@@ -88,7 +86,14 @@ public class TokenService(IOptions<JwtSettings> options) : ITokenService
                 return null;
             }
 
-            return principal.FindFirst("sub")?.Value;
+            return principal.FindFirst("sub")?.Value is { } userId
+                && int.TryParse(
+                    principal.FindFirst(JwtTokenRules.TokenVersionClaim)?.Value,
+                    NumberStyles.None,
+                    CultureInfo.InvariantCulture,
+                    out var tokenVersion)
+                ? new ChallengeTokenPayload(userId, tokenVersion)
+                : null;
         }
         catch (Exception exception) when (exception is SecurityTokenException or ArgumentException)
         {
@@ -105,4 +110,10 @@ public class TokenService(IOptions<JwtSettings> options) : ITokenService
 
         return new IssuedRefreshToken(entity, plaintext);
     }
+
+    private static Claim TokenVersionClaim(int tokenVersion) =>
+        new(
+            JwtTokenRules.TokenVersionClaim,
+            tokenVersion.ToString(CultureInfo.InvariantCulture),
+            ClaimValueTypes.Integer32);
 }

@@ -42,6 +42,12 @@ public sealed class UserForeignKeyTests : IDisposable
     private AppDbContext CreateContext() =>
         new(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
 
+    private async Task MigrateToLatestAsync()
+    {
+        await using var context = CreateContext();
+        await MigrateAsync(context.Database.GetMigrations().Last());
+    }
+
     private async Task MigrateAsync(string migration)
     {
         await using var context = CreateContext();
@@ -258,6 +264,7 @@ public sealed class UserForeignKeyTests : IDisposable
     {
         await MigrateAsync(Target);
         await SeedAsync(withOrphans: false);
+        await MigrateToLatestAsync();
 
         await using (var context = CreateContext())
         {
@@ -306,6 +313,7 @@ public sealed class UserForeignKeyTests : IDisposable
     {
         await MigrateAsync(Target);
         await SeedAsync(withOrphans: false);
+        await MigrateToLatestAsync();
 
         await using var context = CreateContext();
         var requests = await context.AccessRequests.OrderBy(request => request.Id).ToListAsync();

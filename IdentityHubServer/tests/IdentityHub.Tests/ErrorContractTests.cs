@@ -264,7 +264,50 @@ public partial class ErrorContractTests
         Assert.Single(bodies.Distinct(StringComparer.Ordinal));
         Assert.All(responses.Take(3), response => Assert.StartsWith(
             "Bearer", Assert.Single(response.Headers.WwwAuthenticate).Scheme, StringComparison.Ordinal));
-        Assert.Empty(responses[3].Headers.WwwAuthenticate);
+        Assert.Equal("ApiKey", Assert.Single(responses[3].Headers.WwwAuthenticate).ToString());
+    }
+
+    [Fact]
+    public async Task Unauthorized_ApiKey_AlwaysAnswersWithItsOwnSchemeAndTheSameBody()
+    {
+        using var factory = new ApiTestFactory();
+        using var client = factory.CreateHttpsClient();
+        var admin = await AdminAsync(factory, client);
+        using var created = await ApiTestFactory.SendAsync(
+            client, HttpMethod.Post, "/api/api-keys", new { name = "Contract key", scope = "ReadOnly" }, admin);
+        var key = await ApiTestFactory.ReadAsync(created);
+        var secret = key.GetProperty("key").GetString()!;
+        using var accepted = await ApiTestFactory.SendAsync(
+            client, HttpMethod.Get, "/api/users/me", null, null, ("X-Api-Key", secret));
+        Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+        Assert.Empty(accepted.Headers.WwwAuthenticate);
+        using var revoked = await ApiTestFactory.SendAsync(
+            client, HttpMethod.Delete, $"/api/api-keys/{key.GetProperty("apiKey").GetProperty("id").GetString()}", null, admin);
+        Assert.True(revoked.IsSuccessStatusCode);
+
+        var bodies = new List<string>();
+
+        foreach (var (value, bearer) in new[]
+                 {
+                     (secret, null), ("ihk_" + new string('0', 32), null), (new string('x', 300), null), (secret, admin)
+                 })
+        {
+            using var response = await ApiTestFactory.SendAsync(
+                client, HttpMethod.Get, "/api/users/me", null, bearer, ("X-Api-Key", value));
+            Assert.Equal("ApiKey", Assert.Single(response.Headers.WwwAuthenticate).ToString());
+            await AssertProblemAsync(response, HttpStatusCode.Unauthorized, ErrorCodes.AuthenticationRequired);
+            bodies.Add(Stable(await response.Content.ReadAsStringAsync()));
+        }
+
+        using var missing = await ApiTestFactory.SendAsync(client, HttpMethod.Get, "/api/users/me");
+        Assert.Equal("Bearer", Assert.Single(missing.Headers.WwwAuthenticate).ToString());
+        bodies.Add(Stable(await missing.Content.ReadAsStringAsync()));
+        Assert.Single(bodies.Distinct(StringComparer.Ordinal));
+
+        using var jwtOnly = await ApiTestFactory.SendAsync(
+            client, HttpMethod.Get, "/api/two-factor/status", null, null, ("X-Api-Key", secret));
+        Assert.Equal(HttpStatusCode.Unauthorized, jwtOnly.StatusCode);
+        Assert.Equal("Bearer", Assert.Single(jwtOnly.Headers.WwwAuthenticate).ToString());
     }
 
     private static async Task<string> AdminAsync(ApiTestFactory factory, HttpClient client)
@@ -289,7 +332,8 @@ public partial class ErrorContractTests
             jwt.Issuer, jwt.Audience, claims,
             notBefore: DateTime.UtcNow.AddHours(-2), expires: DateTime.UtcNow.AddHours(-1),
             signingCredentials: new SigningCredentials(
-                new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Key)), SecurityAlgorithms.HmacSha256)));
+                new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Key)) { KeyId = jwt.KeyId },
+                SecurityAlgorithms.HmacSha256)));
     }
 
     private static string Stable(string body)

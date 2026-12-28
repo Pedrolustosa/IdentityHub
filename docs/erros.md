@@ -54,8 +54,8 @@ O cliente decide o texto pela `code`; o `status` serve de reserva. O `correlatio
 | `login_temporarily_blocked` | 429 | Muitas falhas de login ou de segredo para o identificador ou a conexão | `errors.loginTemporarilyBlocked` |
 | `account_deactivated` | 403 | Login de conta desativada | `errors.codes.account_deactivated` |
 | `email_not_confirmed` | 403 | Login com senha certa e e-mail não confirmado | `errors.emailNotConfirmed` |
-| `invalid_two_factor_code` | 401 | Código TOTP ou de recuperação errado | `errors.codes.invalid_two_factor_code` |
-| `invalid_challenge` | 401 | Desafio de 2FA expirado ou inválido | `errors.codes.invalid_challenge` |
+| `invalid_two_factor_code` | 401 | Código TOTP ou de recuperação errado, ou código TOTP já usado | `errors.codes.invalid_two_factor_code` |
+| `invalid_challenge` | 401 | Desafio de 2FA expirado ou inválido, ou conta alterada (senha, status, perfis ou 2FA) depois da primeira etapa | `errors.codes.invalid_challenge` |
 | `registration_closed` | 403 | Cadastro público desligado | `errors.registrationClosed` |
 | `role_not_allowed` | 403 | Cadastro pedindo um perfil fora da lista permitida | `errors.roleNotAllowed` |
 | `registration_conflict` | 409 | Cadastro aberto sem confirmação com e-mail já usado | `errors.conflict` |

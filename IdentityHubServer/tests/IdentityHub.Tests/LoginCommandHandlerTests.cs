@@ -54,7 +54,7 @@ public class LoginCommandHandlerTests : IDisposable
         Assert.False(result.Value!.RequiresTwoFactor);
         Assert.Null(result.Value.ChallengeToken);
         Assert.NotNull(result.Value.Auth);
-        tokens.Verify(service => service.CreateChallengeToken(It.IsAny<string>()), Times.Never);
+        tokens.Verify(service => service.CreateChallengeToken(It.IsAny<string>(), It.IsAny<int>()), Times.Never);
     }
 
     [Fact]
@@ -90,7 +90,7 @@ public class LoginCommandHandlerTests : IDisposable
             new LoginCommand(user.Email, "Password1", UserAgent, IpAddress), CancellationToken.None);
 
         Assert.Equal(ErrorCodes.AccountDeactivated, result.Code);
-        tokens.Verify(service => service.CreateChallengeToken(It.IsAny<string>()), Times.Never);
+        tokens.Verify(service => service.CreateChallengeToken(It.IsAny<string>(), It.IsAny<int>()), Times.Never);
     }
 
     [Fact]

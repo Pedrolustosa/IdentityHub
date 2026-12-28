@@ -21,10 +21,10 @@ public class TwoFactorLoginCommandHandler(
 {
     public async Task<Result<AuthTokens>> HandleAsync(TwoFactorLoginCommand command, CancellationToken cancellationToken)
     {
-        var userId = tokens.ValidateChallengeToken(command.ChallengeToken);
-        var user = userId is null ? null : await accountService.FindByIdAsync(userId);
+        var challenge = tokens.ValidateChallengeToken(command.ChallengeToken);
+        var user = challenge is null ? null : await accountService.FindByIdAsync(challenge.UserId);
 
-        if (user is null || !user.TwoFactorEnabled)
+        if (user is null || !user.TwoFactorEnabled || user.TokenVersion != challenge!.TokenVersion)
         {
             return Result<AuthTokens>.Failure(
                 ErrorKind.Unauthorized, "The verification session is invalid or has expired.", ErrorCodes.InvalidChallenge);

@@ -195,6 +195,10 @@ Login with 2FA has two steps:
 
 Without 2FA, `login` returns `{ "requiresTwoFactor": false, "auth": { ... } }`.
 
+The challenge is tied to the account as it was at step 1: it carries the user's version number (`tv`, see [Session revocation](#session-revocation)). If the password, the account status, the roles or the 2FA of the user change before step 2, the open challenge stops working and the answer is the same `401` with `code = invalid_challenge` given to an invalid or expired one. The user signs in again from step 1.
+
+**Each app code works once.** Codes change every 30 seconds (one step), and the API accepts the current code, the previous one and the next one, to absorb a small difference between clocks. After a code is accepted, that code and any older one are refused as `invalid_two_factor_code`, in every route that asks for an app code, and the refusal counts as a failed attempt. In practice, the code used to turn 2FA on cannot be used again to sign in or to regenerate recovery codes: wait for the next one. Creating a new key, turning 2FA off or a reset by an Admin starts the count over. A device whose clock is more than 30 seconds off should be set to automatic time.
+
 Wrong codes count as failed attempts for that user from that connection ([Sign-in blocking](#sign-in-blocking)): after 5, the second step answers `429` with `code = login_temporarily_blocked` and `Retry-After`. A deactivated account stays blocked even with a valid code. `login/two-factor`, `two-factor/enable` and `two-factor/recovery-codes` share a limit of 5 requests per minute per IP. Routes that check the current password (`change-password`, `two-factor/disable`) use the change-password limit (5 per 15 minutes per user).
 
 Endpoints for the signed-in user (`/api/two-factor`):
@@ -290,6 +294,7 @@ The client app already handles the three. Both `401` responses carry `WWW-Authen
 - The check covers the tokens of the IdentityHub API. Tokens issued to other apps through [OpenID Connect](openid-connect.md#token-lifetimes) are not affected and follow their own lifetimes.
 - [API keys](#api-keys) do not use this cache: the key and its owner are read from the database on every request, so revoking a key or deactivating its owner is also immediate.
 - Access tokens issued before this check existed have no `tv` claim. They are refused as `token_outdated` and renewed once, without a new sign-in.
+- Access tokens and 2FA challenges are accepted only when signed with `HS256` and when the `kid` header names the active key (`Jwt:KeyId`) or one of `Jwt:PreviousKeys`. Any other algorithm, an unknown `kid` or no `kid` at all gets the generic `401` below, even with the right key.
 
 ### Unauthenticated requests
 
@@ -306,7 +311,7 @@ A request without a token, with a malformed token, with a bad signature, with an
 }
 ```
 
-`WWW-Authenticate` is unchanged: `Bearer` without a token, and `Bearer error="invalid_token"` (with `error_description` for a bad signature or an expired token) for a rejected JWT. A rejected API key has no `WWW-Authenticate`. The `401` answers with their own code (`token_outdated`, `session_revoked`, `invalid_credentials`, `refresh_token_missing`, `refresh_token_reused`) keep it. A signed-in request without the permission gets `403` with `permission_denied`; a read-only API key on a write route gets `403` with `api_key_read_only`. Every code is listed in [API errors](erros.md) (in Portuguese).
+`WWW-Authenticate` follows the scheme that was used: `Bearer` without a token, and `Bearer error="invalid_token"` (with `error_description` for a bad signature or an expired token) for a rejected JWT. A request with the `X-Api-Key` header that is refused gets `WWW-Authenticate: ApiKey`, except on the routes that accept only a JWT, which always answer `Bearer`. The `401` answers with their own code (`token_outdated`, `session_revoked`, `invalid_credentials`, `refresh_token_missing`, `refresh_token_reused`) keep it. A signed-in request without the permission gets `403` with `permission_denied`; a read-only API key on a write route gets `403` with `api_key_read_only`. Every code is listed in [API errors](erros.md) (in Portuguese).
 
 ### Provider session and relying-party tokens
 
