@@ -46,7 +46,7 @@ O cliente decide o texto pela `code`; o `status` serve de reserva. O `correlatio
 | `permission_denied` | 403 | Autenticado, mas sem a permissão exigida pela rota | `errors.forbidden` |
 | `not_found` | 404 | Rota inexistente | `errors.notFound` |
 | `method_not_allowed` | 405 | Método HTTP não aceito pela rota | `errors.generic` |
-| `request_too_large` | 413 | Corpo acima do limite da rota | `errors.generic` |
+| `request_too_large` | 413 | Corpo acima do limite da rota | `errors.codes.request_too_large` |
 | `unsupported_media_type` | 415 | `Content-Type` não aceito | `errors.generic` |
 | `internal_error` | 500 | Erro inesperado no servidor; o corpo não traz detalhes | `errors.generic` |
 | `rate_limited` | 429 | Limite de requisições da política atingido | `errors.rateLimited` |
@@ -160,6 +160,17 @@ Quando a resposta de erro não traz `code` próprio, o código vem do status:
 | `429` | `rate_limited` |
 | `5xx` | `internal_error` |
 | outro `4xx` | `invalid_request` |
+
+## Erros gerados pelo proxy do compose
+
+No [Docker](deployment.md#docker), o nginx fica na frente da API e responde sozinho quando a requisição não chega a ela. Esses erros têm o mesmo formato, com `status`, `title`, `detail` e `code`, mas **sem** `correlationId`: a API não os viu. Os erros que a própria API devolve passam pelo nginx sem mudança.
+
+| Status | Código | Quando acontece | Tela |
+|---|---|---|---|
+| `413` | `request_too_large` | Corpo acima de 2 MB mais 64 KB, o mesmo limite do envio de avatar | `errors.codes.request_too_large` |
+| `502`, `503`, `504` | `upstream_unavailable` | A API está parada, reiniciando ou não respondeu a tempo | `errors.codes.upstream_unavailable` |
+
+`request_too_large` é o mesmo código que a API usa para `413`. `upstream_unavailable` só existe no proxy e fica fora de `ErrorCodes`. Nenhum dos dois encerra a sessão no cliente.
 
 ## Fora deste contrato
 

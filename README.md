@@ -192,7 +192,7 @@ O workflow de segurança roda CodeQL, revisão de dependências e varredura de s
 
 Medido em 22/12/2026 nesta versão:
 - servidor: 1496 testes, com cobertura de 84,97% das linhas e 86,10% dos ramos (pisos de 82% e 80%);
-- cliente: 696 testes, com 80,28% das linhas e 78,63% dos ramos (pisos de 78% e 76%);
+- cliente: 708 testes, com 80,28% das linhas e 78,63% dos ramos (pisos de 78% e 76%);
 - E2E: 62 cenários.
 
 O projeto passou por quatro rodadas de auditoria técnica e uma verificação final, com sondas contra uma instância local e mutações propositais para provar que os testes pegam a regressão. A última rodada fechou sem nenhum achado crítico, alto, médio ou baixo aberto, só três observações informativas. Isso quer dizer que não há defeito conhecido dessas gravidades, não que não exista risco (ver [Segurança em resumo](#segurança-em-resumo)). Como rodar cada verificação está em [Qualidade](docs/qualidade.md).

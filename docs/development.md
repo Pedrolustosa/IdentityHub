@@ -63,6 +63,7 @@ Two GitHub Actions workflows run on every push and pull request to `master`, and
 | `ci.yml` | `backend` | Restores in locked mode, checks formatting, builds in Release with warnings as errors, runs the tests (including the OpenAPI snapshot) with coverage, checks the coverage floors, and fails on packages with High or Critical vulnerabilities |
 | `ci.yml` | `frontend` | Installs with `npm ci`, runs ESLint and the Prettier check, runs the tests with coverage, builds, tests the pipeline and E2E support scripts with `node --test`, rejects local API addresses in the build, checks the coverage floors, and fails on High or Critical vulnerabilities in production dependencies (informative only for development ones) |
 | `ci.yml` | `e2e` | After `backend` and `frontend`: builds the API in Release and the client, and runs the Playwright suite in Chromium against both ([Testes E2E](qualidade.md#testes-e2e), in Portuguese) |
+| `ci.yml` | `docker` | Builds both images, starts `compose.yaml` with throwaway settings generated in the job, and checks the client, the health route, closed registration, that a forged `X-Forwarded-For` does not escape sign-in blocking, and the JSON errors of nginx. Skipped when the release runs this workflow |
 | `security.yml` | `codeql` | Static analysis of the C# and TypeScript code. Also runs every Monday |
 | `security.yml` | `dependency-review` | On pull requests, refuses new dependencies with High or Critical vulnerabilities |
 | `security.yml` | `secret-scan` | Looks for secrets in the pushed or proposed commits with Gitleaks |
@@ -122,13 +123,13 @@ Coverage floors, the OpenAPI snapshot, lockfiles and pinned Actions are explaine
 
 **Client.** Versions live in `package.json` and `package-lock.json`, both versioned. Keep all `@angular/*` packages on the same minor version. The framework and the tooling (`@angular/cli`, `@angular/build`) are released separately, so their patch numbers can differ.
 
-**Dependabot** opens weekly pull requests for NuGet, npm and GitHub Actions, with the Microsoft, OpenTelemetry and Angular packages grouped. Major versions of those two groups are ignored and must be updated by hand. Actions are pinned by commit SHA with the version in a comment; Dependabot updates both.
+**Dependabot** opens weekly pull requests for NuGet, npm, Docker base images and GitHub Actions, with the Microsoft, OpenTelemetry and Angular packages grouped. Major versions of the Microsoft and Angular groups, and of the .NET and Node images, are ignored and must be updated by hand. Actions are pinned by commit SHA with the version in a comment; Dependabot updates both.
 
 ## Manual GitHub settings
 
 These cannot be set from files in the repository. Turn them on in **Settings**:
 
-- **Branch protection for `master`**: require a pull request before merging and the status checks `backend`, `frontend` and `e2e`.
+- **Branch protection for `master`**: require a pull request before merging and the status checks `backend`, `frontend`, `e2e` and `docker`.
 - **Dependency graph**, required by the `dependency-review` job, which fails while it is off.
 - **Dependabot alerts** and **Dependabot security updates**, which also depend on the graph.
 - **Secret scanning** with **push protection**.

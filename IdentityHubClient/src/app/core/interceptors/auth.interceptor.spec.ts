@@ -495,6 +495,32 @@ describe('authInterceptor', () => {
     expect(navigation.navigate).not.toHaveBeenCalled();
   });
 
+  it.each([502, 503, 504])('proxyError %i_KeepsTheSessionAndDoesNotRefresh', (status) => {
+    signIn();
+    const { error } = getProtected();
+
+    failWith(expectRequest('GET', '/api/sessions'), status, { code: 'upstream_unavailable' });
+
+    expect(error.mock.calls[0][0].error?.code).toBe('upstream_unavailable');
+    expectNoRequest('/api/auth/refresh-token');
+    expect(auth.isAuthenticated()).toBe(true);
+    expect(navigation.navigate).not.toHaveBeenCalled();
+  });
+
+  it('unauthorized_WhenTheProxyCannotReachTheApiDuringRefresh_KeepsTheSession', () => {
+    signIn();
+    const { error } = getProtected();
+
+    failWith(expectRequest('GET', '/api/sessions'), 401);
+    failWith(expectRequest('POST', '/api/auth/refresh-token'), 502, {
+      code: 'upstream_unavailable',
+    });
+
+    expect(error.mock.calls[0][0].error?.code).toBe('refresh_unavailable');
+    expect(auth.isAuthenticated()).toBe(true);
+    expect(navigation.navigate).not.toHaveBeenCalled();
+  });
+
   it('forbidden_WithPasswordChangeRequired_GoesToChangePassword', () => {
     signIn();
     getProtected();

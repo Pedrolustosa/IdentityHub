@@ -36,7 +36,11 @@ export const TEST_TRANSLATIONS: Record<AppLanguage, TranslationObject> = {
       invalidRole: 'Este perfil não existe.',
       loginTemporarilyBlocked: 'Bloqueado por {{minutes}} min',
       registrationClosed: 'Cadastro fechado',
-      codes: { self_deactivation: 'Não é possível desativar a própria conta' },
+      codes: {
+        self_deactivation: 'Não é possível desativar a própria conta',
+        request_too_large: 'Envio grande demais',
+        upstream_unavailable: 'Serviço indisponível',
+      },
     },
     holders: {
       source: {
@@ -83,7 +87,11 @@ export const TEST_TRANSLATIONS: Record<AppLanguage, TranslationObject> = {
       invalidRole: 'This role does not exist.',
       loginTemporarilyBlocked: 'Blocked for {{minutes}} min',
       registrationClosed: 'Registration closed',
-      codes: { self_deactivation: 'You cannot deactivate your own account' },
+      codes: {
+        self_deactivation: 'You cannot deactivate your own account',
+        request_too_large: 'Upload too large',
+        upstream_unavailable: 'Service unavailable',
+      },
     },
     holders: {
       source: {

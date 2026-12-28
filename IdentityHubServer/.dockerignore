@@ -1,5 +1,7 @@
+.git
 **/bin
 **/obj
+**/*.log
 tests
 
 # Local data and secrets must never enter the image.

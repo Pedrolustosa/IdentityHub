@@ -31,7 +31,6 @@ const CODE_KEYS: Readonly<Record<string, string>> = {
   avatar_not_found: 'errors.notFound',
   registration_conflict: 'errors.conflict',
   method_not_allowed: 'errors.generic',
-  request_too_large: 'errors.generic',
   unsupported_media_type: 'errors.generic',
   avatar_storage_unavailable: 'errors.generic',
   internal_error: 'errors.generic',
