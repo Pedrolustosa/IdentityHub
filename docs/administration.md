@@ -74,19 +74,28 @@ Create alerts for these log messages. The [operations runbook](operacao.md#monit
 |---|---|---|
 | `AUDIT_WRITE_FAILED event=<event> exception=<type>` | Error | An audit entry could not be written. The event is `unknown` when the entry never got its turn to be written |
 | `AUDIT_INTEGRITY_BROKEN sequence=<n> reason=<reason>` | Error | The chain is broken |
+| `AUDIT_CHAIN_UNSEALED_ROWS count=<n>` | Warning | On startup, the chain already exists and `n` entries have no hash. They are not sealed, and the check reports the chain as broken. See [what to do](#entries-without-a-hash) |
 | `AUDIT_VERIFICATION_FAILED exception=<type>` | Error | The scheduled check could not run |
 | `SESSION_VALIDATION_FAILED exception=<type>` | Error | The state of a [session](authentication.md#session-revocation) could not be read and the request got `503` |
 
 Messages never contain the entry's details or the key. The failure count and the result of the last check are kept in memory and start again when the API restarts.
 
+### Entries without a hash
+
+Every entry is sealed when it is written, so once the chain exists an entry without a hash means that someone changed the database directly. The API still starts, so you can see the alert, but it never seals those entries: it logs `AUDIT_CHAIN_UNSEALED_ROWS` on every start and the check fails with `sequence_gap` or another reason above. For entries that also lost their sequence number, the status shows the position where the remaining chain ends, which can be later than the first changed entry.
+
+Investigate who had write access to the database file and restore a [backup](operacao.md#backup-e-restore) from before the change, following the [incident steps](operacao.md#suspeita-de-adulteração-da-auditoria) (both in Portuguese). There is no command to seal the entries again.
+
 ### Retention and limitations
 
 - **Every entry is kept.** There is no endpoint to edit, delete or purge the audit log. Any future purge must be an explicit administrative procedure that records its cut-off point.
 - **One API instance.** Entries are ordered by a lock inside the process. Running several instances needs a lock in the database first; until then, a unique index only prevents two entries from sharing a sequence number.
-- **Entries from earlier versions** are sealed on the first start after the upgrade. Changes are detected only from that moment on. An entry without a hash inserted directly in the database is reported by the checks while the API runs, but it is sealed like an old one on the next start.
+- **Entries from versions before the chain** are sealed on the first start after the upgrade, only when no entry in the table has a hash yet. Changes are detected only from that moment on.
+- **Rewriting part of the chain without the key** is detected: whoever can write to the database can change or remove entries and their hashes, but the check then fails, also after a restart. There are three exceptions: removing the most recent entries, removing the hash of every entry, and having the key, all described below.
 - **Removing the most recent entries** does not break the chain, because nothing after them points to what is missing. Keep database backups in another system to cover this case.
+- **Removing the hash of every entry** makes the table look like one from before the chain, so the next start seals it again, with any change made to it. The signs are `AUDIT_CHAIN_BACKFILLED` in the log of a database that already had a chain, and hashes that differ from those in a backup. Send the logs and the backups to another system.
 - **Changing the key** without keeping the old one in `Audit:PreviousIntegrityKeys` makes the entries sealed with it fail the check ([rotation steps](operacao.md#chave-de-integridade-da-auditoria), in Portuguese). This includes changing `Jwt:Key` in Development when `Audit:IntegrityKey` is empty.
-- Someone with the key and write access to the database can rebuild the chain. Keep the key out of the database and its backups.
+- **Someone with the key** and write access to the database can rebuild the chain. Keep the key out of the database and its backups.
 
 ### Endpoints
 

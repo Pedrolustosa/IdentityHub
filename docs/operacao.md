@@ -312,6 +312,8 @@ As mensagens abaixo são estáveis e podem ser usadas em alertas:
 |---|---|---|
 | `AUDIT_WRITE_FAILED` | Error | Verificar disco e banco. As operações críticas estão sendo recusadas com `503` |
 | `AUDIT_INTEGRITY_BROKEN` | Error | Seguir [Suspeita de adulteração](#suspeita-de-adulteração-da-auditoria) |
+| `AUDIT_CHAIN_UNSEALED_ROWS` | Warning | Aparece na inicialização, com a quantidade, quando a cadeia já existe e há registros sem hash. Eles não são selados e a verificação falha. Seguir [Suspeita de adulteração](#suspeita-de-adulteração-da-auditoria); não há comando para selar de novo |
+| `AUDIT_CHAIN_BACKFILLED` | Information | Registros selados na inicialização. Só é esperado na primeira subida depois de atualizar um banco anterior à cadeia. Em um banco que já tinha cadeia, seguir [Suspeita de adulteração](#suspeita-de-adulteração-da-auditoria) |
 | `AUDIT_VERIFICATION_FAILED` | Error | A verificação periódica não conseguiu rodar |
 | `BACKUP_FAILED` | Error | Verificar espaço e permissão em `Backup:Path`. Nova tentativa em 1 hora |
 | `BACKUP_DISABLED` | Warning | Aparece na inicialização, fora de Development, quando o backup está desligado |

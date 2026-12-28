@@ -239,6 +239,70 @@ public sealed class AuditIntegrityTests : IDisposable
         Assert.Equal(count + 1, (await host.VerifyAsync()).Checked);
     }
 
+    private const string Unseal = "Sequence = NULL, PreviousHash = NULL, Hash = NULL, HashKeyId = NULL";
+
+    private async Task AssertNothingIsSealedAsync(int unsealed)
+    {
+        var before = await host.LogsAsync();
+
+        Assert.Equal(0, await host.BackfillAsync());
+
+        Assert.Equivalent(before, await host.LogsAsync(), strict: true);
+        Assert.Equal(unsealed, before.Count(log => log.Hash is null));
+        Assert.DoesNotContain(host.Logs.Logs, log => log.Message.StartsWith("AUDIT_CHAIN_BACKFILLED"));
+
+        var warning = Assert.Single(host.Logs.Logs, log => log.Message.StartsWith("AUDIT_CHAIN_UNSEALED_ROWS"));
+        Assert.Equal(LogLevel.Warning, warning.Level);
+        Assert.Equal($"AUDIT_CHAIN_UNSEALED_ROWS count={unsealed}", warning.Message);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(60 * 24 * 365 * 5)]
+    public async Task Backfill_WithAChain_NeverSealsInsertedRecords(int minute)
+    {
+        await host.RecordAsync(3);
+        await InsertAsync(Unsealed(minute, "forged 1"), Unsealed(minute, "forged 2"));
+
+        await AssertNothingIsSealedAsync(2);
+        await AssertBrokenAsync(4, AuditIntegrityReasons.SequenceGap);
+    }
+
+    [Fact]
+    public async Task Backfill_WhenRecordsAreRewrittenAndUnsealed_KeepsTheChainBroken()
+    {
+        await host.RecordAsync(6);
+        await host.TamperAsync(
+            $"UPDATE AuditLogs SET ActorEmail = 'forged@example.test', Details = 'forged' WHERE Sequence = 4; UPDATE AuditLogs SET {Unseal} WHERE Sequence >= 4");
+
+        await AssertNothingIsSealedAsync(3);
+        await AssertBrokenAsync(4, AuditIntegrityReasons.SequenceGap);
+
+        await host.RecordAsync(1);
+        Assert.False((await host.VerifyAsync()).Verified);
+    }
+
+    [Fact]
+    public async Task Backfill_WhenOnlyTheHashIsRemoved_KeepsTheChainBroken()
+    {
+        await host.RecordAsync(3);
+        await host.TamperAsync("UPDATE AuditLogs SET Details = 'forged', Hash = NULL WHERE Sequence = 2");
+
+        await AssertNothingIsSealedAsync(1);
+        await AssertBrokenAsync(2, AuditIntegrityReasons.HashMismatch);
+    }
+
+    [Fact]
+    public async Task Backfill_WithACompleteChain_LogsNothing()
+    {
+        await host.RecordAsync(2);
+
+        Assert.Equal(0, await host.BackfillAsync());
+
+        Assert.DoesNotContain(host.Logs.Logs, log => log.Message.StartsWith("AUDIT_CHAIN"));
+        Assert.True((await host.VerifyAsync()).Verified);
+    }
+
     [Fact]
     public async Task HostedService_UpdatesTheStateAndLogsTheBrokenChain()
     {

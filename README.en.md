@@ -191,7 +191,7 @@ Every pull request to `master` goes through CI:
 The security workflow runs CodeQL, dependency review and secret scanning (gitleaks). Every GitHub Action is pinned by SHA. The API contract is versioned in [`docs/openapi/identityhub.v1.json`](docs/openapi/identityhub.v1.json): a test fails if the contract changes without that file being updated.
 
 Measured on 2026-12-22 on this version:
-- server: 1377 tests, with 84.65% line and 85.32% branch coverage (floors of 82% and 80%);
+- server: 1387 tests, with 84.66% line and 85.38% branch coverage (floors of 82% and 80%);
 - client: 696 tests, with 80.28% line and 78.63% branch coverage (floors of 78% and 76%);
 - E2E: 62 scenarios.
 
