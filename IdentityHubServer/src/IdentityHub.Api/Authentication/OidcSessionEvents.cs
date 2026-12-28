@@ -15,6 +15,7 @@ public static class OidcSessionEvents
             ?? principal?.FindFirst(JwtTokenRules.TokenVersionClaim)?.Value;
 
         if (string.IsNullOrWhiteSpace(subject)
+            || !Guid.TryParse(principal?.FindFirst(OidcSessionDefaults.SessionIdClaim)?.Value, out var sessionId)
             || !int.TryParse(versionValue, out var tokenVersion))
         {
             await RejectAsync(context);
@@ -23,7 +24,7 @@ public static class OidcSessionEvents
 
         var validator = context.HttpContext.RequestServices.GetRequiredService<IOidcCookieValidator>();
 
-        if (!await validator.IsValidAsync(subject, tokenVersion, context.HttpContext.RequestAborted))
+        if (!await validator.IsValidAsync(subject, sessionId, tokenVersion, context.HttpContext.RequestAborted))
         {
             await RejectAsync(context);
         }

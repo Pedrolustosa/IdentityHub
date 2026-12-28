@@ -75,7 +75,7 @@ O cliente decide o texto pela `code`; o `status` serve de reserva. O `correlatio
 | `session_validation_unavailable` | 503 | Não foi possível ler o estado da sessão | `errors.sessionValidationUnavailable` |
 | `session_not_identified` | 401 | Token sem a sessão (`sid`) exigida pela operação | `errors.unauthorized` |
 | `session_not_found` | 404 | Sessão a encerrar não existe ou é de outro usuário | `errors.notFound` |
-| `session_not_allowed` | 403 | Conta inativa ou bloqueada, ou token sem versão, ao abrir a sessão do provedor OIDC | `errors.forbidden` |
+| `session_not_allowed` | 403 | Conta inativa ou bloqueada, ou token sem versão ou sem sessão, ao abrir a sessão do provedor OIDC | `errors.forbidden` |
 | `two_factor_already_enabled` | 409 | Configurar ou ativar 2FA que já está ativo | `errors.codes.two_factor_already_enabled` |
 | `two_factor_not_enabled` | 409 | Desativar 2FA, gerar códigos de recuperação ou redefinir o 2FA de outro usuário sem 2FA ativo | `errors.codes.two_factor_not_enabled` |
 | `cannot_reset_own_two_factor` | 409 | Redefinir o próprio 2FA pela gestão de usuários (use o perfil) | `errors.codes.cannot_reset_own_two_factor` |

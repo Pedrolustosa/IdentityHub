@@ -101,7 +101,6 @@ public static class DependencyInjection
         services.AddSingleton<SessionStateCache>();
         services.AddSingleton<ISessionInvalidator>(provider => provider.GetRequiredService<SessionStateCache>());
         services.AddScoped<ISessionStateReader, SessionStateReader>();
-        services.AddScoped<IUserSecurityStateReader, UserSecurityStateReader>();
         services.AddScoped<ISessionValidator, SessionValidator>();
         services.AddScoped<IOidcCookieValidator, OidcCookieValidator>();
         services.AddScoped<IOidcSessionRevoker, OpenIddictSessionRevoker>();

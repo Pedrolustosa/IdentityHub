@@ -66,7 +66,7 @@ O roteiro completo, com a verificação dos pacotes, está em [Releases e implan
    ```
 
 3. Pare a API. Só pode haver uma instância usando o banco.
-4. Substitua a pasta publicada pelo artefato novo. O banco, as chaves OIDC, as chaves do Data Protection, os avatares e os backups devem ficar fora dela. Cookies `IdentityHub.Idp` emitidos antes da claim `tv` deixam de valer: cada usuário entra de novo uma vez.
+4. Substitua a pasta publicada pelo artefato novo. O banco, as chaves OIDC, as chaves do Data Protection, os avatares e os backups devem ficar fora dela. Cookies `IdentityHub.Idp` emitidos antes das claims `tv` e `sid` deixam de valer: cada usuário entra de novo uma vez.
 5. Inicie a API. As migrations pendentes são aplicadas na inicialização, pelo `DatabaseInitializer`.
 6. Confira no log `APP_STARTED` a versão e o build esperados e aguarde `GET <api>/health/ready` responder `200`. Se o status for `Degraded`, consulte os detalhes em `GET <api>/api/admin/health`.
 7. Publique o cliente (o `IdentityHub-Client-X.Y.Z.zip` do release) e ajuste só o `config.json` do ambiente:
@@ -267,7 +267,7 @@ Com `keepCurrentSession` em `true`, só a sua sessão da API continua. A operaç
 
 ### Sessão do provedor OIDC e tokens dos aplicativos
 
-O cookie `IdentityHub.Idp` guarda o identificador do usuário, a hora do login e a claim `tv` (versão do token). Em cada uso (autorização, consentimento, logout), a validação central confere se a conta está ativa e se `tv` ainda é a versão atual. Cookies antigos sem `tv` são rejeitados uma vez após o deploy desta regra.
+O cookie `IdentityHub.Idp` guarda o identificador do usuário, a hora do login, a claim `tv` (versão do token) e a claim `sid` (sessão do IdentityHub que abriu o cookie). Em cada uso em `/connect/authorize`, a validação central confere, em uma única consulta ao banco e sem cache, se a conta está ativa, se `tv` ainda é a versão atual e se a sessão continua ativa. Cookies antigos sem `tv` ou sem `sid` são rejeitados uma vez após o deploy destas regras.
 
 | Evento | Sessão da API | Cookie `IdentityHub.Idp` | Tokens / autorizações dos apps OIDC |
 |---|---|---|---|
@@ -275,7 +275,9 @@ O cookie `IdentityHub.Idp` guarda o identificador do usuário, a hora do login e
 | Desativação do usuário | Encerrada | Rejeitado (`tv` + inativo) | Revogados por sujeito |
 | Revogação total de emergência | Encerrada (exceto a atual se pedida) | Rejeitado (`tv`) | Revogados para todos |
 | Mudança de perfil / permissões / 2FA | Access token da API fica desatualizado | Rejeitado (`tv`) | **Não** revogados |
-| Logout no cliente | Encerrada | Apagado (`DELETE /api/oidc/session`) | Autorizações do app permanecem até o app pedir logout |
+| Encerramento de uma sessão ou das outras (`DELETE /api/sessions/...`) | Só as sessões escolhidas são encerradas | Rejeitado (`sid`) nas sessões encerradas; os das demais continuam | **Não** revogados |
+| Expiração da sessão ou reuso de refresh token | Encerrada | Rejeitado (`sid`) | **Não** revogados |
+| Logout no cliente | Encerrada | Apagado (`DELETE /api/oidc/session`) e rejeitado (`sid`) se alguém guardou uma cópia | Autorizações do app permanecem até o app pedir logout |
 
 Cookies emitidos antes desta versão precisam de um novo login. Sem as chaves do Data Protection no restore, links de redefinição e o cookie do provedor deixam de valer.
 

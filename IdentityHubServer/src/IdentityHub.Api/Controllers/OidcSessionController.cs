@@ -30,6 +30,7 @@ public class OidcSessionController(
         var tokenVersion = User.FindFirst(JwtTokenRules.TokenVersionClaim)?.Value;
 
         if (string.IsNullOrWhiteSpace(tokenVersion)
+            || User.GetSessionId() is not { } sessionId
             || !await accountService.IsActiveAsync(userId)
             || await credentialService.IsLockedOutAsync(userId))
         {
@@ -41,7 +42,8 @@ public class OidcSessionController(
             [
                 new Claim(OidcSessionDefaults.SubjectClaim, userId),
                 new Claim(OidcSessionDefaults.AuthTimeClaim, now.ToUnixTimeSeconds().ToString()),
-                new Claim(OidcSessionDefaults.TokenVersionClaim, tokenVersion)
+                new Claim(OidcSessionDefaults.TokenVersionClaim, tokenVersion),
+                new Claim(OidcSessionDefaults.SessionIdClaim, sessionId.ToString())
             ],
             OidcSessionDefaults.Scheme,
             OidcSessionDefaults.SubjectClaim,
