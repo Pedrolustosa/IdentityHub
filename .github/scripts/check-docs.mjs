@@ -19,10 +19,20 @@ function withoutFences(markdown) {
   return markdown.replace(/^( *)(`{3,}|~{3,})[^\n]*\n[\s\S]*?^ *\2 *$/gm, "");
 }
 
+function withoutTags(text) {
+  let current = text;
+  let previous;
+
+  do {
+    previous = current;
+    current = previous.replace(/<[^>]+>/g, "");
+  } while (current !== previous);
+
+  return current;
+}
+
 export function slug(heading) {
-  return heading
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/<[^>]+>/g, "")
+  return withoutTags(heading.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1"))
     .trim()
     .toLowerCase()
     .replace(/[^\p{L}\p{M}\p{N}\p{Pc}\- ]/gu, "")

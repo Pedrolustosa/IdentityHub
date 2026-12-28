@@ -18,7 +18,8 @@ public class LogEmailService(
 
         if (environment.IsDevelopment())
         {
-            logger.LogInformation("Password reset link for {Email} ({Language}): {Link}", email, language, link);
+            logger.LogInformation(
+                "Password reset link for {Recipient} ({Language}): {Link}", EmailMask.Mask(email), language, link);
         }
         else
         {

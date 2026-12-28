@@ -32,6 +32,14 @@ describe("anchors", () => {
     assert.equal(slug("[A link](x.md) & more"), "a-link--more");
   });
 
+  test("drop tags, even nested or malformed ones", () => {
+    assert.equal(slug('Title <a id="x"></a>'), "title");
+    assert.equal(slug("a <b>c</b>"), "a-c");
+    assert.equal(slug("<<b>i>text"), "itext");
+    assert.equal(slug("<b<i>>text"), "text");
+    assert.equal(slug("<x<<b>i>>text"), "itext");
+  });
+
   test("number repeated headings, read ids and skip code blocks", () => {
     const found = anchors(
       '# One\n## One\n<a id="fixed"></a>\n```bash\n# not a heading\n```\n',
