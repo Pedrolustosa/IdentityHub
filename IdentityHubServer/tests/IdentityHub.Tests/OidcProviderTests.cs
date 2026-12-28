@@ -77,6 +77,35 @@ public class OidcProviderTests
     }
 
     [Theory]
+    [InlineData("state", "@evil.test/")]
+    [InlineData("state", "//evil.test")]
+    [InlineData("returnUrl", "https://evil.test/")]
+    [InlineData("LoginUiUrl", "https://evil.test/")]
+    [InlineData("x", "a\r\nLocation: https://evil.test/#&client_id=other")]
+    [InlineData("@evil.test/", "\\\\evil.test")]
+    public async Task Authorize_WithHostileParameters_AlwaysRedirectsToTheLoginUi(string key, string value)
+    {
+        using var factory = new OidcTestFactory();
+        await factory.CreatePublicClientAsync();
+        using var client = factory.CreateBrowser();
+
+        var url = AuthorizeUrl(Challenge(NewVerifier())).Replace("&state=xyz", string.Empty);
+        url = $"{url}&{Uri.EscapeDataString(key)}={Uri.EscapeDataString(value)}";
+        var response = await client.GetAsync(url);
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+
+        var location = new Uri(Assert.Single(response.Headers.GetValues("Location")));
+        var query = QueryHelpers.ParseQuery(location.Query);
+
+        Assert.Equal($"{OidcTestFactory.LoginUiUrl}/oidc/authorize", location.GetLeftPart(UriPartial.Path));
+        Assert.Empty(location.UserInfo);
+        Assert.Empty(location.Fragment);
+        Assert.Equal(value, Assert.Single(query[key]!));
+        Assert.Equal("test-app", Assert.Single(query["client_id"]!));
+    }
+
+    [Theory]
     [InlineData(null)]
     [InlineData("plain")]
     public async Task Authorize_WithoutS256Challenge_ReturnsInvalidRequest(string? method)
