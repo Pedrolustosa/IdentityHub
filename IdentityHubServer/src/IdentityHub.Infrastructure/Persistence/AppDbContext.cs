@@ -63,6 +63,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.Property(request => request.DeciderEmail).HasMaxLength(256);
             entity.Property(request => request.DecisionNote).HasMaxLength(AccessRequest.NoteMaxLength);
             entity.HasIndex(request => new { request.RequesterId, request.Status });
+            entity.HasIndex(request => new { request.RequesterId, request.RoleId })
+                .IsUnique()
+                .HasFilter("\"Status\" IN ('Pending', 'Approved')");
             entity.HasIndex(request => new { request.Status, request.GrantExpiresAt });
             entity.HasIndex(request => request.RoleId);
             entity.HasIndex(request => request.CreatedAt);

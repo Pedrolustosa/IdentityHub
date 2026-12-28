@@ -65,6 +65,7 @@ O cliente decide o texto pela `code`; o `status` serve de reserva. O `correlatio
 | `invalid_password` | 400 | Senha atual errada ao trocar a senha ou ao confirmar uma operação sensível | `errors.codes.invalid_password` |
 | `password_policy` | 400 | Senha nova recusada pelas regras de senha | — |
 | `password_unchanged` | 400 | Senha nova igual à atual | `errors.codes.password_unchanged` |
+| `concurrent_update` | 409 | A conta foi alterada por outra operação durante a troca de senha; nada foi gravado e basta tentar de novo | `errors.codes.concurrent_update` |
 | `password_change_required` | 403 | Conta precisa trocar a senha antes de usar outras rotas | `errors.passwordChangeRequired` |
 | `refresh_token_missing` | 401 | Renovação sem o cookie de refresh | `errors.unauthorized` |
 | `invalid_refresh_token` | 401 | Refresh token desconhecido, revogado ou expirado | `errors.unauthorized` |

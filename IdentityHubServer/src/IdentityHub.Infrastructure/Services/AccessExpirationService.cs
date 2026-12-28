@@ -1,8 +1,6 @@
 using IdentityHub.Application.Abstractions;
-using IdentityHub.Application.Common;
-using IdentityHub.Application.Dtos;
+using IdentityHub.Application.Features.AccessRequest;
 using IdentityHub.Application.Telemetry;
-using IdentityHub.Domain.Enums;
 using IdentityHub.Infrastructure.Settings;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -57,35 +55,15 @@ public class AccessExpirationService(
         {
             try
             {
-                var wasGrant = request.Status == AccessRequestStatus.Approved;
-                var endedAt = wasGrant ? request.GrantExpiresAt!.Value : now;
-
-                if (!await requests.TryExpireAsync(request, endedAt, cancellationToken))
+                if (!await requests.TryExpireAsync(request, now, cancellationToken))
                 {
                     continue;
                 }
 
                 expired++;
-                metrics.AccessRequestChanged(AccessRequestEvent.Expired);
 
-                if (wasGrant)
-                {
-                    permissions.InvalidateUser(request.RequesterId);
-                    sessions.InvalidateUser(request.RequesterId);
-                }
-
-                await audit.TryRecordAsync(
-                    new AuditEntry(
-                        AuditAction.AccessExpired,
-                        null,
-                        null,
-                        request.RequesterId,
-                        request.RequesterEmail,
-                        null,
-                        null,
-                        $"{request.RoleName} ({request.GrantedHours ?? request.RequestedHours}h)",
-                        true),
-                    cancellationToken);
+                await AccessRequestExpiration.CompleteAsync(
+                    request, permissions, sessions, audit, metrics, cancellationToken);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {

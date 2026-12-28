@@ -10,8 +10,11 @@ namespace IdentityHub.Application.Features.AccessRequest.Handler;
 
 public class CreateAccessRequestCommandHandler(
     IAccessRequestRepository requests,
+    IAccessRequestLock requesterLock,
     IAccountService accountService,
     IRoleService roleService,
+    IPermissionService permissions,
+    ISessionInvalidator sessions,
     IAuditService audit,
     ISecurityMetrics metrics,
     TimeProvider timeProvider) : ICommandHandler<CreateAccessRequestCommand, AccessRequestDto>
@@ -22,7 +25,12 @@ public class CreateAccessRequestCommandHandler(
             ? null
             : await roleService.FindRoleByIdAsync(command.RoleId.Trim(), cancellationToken);
 
-        var (result, request) = await ExecuteAsync(command, role, cancellationToken);
+        var (result, request, expired) = await ExecuteAsync(command, role, cancellationToken);
+
+        foreach (var item in expired)
+        {
+            await AccessRequestExpiration.CompleteAsync(item, permissions, sessions, audit, metrics, cancellationToken);
+        }
 
         if (result.IsSuccess)
         {
@@ -43,72 +51,85 @@ public class CreateAccessRequestCommandHandler(
         return result;
     }
 
-    private async Task<(Result<AccessRequestDto> Result, Entity? Request)> ExecuteAsync(
+    private async Task<Outcome> ExecuteAsync(
         CreateAccessRequestCommand command, RoleDto? role, CancellationToken cancellationToken)
     {
         var reason = command.Reason?.Trim() ?? string.Empty;
 
         if (reason.Length is < Entity.ReasonMinLength or > Entity.ReasonMaxLength)
         {
-            return (Result<AccessRequestDto>.Failure(
+            return Rejected(
                 ErrorKind.Validation,
-                $"The reason must have {Entity.ReasonMinLength} to {Entity.ReasonMaxLength} characters.", ErrorCodes.InvalidReasonLength), null);
+                $"The reason must have {Entity.ReasonMinLength} to {Entity.ReasonMaxLength} characters.",
+                ErrorCodes.InvalidReasonLength);
         }
 
         if (role is null)
         {
-            return (Result<AccessRequestDto>.Failure(ErrorKind.NotFound, "Role not found.", ErrorCodes.RoleNotFound), null);
+            return Rejected(ErrorKind.NotFound, "Role not found.", ErrorCodes.RoleNotFound);
         }
 
         if (!AccessRequestRules.IsRequestable(role))
         {
-            return (Result<AccessRequestDto>.Failure(
-                ErrorKind.Validation, "This role cannot be requested temporarily.", ErrorCodes.RoleNotRequestable), null);
+            return Rejected(
+                ErrorKind.Validation, "This role cannot be requested temporarily.", ErrorCodes.RoleNotRequestable);
         }
 
         if (command.Hours < Entity.MinHours || command.Hours > role.MaxGrantHours)
         {
-            return (Result<AccessRequestDto>.Failure(
-                ErrorKind.Validation, $"Hours must be between {Entity.MinHours} and {role.MaxGrantHours}.", ErrorCodes.InvalidGrantHours), null);
+            return Rejected(
+                ErrorKind.Validation,
+                $"Hours must be between {Entity.MinHours} and {role.MaxGrantHours}.",
+                ErrorCodes.InvalidGrantHours);
         }
 
         var user = await accountService.FindByIdAsync(command.RequesterId);
 
         if (user is null)
         {
-            return (Result<AccessRequestDto>.Failure(ErrorKind.NotFound, "User not found.", ErrorCodes.UserNotFound), null);
+            return Rejected(ErrorKind.NotFound, "User not found.", ErrorCodes.UserNotFound);
         }
 
         if (user.Roles.Any(name => string.Equals(name, role.Name, StringComparison.OrdinalIgnoreCase)))
         {
-            return (Result<AccessRequestDto>.Failure(
-                ErrorKind.Conflict, "You already have this role.", ErrorCodes.RoleAlreadyAssigned), null);
+            return Rejected(ErrorKind.Conflict, "You already have this role.", ErrorCodes.RoleAlreadyAssigned);
         }
+
+        using var held = await requesterLock.AcquireAsync(user.Id, cancellationToken);
 
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var cutoff = AccessRequestRules.PendingCutoff(now, command.PendingExpirationHours);
 
         if (await requests.HasOpenAsync(user.Id, role.Id, now, cutoff, cancellationToken))
         {
-            return (Result<AccessRequestDto>.Failure(
-                ErrorKind.Conflict,
-                "There is already a pending request or an active grant for this role.",
-                ErrorCodes.RequestAlreadyOpen), null);
+            return AlreadyOpen();
         }
 
         if (await requests.CountPendingByRequesterAsync(user.Id, cutoff, cancellationToken) >= command.MaxPendingPerUser)
         {
-            return (Result<AccessRequestDto>.Failure(
-                ErrorKind.Conflict, "You have too many pending requests.", ErrorCodes.TooManyPending), null);
+            return Rejected(ErrorKind.Conflict, "You have too many pending requests.", ErrorCodes.TooManyPending);
         }
 
         var request = Entity.Create(
             Guid.NewGuid(), user.Id, user.Email, role.Id, role.Name, command.Hours, reason, now);
 
-        await requests.AddAsync(request, cancellationToken);
-        await requests.TrySaveChangesAsync(cancellationToken);
+        var opening = await requests.TryOpenAsync(request, now, cutoff, cancellationToken);
 
-        return (Result<AccessRequestDto>.Success(
-            AccessRequestRules.ToDto(request, now, command.PendingExpirationHours)), request);
+        return opening.Opened
+            ? new Outcome(
+                Result<AccessRequestDto>.Success(AccessRequestRules.ToDto(request, now, command.PendingExpirationHours)),
+                request,
+                opening.Expired)
+            : AlreadyOpen();
     }
+
+    private static Outcome AlreadyOpen() => Rejected(
+        ErrorKind.Conflict,
+        "There is already a pending request or an active grant for this role.",
+        ErrorCodes.RequestAlreadyOpen);
+
+    private static Outcome Rejected(ErrorKind kind, string error, string code) =>
+        new(Result<AccessRequestDto>.Failure(kind, error, code), null, []);
+
+    private sealed record Outcome(Result<AccessRequestDto> Result, Entity? Request, IReadOnlyList<Entity> Expired);
 }

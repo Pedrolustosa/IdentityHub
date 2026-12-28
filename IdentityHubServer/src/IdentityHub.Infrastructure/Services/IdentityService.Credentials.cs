@@ -69,6 +69,14 @@ public partial class IdentityService
 
         user.MustChangePassword = mustChangePassword;
 
+        var concurrency = userManager.ErrorDescriber.ConcurrencyFailure().Code;
+
+        if (changed.Errors.Any(error => error.Code == concurrency))
+        {
+            return Result.Failure(
+                ErrorKind.Conflict, "The account was changed by another operation. Try again.", ErrorCodes.ConcurrentUpdate);
+        }
+
         var mismatch = userManager.ErrorDescriber.PasswordMismatch().Code;
 
         return Result.Failure(

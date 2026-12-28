@@ -45,6 +45,7 @@ public static class ErrorCodes
     public const string RoleNotRequestable = "role_not_requestable";
     public const string PasswordChangeRequired = "password_change_required";
     public const string PasswordUnchanged = "password_unchanged";
+    public const string ConcurrentUpdate = "concurrent_update";
     public const string RoleNotAllowed = "role_not_allowed";
     public const string RateLimited = "rate_limited";
     public const string AuditUnavailable = "audit_unavailable";

@@ -707,6 +707,7 @@
       "insufficient_privileges": "Você precisa ter todas as permissões desta role para aprová-la.",
       "role_not_requestable": "Esta role não pode ser solicitada temporariamente.",
       "password_unchanged": "A nova senha deve ser diferente da atual.",
+      "concurrent_update": "A conta foi alterada por outra operação. Tente de novo.",
       "invalid_confirmation_token": "Este link de confirmação é inválido ou expirou."
     },
     "emailNotConfirmed": "Confirme o seu e-mail antes de entrar. Procure o link que enviamos para a sua caixa de entrada.",

@@ -121,6 +121,7 @@ public static class DependencyInjection
         services.AddScoped<IDashboardReader, DashboardReader>();
         services.AddScoped<IAccessSnapshotReader, AccessSnapshotReader>();
         services.AddScoped<IAccessRequestRepository, AccessRequestRepository>();
+        services.AddSingleton<IAccessRequestLock, AccessRequestLock>();
         services.AddMemoryCache();
         services.TryAddSingleton<TimeProvider>(TimeProvider.System);
         services.AddIdentityHubMetrics();
