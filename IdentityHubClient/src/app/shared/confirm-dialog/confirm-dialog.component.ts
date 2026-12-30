@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
+import { DialogFocusDirective } from '../dialog-focus/dialog-focus.directive';
 
 @Component({
   selector: 'app-confirm-dialog',
-  imports: [TranslatePipe],
+  imports: [DialogFocusDirective, TranslatePipe],
   templateUrl: './confirm-dialog.component.html',
   styleUrl: './confirm-dialog.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

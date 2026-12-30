@@ -20,10 +20,11 @@ import {
 import { AccessRequestService } from '../../../core/services/access-request.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { hasErrorCode } from '../../../core/utils/api-error';
+import { DialogFocusDirective } from '../../../shared/dialog-focus/dialog-focus.directive';
 
 @Component({
   selector: 'app-approve-dialog',
-  imports: [ReactiveFormsModule, TranslatePipe],
+  imports: [DialogFocusDirective, ReactiveFormsModule, TranslatePipe],
   templateUrl: './approve-dialog.component.html',
   styleUrl: './approve-dialog.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

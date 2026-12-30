@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import {
+  EMPTY,
   Observable,
   Subject,
   Subscription,
@@ -12,6 +13,7 @@ import {
   of,
   shareReplay,
   take,
+  takeUntil,
   tap,
   throwError,
 } from 'rxjs';
@@ -58,6 +60,8 @@ export class AuthService {
     this.storage.user() === null && this.storage.hasSessionFlag() ? 'unknown' : null,
   );
   private readonly restoreChanges = new Subject<void>();
+  private readonly sessionEnded = new Subject<void>();
+  private sessionEpoch = 0;
   private readonly channel = this.openChannel();
 
   readonly sessionState = computed<SessionState>(() =>
@@ -155,8 +159,7 @@ export class AuthService {
       this.oidc.deleteSession().subscribe({ error: () => undefined });
     }
 
-    this.storage.clear();
-    this.setRestore(null);
+    this.endLocalSession();
     this.broadcast({ type: 'logout' });
     void this.router.navigate(['/login'], { queryParams: { passwordChanged: 1, returnUrl } });
   }
@@ -172,12 +175,23 @@ export class AuthService {
   }
 
   refreshToken(rejectedAccessToken?: string | null): Observable<AuthResponse> {
-    this.refreshInFlight$ ??= defer(() => this.createRefresh$(rejectedAccessToken ?? null)).pipe(
-      finalize(() => (this.refreshInFlight$ = null)),
+    if (this.refreshInFlight$) {
+      return this.refreshInFlight$;
+    }
+
+    const request$: Observable<AuthResponse> = defer(() =>
+      this.createRefresh$(rejectedAccessToken ?? null),
+    ).pipe(
+      finalize(() => {
+        if (this.refreshInFlight$ === request$) {
+          this.refreshInFlight$ = null;
+        }
+      }),
       shareReplay(1),
     );
+    this.refreshInFlight$ = request$;
 
-    return this.refreshInFlight$;
+    return request$;
   }
 
   restoreSession(): void {
@@ -190,8 +204,7 @@ export class AuthService {
     this.refreshToken().subscribe({
       error: (error: unknown) => {
         if (isSessionEndingRefreshFailure(error)) {
-          this.storage.clear();
-          this.setRestore(null);
+          this.endLocalSession();
           return;
         }
 
@@ -237,8 +250,7 @@ export class AuthService {
   }
 
   clearSession(returnUrl?: string, notice?: string): void {
-    this.storage.clear();
-    this.setRestore(null);
+    this.endLocalSession();
     const queryParams: Record<string, string> = {};
 
     if (returnUrl) {
@@ -255,6 +267,14 @@ export class AuthService {
     );
   }
 
+  private endLocalSession(): void {
+    this.storage.clear();
+    this.sessionEpoch++;
+    this.refreshInFlight$ = null;
+    this.sessionEnded.next();
+    this.setRestore(null);
+  }
+
   private save(response: AuthResponse): void {
     this.storage.save(response);
     this.setRestore(null);
@@ -266,7 +286,12 @@ export class AuthService {
   }
 
   private createRefresh$(rejectedAccessToken: string | null): Observable<AuthResponse> {
+    const epoch = this.sessionEpoch;
     const attempt$ = defer(() => {
+      if (epoch !== this.sessionEpoch) {
+        return EMPTY;
+      }
+
       const current = this.storage.getAccessToken();
 
       if (
@@ -283,6 +308,7 @@ export class AuthService {
       }
 
       return this.http.post<AuthResponse>(`${this.baseUrl}/refresh-token`, null).pipe(
+        takeUntil(this.sessionEnded),
         tap((response) => {
           this.save(response);
           this.broadcast({ type: 'token-refreshed', response });
@@ -366,8 +392,7 @@ export class AuthService {
   private onMessage(message: SessionMessage | null | undefined): void {
     if (message?.type === 'logout') {
       if (this.sessionState() !== 'anonymous') {
-        this.storage.clear();
-        this.setRestore(null);
+        this.endLocalSession();
         void this.router.navigate(['/login']);
       }
       return;

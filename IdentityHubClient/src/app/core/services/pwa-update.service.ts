@@ -60,12 +60,7 @@ export class PwaUpdateService {
   }
 
   async applyUpdate(): Promise<void> {
-    try {
-      await this.swUpdate.activateUpdate();
-    } catch {
-      // Reloading still loads the newest version the service worker has.
-    }
-
+    await this.swUpdate.activateUpdate().catch(() => false);
     this.reload();
   }
 
@@ -74,12 +69,7 @@ export class PwaUpdateService {
   }
 
   private async checkForUpdate(): Promise<void> {
-    try {
-      await this.swUpdate.checkForUpdate();
-    } catch {
-      // Offline or the service worker is not ready yet: try again on the next check.
-    }
-
+    await this.swUpdate.checkForUpdate().catch(() => false);
     this.dismissed.set(false);
   }
 }

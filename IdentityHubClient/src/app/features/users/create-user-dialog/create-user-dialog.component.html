@@ -4,6 +4,7 @@
   (click)="$event.target === $event.currentTarget ? close() : undefined"
 >
   <div
+    appDialogFocus
     role="dialog"
     aria-modal="true"
     aria-labelledby="create-user-title"
@@ -38,9 +39,10 @@
           autocomplete="off"
           [attr.aria-invalid]="form.controls.fullName.touched && form.controls.fullName.invalid"
           class="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40"
+          aria-describedby="create-user-name-error"
         />
         @if (form.controls.fullName.touched && form.controls.fullName.invalid) {
-          <p class="mt-1 text-xs text-red-600 dark:text-red-400">
+          <p id="create-user-name-error" class="mt-1 text-xs text-red-600 dark:text-red-400">
             {{ 'validation.fullNameRequired' | translate }}
           </p>
         }
@@ -59,9 +61,10 @@
           autocomplete="off"
           [attr.aria-invalid]="form.controls.email.touched && form.controls.email.invalid"
           class="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40"
+          aria-describedby="create-user-email-error"
         />
         @if (form.controls.email.touched && form.controls.email.invalid) {
-          <p class="mt-1 text-xs text-red-600 dark:text-red-400">
+          <p id="create-user-email-error" class="mt-1 text-xs text-red-600 dark:text-red-400">
             {{ 'validation.emailInvalid' | translate }}
           </p>
         }
@@ -93,7 +96,7 @@
           type="password"
           formControlName="password"
           autocomplete="new-password"
-          aria-describedby="create-user-policy"
+          aria-describedby="create-user-policy create-user-password-error"
           [attr.aria-invalid]="form.controls.password.touched && form.controls.password.invalid"
           class="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40"
         />
@@ -118,7 +121,7 @@
           </ul>
         </div>
         @if (form.controls.password.touched && form.controls.password.invalid) {
-          <p class="mt-1 text-xs text-red-600 dark:text-red-400">
+          <p id="create-user-password-error" class="mt-1 text-xs text-red-600 dark:text-red-400">
             {{ 'validation.passwordWeak' | translate }}
           </p>
         }
@@ -137,9 +140,10 @@
           autocomplete="new-password"
           [attr.aria-invalid]="form.controls.confirmPassword.touched && form.hasError('mismatch')"
           class="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40"
+          aria-describedby="create-user-confirm-error"
         />
         @if (form.controls.confirmPassword.touched && form.hasError('mismatch')) {
-          <p class="mt-1 text-xs text-red-600 dark:text-red-400">
+          <p id="create-user-confirm-error" class="mt-1 text-xs text-red-600 dark:text-red-400">
             {{ 'validation.passwordMismatch' | translate }}
           </p>
         }

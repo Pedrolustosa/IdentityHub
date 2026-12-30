@@ -19,10 +19,11 @@ import { PermissionService } from '../../../core/services/permission.service';
 import { RoleService } from '../../../core/services/role.service';
 import { getErrorMessage } from '../../../core/utils/api-error';
 import { UsersAdminService } from '../users-admin.service';
+import { DialogFocusDirective } from '../../../shared/dialog-focus/dialog-focus.directive';
 
 @Component({
   selector: 'app-user-roles-dialog',
-  imports: [TranslatePipe],
+  imports: [DialogFocusDirective, TranslatePipe],
   templateUrl: './user-roles-dialog.component.html',
   styleUrl: './user-roles-dialog.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

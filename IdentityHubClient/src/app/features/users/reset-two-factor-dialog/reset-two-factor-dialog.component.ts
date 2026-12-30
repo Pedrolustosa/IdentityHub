@@ -16,10 +16,11 @@ import { LanguageService } from '../../../core/services/language.service';
 import { getErrorMessage } from '../../../core/utils/api-error';
 import { LoginBlock } from '../../../core/utils/login-block';
 import { UsersAdminService } from '../users-admin.service';
+import { DialogFocusDirective } from '../../../shared/dialog-focus/dialog-focus.directive';
 
 @Component({
   selector: 'app-reset-two-factor-dialog',
-  imports: [ReactiveFormsModule, TranslatePipe],
+  imports: [DialogFocusDirective, ReactiveFormsModule, TranslatePipe],
   templateUrl: './reset-two-factor-dialog.component.html',
   styleUrl: './reset-two-factor-dialog.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

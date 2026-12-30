@@ -10,7 +10,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { Subject, debounceTime, finalize } from 'rxjs';
+import { EMPTY, Subject, catchError, debounceTime, finalize, switchMap } from 'rxjs';
 import {
   ACCESS_REQUEST_NOTE_MAX,
   AccessRequest,
@@ -32,6 +32,7 @@ import {
 } from '../../../core/utils/duration';
 import { ApproveDialogComponent } from '../approve-dialog/approve-dialog.component';
 import { DenyDialogComponent } from '../deny-dialog/deny-dialog.component';
+import { DialogFocusDirective } from '../../../shared/dialog-focus/dialog-focus.directive';
 
 type ReviewTab = Extract<AccessRequestStatusFilter, 'Pending' | 'Active' | 'History'>;
 
@@ -49,7 +50,7 @@ const STATUS_CLASSES: Record<AccessRequestStatus, string> = {
 
 @Component({
   selector: 'app-access-review',
-  imports: [TranslatePipe, ApproveDialogComponent, DenyDialogComponent],
+  imports: [DialogFocusDirective, TranslatePipe, ApproveDialogComponent, DenyDialogComponent],
   templateUrl: './review.component.html',
   styleUrl: './review.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -64,6 +65,7 @@ export class AccessReviewComponent {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly search$ = new Subject<string>();
+  private readonly reload$ = new Subject<void>();
 
   protected readonly tabs = TABS;
   protected readonly noteMax = ACCESS_REQUEST_NOTE_MAX;
@@ -147,34 +149,50 @@ export class AccessReviewComponent {
       this.load();
     });
 
+    this.reload$
+      .pipe(
+        switchMap(() => {
+          this.loading.set(true);
+          this.error.set(null);
+
+          return this.service
+            .list({
+              status: this.tab(),
+              search: this.search(),
+              roleId: this.roleId(),
+              page: this.page(),
+              pageSize: PAGE_SIZE,
+            })
+            .pipe(
+              catchError((error) => {
+                this.error.set(getErrorMessage(error, this.translate));
+                return EMPTY;
+              }),
+              finalize(() => this.loading.set(false)),
+            );
+        }),
+        takeUntilDestroyed(),
+      )
+      .subscribe((response) => {
+        const totalPages = Math.max(1, response.totalPages);
+
+        if (this.page() > totalPages) {
+          this.page.set(totalPages);
+          this.load();
+          return;
+        }
+
+        this.requests.set(response.items);
+        this.totalPages.set(totalPages);
+        this.totalCount.set(response.totalCount);
+        this.rememberRoles(response.items);
+      });
+
     this.load();
   }
 
   protected load(): void {
-    this.loading.set(true);
-    this.error.set(null);
-
-    this.service
-      .list({
-        status: this.tab(),
-        search: this.search(),
-        roleId: this.roleId(),
-        page: this.page(),
-        pageSize: PAGE_SIZE,
-      })
-      .pipe(
-        finalize(() => this.loading.set(false)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: (response) => {
-          this.requests.set(response.items);
-          this.totalPages.set(Math.max(1, response.totalPages));
-          this.totalCount.set(response.totalCount);
-          this.rememberRoles(response.items);
-        },
-        error: (error) => this.error.set(getErrorMessage(error, this.translate)),
-      });
+    this.reload$.next();
   }
 
   protected selectTab(tab: ReviewTab): void {

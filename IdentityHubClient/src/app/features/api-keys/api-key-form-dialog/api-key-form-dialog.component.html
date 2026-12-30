@@ -4,6 +4,7 @@
   (click)="$event.target === $event.currentTarget ? cancel() : undefined"
 >
   <div
+    appDialogFocus
     role="dialog"
     aria-modal="true"
     aria-labelledby="api-key-dialog-title"
@@ -77,9 +78,13 @@
                 ? 'border-red-400 dark:border-red-500'
                 : 'border-slate-300 dark:border-slate-600'
             "
+            aria-describedby="api-key-name-error"
+            [attr.aria-invalid]="nameError() !== null"
           />
           @if (nameError(); as message) {
-            <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ message | translate }}</p>
+            <p id="api-key-name-error" class="mt-1 text-xs text-red-600 dark:text-red-400">
+              {{ message | translate }}
+            </p>
           }
         </div>
 

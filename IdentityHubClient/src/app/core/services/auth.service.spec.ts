@@ -567,4 +567,37 @@ describe('AuthService', () => {
       expect(settled).toHaveBeenCalledOnce();
     });
   });
+
+  it('logout_CancelsARefreshInProgress', () => {
+    create();
+    signIn();
+    let completed = false;
+    auth.refreshToken(storage.getAccessToken()).subscribe({ complete: () => (completed = true) });
+    const refresh = expectRequest('POST', '/api/auth/refresh-token');
+
+    auth.logout();
+    expectRequest('DELETE', '/api/oidc/session').flush(null);
+    expectRequest('POST', '/api/auth/logout').flush(null);
+
+    expect(refresh.cancelled).toBe(true);
+    expect(completed).toBe(true);
+    expect(auth.isAuthenticated()).toBe(false);
+    expect(storage.hasSessionFlag()).toBe(false);
+  });
+
+  it('refreshAfterLogoutAndSignIn_StartsANewRequest', () => {
+    create();
+    signIn();
+    auth.refreshToken(storage.getAccessToken()).subscribe();
+    expectRequest('POST', '/api/auth/refresh-token');
+    auth.logout();
+    expectRequest('DELETE', '/api/oidc/session').flush(null);
+    expectRequest('POST', '/api/auth/logout').flush(null);
+    signIn();
+
+    auth.refreshToken(storage.getAccessToken()).subscribe();
+    expectRequest('POST', '/api/auth/refresh-token').flush(buildAuthResponse());
+
+    expect(auth.isAuthenticated()).toBe(true);
+  });
 });

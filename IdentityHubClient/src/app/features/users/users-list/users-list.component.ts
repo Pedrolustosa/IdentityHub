@@ -118,9 +118,19 @@ export class UsersListComponent {
         takeUntilDestroyed(),
       )
       .subscribe((result) => {
-        if (result) {
-          this.result.set(result);
+        if (!result) {
+          return;
         }
+
+        const totalPages = Math.max(result.totalPages, 1);
+
+        if (this.page() > totalPages) {
+          this.page.set(totalPages);
+          this.reload$.next();
+          return;
+        }
+
+        this.result.set(result);
       });
 
     if (this.permissions.can(PermissionNames.RolesRead)) {

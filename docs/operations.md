@@ -105,6 +105,7 @@ The recommendation is still to **restore the backup** taken before the deploy. R
 | `AddPaginationIndexes` | Removes the `IX_AspNetUsers_FullName`, `IX_AccessRequests_CreatedAt` and `IX_AccessRequests_Status_CreatedAt` indexes; no data changes |
 | `AddTwoFactorLastStep` | Removes the `TwoFactorLastStep` column from `AspNetUsers`; only the record of the last accepted 2FA code is lost, and no key or recovery code changes |
 | `AddOpenAccessRequestUniqueIndex` | Removes the `IX_AccessRequests_RequesterId_RoleId` index; the duplicate requests the migration closed stay closed |
+| `AddUserSearchName` | Removes the `SearchName` column and its index from `AspNetUsers` and brings back the `IX_AspNetUsers_FullName` index; no other data changes. Migrating forward again refills the column at startup |
 
 ### Foreign keys to users
 
@@ -287,7 +288,8 @@ The `IdentityHub.Idp` cookie holds the user's identifier, the sign-in time, the 
 | Password change or reset | Ended | Rejected (`tv`) | Revoked by subject |
 | User deactivation | Ended | Rejected (`tv` + inactive) | Revoked by subject |
 | Emergency full revocation | Ended (except the current one if requested) | Rejected (`tv`) | Revoked for everyone |
-| Change of role / permissions / 2FA | The API access token becomes outdated | Rejected (`tv`) | **Not** revoked |
+| Change of role / permissions | The API access token becomes outdated | Rejected (`tv`) | **Not** revoked |
+| Change of 2FA | The API access token becomes outdated | Rejected (`tv`) | Access tokens stay valid until they expire; the next refresh fails with `invalid_grant`. Starting the 2FA setup already has this effect on refresh tokens, even if it is not finished |
 | Ending one session or the others (`DELETE /api/sessions/...`) | Only the chosen sessions end | Rejected (`sid`) in the ended sessions; those of the others continue | **Not** revoked |
 | Session expiry or refresh token reuse | Ended | Rejected (`sid`) | **Not** revoked |
 | Signing out in the client | Ended | Deleted (`DELETE /api/oidc/session`) and rejected (`sid`) if someone kept a copy | The app's authorizations remain until the app asks for logout |
@@ -456,7 +458,7 @@ The meters of .NET itself are exported too, without extra instrumentation:
 - Every span of the project carries `identityhub.result` (`ok` or `error`). On a failure, the status is `Error` without a description, with the stable code in `identityhub.error_code` or the exception type in `error.type`. The exception message is never recorded.
 - Database queries do not become spans (there is no EF Core instrumentation, which would record the SQL).
 - These do not generate a trace: `/health/live`, `/health/ready`, CORS preflight (`OPTIONS` with `Access-Control-Request-Method`) and service worker requests (`Service-Worker` header, `ngsw.json`, `ngsw-worker.js`).
-- Redaction on requests, with `OpenTelemetry.Instrumentation.AspNetCore` 1.20.2: `RecordException = false`, and `EnrichWithHttpRequest` removes `url.query`, `user_agent.original`, `client.address` and `client.port`. On outgoing calls, with `OpenTelemetry.Instrumentation.Http` 1.20.2: `RecordException = false`, and the query string in `url.full` is redacted by the package's default.
+- Redaction on requests, with `OpenTelemetry.Instrumentation.AspNetCore` 1.22.0: `RecordException = false`, and `EnrichWithHttpRequest` removes `url.query`, `user_agent.original`, `client.address` and `client.port`. On outgoing calls, with `OpenTelemetry.Instrumentation.Http` 1.20.2: `RecordException = false`, and the query string in `url.full` is redacted by the package's default.
 
 ### Recommended alerts
 

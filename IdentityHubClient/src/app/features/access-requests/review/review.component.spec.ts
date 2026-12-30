@@ -157,4 +157,55 @@ describe('AccessReviewComponent', () => {
 
     expect(navigation.navigate).toHaveBeenCalledWith(['/profile']);
   });
+
+  it('changingTheTab_CancelsThePreviousList', () => {
+    const { fixture } = setup(buildAccessRequest());
+    clickButton(fixture, 'accessRequests.review.tabs.Active');
+    const active = expectRequest('GET', `${BASE}?page=1&pageSize=10&status=Active`);
+    clickButton(fixture, 'accessRequests.review.tabs.History');
+
+    expect(active.cancelled).toBe(true);
+    const denied = buildAccessRequest({ status: 'Denied', requesterEmail: 'history@example.test' });
+    respond(fixture, 'GET', `${BASE}?page=1&pageSize=10&status=History`, buildPage([denied]));
+    expect(textOf(fixture)).toContain('history@example.test');
+  });
+
+  it('listError_KeepsTheNextReloadWorking', () => {
+    const { fixture } = setup(buildAccessRequest());
+    clickButton(fixture, 'accessRequests.review.tabs.Active');
+    failWith(expectRequest('GET', `${BASE}?page=1&pageSize=10&status=Active`), 500);
+    fixture.detectChanges();
+    clickButton(fixture, 'accessRequests.review.tabs.Pending');
+
+    respond(fixture, 'GET', LIST, buildPage([buildAccessRequest()]));
+    expect(buttons(fixture, APPROVE)).toHaveLength(1);
+  });
+
+  it('decidingTheLastRequestOfTheLastPage_GoesBackToAnExistingPage', () => {
+    const { fixture } = setup(buildAccessRequest());
+    const secondPage = `${BASE}?page=2&pageSize=10&status=Pending`;
+    const twoPages = { ...buildPage([buildAccessRequest()]), totalCount: 11, totalPages: 2 };
+    clickButton(fixture, 'accessRequests.review.tabs.Active');
+    respond(fixture, 'GET', `${BASE}?page=1&pageSize=10&status=Active`, buildPage([]));
+    clickButton(fixture, 'accessRequests.review.tabs.Pending');
+    respond(fixture, 'GET', LIST, twoPages);
+    clickButton(fixture, 'accessRequests.review.next');
+    respond(fixture, 'GET', secondPage, { ...twoPages, page: 2 });
+
+    clickButton(fixture, APPROVE);
+    submit(fixture);
+    expectRequest('POST', `${BASE}/request-1/approve`).flush(
+      buildAccessRequest({ status: 'Approved' }),
+    );
+    respond(fixture, 'GET', secondPage, {
+      ...buildPage([]),
+      page: 2,
+      totalCount: 10,
+      totalPages: 1,
+    });
+    respond(fixture, 'GET', `${BASE}/pending-count`, { count: 10 });
+    respond(fixture, 'GET', LIST, buildPage([buildAccessRequest()]));
+
+    expect(buttons(fixture, APPROVE)).toHaveLength(1);
+  });
 });

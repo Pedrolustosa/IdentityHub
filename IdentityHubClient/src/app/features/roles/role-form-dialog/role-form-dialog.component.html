@@ -4,6 +4,7 @@
   (click)="$event.target === $event.currentTarget ? cancel() : undefined"
 >
   <div
+    appDialogFocus
     role="dialog"
     aria-modal="true"
     aria-labelledby="role-form-title"
@@ -31,17 +32,18 @@
           autocomplete="off"
           [attr.aria-invalid]="form.controls.name.touched && form.controls.name.invalid"
           class="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40"
+          aria-describedby="role-name-error"
         />
         @if (hasError('name', 'required')) {
-          <p class="mt-1 text-xs text-red-600 dark:text-red-400">
+          <p id="role-name-error" class="mt-1 text-xs text-red-600 dark:text-red-400">
             {{ 'roles.form.errors.nameRequired' | translate }}
           </p>
         } @else if (hasError('name', 'minlength') || hasError('name', 'maxlength')) {
-          <p class="mt-1 text-xs text-red-600 dark:text-red-400">
+          <p id="role-name-error" class="mt-1 text-xs text-red-600 dark:text-red-400">
             {{ 'roles.form.errors.nameLength' | translate }}
           </p>
         } @else if (hasError('name', 'pattern')) {
-          <p class="mt-1 text-xs text-red-600 dark:text-red-400">
+          <p id="role-name-error" class="mt-1 text-xs text-red-600 dark:text-red-400">
             {{ 'roles.form.errors.namePattern' | translate }}
           </p>
         } @else {
@@ -63,9 +65,11 @@
           rows="3"
           maxlength="200"
           class="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40"
+          aria-describedby="role-description-error"
+          [attr.aria-invalid]="hasError('description', 'maxlength')"
         ></textarea>
         @if (hasError('description', 'maxlength')) {
-          <p class="mt-1 text-xs text-red-600 dark:text-red-400">
+          <p id="role-description-error" class="mt-1 text-xs text-red-600 dark:text-red-400">
             {{ 'roles.form.errors.descriptionLength' | translate }}
           </p>
         }
@@ -110,13 +114,14 @@
                 form.controls.maxGrantHours.touched && form.controls.maxGrantHours.invalid
               "
               class="w-28 rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40"
+              aria-describedby="role-max-hours-error"
             />
             @if (
               hasError('maxGrantHours', 'required') ||
               hasError('maxGrantHours', 'min') ||
               hasError('maxGrantHours', 'max')
             ) {
-              <p class="mt-1 text-xs text-red-600 dark:text-red-400">
+              <p id="role-max-hours-error" class="mt-1 text-xs text-red-600 dark:text-red-400">
                 {{
                   'roles.form.errors.maxGrantHours' | translate: { min: minHours, max: maxHours }
                 }}

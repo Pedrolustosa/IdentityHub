@@ -4,6 +4,7 @@
   (click)="$event.target === $event.currentTarget ? cancel() : undefined"
 >
   <div
+    appDialogFocus
     role="dialog"
     aria-modal="true"
     aria-labelledby="approve-dialog-title"
@@ -34,9 +35,10 @@
           [max]="request().requestedHours"
           [attr.aria-invalid]="hasError('hours')"
           class="w-28 rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40"
+          aria-describedby="approve-hours-error"
         />
         @if (hasError('hours')) {
-          <p class="mt-1 text-xs text-red-600 dark:text-red-400">
+          <p id="approve-hours-error" class="mt-1 text-xs text-red-600 dark:text-red-400">
             {{
               'accessRequests.form.errors.hoursRange' | translate: { max: request().requestedHours }
             }}

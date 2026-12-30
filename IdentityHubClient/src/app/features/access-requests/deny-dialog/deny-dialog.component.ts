@@ -19,10 +19,11 @@ import {
 import { AccessRequestService } from '../../../core/services/access-request.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { trimmedLength } from '../../../core/validators/form.validators';
+import { DialogFocusDirective } from '../../../shared/dialog-focus/dialog-focus.directive';
 
 @Component({
   selector: 'app-deny-dialog',
-  imports: [ReactiveFormsModule, TranslatePipe],
+  imports: [DialogFocusDirective, ReactiveFormsModule, TranslatePipe],
   templateUrl: './deny-dialog.component.html',
   styleUrl: './deny-dialog.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

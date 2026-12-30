@@ -255,6 +255,37 @@ public class OidcProviderTests
     }
 
     [Fact]
+    public async Task Refresh_AfterTwoFactorSetupStarts_ReturnsInvalidGrant()
+    {
+        using var factory = new OidcTestFactory();
+        await factory.CreatePublicClientAsync();
+        var userId = await factory.CreateUserAsync("refresh@identityhub.dev", Password);
+        using var client = factory.CreateBrowser();
+
+        await StartSessionAndConsentAsync(client, "refresh@identityhub.dev");
+
+        var verifier = NewVerifier();
+        var code = await AuthorizeAsync(client, verifier);
+        using var json = JsonDocument.Parse(await (await ExchangeAsync(client, code, verifier)).Content.ReadAsStringAsync());
+        var refreshToken = json.RootElement.GetProperty("refresh_token").GetString()!;
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            Assert.NotNull(await scope.ServiceProvider.GetRequiredService<ITwoFactorService>().ResetAuthenticatorAsync(userId));
+        }
+
+        var response = await client.PostAsync("/connect/token", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["grant_type"] = "refresh_token",
+            ["refresh_token"] = refreshToken,
+            ["client_id"] = OidcTestFactory.ClientId
+        }));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("invalid_grant", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
     public async Task KeyRotation_KeepsOldTokensValidAndSignsNewOnesWithTheNewKey()
     {
         using var factory = new OidcTestFactory();

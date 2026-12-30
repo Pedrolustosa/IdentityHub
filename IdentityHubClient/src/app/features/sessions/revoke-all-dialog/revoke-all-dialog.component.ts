@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { DialogFocusDirective } from '../../../shared/dialog-focus/dialog-focus.directive';
 
 @Component({
   selector: 'app-revoke-all-dialog',
-  imports: [TranslatePipe],
+  imports: [DialogFocusDirective, TranslatePipe],
   templateUrl: './revoke-all-dialog.component.html',
   styleUrl: './revoke-all-dialog.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

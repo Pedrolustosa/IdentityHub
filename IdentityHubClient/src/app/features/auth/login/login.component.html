@@ -70,9 +70,11 @@
           formControlName="email"
           autocomplete="email"
           class="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40"
+          aria-describedby="email-error"
+          [attr.aria-invalid]="form.controls.email.touched && form.controls.email.invalid"
         />
         @if (form.controls.email.touched && form.controls.email.invalid) {
-          <p class="mt-1 text-xs text-red-600 dark:text-red-400">
+          <p id="email-error" class="mt-1 text-xs text-red-600 dark:text-red-400">
             {{ 'validation.emailInvalid' | translate }}
           </p>
         }
@@ -97,9 +99,11 @@
           formControlName="password"
           autocomplete="current-password"
           class="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40"
+          aria-describedby="password-error"
+          [attr.aria-invalid]="form.controls.password.touched && form.controls.password.invalid"
         />
         @if (form.controls.password.touched && form.controls.password.invalid) {
-          <p class="mt-1 text-xs text-red-600 dark:text-red-400">
+          <p id="password-error" class="mt-1 text-xs text-red-600 dark:text-red-400">
             {{ 'validation.passwordRequired' | translate }}
           </p>
         }

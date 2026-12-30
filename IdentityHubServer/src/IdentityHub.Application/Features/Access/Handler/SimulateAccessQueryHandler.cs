@@ -30,7 +30,7 @@ public class SimulateAccessQueryHandler(AccessInspector inspector) : IQueryHandl
 
         var affected = simulation.Impacts
             .Select(impact => (Impact: impact, User: before.FindUser(impact.UserId)!))
-            .OrderBy(item => item.User.FullName, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(item => SearchText.Normalize(item.User.FullName), StringComparer.Ordinal)
             .ThenBy(item => item.User.Email, StringComparer.OrdinalIgnoreCase)
             .ToList();
 

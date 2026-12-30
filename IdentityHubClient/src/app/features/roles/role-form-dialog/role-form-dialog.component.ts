@@ -20,12 +20,13 @@ import {
 import { Role, RoleFormRequest } from '../../../core/models/role.models';
 import { RoleService } from '../../../core/services/role.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { DialogFocusDirective } from '../../../shared/dialog-focus/dialog-focus.directive';
 
 export const ROLE_NAME_PATTERN = /^[\p{L}\p{N}_-]+(?: [\p{L}\p{N}_-]+)*$/u;
 
 @Component({
   selector: 'app-role-form-dialog',
-  imports: [ReactiveFormsModule, TranslatePipe],
+  imports: [DialogFocusDirective, ReactiveFormsModule, TranslatePipe],
   templateUrl: './role-form-dialog.component.html',
   styleUrl: './role-form-dialog.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
