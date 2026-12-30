@@ -20,6 +20,7 @@ import { PermissionService } from '../../../core/services/permission.service';
 import { RoleService } from '../../../core/services/role.service';
 import { matchFields, strongPassword } from '../../../core/validators/form.validators';
 import { UsersAdminService } from '../users-admin.service';
+import { DialogFocusDirective } from '../../../shared/dialog-focus/dialog-focus.directive';
 
 interface PolicyRule {
   key: string;
@@ -30,7 +31,7 @@ const FALLBACK_ROLES: readonly string[] = [Roles.Admin, Roles.User];
 
 @Component({
   selector: 'app-create-user-dialog',
-  imports: [ReactiveFormsModule, TranslatePipe],
+  imports: [DialogFocusDirective, ReactiveFormsModule, TranslatePipe],
   templateUrl: './create-user-dialog.component.html',
   styleUrl: './create-user-dialog.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

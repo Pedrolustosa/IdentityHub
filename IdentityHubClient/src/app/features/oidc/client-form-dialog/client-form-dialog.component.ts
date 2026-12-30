@@ -25,12 +25,13 @@ import {
 import { OidcClientService } from '../../../core/services/oidc-client.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { ConfirmDialogComponent } from '../../../shared/confirm-dialog/confirm-dialog.component';
+import { DialogFocusDirective } from '../../../shared/dialog-focus/dialog-focus.directive';
 
 type UriList = 'redirect' | 'postLogout';
 
 @Component({
   selector: 'app-client-form-dialog',
-  imports: [ReactiveFormsModule, TranslatePipe, ConfirmDialogComponent],
+  imports: [DialogFocusDirective, ReactiveFormsModule, TranslatePipe, ConfirmDialogComponent],
   templateUrl: './client-form-dialog.component.html',
   styleUrl: './client-form-dialog.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

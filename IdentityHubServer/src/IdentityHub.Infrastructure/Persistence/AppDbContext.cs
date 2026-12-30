@@ -28,8 +28,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.Entity<ApplicationUser>(entity =>
         {
             entity.Property(user => user.FullName).IsRequired().HasMaxLength(150);
+            entity.Property(user => user.SearchName).IsRequired().HasMaxLength(150);
             entity.Property(user => user.AvatarFileName).HasMaxLength(100);
-            entity.HasIndex(user => user.FullName);
+            entity.HasIndex(user => user.SearchName);
             entity.Property(user => user.TokenVersion)
                 .HasDefaultValue(0)
                 .Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);

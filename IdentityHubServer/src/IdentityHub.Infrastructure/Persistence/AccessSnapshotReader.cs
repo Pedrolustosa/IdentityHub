@@ -135,7 +135,7 @@ public class AccessSnapshotReader(
         var totalCount = await query.CountAsync(cancellationToken);
 
         var ids = await query
-            .OrderBy(user => user.FullName)
+            .OrderBy(user => user.SearchName)
             .ThenBy(user => user.Email)
             .ThenBy(user => user.Id)
             .Skip(Paging.Offset(page, pageSize))

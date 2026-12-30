@@ -104,9 +104,13 @@
                 maxlength="6"
                 formControlName="code"
                 class="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-center font-mono tracking-[0.4em] outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40"
+                aria-describedby="enable-code-error"
+                [attr.aria-invalid]="
+                  enableForm.controls.code.touched && enableForm.controls.code.invalid
+                "
               />
               @if (enableForm.controls.code.touched && enableForm.controls.code.invalid) {
-                <p class="mt-1 text-xs text-red-600 dark:text-red-400">
+                <p id="enable-code-error" class="mt-1 text-xs text-red-600 dark:text-red-400">
                   {{ 'profile.twoFactor.codeInvalid' | translate }}
                 </p>
               }
@@ -177,9 +181,13 @@
               maxlength="6"
               formControlName="code"
               class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-2 text-center font-mono tracking-[0.4em] outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40"
+              aria-describedby="regenerate-code-error"
+              [attr.aria-invalid]="
+                regenerateForm.controls.code.touched && regenerateForm.controls.code.invalid
+              "
             />
             @if (regenerateForm.controls.code.touched && regenerateForm.controls.code.invalid) {
-              <p class="mt-1 text-xs text-red-600 dark:text-red-400">
+              <p id="regenerate-code-error" class="mt-1 text-xs text-red-600 dark:text-red-400">
                 {{ 'profile.twoFactor.codeInvalid' | translate }}
               </p>
             }
@@ -223,9 +231,13 @@
                 autocomplete="current-password"
                 formControlName="password"
                 class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40"
+                aria-describedby="disable-password-error"
+                [attr.aria-invalid]="
+                  disableForm.controls.password.touched && disableForm.controls.password.invalid
+                "
               />
               @if (disableForm.controls.password.touched && disableForm.controls.password.invalid) {
-                <p class="mt-1 text-xs text-red-600 dark:text-red-400">
+                <p id="disable-password-error" class="mt-1 text-xs text-red-600 dark:text-red-400">
                   {{ 'validation.passwordRequired' | translate }}
                 </p>
               }
@@ -243,9 +255,13 @@
                 maxlength="32"
                 formControlName="code"
                 class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-2 font-mono text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40"
+                aria-describedby="disable-code-error"
+                [attr.aria-invalid]="
+                  disableForm.controls.code.touched && disableForm.controls.code.invalid
+                "
               />
               @if (disableForm.controls.code.touched && disableForm.controls.code.invalid) {
-                <p class="mt-1 text-xs text-red-600 dark:text-red-400">
+                <p id="disable-code-error" class="mt-1 text-xs text-red-600 dark:text-red-400">
                   {{ 'profile.twoFactor.codeRequired' | translate }}
                 </p>
               }
@@ -294,6 +310,7 @@
     class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-black/60 p-4"
   >
     <div
+      appDialogFocus
       role="dialog"
       aria-modal="true"
       aria-labelledby="recovery-codes-title"

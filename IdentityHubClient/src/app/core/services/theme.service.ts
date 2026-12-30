@@ -1,4 +1,5 @@
 import { Injectable, effect, signal } from '@angular/core';
+import { readStorage, writeStorage } from '../utils/browser-storage';
 
 export type AppTheme = 'light' | 'dark';
 
@@ -6,7 +7,7 @@ const STORAGE_KEY = 'identityhub.theme';
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 
 function getStoredTheme(): AppTheme | null {
-  const saved = localStorage.getItem(STORAGE_KEY);
+  const saved = readStorage(STORAGE_KEY);
   return saved === 'light' || saved === 'dark' ? saved : null;
 }
 
@@ -38,7 +39,7 @@ export class ThemeService {
 
   toggle(): void {
     const next: AppTheme = this.theme() === 'dark' ? 'light' : 'dark';
-    localStorage.setItem(STORAGE_KEY, next);
+    writeStorage(STORAGE_KEY, next);
     this.theme.set(next);
   }
 }

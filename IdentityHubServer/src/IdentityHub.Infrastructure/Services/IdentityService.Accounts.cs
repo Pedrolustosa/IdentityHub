@@ -24,9 +24,9 @@ public partial class IdentityService
 
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var term = search.Trim().ToLower();
-            query = query.Where(user =>
-                user.FullName.ToLower().Contains(term) || user.Email!.ToLower().Contains(term));
+            var email = search.Trim().ToLower();
+            var name = SearchText.Normalize(search.Trim());
+            query = query.Where(user => user.SearchName.Contains(name) || user.Email!.ToLower().Contains(email));
         }
 
         if (!string.IsNullOrWhiteSpace(role))
@@ -47,7 +47,7 @@ public partial class IdentityService
         var totalCount = await query.CountAsync(cancellationToken);
 
         var users = await query
-            .OrderBy(user => user.FullName)
+            .OrderBy(user => user.SearchName)
             .ThenBy(user => user.Id)
             .Skip(Paging.Offset(page, pageSize))
             .Take(pageSize)
@@ -155,12 +155,16 @@ public partial class IdentityService
             return AlreadyRegistered(account);
         }
 
-        foreach (var role in roles)
+        var roleIds = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var name in roles)
         {
-            if (!await roleManager.RoleExistsAsync(role))
+            if (await roleManager.FindByNameAsync(name) is not { } role)
             {
                 return Result<ApplicationUser>.Failure(ErrorKind.Validation, "Role not found.", ErrorCodes.RoleNotFound);
             }
+
+            roleIds.Add(role.Id);
         }
 
         var user = new ApplicationUser
@@ -172,6 +176,11 @@ public partial class IdentityService
             MustChangePassword = account.MustChangePassword
         };
 
+        var userRoles = roleIds
+            .Select(roleId => new IdentityUserRole<string> { UserId = user.Id, RoleId = roleId })
+            .ToList();
+        context.UserRoles.AddRange(userRoles);
+
         IdentityResult created;
 
         try
@@ -181,12 +190,14 @@ public partial class IdentityService
         catch (DbUpdateException exception) when (UniqueViolation.Matches(exception))
         {
             context.Entry(user).State = EntityState.Detached;
+            DetachAll(userRoles);
 
             return AlreadyRegistered(account);
         }
 
         if (!created.Succeeded)
         {
+            DetachAll(userRoles);
             var code = CodeOf(created, ErrorCodes.AccountUpdateRejected);
 
             return code == ErrorCodes.RegistrationConflict
@@ -194,15 +205,15 @@ public partial class IdentityService
                 : Result<ApplicationUser>.Failure(ErrorKind.Validation, JoinErrors(created), code);
         }
 
-        var added = await userManager.AddToRolesAsync(user, roles);
-
-        if (!added.Succeeded)
-        {
-            await userManager.DeleteAsync(user);
-            return Result<ApplicationUser>.Failure(ErrorKind.Validation, JoinErrors(added), ErrorCodes.RoleAssignmentRejected);
-        }
-
         return Result<ApplicationUser>.Success(user);
+    }
+
+    private void DetachAll(IReadOnlyList<IdentityUserRole<string>> userRoles)
+    {
+        foreach (var userRole in userRoles)
+        {
+            context.Entry(userRole).State = EntityState.Detached;
+        }
     }
 
     private sealed record NewAccount(

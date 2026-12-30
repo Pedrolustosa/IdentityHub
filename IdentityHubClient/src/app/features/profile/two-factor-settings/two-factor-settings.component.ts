@@ -16,6 +16,7 @@ import { TwoFactorService } from '../../../core/services/two-factor.service';
 import { getErrorMessage } from '../../../core/utils/api-error';
 import { NotificationService } from '../../../core/services/notification.service';
 import { ConfirmDialogComponent } from '../../../shared/confirm-dialog/confirm-dialog.component';
+import { DialogFocusDirective } from '../../../shared/dialog-focus/dialog-focus.directive';
 
 type Mode = 'idle' | 'setup' | 'codes' | 'regenerate' | 'disable';
 type PendingAction = 'regenerate' | 'disable';
@@ -24,7 +25,7 @@ const CODE_PATTERN = /^\d{6}$/;
 
 @Component({
   selector: 'app-two-factor-settings',
-  imports: [ReactiveFormsModule, TranslatePipe, ConfirmDialogComponent],
+  imports: [DialogFocusDirective, ReactiveFormsModule, TranslatePipe, ConfirmDialogComponent],
   templateUrl: './two-factor-settings.component.html',
   styleUrl: './two-factor-settings.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

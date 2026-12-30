@@ -26,7 +26,6 @@ public static class HttpContextExtensions
             return IPAddress.Loopback.ToString();
         }
 
-        // Drops the IPv6 zone index (fe80::1%12), which identifies a local interface, not the client.
         return new IPAddress(address.GetAddressBytes()).ToString();
     }
 }

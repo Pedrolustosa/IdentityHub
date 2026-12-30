@@ -12,6 +12,7 @@ import { finalize } from 'rxjs';
 import { ApiKeyScope } from '../../../core/models/api-key.models';
 import { ApiKeyService } from '../../../core/services/api-key.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { DialogFocusDirective } from '../../../shared/dialog-focus/dialog-focus.directive';
 
 export const EXPIRATION_OPTIONS = ['30', '90', '365', 'never'] as const;
 
@@ -19,7 +20,7 @@ type ExpirationOption = (typeof EXPIRATION_OPTIONS)[number];
 
 @Component({
   selector: 'app-api-key-form-dialog',
-  imports: [ReactiveFormsModule, TranslatePipe],
+  imports: [DialogFocusDirective, ReactiveFormsModule, TranslatePipe],
   templateUrl: './api-key-form-dialog.component.html',
   styleUrl: './api-key-form-dialog.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

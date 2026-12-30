@@ -1,12 +1,13 @@
 import { Injectable, computed, effect, inject } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
+import { readStorage, writeStorage } from '../utils/browser-storage';
 
 export type AppLanguage = 'pt' | 'en';
 
 const STORAGE_KEY = 'identityhub.lang';
 
 export function getInitialLanguage(): AppLanguage {
-  const saved = localStorage.getItem(STORAGE_KEY);
+  const saved = readStorage(STORAGE_KEY);
 
   if (saved === 'pt' || saved === 'en') {
     return saved;
@@ -30,7 +31,7 @@ export class LanguageService {
   }
 
   use(language: AppLanguage): void {
-    localStorage.setItem(STORAGE_KEY, language);
+    writeStorage(STORAGE_KEY, language);
     this.translate.use(language);
   }
 }

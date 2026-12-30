@@ -55,9 +55,13 @@
             spellcheck="false"
             maxlength="32"
             class="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 font-mono text-sm tracking-wider outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40"
+            aria-describedby="recoveryCode-error"
+            [attr.aria-invalid]="
+              form.controls.recoveryCode.touched && form.controls.recoveryCode.invalid
+            "
           />
           @if (form.controls.recoveryCode.touched && form.controls.recoveryCode.invalid) {
-            <p class="mt-1 text-xs text-red-600 dark:text-red-400">
+            <p id="recoveryCode-error" class="mt-1 text-xs text-red-600 dark:text-red-400">
               {{ 'auth.twoFactor.recoveryCodeInvalid' | translate }}
             </p>
           }
@@ -80,9 +84,11 @@
             formControlName="code"
             (input)="onCodeInput(codeInput.value)"
             class="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-center font-mono text-lg tracking-[0.5em] outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40"
+            aria-describedby="code-error"
+            [attr.aria-invalid]="form.controls.code.touched && form.controls.code.invalid"
           />
           @if (form.controls.code.touched && form.controls.code.invalid) {
-            <p class="mt-1 text-xs text-red-600 dark:text-red-400">
+            <p id="code-error" class="mt-1 text-xs text-red-600 dark:text-red-400">
               {{ 'auth.twoFactor.codeInvalid' | translate }}
             </p>
           }

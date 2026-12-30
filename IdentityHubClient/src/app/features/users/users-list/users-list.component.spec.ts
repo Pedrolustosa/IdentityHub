@@ -1,3 +1,4 @@
+import { WritableSignal } from '@angular/core';
 import { UserListItem } from '../../../core/models/user-admin.models';
 import { buildPage } from '../../../../testing/fixtures';
 import { useTestEnvironment } from '../../../../testing/test-base';
@@ -205,5 +206,29 @@ describe('UsersListComponent', () => {
     respond(fixture, 'GET', LIST, buildPage([item({})]));
 
     expect(textOf(fixture)).toContain('Bruno Teste');
+  });
+
+  it('reloadAfterThePageDisappears_GoesBackToTheLastPage', () => {
+    const { fixture } = setup(['users.read'], [item({})]);
+    const component = fixture.componentInstance as unknown as {
+      page: WritableSignal<number>;
+      retry(): void;
+    };
+    component.page.set(3);
+    component.retry();
+    respond(fixture, 'GET', '/api/users?page=3&pageSize=10', {
+      ...buildPage([]),
+      page: 3,
+      totalCount: 11,
+      totalPages: 2,
+    });
+    respond(fixture, 'GET', '/api/users?page=2&pageSize=10', {
+      ...buildPage([item({})]),
+      page: 2,
+      totalCount: 11,
+      totalPages: 2,
+    });
+
+    expect(textOf(fixture)).toContain('bruno@example.test');
   });
 });

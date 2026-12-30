@@ -4,6 +4,7 @@
   (click)="$event.target === $event.currentTarget ? cancel() : undefined"
 >
   <div
+    appDialogFocus
     role="dialog"
     aria-modal="true"
     aria-labelledby="client-form-title"
@@ -31,13 +32,19 @@
             maxlength="80"
             autocomplete="off"
             class="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40"
+            aria-describedby="client-name-error"
+            [attr.aria-invalid]="
+              hasError('displayName', 'required') ||
+              hasError('displayName', 'minlength') ||
+              hasError('displayName', 'maxlength')
+            "
           />
           @if (
             hasError('displayName', 'required') ||
             hasError('displayName', 'minlength') ||
             hasError('displayName', 'maxlength')
           ) {
-            <p class="mt-1 text-xs text-red-600 dark:text-red-400">
+            <p id="client-name-error" class="mt-1 text-xs text-red-600 dark:text-red-400">
               {{ 'oidc.form.errors.nameLength' | translate }}
             </p>
           }
@@ -57,6 +64,13 @@
             autocomplete="off"
             (input)="onClientIdInput()"
             class="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 font-mono text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40 disabled:bg-slate-100 dark:disabled:bg-slate-800 disabled:text-slate-500 dark:disabled:text-slate-400"
+            aria-describedby="client-id-error"
+            [attr.aria-invalid]="
+              hasError('clientId', 'required') ||
+              hasError('clientId', 'minlength') ||
+              hasError('clientId', 'maxlength') ||
+              hasError('clientId', 'pattern')
+            "
           />
           @if (
             hasError('clientId', 'required') ||
@@ -64,7 +78,7 @@
             hasError('clientId', 'maxlength') ||
             hasError('clientId', 'pattern')
           ) {
-            <p class="mt-1 text-xs text-red-600 dark:text-red-400">
+            <p id="client-id-error" class="mt-1 text-xs text-red-600 dark:text-red-400">
               {{ 'oidc.form.errors.clientId' | translate }}
             </p>
           } @else {

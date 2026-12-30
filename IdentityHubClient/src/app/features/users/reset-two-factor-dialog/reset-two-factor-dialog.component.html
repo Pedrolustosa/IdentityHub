@@ -4,6 +4,7 @@
   (click)="$event.target === $event.currentTarget ? close() : undefined"
 >
   <div
+    appDialogFocus
     role="alertdialog"
     aria-modal="true"
     aria-labelledby="reset-two-factor-title"
@@ -52,7 +53,7 @@
         type="password"
         formControlName="password"
         autocomplete="current-password"
-        aria-describedby="reset-two-factor-hint"
+        aria-describedby="reset-two-factor-hint reset-two-factor-password-error"
         [attr.aria-invalid]="form.controls.password.touched && form.controls.password.invalid"
         class="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/40 disabled:cursor-not-allowed disabled:opacity-60"
       />
@@ -60,7 +61,7 @@
         {{ 'users.resetTwoFactorDialog.passwordHint' | translate }}
       </p>
       @if (form.controls.password.touched && form.controls.password.invalid) {
-        <p class="mt-1 text-xs text-red-600 dark:text-red-400">
+        <p id="reset-two-factor-password-error" class="mt-1 text-xs text-red-600 dark:text-red-400">
           {{ 'validation.currentPasswordRequired' | translate }}
         </p>
       }

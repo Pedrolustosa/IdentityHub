@@ -35,6 +35,7 @@ public static class DatabaseInitializer
             await context.Database.EnsureCreatedAsync();
         }
 
+        await SearchNameBackfill.RunAsync(context, CancellationToken.None);
         await provider.GetRequiredService<TotpKeyProtection>().RunAsync(CancellationToken.None);
         await provider.GetRequiredService<AuditChainBackfill>().RunAsync(CancellationToken.None);
         await SeedScopesAsync(provider);
