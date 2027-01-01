@@ -14,15 +14,14 @@ public class LogEmailService(
 {
     public Task SendPasswordResetAsync(string email, string token, string language, CancellationToken cancellationToken)
     {
-        var link = EmailTemplates.BuildResetLink(app.Value.ClientBaseUrl, email, token);
-
         if (environment.IsDevelopment())
         {
             logger.LogInformation(
-                "Password reset link for {Recipient} ({Language}): {Link}", EmailMask.Mask(email), language, link);
+                "Password reset token for {Recipient} ({Language}): {Token}", EmailMask.Mask(email), language, token);
         }
         else
         {
+            var link = EmailTemplates.BuildResetLink(app.Value.ClientBaseUrl, email, token);
             LogNotSent(EmailTemplates.PasswordReset(language, link).Subject, email);
         }
 
