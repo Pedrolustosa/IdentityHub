@@ -5,6 +5,7 @@ using IdentityHub.Api.Configuration;
 using IdentityHub.Api.Extensions;
 using IdentityHub.Api.Observability;
 using IdentityHub.Api.Security;
+using IdentityHub.Api.Validation;
 using IdentityHub.Application;
 using IdentityHub.Infrastructure;
 using IdentityHub.Infrastructure.Identity;
@@ -32,7 +33,11 @@ builder.Services.AddSwagger();
 builder.Services.AddRateLimiting(builder.Configuration);
 builder.Services.AddIdentityHubTelemetry(builder.Configuration, builder.Environment);
 builder.Services.AddCorrelatedProblemDetails();
-builder.Services.AddControllers(options => options.Filters.Add<PasswordChangeRequiredFilter>())
+builder.Services.AddControllers(options =>
+    {
+        options.Filters.Add<PasswordChangeRequiredFilter>();
+        options.Filters.Add<WellFormedTextFilter>();
+    })
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddHsts(options =>
 {

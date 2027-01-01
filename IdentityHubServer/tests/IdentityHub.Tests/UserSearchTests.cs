@@ -110,7 +110,8 @@ public class UserSearchTests
                 VALUES ('user-1', 'Ângela', 1, 'concurrency-1', 0, 0, 1, 0, 0, 3)
                 """);
             await context.Database.MigrateAsync("20261230024532_AddUserSearchName");
-            await SearchNameBackfill.RunAsync(context, CancellationToken.None);
+            await SearchNameBackfill.RunAsync(
+                context, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance, CancellationToken.None);
         }
 
         await using (var context = new AppDbContext(options))

@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using OpenIddict.Abstractions;
 
@@ -35,7 +36,10 @@ public static class DatabaseInitializer
             await context.Database.EnsureCreatedAsync();
         }
 
-        await SearchNameBackfill.RunAsync(context, CancellationToken.None);
+        await SearchNameBackfill.RunAsync(
+            context,
+            provider.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(SearchNameBackfill).FullName!),
+            CancellationToken.None);
         await provider.GetRequiredService<TotpKeyProtection>().RunAsync(CancellationToken.None);
         await provider.GetRequiredService<AuditChainBackfill>().RunAsync(CancellationToken.None);
         await SeedScopesAsync(provider);
