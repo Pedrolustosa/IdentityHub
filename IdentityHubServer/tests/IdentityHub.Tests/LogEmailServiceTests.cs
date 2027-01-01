@@ -40,13 +40,16 @@ public class LogEmailServiceTests
     }
 
     [Fact]
-    public async Task InDevelopment_WritesTheLinkAndMasksTheRecipient()
+    public async Task InDevelopment_WritesTheTokenAndMaskedRecipientButNotTheLink()
     {
         var message = await SendAsync("Development");
 
         Assert.Contains(Token, message);
         Assert.Contains("for p***@identityhub.test (en)", message);
         Assert.DoesNotContain("pedro@", message);
+        Assert.DoesNotContain("reset-password", message);
+        Assert.DoesNotContain("email=", message);
+        Assert.DoesNotContain("https://", message);
     }
 
     [Theory]
