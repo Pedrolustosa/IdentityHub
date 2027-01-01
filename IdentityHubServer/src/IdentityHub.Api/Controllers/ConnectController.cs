@@ -187,7 +187,7 @@ public class ConnectController(
                 OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
         }
 
-        return Redirect($"{settings.Value.LoginUiUrl.TrimEnd('/')}/oidc/signed-out");
+        return RedirectToLoginUi("/oidc/signed-out");
     }
 
     private IActionResult ForbidWith(string error, string description) =>
@@ -230,7 +230,22 @@ public class ConnectController(
             }
         }
 
-        return Redirect($"{settings.Value.LoginUiUrl.TrimEnd('/')}/oidc/authorize{QueryString.Create(parameters)}");
+        return RedirectToLoginUi("/oidc/authorize", QueryString.Create(parameters));
+    }
+
+    private IActionResult RedirectToLoginUi(string path, QueryString query = default)
+    {
+        var baseUrl = settings.Value.LoginUiUrl.TrimEnd('/');
+        var target = $"{baseUrl}{path}{query}";
+
+        if (Uri.TryCreate(baseUrl, UriKind.Absolute, out var allowed)
+            && Uri.TryCreate(target, UriKind.Absolute, out var destination)
+            && destination.GetLeftPart(UriPartial.Authority) == allowed.GetLeftPart(UriPartial.Authority))
+        {
+            return Redirect(destination.AbsoluteUri);
+        }
+
+        return Redirect(baseUrl);
     }
 
     private DateTimeOffset ReadAuthTime(ClaimsPrincipal? principal) =>
